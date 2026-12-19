@@ -1,0 +1,262 @@
+package de.healthbuddy.app
+
+import android.content.Context
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.MealType
+import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Mass
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/** Zusammenfassung eines Tages, wie sie die Startseite anzeigt. */
+data class DaySummary(
+    val steps: Long = 0,
+    val eatenKcal: Double = 0.0,
+    val totalBurnedKcal: Double = 0.0,
+    val activeBurnedKcal: Double = 0.0,
+    val foods: List<FoodEntry> = emptyList(),
+    val workouts: List<WorkoutEntry> = emptyList(),
+)
+
+data class FoodEntry(
+    val id: String,
+    val name: String,
+    val kcal: Double,
+    val time: Instant,
+    val mealType: Int,
+    val ownEntry: Boolean,
+)
+
+data class WorkoutEntry(
+    val id: String,
+    val title: String,
+    val exerciseType: Int,
+    val start: Instant,
+    val end: Instant,
+    val ownEntry: Boolean,
+)
+
+data class WeightPoint(val time: Instant, val kg: Double)
+
+/**
+ * Alles, was mit Health Connect zu tun hat.
+ * Tracker-Daten (z. B. von der Zepp-App der Amazfit-Uhr) werden gelesen,
+ * eigene Einträge (Essen, Sport, Gewicht) werden nach Health Connect geschrieben.
+ */
+class HealthConnectManager(private val context: Context) {
+
+    val availability: Int
+        get() = HealthConnectClient.getSdkStatus(context)
+
+    val isAvailable: Boolean
+        get() = availability == HealthConnectClient.SDK_AVAILABLE
+
+    private val client by lazy { HealthConnectClient.getOrCreate(context) }
+
+    suspend fun hasAllPermissions(): Boolean =
+        client.permissionController.getGrantedPermissions().containsAll(PERMISSIONS)
+
+    suspend fun readDay(date: LocalDate = LocalDate.now()): DaySummary {
+        val zone = ZoneId.systemDefault()
+        val start = date.atStartOfDay(zone).toInstant()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+        val range = TimeRangeFilter.between(start, end)
+
+        val agg = client.aggregate(
+            AggregateRequest(
+                metrics = setOf(
+                    StepsRecord.COUNT_TOTAL,
+                    NutritionRecord.ENERGY_TOTAL,
+                    TotalCaloriesBurnedRecord.ENERGY_TOTAL,
+                    ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
+                ),
+                timeRangeFilter = range,
+            )
+        )
+
+        val ownPackage = context.packageName
+        val foods = client.readRecords(ReadRecordsRequest(NutritionRecord::class, range))
+            .records
+            .map {
+                FoodEntry(
+                    id = it.metadata.id,
+                    name = it.name ?: "Essen",
+                    kcal = it.energy?.inKilocalories ?: 0.0,
+                    time = it.startTime,
+                    mealType = it.mealType,
+                    ownEntry = it.metadata.dataOrigin.packageName == ownPackage,
+                )
+            }
+            .sortedBy { it.time }
+
+        val workouts = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range))
+            .records
+            .map {
+                WorkoutEntry(
+                    id = it.metadata.id,
+                    title = it.title ?: exerciseName(it.exerciseType),
+                    exerciseType = it.exerciseType,
+                    start = it.startTime,
+                    end = it.endTime,
+                    ownEntry = it.metadata.dataOrigin.packageName == ownPackage,
+                )
+            }
+            .sortedBy { it.start }
+
+        return DaySummary(
+            steps = agg[StepsRecord.COUNT_TOTAL] ?: 0L,
+            eatenKcal = agg[NutritionRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
+            totalBurnedKcal = agg[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
+            activeBurnedKcal = agg[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0,
+            foods = foods,
+            workouts = workouts,
+        )
+    }
+
+    suspend fun readWeights(days: Long = 30): List<WeightPoint> {
+        val end = Instant.now()
+        val start = end.minus(Duration.ofDays(days))
+        return client.readRecords(
+            ReadRecordsRequest(WeightRecord::class, TimeRangeFilter.between(start, end))
+        ).records
+            .map { WeightPoint(it.time, it.weight.inKilograms) }
+            .sortedBy { it.time }
+    }
+
+    suspend fun addFood(name: String, kcal: Double, mealType: Int = guessMealType()) {
+        val now = Instant.now()
+        val offset = offsetNow()
+        client.insertRecords(
+            listOf(
+                NutritionRecord(
+                    startTime = now.minusSeconds(60),
+                    startZoneOffset = offset,
+                    endTime = now,
+                    endZoneOffset = offset,
+                    metadata = Metadata.manualEntry(),
+                    name = name,
+                    energy = Energy.kilocalories(kcal),
+                    mealType = mealType,
+                )
+            )
+        )
+    }
+
+    suspend fun addWorkout(exerciseType: Int, minutes: Long, kcal: Double?) {
+        val end = Instant.now()
+        val start = end.minus(Duration.ofMinutes(minutes))
+        val offset = offsetNow()
+        val records = mutableListOf<androidx.health.connect.client.records.Record>(
+            ExerciseSessionRecord(
+                startTime = start,
+                startZoneOffset = offset,
+                endTime = end,
+                endZoneOffset = offset,
+                metadata = Metadata.manualEntry(),
+                exerciseType = exerciseType,
+                title = exerciseName(exerciseType),
+            )
+        )
+        if (kcal != null && kcal > 0) {
+            records += ActiveCaloriesBurnedRecord(
+                startTime = start,
+                startZoneOffset = offset,
+                endTime = end,
+                endZoneOffset = offset,
+                energy = Energy.kilocalories(kcal),
+                metadata = Metadata.manualEntry(),
+            )
+        }
+        client.insertRecords(records)
+    }
+
+    suspend fun addWeight(kg: Double) {
+        client.insertRecords(
+            listOf(
+                WeightRecord(
+                    time = Instant.now(),
+                    zoneOffset = offsetNow(),
+                    weight = Mass.kilograms(kg),
+                    metadata = Metadata.manualEntry(),
+                )
+            )
+        )
+    }
+
+    suspend fun deleteFood(id: String) {
+        client.deleteRecords(NutritionRecord::class, listOf(id), emptyList())
+    }
+
+    suspend fun deleteWorkout(id: String) {
+        client.deleteRecords(ExerciseSessionRecord::class, listOf(id), emptyList())
+    }
+
+    private fun offsetNow(): ZoneOffset = ZoneId.systemDefault().rules.getOffset(Instant.now())
+
+    companion object {
+        val PERMISSIONS = setOf(
+            HealthPermission.getReadPermission(StepsRecord::class),
+            HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+            HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+            HealthPermission.getReadPermission(ExerciseSessionRecord::class),
+            HealthPermission.getReadPermission(WeightRecord::class),
+            HealthPermission.getReadPermission(NutritionRecord::class),
+            HealthPermission.getWritePermission(NutritionRecord::class),
+            HealthPermission.getWritePermission(ExerciseSessionRecord::class),
+            HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class),
+            HealthPermission.getWritePermission(WeightRecord::class),
+        )
+
+        /** Sportarten, die man in der App von Hand auswählen kann. */
+        val WORKOUT_TYPES = listOf(
+            ExerciseSessionRecord.EXERCISE_TYPE_WALKING,
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+            ExerciseSessionRecord.EXERCISE_TYPE_BIKING,
+            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL,
+            ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+            ExerciseSessionRecord.EXERCISE_TYPE_HIKING,
+            ExerciseSessionRecord.EXERCISE_TYPE_YOGA,
+            ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT,
+        )
+
+        fun exerciseName(type: Int): String = when (type) {
+            ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "Gehen"
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "Laufen"
+            ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> "Radfahren"
+            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL -> "Schwimmen"
+            ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING -> "Krafttraining"
+            ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "Wandern"
+            ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "Yoga"
+            else -> "Training"
+        }
+
+        fun mealName(type: Int): String = when (type) {
+            MealType.MEAL_TYPE_BREAKFAST -> "Frühstück"
+            MealType.MEAL_TYPE_LUNCH -> "Mittagessen"
+            MealType.MEAL_TYPE_DINNER -> "Abendessen"
+            MealType.MEAL_TYPE_SNACK -> "Snack"
+            else -> "Essen"
+        }
+
+        fun guessMealType(hour: Int = java.time.LocalTime.now().hour): Int = when (hour) {
+            in 4..10 -> MealType.MEAL_TYPE_BREAKFAST
+            in 11..14 -> MealType.MEAL_TYPE_LUNCH
+            in 17..21 -> MealType.MEAL_TYPE_DINNER
+            else -> MealType.MEAL_TYPE_SNACK
+        }
+    }
+}
