@@ -321,7 +321,7 @@ internal fun PortionPicker(
             modifier = Modifier.padding(top = 6.dp),
         ) {
             units.forEachIndexed { i, u ->
-                val text = if (u.grams <= 1.0) u.singular else "${u.emoji} ${u.singular} · ${u.grams.roundToInt()} $g1"
+                val text = if (u.grams <= 1.0) u.singular else "${u.singular} · ${u.grams.roundToInt()} $g1"
                 Pill(text.trim(), selected = i == unitIndex, color = Palette.Food) { onUnit(i) }
             }
         }

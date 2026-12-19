@@ -54,14 +54,14 @@ class PortionFitTest {
         val r = P.fitToSpoken(listOf(item("Mett", 50.0, 125.0), item("Brötchen", 100.0, 270.0), item("Senf", 5.0, 10.0)), "Brötchen mit Mett und Senf")
         assertEquals(60.0, r[1].grams, 0.1)   // 1 Brötchen
         assertEquals(162.0, r[1].kcal, 0.5)
-        assertEquals(50.0, r[0].grams, 0.1)   // Mett für 1 Brötchen
+        assertEquals(50.0, r[0].grams, 0.1)   // Mett bleibt in Gramm
         assertEquals(5.0, r[2].grams, 0.1)    // Senf unverändert
     }
 
     @Test fun zweiBroetchen() {
         val r = P.fitToSpoken(listOf(item("Brötchen", 100.0, 270.0), item("Mett", 60.0, 150.0)), "ich habe zwei Brötchen mit Mett gegessen")
         assertEquals(120.0, r[0].grams, 0.1)
-        assertEquals(100.0, r[1].grams, 0.1)
+        assertEquals(60.0, r[1].grams, 0.1)   // Mett bleibt in Gramm
         assertEquals(2.0, P.spokenCount("2 große Brötchen", "brötchen")!!, 0.0)
         assertEquals(null, P.spokenCount("Brötchen mit Mett", "mett"))
     }

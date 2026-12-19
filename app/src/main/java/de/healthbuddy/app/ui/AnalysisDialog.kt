@@ -191,7 +191,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
                 }
                 // Zählbares (Brötchen, Ei, Scheibe …) zuerst in Stück; Gramm nur auf Wunsch
-                val unit = remember(it.name) { de.healthbuddy.app.food.Portions.unitsFor(it.name).firstOrNull()?.takeIf { u -> u.grams > 1.0 } }
+                val unit = remember(it.name) { de.healthbuddy.app.food.Portions.countUnit(it.name) }
                 var gramMode by remember(it) { mutableStateOf(false) }
                 Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (unit != null && !gramMode) {
@@ -207,7 +207,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     val u = de.healthbuddy.app.food.Units.short(it.name)
                     TextButton(onClick = { gramMode = !gramMode }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) {
                         Text(
-                            if (gramMode) "${unit.emoji} Zurück zu ${unit.plural}" else "≈ $g $u · genau in ${de.healthbuddy.app.food.Units.long(it.name)} eingeben",
+                            if (gramMode) "Zurück zu ${unit.plural}" else "≈ $g $u · genau in ${de.healthbuddy.app.food.Units.long(it.name)} eingeben",
                             fontSize = 12.sp,
                         )
                     }
@@ -249,7 +249,7 @@ private fun CountField(item: EditableItem, unit: de.healthbuddy.app.food.Portion
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "${unit.emoji} ${de.healthbuddy.app.food.Portions.formatCount(count)}",
+                de.healthbuddy.app.food.Portions.formatCount(count),
                 fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418), maxLines = 1,
             )
             Text(unit.label(count), fontSize = 11.sp, color = Color(0xFF8A5A3C), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

@@ -44,7 +44,6 @@ object Portions {
         listOf("reis", "basmatireis", "jasminreis", "milchreis") to listOf(PortionUnit("Portion", "Portionen", 200.0, "🍚")),
         listOf("kartoffel") to listOf(PortionUnit("Kartoffel", "Kartoffeln", 80.0, "🥔")),
         listOf("pommes") to listOf(PortionUnit("Portion", "Portionen", 150.0, "🍟")),
-        listOf("mett", "hackepeter", "zwiebelmett") to listOf(PortionUnit("Brötchen-Portion", "Brötchen-Portionen", 50.0, "🥖")),
         listOf("bratwurst") to listOf(PortionUnit("Wurst", "Würste", 120.0, "🌭")),
         listOf("currywurst") to listOf(PortionUnit("Portion", "Portionen", 250.0, "🌭")),
         listOf("schnitzel") to listOf(PortionUnit("Schnitzel", "Schnitzel", 150.0, "🍖")),
@@ -80,6 +79,13 @@ object Portions {
         return hit?.second?.plus(if (Units.isLiquid(name)) ML else GRAM) ?: emptyList()
     }
 
+    /** Belag und Löffelmengen: im KI-Dialog lieber in Gramm als in diesen Einheiten. */
+    private val SPREAD_UNITS = setOf("Brot-Portion", "Teelöffel", "Esslöffel", "Handvoll", "Portion", "Teller")
+
+    /** Erste Einheit, in der man das Lebensmittel zählt (Brötchen, Ei, Scheibe, Glas …), sonst null. */
+    fun countUnit(name: String): PortionUnit? =
+        unitsFor(name).firstOrNull()?.takeIf { it.grams > 1.0 && it.singular !in SPREAD_UNITS }
+
     /** Typische Einheiten, die man nicht „ganz“ isst (Belag, Löffel, Gläser …). */
     private val MEASURES = setOf(
         "Scheibe", "Portion", "Brot-Portion", "Brötchen-Portion", "Teelöffel", "Esslöffel", "Handvoll", "Rippe", "Tafel",
@@ -112,17 +118,13 @@ object Portions {
      */
     fun fitToSpoken(items: List<de.healthbuddy.app.ai.FoodItem>, text: String): List<de.healthbuddy.app.ai.FoodItem> {
         val t = text.lowercase()
-        val rollWords = listOf("brötchen", "semmel", "schrippe", "weckle", "weck")
-        val rollCount = rollWords.firstNotNullOfOrNull { spokenCount(t, it) }
-            ?: if (rollWords.any { t.contains(it) }) 1.0 else null
         return items.map { item ->
-            val unit = unitsFor(item.name).firstOrNull()?.takeIf { it.grams > 1.0 } ?: return@map item
+            val unit = countUnit(item.name) ?: return@map item
             if (item.grams <= 0 || item.kcal <= 0) return@map item
             val nameWords = item.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }
             val spoken = nameWords.firstNotNullOfOrNull { spokenCount(t, it) }
             val count = when {
                 spoken != null -> spoken
-                unit.singular == "Brötchen-Portion" && rollCount != null -> rollCount
                 unit.singular !in MEASURES -> 1.0  // ganze Dinge: ein Brötchen, ein Ei, ein Apfel
                 else -> countFor(item.grams, unit).coerceAtLeast(0.5)
             }
