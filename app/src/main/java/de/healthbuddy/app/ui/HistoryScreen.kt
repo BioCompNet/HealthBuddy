@@ -53,11 +53,13 @@ fun weightTrendPerWeek(points: List<WeightPoint>): Double? {
 
 @Composable
 fun HistoryScreen(vm: MainViewModel) {
-    val goal = vm.prefs.dailyKcalGoal
-    val days = vm.history
+    HistoryContent(vm.prefs.dailyKcalGoal, vm.history, vm.weights, vm.prefs.targetWeightKg.toDouble())
+}
+
+@Composable
+internal fun HistoryContent(goal: Int, days: List<DayTotals>, weights: List<WeightPoint>, target: Double) {
     val logged = days.filter { it.eatenKcal > 0 }
-    val target = vm.prefs.targetWeightKg.toDouble()
-    val trend = weightTrendPerWeek(vm.weights)
+    val trend = weightTrendPerWeek(weights)
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -86,10 +88,10 @@ fun HistoryScreen(vm: MainViewModel) {
 
         item {
             SectionCard("Gewicht, letzte 90 Tage", Icons.Default.ShowChart, Palette.Weight) {
-                if (vm.weights.size < 2) {
+                if (weights.size < 2) {
                     Text("Für eine Kurve brauche ich mindestens zwei Gewichtswerte.")
                 } else {
-                    WeightChart(vm.weights, target.takeIf { it > 0 })
+                    WeightChart(weights, target.takeIf { it > 0 })
                     Spacer(Modifier.height(8.dp))
                     trend?.let { Text("Trend: %+.2f kg pro Woche".format(it)) }
                 }
@@ -98,7 +100,7 @@ fun HistoryScreen(vm: MainViewModel) {
 
         item {
             SectionCard("Zielprognose", Icons.Default.Flag, Palette.Steps) {
-                val latest = vm.weights.lastOrNull()?.kg
+                val latest = weights.lastOrNull()?.kg
                 when {
                     target <= 0 -> Text("Setz in den Einstellungen ein Zielgewicht, dann rechne ich aus, wann du es erreichst.")
                     latest == null -> Text("Trag dein Gewicht ein, dann kann ich rechnen.")

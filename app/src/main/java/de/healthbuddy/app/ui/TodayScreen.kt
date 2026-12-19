@@ -36,7 +36,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
+import de.healthbuddy.app.DaySummary
 import de.healthbuddy.app.HealthConnectManager
+import de.healthbuddy.app.WeightPoint
+import de.healthbuddy.app.WorkoutEntry
 import de.healthbuddy.app.MainViewModel
 import java.time.LocalDate
 import java.time.ZoneId
@@ -47,7 +50,7 @@ import kotlin.math.roundToInt
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 private val dayFmt = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
 
-private enum class Manual { None, Food, Workout, Weight }
+internal enum class Manual { None, Food, Workout, Weight }
 
 @Composable
 fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
@@ -65,7 +68,16 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             button = "Zugriff erlauben",
             onClick = actions.requestHealthPermissions,
         )
-        else -> DayContent(vm, actions, onManual = { manual = it })
+        else -> DayContent(
+            summary = vm.summary,
+            goal = vm.prefs.dailyKcalGoal,
+            weights = vm.weights,
+            targetKg = vm.prefs.targetWeightKg,
+            actions = actions,
+            onManual = { manual = it },
+            onDeleteFood = { vm.deleteFood(it) },
+            onDeleteWorkout = { vm.deleteWorkout(it) },
+        )
     }
 
     when (manual) {
@@ -98,9 +110,17 @@ private fun SetupBox(text: String, button: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DayContent(vm: MainViewModel, actions: ScreenActions, onManual: (Manual) -> Unit) {
-    val s = vm.summary
-    val goal = vm.prefs.dailyKcalGoal
+internal fun DayContent(
+    summary: DaySummary,
+    goal: Int,
+    weights: List<WeightPoint>,
+    targetKg: Float,
+    actions: ScreenActions,
+    onManual: (Manual) -> Unit,
+    onDeleteFood: (String) -> Unit,
+    onDeleteWorkout: (WorkoutEntry) -> Unit,
+) {
+    val s = summary
     val budget = goal + s.activeBurnedKcal
     val remaining = budget - s.eatenKcal
 
@@ -160,7 +180,7 @@ private fun DayContent(vm: MainViewModel, actions: ScreenActions, onManual: (Man
                         title = f.name,
                         subtitle = "${timeFmt.format(f.time)} · ${HealthConnectManager.mealName(f.mealType)}",
                         value = "${f.kcal.roundToInt()} kcal",
-                        onDelete = if (f.ownEntry) ({ vm.deleteFood(f.id) }) else null,
+                        onDelete = if (f.ownEntry) ({ onDeleteFood(f.id) }) else null,
                     )
                 }
             }
@@ -175,20 +195,18 @@ private fun DayContent(vm: MainViewModel, actions: ScreenActions, onManual: (Man
                         title = w.title,
                         subtitle = "${timeFmt.format(w.start)} · ${if (w.ownEntry) "eingetragen" else "von der Uhr"}",
                         value = "$minutes min",
-                        onDelete = if (w.ownEntry) ({ vm.deleteWorkout(w) }) else null,
+                        onDelete = if (w.ownEntry) ({ onDeleteWorkout(w) }) else null,
                     )
                 }
             }
         }
 
-        item { WeightCard(vm) }
+        item { WeightCard(weights, targetKg) }
     }
 }
 
 @Composable
-private fun WeightCard(vm: MainViewModel) {
-    val weights = vm.weights
-    val target = vm.prefs.targetWeightKg
+private fun WeightCard(weights: List<WeightPoint>, target: Float) {
     SectionCard("Gewicht", Icons.Default.MonitorWeight, Palette.Weight) {
         if (weights.isEmpty()) {
             Text("Noch keine Werte. Trag dein Gewicht ein oder synchronisiere deine Waage.")

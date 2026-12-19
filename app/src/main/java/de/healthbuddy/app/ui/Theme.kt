@@ -14,11 +14,14 @@ import androidx.compose.ui.platform.LocalContext
 private val Green = Color(0xFF2E7D5B)
 
 @Composable
-fun HealthBuddyTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun HealthBuddyTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    dynamic: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val colors = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> darkColorScheme(primary = Green)
         else -> lightColorScheme(primary = Green)

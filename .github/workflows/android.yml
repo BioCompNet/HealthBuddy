@@ -29,3 +29,39 @@ jobs:
         with:
           name: HealthBuddy-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+  screenshots:
+    # Rendert Vorschaubilder der Oberfläche und legt sie unter docs/screenshots ab
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Render screenshots
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:recordPaparazziDebug 2>&1 | tee shots.log
+      - name: Report errors
+        if: failure()
+        run: |
+          grep -E "^e: |error:|What went wrong|Exception|FAILED|at de\.healthbuddy" -A3 shots.log | grep -v "^--$" | head -40 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+      - name: Commit screenshots
+        run: |
+          mkdir -p docs/screenshots
+          rm -f docs/screenshots/*.png
+          for f in app/src/test/snapshots/images/*.png; do
+            n=$(basename "$f" | sed -E 's/^.*ScreenshotTest_//')
+            cp "$f" "docs/screenshots/$n"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet || (git commit -m "Vorschaubilder der Oberfläche aktualisiert" && git push)

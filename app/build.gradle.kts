@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("app.cash.paparazzi")
 }
 
 android {
@@ -64,4 +65,7 @@ dependencies {
     // AppFunctions: damit Gemini direkt "Essen eintragen" aufrufen kann (Android 16+)
     implementation("androidx.appfunctions:appfunctions:1.0.0")
     ksp("androidx.appfunctions:appfunctions-compiler:1.0.0")
+
+    // Bildschirmfotos der Oberfläche ohne Handy (Paparazzi)
+    testImplementation("junit:junit:4.13.2")
 }
