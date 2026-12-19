@@ -202,9 +202,9 @@ private fun WeightChart(points: List<WeightPoint>, target: Double?) {
         points.forEach { drawCircle(Palette.WeightDark, 7f, Offset(x(it), y(it.kg))) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("%.1f kg".format(points.first().kg), style = MaterialTheme.typography.bodySmall)
-        if (target != null) Text("– – Ziel %.1f kg".format(target), style = MaterialTheme.typography.bodySmall)
-        Text("%.1f kg".format(points.last().kg), style = MaterialTheme.typography.bodySmall)
+        Text(String.format(Locale.GERMANY, "%.1f kg", points.first().kg), style = MaterialTheme.typography.bodySmall)
+        if (target != null) Text(String.format(Locale.GERMANY, "– – Ziel %.1f kg", target), style = MaterialTheme.typography.bodySmall)
+        Text(String.format(Locale.GERMANY, "%.1f kg", points.last().kg), style = MaterialTheme.typography.bodySmall)
     }
 }
 
