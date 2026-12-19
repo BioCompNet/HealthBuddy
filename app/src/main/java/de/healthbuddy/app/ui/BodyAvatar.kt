@@ -172,7 +172,7 @@ internal object AvatarWarp {
     /** Unterschiede werden etwas verstärkt, damit auch 2 cm sichtbar sind. */
     private const val EX = 1.5f
 
-    class Scales(g: Girths) {
+    class Scales(private val g: Girths) {
         private fun s(p: BodyPart) = (1 + (g.cm(p) / REF.getValue(p) - 1) * EX).toFloat().coerceIn(0.6f, 1.6f)
         val neck = s(BodyPart.NECK)
         val chest = s(BodyPart.CHEST)
