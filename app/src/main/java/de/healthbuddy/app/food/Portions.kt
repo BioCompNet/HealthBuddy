@@ -44,7 +44,7 @@ object Portions {
         listOf("reis", "basmatireis", "jasminreis", "milchreis") to listOf(PortionUnit("Portion", "Portionen", 200.0, "🍚")),
         listOf("kartoffel") to listOf(PortionUnit("Kartoffel", "Kartoffeln", 80.0, "🥔")),
         listOf("pommes") to listOf(PortionUnit("Portion", "Portionen", 150.0, "🍟")),
-        listOf("mett", "hackepeter", "zwiebelmett") to listOf(PortionUnit("Brötchenhälfte", "Brötchenhälften", 30.0, "🥖")),
+        listOf("mett", "hackepeter", "zwiebelmett") to listOf(PortionUnit("Brötchen-Portion", "Brötchen-Portionen", 50.0, "🥖")),
         listOf("bratwurst") to listOf(PortionUnit("Wurst", "Würste", 120.0, "🌭")),
         listOf("currywurst") to listOf(PortionUnit("Portion", "Portionen", 250.0, "🌭")),
         listOf("schnitzel") to listOf(PortionUnit("Schnitzel", "Schnitzel", 150.0, "🍖")),
@@ -78,6 +78,58 @@ object Portions {
             ?: table.filter { (keys, _) -> keys.any { k -> k.length >= 4 && words.any { it.endsWith(k) } } }
                 .maxByOrNull { (keys, _) -> keys.filter { k -> words.any { it.endsWith(k) } }.maxOf { it.length } }
         return hit?.second?.plus(if (Units.isLiquid(name)) ML else GRAM) ?: emptyList()
+    }
+
+    /** Typische Einheiten, die man nicht „ganz“ isst (Belag, Löffel, Gläser …). */
+    private val MEASURES = setOf(
+        "Scheibe", "Portion", "Brot-Portion", "Brötchen-Portion", "Teelöffel", "Esslöffel", "Handvoll", "Rippe", "Tafel",
+        "Packung", "Teller", "Glas", "Tasse", "Becher", "Dose", "Tüte", "halbe Gurke", "ganze Pizza",
+    )
+
+    private val NUMBER_WORDS = mapOf(
+        "ein" to 1.0, "eine" to 1.0, "einen" to 1.0, "einem" to 1.0, "zwei" to 2.0, "drei" to 3.0, "vier" to 4.0,
+        "fünf" to 5.0, "sechs" to 6.0, "halb" to 0.5, "halbe" to 0.5, "halbes" to 0.5, "halben" to 0.5,
+        "anderthalb" to 1.5, "eineinhalb" to 1.5,
+    )
+
+    /** Gesprochene Anzahl vor einem Wort: „2 Brötchen“, „zwei große Brötchen“ → 2. */
+    fun spokenCount(text: String, word: String): Double? {
+        val w = word.lowercase()
+        val tokens = text.lowercase().split(Regex("[\\s,;]+")).filter { it.isNotBlank() }
+        fun num(s: String?) = s?.let { it.replace(',', '.').toDoubleOrNull()?.takeIf { n -> n in 0.25..50.0 } ?: NUMBER_WORDS[it] }
+        for (i in tokens.indices) {
+            if (!tokens[i].startsWith(w)) continue
+            // direkt davor oder mit einem Eigenschaftswort dazwischen („zwei große Brötchen“)
+            return num(tokens.getOrNull(i - 1)) ?: num(tokens.getOrNull(i - 2)) ?: continue
+        }
+        return null
+    }
+
+    /**
+     * Mengen der KI an das Gesagte anpassen: „Brötchen mit Mett“ heißt 1 Brötchen (nicht 100 g),
+     * „2 Brötchen mit Mett“ heißt 2 Brötchen und Mett für 2 Brötchen. kcal und Nährwerte
+     * werden mit der Dichte der KI-Schätzung umgerechnet.
+     */
+    fun fitToSpoken(items: List<de.healthbuddy.app.ai.FoodItem>, text: String): List<de.healthbuddy.app.ai.FoodItem> {
+        val t = text.lowercase()
+        val rollWords = listOf("brötchen", "semmel", "schrippe", "weckle", "weck")
+        val rollCount = rollWords.firstNotNullOfOrNull { spokenCount(t, it) }
+            ?: if (rollWords.any { t.contains(it) }) 1.0 else null
+        return items.map { item ->
+            val unit = unitsFor(item.name).firstOrNull()?.takeIf { it.grams > 1.0 } ?: return@map item
+            if (item.grams <= 0 || item.kcal <= 0) return@map item
+            val nameWords = item.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }
+            val spoken = nameWords.firstNotNullOfOrNull { spokenCount(t, it) }
+            val count = when {
+                spoken != null -> spoken
+                unit.singular == "Brötchen-Portion" && rollCount != null -> rollCount
+                unit.singular !in MEASURES -> 1.0  // ganze Dinge: ein Brötchen, ein Ei, ein Apfel
+                else -> countFor(item.grams, unit).coerceAtLeast(0.5)
+            }
+            val g = count * unit.grams
+            val f = g / item.grams
+            item.copy(grams = g, kcal = item.kcal * f, proteinG = item.proteinG * f, carbsG = item.carbsG * f, fatG = item.fatG * f)
+        }
     }
 
     /** Anzahl in einer Einheit, auf halbe Stück gerundet (für "≈ 2 Scheiben"). */

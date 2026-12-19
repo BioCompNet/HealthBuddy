@@ -193,6 +193,31 @@ class ScreenshotTest {
     }
 
     @Test
+    fun ki_broetchen() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 24.dp)) {
+                    AnalysisCard(
+                        Analysis.Result(
+                            FoodAnalysis(
+                                isFood = true,
+                                title = "Brötchen mit Mett und Senf",
+                                items = de.healthbuddy.app.food.Portions.fitToSpoken(
+                                    listOf(FoodItem("Mett", 50.0, 125.0, 9.0, 0.0, 10.0), FoodItem("Brötchen", 100.0, 270.0, 9.0, 55.0, 2.0), FoodItem("Senf", 5.0, 5.0)),
+                                    "Brötchen mit Mett und Senf",
+                                ),
+                                source = "Gemini Nano (lokal)",
+                            ),
+                            fromVoice = true,
+                            photo = null,
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun bestaetigung() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
             androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
