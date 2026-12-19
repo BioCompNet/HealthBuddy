@@ -52,6 +52,25 @@ private fun Girths.cm(p: BodyPart) = this[p] ?: p.typicalCm
  */
 @Composable
 fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        AvatarFigure(current, previous, Modifier.fillMaxWidth().aspectRatio(0.86f))
+        Spacer(Modifier.padding(top = 6.dp))
+        val parts = BodyPart.entries
+        parts.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { p -> ValueTile(p, current[p], previous?.get(p), Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * Nur die verformte Figur, eingepasst in [modifier]. [previous] erscheint als
+ * gestrichelter Umriss dort, wo die Figur früher breiter war.
+ */
+@Composable
+fun AvatarFigure(current: Girths, previous: Girths?, modifier: Modifier = Modifier, shadow: Boolean = true) {
     val image = ImageBitmap.imageResource(R.drawable.avatar_lowpoly)
     val dashColor = MaterialTheme.colorScheme.onSurfaceVariant
     val mesh = remember(current) { AvatarWarp.mesh(AvatarWarp.Scales(current)) }
@@ -59,59 +78,49 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
         previous?.let { AvatarWarp.outline(AvatarWarp.Scales(it)) to AvatarWarp.outline(AvatarWarp.Scales(current)) }
     }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
-
-    Column(modifier.fillMaxWidth()) {
-        Canvas(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
-            // Bildbereich etwas breiter als die Vorlage, damit eine kräftigere Figur Platz hat
-            val boxW = AvatarWarp.BMP_W * 1.12f
-            val k = min(size.width / boxW, size.height / AvatarWarp.BMP_H)
-            val dx = (size.width - AvatarWarp.BMP_W * k) / 2
-            val dy = (size.height - AvatarWarp.BMP_H * k) / 2
-            withTransform({
-                translate(dx, dy)
-                scale(k, k, pivot = Offset.Zero)
-            }) {
-                // Schatten am Boden
+    Canvas(modifier) {
+        // Bildbereich etwas breiter als die Vorlage, damit eine kräftigere Figur Platz hat
+        val boxW = AvatarWarp.BMP_W * 1.12f
+        val k = min(size.width / boxW, size.height / AvatarWarp.BMP_H)
+        val dx = (size.width - AvatarWarp.BMP_W * k) / 2
+        val dy = (size.height - AvatarWarp.BMP_H * k) / 2
+        withTransform({
+            translate(dx, dy)
+            scale(k, k, pivot = Offset.Zero)
+        }) {
+            if (shadow) {
                 drawOval(
                     Color.Black.copy(alpha = 0.07f),
                     topLeft = Offset(AvatarWarp.BMP_W * 0.2f, AvatarWarp.BMP_H - 14f),
                     size = androidx.compose.ui.geometry.Size(AvatarWarp.BMP_W * 0.6f, 18f),
                 )
-                outline?.let { (pts, now) ->
-                    // nur dort stricheln, wo sich der Umriss wirklich verändert hat
-                    val path = Path().apply {
-                        var drawing = false
-                        var i = 0
-                        while (i < pts.size) {
-                            val changed = abs(pts[i] - now[i]) > 1.5f
-                            if (changed && drawing) lineTo(pts[i], pts[i + 1])
-                            else if (changed) moveTo(pts[i], pts[i + 1])
-                            drawing = changed
-                            i += 2
-                        }
-                    }
-                    drawPath(
-                        path, dashColor.copy(alpha = 0.9f),
-                        style = Stroke(
-                            2.dp.toPx() / k,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx() / k, 5.dp.toPx() / k)),
-                            cap = StrokeCap.Round,
-                        ),
-                    )
-                }
-                drawIntoCanvas {
-                    it.nativeCanvas.drawBitmapMesh(
-                        image.asAndroidBitmap(), AvatarWarp.MESH_W, AvatarWarp.MESH_H, mesh, 0, null, 0, paint,
-                    )
-                }
             }
-        }
-        Spacer(Modifier.padding(top = 6.dp))
-        val parts = BodyPart.entries
-        parts.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { p -> ValueTile(p, current[p], previous?.get(p), Modifier.weight(1f)) }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+            outline?.let { (pts, now) ->
+                // nur dort stricheln, wo sich der Umriss wirklich verändert hat
+                val path = Path().apply {
+                    var drawing = false
+                    var i = 0
+                    while (i < pts.size) {
+                        val changed = abs(pts[i] - now[i]) > 1.5f
+                        if (changed && drawing) lineTo(pts[i], pts[i + 1])
+                        else if (changed) moveTo(pts[i], pts[i + 1])
+                        drawing = changed
+                        i += 2
+                    }
+                }
+                drawPath(
+                    path, dashColor.copy(alpha = 0.9f),
+                    style = Stroke(
+                        2.dp.toPx() / k,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx() / k, 5.dp.toPx() / k)),
+                        cap = StrokeCap.Round,
+                    ),
+                )
+            }
+            drawIntoCanvas {
+                it.nativeCanvas.drawBitmapMesh(
+                    image.asAndroidBitmap(), AvatarWarp.MESH_W, AvatarWarp.MESH_H, mesh, 0, null, 0, paint,
+                )
             }
         }
     }

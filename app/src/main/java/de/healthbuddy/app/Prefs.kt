@@ -82,6 +82,31 @@ class Prefs(context: Context) {
         get() = sp.getFloat("monthly_limit", 5f)
         set(value) = sp.edit().putFloat("monthly_limit", value).apply()
 
+    /** Vorname für die Begrüßung (leer = ohne Namen). */
+    var userName: String
+        get() = sp.getString("user_name", "") ?: ""
+        set(value) = sp.edit().putString("user_name", value.trim()).apply()
+
+    /** Startgewicht für Meilensteine (0 = noch nicht bekannt, wird beim ersten Wert gesetzt). */
+    var startWeightKg: Float
+        get() = sp.getFloat("start_weight", 0f)
+        set(value) = sp.edit().putFloat("start_weight", value).apply()
+
+    /** Verschiebung für "Anderer Vorschlag" beim kleinen Schritt. */
+    var stepShift: Int
+        get() = sp.getInt("step_shift", 0)
+        set(value) = sp.edit().putInt("step_shift", value).apply()
+
+    /** Datum (ISO), an dem der kleine Schritt abgehakt wurde. */
+    var stepDoneDate: String
+        get() = sp.getString("step_done", "") ?: ""
+        set(value) = sp.edit().putString("step_done", value).apply()
+
+    /** Zuletzt gefeierter Meilenstein in kg Abnahme. */
+    var celebratedKg: Int
+        get() = sp.getInt("celebrated_kg", 0)
+        set(value) = sp.edit().putInt("celebrated_kg", value).apply()
+
     companion object {
         const val DEFAULT_TEXT_MODEL = "gemini-flash-lite-latest"
         const val DEFAULT_PHOTO_MODEL = "gemini-flash-latest"

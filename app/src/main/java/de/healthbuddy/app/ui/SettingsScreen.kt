@@ -62,6 +62,8 @@ fun SettingsScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    var name by remember { mutableStateOf(p.userName) }
+    var start by remember { mutableStateOf(if (p.startWeightKg > 0) p.startWeightKg.show() else "") }
     var goal by remember { mutableStateOf(p.dailyKcalGoal.toString()) }
     var target by remember { mutableStateOf(if (p.targetWeightKg > 0) p.targetWeightKg.show() else "") }
     var listen by remember { mutableStateOf(p.listenOnOpen) }
@@ -93,6 +95,8 @@ fun SettingsScreen(vm: MainViewModel) {
     fun save() {
         goal.trim().toIntOrNull()?.takeIf { it in 800..6000 }?.let { p.dailyKcalGoal = it }
         p.targetWeightKg = target.toNumber()?.toFloat() ?: 0f
+        p.userName = name
+        start.toNumber()?.takeIf { it in 30.0..300.0 }?.let { p.startWeightKg = it.toFloat() }
         p.listenOnOpen = listen
         p.voiceConfirm = confirm
         p.aiProvider = provider
@@ -117,9 +121,13 @@ fun SettingsScreen(vm: MainViewModel) {
 
         item {
             SectionCard("Ziele", Icons.Default.Flag, Palette.Steps) {
+                OutlinedTextField(name, { name = it; saved = false }, label = { Text("Dein Vorname (für die Begrüßung)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(goal, { goal = it; saved = false }, label = { Text("Kalorienbudget pro Tag (kcal)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(target, { target = it; saved = false }, label = { Text("Zielgewicht (kg)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(start, { start = it; saved = false }, label = { Text("Startgewicht für Meilensteine (kg)") }, supportingText = { Text("Wird sonst automatisch aus deinem ersten Wert genommen.") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
             }
         }
 

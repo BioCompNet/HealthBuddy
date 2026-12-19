@@ -41,6 +41,11 @@ import de.healthbuddy.app.HealthConnectManager
 import de.healthbuddy.app.WeightPoint
 import de.healthbuddy.app.WorkoutEntry
 import de.healthbuddy.app.MainViewModel
+import de.healthbuddy.app.motivation.computeMilestone
+import de.healthbuddy.app.motivation.computeStreak
+import de.healthbuddy.app.motivation.goalGirths
+import de.healthbuddy.app.motivation.greeting
+import de.healthbuddy.app.motivation.stepFor
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -68,16 +73,24 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             button = "Zugriff erlauben",
             onClick = actions.requestHealthPermissions,
         )
-        else -> DayContent(
-            summary = vm.summary,
-            goal = vm.prefs.dailyKcalGoal,
-            weights = vm.weights,
-            targetKg = vm.prefs.targetWeightKg,
-            actions = actions,
-            onManual = { manual = it },
-            onDeleteFood = { vm.deleteFood(it) },
-            onDeleteWorkout = { vm.deleteWorkout(it) },
-        )
+        else -> {
+            val home = buildHome(vm)
+            DayContent(
+                home = home,
+                summary = vm.summary,
+                goal = vm.prefs.dailyKcalGoal,
+                actions = actions,
+                onManual = { manual = it },
+                onDeleteFood = { vm.deleteFood(it) },
+                onDeleteWorkout = { vm.deleteWorkout(it) },
+                onStepDone = vm::stepDone,
+                onOtherStep = vm::otherStep,
+            )
+            val m = home.milestone
+            if (m != null && m.reachedKg > vm.prefs.celebratedKg) {
+                MilestoneDialog(home) { vm.celebrated(m.reachedKg) }
+            }
+        }
     }
 
     when (manual) {
@@ -98,6 +111,29 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     }
 }
 
+/** Sammelt die Daten für den motivierenden Startbildschirm. */
+@Composable
+private fun buildHome(vm: MainViewModel): HomeData {
+    @Suppress("UNUSED_VARIABLE") val v = vm.settingsVersion  // neu lesen, wenn sich Einstellungen ändern
+    val today = LocalDate.now()
+    val logged = vm.history.filter { it.eatenKcal > 0 }.map { it.date }.toMutableSet()
+    if (vm.summary.eatenKcal > 0) logged += today
+    val body = vm.body
+    val latestKg = vm.weights.lastOrNull()?.kg
+    val target = vm.prefs.targetWeightKg.toDouble()
+    return HomeData(
+        name = vm.prefs.userName,
+        greeting = greeting(java.time.LocalTime.now().hour),
+        streak = computeStreak(logged, today),
+        milestone = computeMilestone(vm.prefs.startWeightKg.toDouble(), vm.weights, weightTrendPerWeek(vm.weights)),
+        girths = body.lastOrNull()?.values,
+        firstGirths = body.firstOrNull()?.values,
+        goalGirths = body.lastOrNull()?.values?.let { goalGirths(it, latestKg, target) },
+        step = stepFor(today, vm.prefs.stepShift),
+        stepDone = vm.prefs.stepDoneDate == today.toString(),
+    )
+}
+
 @Composable
 private fun SetupBox(text: String, button: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
@@ -111,63 +147,44 @@ private fun SetupBox(text: String, button: String, onClick: () -> Unit) {
 
 @Composable
 internal fun DayContent(
+    home: HomeData,
     summary: DaySummary,
     goal: Int,
-    weights: List<WeightPoint>,
-    targetKg: Float,
     actions: ScreenActions,
     onManual: (Manual) -> Unit,
     onDeleteFood: (String) -> Unit,
     onDeleteWorkout: (WorkoutEntry) -> Unit,
+    onStepDone: () -> Unit,
+    onOtherStep: () -> Unit,
+    hour: Int = java.time.LocalTime.now().hour,
 ) {
     val s = summary
     val budget = goal + s.activeBurnedKcal
-    val remaining = budget - s.eatenKcal
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
     ) {
+        item { HomeHeader(home) }
+        item { HeroCard(home) }
+        item { TodayKcalCard(s.eatenKcal, s.activeBurnedKcal, budget, hour) }
+        item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }
+        item { WeekCard(home.streak) }
         item {
-            Text(LocalDate.now().format(dayFmt), style = MaterialTheme.typography.titleMedium)
-            Text("Hallo! 👋", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        }
-
-        item {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                CalorieRing(eaten = s.eatenKcal, budget = budget, remaining = remaining)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Stat("gegessen", "${s.eatenKcal.roundToInt()}", Palette.Food)
-                    Stat("Sport", "+${s.activeBurnedKcal.roundToInt()}", Palette.Sport)
-                    Stat("Budget", "$goal", Palette.Steps)
-                    Stat("Schritte", String.format(Locale.GERMANY, "%,d", s.steps), Palette.StepsDark)
-                }
-            }
-        }
-
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ColorTile("Sprechen", Icons.Default.Mic, Palette.Voice, Palette.VoiceDark, Modifier.weight(1f), actions.speak)
-                ColorTile("Foto", Icons.Default.CameraAlt, Palette.Food, Palette.FoodDark, Modifier.weight(1f), actions.camera)
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ColorTile("Sport", Icons.AutoMirrored.Filled.DirectionsRun, Palette.Sport, Palette.SportDark, Modifier.weight(1f)) {
-                    onManual(Manual.Workout)
-                }
-                ColorTile("Gewicht", Icons.Default.MonitorWeight, Palette.Weight, Palette.WeightDark, Modifier.weight(1f)) {
-                    onManual(Manual.Weight)
-                }
-            }
+            QuickActions(onPhoto = actions.camera, onSpeak = actions.speak, onSport = { onManual(Manual.Workout) })
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onManual(Manual.Food) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { onManual(Manual.Food) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                     Icon(Icons.Default.Edit, contentDescription = null)
-                    Text(" Von Hand")
+                    Text(" Von Hand", maxLines = 1)
                 }
-                OutlinedButton(onClick = actions.gallery, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = actions.gallery, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
                     Icon(Icons.Default.PhotoLibrary, contentDescription = null)
-                    Text(" Aus Galerie")
+                    Text(" Galerie", maxLines = 1)
+                }
+                OutlinedButton(onClick = { onManual(Manual.Weight) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    Icon(Icons.Default.MonitorWeight, contentDescription = null)
+                    Text(" Gewicht", maxLines = 1)
                 }
             }
         }
@@ -199,25 +216,6 @@ internal fun DayContent(
                     )
                 }
             }
-        }
-
-        item { WeightCard(weights, targetKg) }
-    }
-}
-
-@Composable
-private fun WeightCard(weights: List<WeightPoint>, target: Float) {
-    SectionCard("Gewicht", Icons.Default.MonitorWeight, Palette.Weight) {
-        if (weights.isEmpty()) {
-            Text("Noch keine Werte. Trag dein Gewicht ein oder synchronisiere deine Waage.")
-        } else {
-            val latest = weights.last().kg
-            val monthAgo = weights.firstOrNull {
-                it.time.isAfter(java.time.Instant.now().minus(java.time.Duration.ofDays(30)))
-            }?.kg ?: weights.first().kg
-            Text("%.1f kg".format(latest), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Seit 30 Tagen: %+.1f kg".format(latest - monthAgo))
-            if (target > 0f) Text("Noch %.1f kg bis zum Ziel (%.1f kg)".format(latest - target, target))
         }
     }
 }

@@ -70,6 +70,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (hasPermissions) {
                     summary = health.readDay()
                     weights = health.readWeights()
+                    // Startgewicht für Meilensteine merken, sobald es den ersten Wert gibt
+                    if (prefs.startWeightKg <= 0f) weights.firstOrNull()?.let { prefs.startWeightKg = it.kg.toFloat() }
                     history = health.readDailyTotals(28)
                 }
             } catch (e: Exception) {
@@ -107,6 +109,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteFood(id: String) = write { health.deleteFood(id) }
     fun deleteWorkout(w: WorkoutEntry) = write { health.deleteWorkout(w.id, w.clientRecordId) }
     fun clearError() { error = null }
+
+    /** Kleiner Schritt des Tages und Meilensteine (ändern nur Einstellungen). */
+    fun stepDone() { prefs.stepDoneDate = java.time.LocalDate.now().toString(); settingsVersion++ }
+    fun otherStep() { prefs.stepShift = prefs.stepShift + 1; prefs.stepDoneDate = ""; settingsVersion++ }
+    fun celebrated(kg: Int) { prefs.celebratedKg = kg; settingsVersion++ }
 
     fun addBody(values: Map<de.healthbuddy.app.body.BodyPart, Double>) {
         bodyStore.add(java.time.LocalDate.now(), values)

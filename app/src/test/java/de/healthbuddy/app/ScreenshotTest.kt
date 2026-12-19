@@ -29,6 +29,12 @@ import de.healthbuddy.app.ui.CompareWith
 import de.healthbuddy.app.ui.DayContent
 import de.healthbuddy.app.ui.HealthBuddyTheme
 import de.healthbuddy.app.ui.HistoryContent
+import de.healthbuddy.app.ui.HomeData
+import de.healthbuddy.app.ui.MilestoneCard
+import de.healthbuddy.app.motivation.Milestone
+import de.healthbuddy.app.motivation.SMALL_STEPS
+import de.healthbuddy.app.motivation.computeStreak
+import de.healthbuddy.app.motivation.goalGirths
 import de.healthbuddy.app.ui.ScreenActions
 import org.junit.Rule
 import org.junit.Test
@@ -95,17 +101,44 @@ class ScreenshotTest {
         ) { p -> Box(Modifier.padding(p)) { content() } }
     }
 
+    private val home by lazy {
+        val today = LocalDate.now()
+        val logged = (0L..14L).map { today.minusDays(it) }.filter { it != today.minusDays(3) }.toSet()
+        HomeData(
+            name = "Thomas",
+            greeting = "Hallo",
+            streak = computeStreak(logged, today),
+            milestone = Milestone(96.0, 86.6, 9.4, 10, 5, 0.88f, 0.6, 5),
+            girths = bodyHistory.last().values,
+            firstGirths = bodyHistory.first().values,
+            goalGirths = goalGirths(bodyHistory.last().values, 86.6, 80.0),
+            step = SMALL_STEPS[0],
+            stepDone = false,
+        )
+    }
+
     @Test
     fun heute_hell() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
-            Frame(0) { DayContent(summary, 2000, weights, 85f, noActions, {}, {}, {}) }
+            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19) }
         }
     }
 
     @Test
     fun heute_dunkel() = paparazzi.snapshot {
         HealthBuddyTheme(dark = true, dynamic = false) {
-            Frame(0) { DayContent(summary, 2000, weights, 85f, noActions, {}, {}, {}) }
+            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19) }
+        }
+    }
+
+    @Test
+    fun meilenstein() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 80.dp, start = 20.dp, end = 20.dp)) {
+                    MilestoneCard(home.copy(milestone = Milestone(96.0, 85.8, 10.2, 15, 10, 0.04f, 4.8, null))) {}
+                }
+            }
         }
     }
 
