@@ -47,7 +47,7 @@ import java.util.Locale
 private val dFmt = DateTimeFormatter.ofPattern("d. MMM yyyy", Locale.GERMAN)
 
 /** Womit die aktuelle Messung verglichen wird. */
-enum class CompareWith(val label: String) { FIRST("Erste Messung"), MONTH("Vor ~30 Tagen"), PREVIOUS("Letzte Messung") }
+enum class CompareWith(val label: String) { FIRST("Start"), MONTH("vor 30 Tagen"), PREVIOUS("letzte") }
 
 @Composable
 fun BodyScreen(vm: MainViewModel) {
@@ -114,7 +114,8 @@ internal fun BodyContent(
                     )
                     BodyAvatar(current = current.values, previous = reference?.values)
                     if (measurements.size >= 2) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Vergleich:", style = MaterialTheme.typography.bodySmall)
                             CompareWith.entries.forEach { c ->
                                 FilterChip(selected = c == compare, onClick = { onCompare(c) }, label = { Text(c.label) })
                             }
@@ -150,7 +151,7 @@ internal fun BodyContent(
                             Column(Modifier.weight(1f)) {
                                 Text(m.date.format(dFmt), fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    BodyPart.entries.mapNotNull { p -> m.values[p]?.let { "${p.label} %.1f".format(it) } }.joinToString(" · "),
+                                    BodyPart.entries.mapNotNull { p -> m.values[p]?.let { "${p.label} " + String.format(Locale.GERMANY, "%.1f", it) } }.joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }

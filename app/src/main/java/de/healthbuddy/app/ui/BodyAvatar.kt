@@ -35,10 +35,10 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
     val measurer = rememberTextMeasurer()
     val textColor = MaterialTheme.colorScheme.onSurface
     val dashColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(modifier.fillMaxWidth().aspectRatio(0.9f)) {
+    Canvas(modifier.fillMaxWidth().aspectRatio(0.78f)) {
         // Figur links (Mitte bei 32 % der Breite), Werte rechts
         val unit = size.height / 104f
-        val cx = size.width * 0.30f
+        val cx = size.width * 0.27f
         fun P(x: Float, y: Float) = Offset(cx + x * unit, (y + 2f) * unit)
 
         previous?.let { prev ->
@@ -51,34 +51,48 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
             drawPath(it, Palette.VoiceDark, style = Stroke(3f))
         }
 
-        // Werte mit Differenz zur früheren Messung
+        // Werte mit Differenz: gleichmäßig untereinander rechts, mit Linie zur Messstelle
         val labels = listOf(
-            BodyPart.NECK to 14f, BodyPart.CHEST to 24f, BodyPart.UPPER_ARM to 31f, BodyPart.WAIST to 40f,
+            BodyPart.NECK to 14f, BodyPart.CHEST to 24f, BodyPart.UPPER_ARM to 30f, BodyPart.WAIST to 40f,
             BodyPart.HIPS to 50f, BodyPart.THIGH to 60f, BodyPart.CALF to 82f,
         )
-        val lx = size.width * 0.60f
-        labels.forEach { (part, y) ->
+        val lx = size.width * 0.58f
+        val top = 10f * unit
+        val step = (size.height - top - 6f * unit) / labels.size
+        labels.forEachIndexed { i, (part, y) ->
             val now = current[part]
             val before = previous?.get(part)
-            val value = now?.let { "%.1f cm".format(it) } ?: "–"
             val diff = if (now != null && before != null) now - before else null
-            val anchorY = (y + 2f) * unit
-            // Linie von der Figur zur Beschriftung
-            drawLine(dashColor.copy(alpha = 0.4f), P(halfWidthAt(current, part) + 1f, y), Offset(lx - 8f, anchorY), 2f)
-            drawText(measurer, part.label, Offset(lx, anchorY - 34f), TextStyle(color = textColor, fontSize = 12.sp))
-            val valueLayout = measurer.measure(value, TextStyle(color = textColor, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-            drawText(valueLayout, topLeft = Offset(lx, anchorY - 14f))
+            val rowY = top + i * step
+            drawLine(
+                dashColor.copy(alpha = 0.45f),
+                P(halfWidthAt(current, part) + 0.8f, y),
+                Offset(lx - 10f, rowY + 22f),
+                2.5f,
+            )
+            drawText(measurer, part.label, Offset(lx, rowY - 6f), TextStyle(color = dashColor, fontSize = 12.sp))
+            val valueLayout = measurer.measure(
+                now?.let { de("%.1f cm", it) } ?: "–",
+                TextStyle(color = textColor, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            )
+            drawText(valueLayout, topLeft = Offset(lx, rowY + 12f))
             if (diff != null && kotlin.math.abs(diff) >= 0.05) {
-                val good = diff < 0 // weniger Umfang = Fortschritt (beim Oberarm evtl. Muskeln!)
-                val color = if (part == BodyPart.UPPER_ARM) Palette.Sport else if (good) Palette.StepsDark else Palette.Over
+                // weniger Umfang = Fortschritt; beim Oberarm kann mehr auch Muskeln bedeuten (blau)
+                val color = when {
+                    part == BodyPart.UPPER_ARM -> Palette.SportDark
+                    diff < 0 -> Palette.StepsDark
+                    else -> Palette.Over
+                }
                 drawText(
-                    measurer, "%+.1f".format(diff), Offset(lx + valueLayout.size.width + 14f, anchorY - 13f),
-                    TextStyle(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    measurer, de("%+.1f", diff), Offset(lx + valueLayout.size.width + 12f, rowY + 14f),
+                    TextStyle(color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold),
                 )
             }
         }
     }
 }
+
+private fun de(fmt: String, v: Double) = String.format(java.util.Locale.GERMANY, fmt, v)
 
 /** Halbe Breite (in Einheiten) der Figur auf Höhe einer Messstelle, für die Hilfslinien. */
 private fun halfWidthAt(g: Girths, part: BodyPart): Float {
@@ -107,7 +121,7 @@ private class Shape(g: Girths) {
     val thigh = half(g.cm(BodyPart.THIGH), 1.0)
     val calf = half(g.cm(BodyPart.CALF), 1.0)
     val legX = (hips - thigh).coerceAtLeast(thigh * 0.55f)
-    val armX = shoulder + arm * 0.9f
+    val armX = shoulder + arm * 0.35f
 }
 
 /** Baut Rumpf+Beine, beide Arme und Kopf als Pfade. */
