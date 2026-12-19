@@ -109,4 +109,23 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
         )
         is Analysis.Failed -> FailedDialog(a, onDismiss = { vm.dismissAnalysis() })
     }
+
+    vm.spokenSport?.let { sp ->
+        WorkoutDialog(
+            onDismiss = { vm.spokenSport = null },
+            onSave = { sport, minutes, kcal, start ->
+                vm.addWorkout(sport.type, minutes, kcal, start)
+                vm.prefs.recentSports = de.healthbuddy.app.sport.SportCatalog.remember(vm.prefs.recentSports, sport.key)
+                vm.spokenSport = null
+            },
+            existing = vm.summary.workouts,
+            weightKg = vm.weights.lastOrNull()?.kg ?: vm.prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 80.0,
+            recentKeys = vm.prefs.recentSports,
+            strengthDone = vm.strengthWeek,
+            strengthGoal = vm.prefs.strengthPerWeek,
+            initialSport = sp.sport,
+            initialMinutes = sp.minutes,
+            initialIntensity = sp.intensity,
+        )
+    }
 }

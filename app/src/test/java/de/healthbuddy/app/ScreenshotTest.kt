@@ -1,6 +1,7 @@
 package de.healthbuddy.app
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -291,6 +292,31 @@ class ScreenshotTest {
             {}, { _, _, _, _ -> }, emptyList(), 98.0, emptyList(), 1, 2,
             initialSport = de.healthbuddy.app.sport.SportCatalog.byKey("schwimmen"),
         )
+    }
+
+    @Test fun sport_sprache() = sheet {
+        val sp = de.healthbuddy.app.sport.SportSpeech.detect("Eine Stunde Volleyball, war hart")!!
+        de.healthbuddy.app.ui.SportSheet(
+            {}, { _, _, _, _ -> }, emptyList(), 98.0, emptyList(), 1, 2,
+            initialSport = sp.sport, initialMinutes = sp.minutes, initialIntensity = sp.intensity,
+        )
+    }
+
+    private fun denken(style: de.healthbuddy.app.ui.ThinkingStyle, t: Float) = sheet {
+        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.padding(vertical = 28.dp, horizontal = 16.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                de.healthbuddy.app.ui.ThinkingFrame(style, "2 Brötchen mit Mett und Zwiebeln", t, Modifier.fillMaxWidth())
+            }
+        }
+    }
+
+    @Test fun denken_a_kugel() = denken(de.healthbuddy.app.ui.ThinkingStyle.ORB, 0.15f)
+    @Test fun denken_b_blase() = denken(de.healthbuddy.app.ui.ThinkingStyle.BUBBLE, 0.3f)
+    @Test fun denken_c_teller() = denken(de.healthbuddy.app.ui.ThinkingStyle.PLATE, 0.8f)
+    @Test fun denken_d_woerter() = denken(de.healthbuddy.app.ui.ThinkingStyle.WORDS, 0.6f)
+
+    @Test fun daten_sichern() = sheet {
+        de.healthbuddy.app.ui.BackupCard("Gesichert ✓ Bewahre die Datei gut auf.", {}, {})
     }
 
     @Test fun sport_gym() = sheet {

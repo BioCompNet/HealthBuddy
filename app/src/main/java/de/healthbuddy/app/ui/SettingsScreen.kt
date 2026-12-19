@@ -97,6 +97,17 @@ fun SettingsScreen(vm: MainViewModel) {
     var saveNote by remember { mutableStateOf<String?>(null) }
     var photoNote by remember { mutableStateOf<String?>(null) }
 
+    var backupNote by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) backupNote = runCatching { de.healthbuddy.app.DataBackup.write(context, uri); "Gesichert ✓ Bewahre die Datei gut auf." }
+            .getOrElse { "Sichern hat nicht geklappt: ${it.message}" }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching { de.healthbuddy.app.DataBackup.read(context, uri) }
+            .onSuccess { (context as? android.app.Activity)?.recreate() }
+            .onFailure { backupNote = "Einlesen hat nicht geklappt: ${it.message}" }
+    }
+
     val photoPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         val ok = PhotoWatchWorker.hasReadPermission(context)
         val notify = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -419,6 +430,14 @@ fun SettingsScreen(vm: MainViewModel) {
         }
 
         item {
+            BackupCard(
+                note = backupNote,
+                onExport = { exportLauncher.launch("HealthBuddy-Sicherung-${java.time.LocalDate.now()}.json") },
+                onImport = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+            )
+        }
+
+        item {
             Button(onClick = { save() }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (saved) "Gespeichert ✓" else "Speichern")
             }
@@ -430,6 +449,32 @@ fun SettingsScreen(vm: MainViewModel) {
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+internal fun BackupCard(note: String?, onExport: () -> Unit, onImport: () -> Unit) {
+    androidx.compose.material3.Card(
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("💾  Meine Daten sichern", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Name, Ziele, Plan und Körpermaße als Datei speichern, zum Beispiel für ein neues Handy. " +
+                    "Essen, Sport und Gewicht liegen in Health Connect und bleiben dort sowieso erhalten. " +
+                    "Zusätzlich sichert Google-Backup deine Einstellungen automatisch.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row {
+                Button(onClick = onExport, modifier = Modifier.weight(1f)) { Text("Sichern") }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = onImport, modifier = Modifier.weight(1f)) { Text("Einlesen") }
+            }
+            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
         }
     }
 }

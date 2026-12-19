@@ -362,22 +362,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         analysis = Analysis.Idle
         pendingMealType = null
+        // Jedes Lebensmittel als eigener Eintrag, damit es später einzeln bearbeitet werden kann.
+        val items = a.items.filter { it.name.isNotBlank() }
         write {
-            health.addFood(
-                name = a.title,
-                kcal = a.totalKcal,
-                proteinG = a.totalProtein,
-                carbsG = a.totalCarbs,
-                fatG = a.totalFat,
-                mealType = meal,
-                time = time,
-            )
+            if (items.isEmpty()) {
+                health.addFood(a.title, a.totalKcal, a.totalProtein, a.totalCarbs, a.totalFat, meal, time)
+            } else {
+                items.forEachIndexed { i, it ->
+                    health.addFood(
+                        name = it.name.trim(),
+                        kcal = it.kcal,
+                        proteinG = it.proteinG.takeIf { p -> p > 0 },
+                        carbsG = it.carbsG.takeIf { c -> c > 0 },
+                        fatG = it.fatG.takeIf { f -> f > 0 },
+                        mealType = meal,
+                        // 1 ms Abstand hält die Reihenfolge stabil
+                        time = time.plusMillis(i.toLong()),
+                    )
+                }
+            }
         }
     }
 
     fun dismissAnalysis() { analysis = Analysis.Idle; pendingMealType = null }
 
+    /** Aus der Spracheingabe erkannter Sport; öffnet den Sport-Dialog vorausgefüllt. */
+    var spokenSport by mutableStateOf<de.healthbuddy.app.sport.SpokenSport?>(null)
+
     fun analyzeText(text: String, fromVoice: Boolean, ignoreLimit: Boolean = false) {
+        // Sport erkennen wir lokal und ohne KI („30 Minuten geschwommen“)
+        de.healthbuddy.app.sport.SportSpeech.detect(text)?.let {
+            spokenSport = it
+            pendingMealType = null
+            return
+        }
         analysis = Analysis.Running("Ich schätze „$text“ …")
         viewModelScope.launch {
             analysis = try {

@@ -79,9 +79,15 @@ fun WorkoutDialog(
     recentKeys: List<String> = emptyList(),
     strengthDone: Int = 0,
     strengthGoal: Int = 0,
+    initialSport: Sport? = null,
+    initialMinutes: Long? = null,
+    initialIntensity: Intensity? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        SportSheet(onDismiss, onSave, existing, weightKg, recentKeys, strengthDone, strengthGoal, Modifier.padding(horizontal = 14.dp))
+        SportSheet(
+            onDismiss, onSave, existing, weightKg, recentKeys, strengthDone, strengthGoal, Modifier.padding(horizontal = 14.dp),
+            initialSport = initialSport, initialMinutes = initialMinutes, initialIntensity = initialIntensity,
+        )
     }
 }
 
@@ -98,6 +104,8 @@ internal fun SportSheet(
     modifier: Modifier = Modifier,
     initialSport: Sport? = null,
     now: java.time.LocalTime = java.time.LocalTime.now(),
+    initialMinutes: Long? = null,
+    initialIntensity: Intensity? = null,
 ) {
     var sport by remember { mutableStateOf(initialSport) }
     var query by remember { mutableStateOf("") }
@@ -141,7 +149,11 @@ internal fun SportSheet(
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Schließen") }
             } else {
-                SportDetails(s, onBack = { sport = null }, onDismiss, onSave, existing, weightKg, strengthDone, strengthGoal, now)
+                SportDetails(
+                    s, onBack = { sport = null }, onDismiss, onSave, existing, weightKg, strengthDone, strengthGoal, now,
+                    // Vorgaben aus der Spracheingabe nur für die erkannte Sportart
+                    initialMinutes.takeIf { s == initialSport }, initialIntensity.takeIf { s == initialSport },
+                )
             }
         }
     }
@@ -190,9 +202,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     strengthDone: Int,
     strengthGoal: Int,
     now: java.time.LocalTime,
+    initialMinutes: Long? = null,
+    initialIntensity: Intensity? = null,
 ) {
-    var minutesText by remember { mutableStateOf("45") }
-    var intensity by remember { mutableStateOf(Intensity.MEDIUM) }
+    var minutesText by remember { mutableStateOf((initialMinutes ?: 45L).toString()) }
+    var intensity by remember { mutableStateOf(initialIntensity ?: Intensity.MEDIUM) }
     var kcalText by remember { mutableStateOf("") }
     var earlier by remember { mutableStateOf(false) }
     var startText by remember { mutableStateOf("") }
