@@ -68,6 +68,8 @@ fun SettingsScreen(vm: MainViewModel) {
     var stepGoal by remember { mutableStateOf(p.stepGoal.toString()) }
     var activeGoal by remember { mutableStateOf(p.activeGoalKcal.toString()) }
     var sleepGoal by remember { mutableStateOf(p.sleepGoalHours.show()) }
+    var proteinGoal by remember { mutableStateOf(if (p.proteinGoalG > 0) p.proteinGoalG.toString() else "") }
+    var strengthGoal by remember { mutableStateOf(p.strengthPerWeek.toString()) }
     var target by remember { mutableStateOf(if (p.targetWeightKg > 0) p.targetWeightKg.show() else "") }
     var listen by remember { mutableStateOf(p.listenOnOpen) }
     var confirm by remember { mutableStateOf(p.voiceConfirm) }
@@ -101,6 +103,8 @@ fun SettingsScreen(vm: MainViewModel) {
         p.userName = name
         stepGoal.trim().toIntOrNull()?.takeIf { it in 1000..50000 }?.let { p.stepGoal = it }
         activeGoal.trim().toIntOrNull()?.takeIf { it in 50..3000 }?.let { p.activeGoalKcal = it }
+        p.proteinGoalG = proteinGoal.trim().toIntOrNull()?.takeIf { it in 30..400 } ?: 0
+        strengthGoal.trim().toIntOrNull()?.takeIf { it in 0..7 }?.let { p.strengthPerWeek = it }
         sleepGoal.toNumber()?.takeIf { it in 4.0..12.0 }?.let { p.sleepGoalHours = it.toFloat() }
         start.toNumber()?.takeIf { it in 30.0..300.0 }?.let { p.startWeightKg = it.toFloat() }
         p.listenOnOpen = listen
@@ -138,6 +142,11 @@ fun SettingsScreen(vm: MainViewModel) {
                     OutlinedTextField(activeGoal, { activeGoal = it; saved = false }, label = { Text("Aktiv kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                     OutlinedTextField(sleepGoal, { sleepGoal = it; saved = false }, label = { Text("Schlaf h") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    OutlinedTextField(proteinGoal, { proteinGoal = it; saved = false }, label = { Text("Eiweiß g/Tag") }, placeholder = { Text("auto") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(strengthGoal, { strengthGoal = it; saved = false }, label = { Text("Kraft pro Woche") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                }
+                Text("Eiweiß leer lassen = 1,8 g je kg Zielgewicht. Viel Eiweiß und Krafttraining schützen im Defizit die Muskeln.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(start, { start = it; saved = false }, label = { Text("Startgewicht für Meilensteine (kg)") }, supportingText = { Text("Wird sonst automatisch aus deinem ersten Wert genommen.") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
             }

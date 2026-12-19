@@ -93,6 +93,22 @@ class Prefs(context: Context) {
         get() = sp.getFloat("sleep_goal", 8f)
         set(value) = sp.edit().putFloat("sleep_goal", value).apply()
 
+    /** Eiweißziel in g pro Tag, 0 = automatisch (1,8 g je kg Zielgewicht). */
+    var proteinGoalG: Int
+        get() = sp.getInt("protein_goal", 0)
+        set(value) = sp.edit().putInt("protein_goal", value).apply()
+
+    /** Ziel für Krafttrainings pro Woche. */
+    var strengthPerWeek: Int
+        get() = sp.getInt("strength_week", 3)
+        set(value) = sp.edit().putInt("strength_week", value).apply()
+
+    /** Wirksames Eiweißziel. */
+    val effectiveProteinG: Int
+        get() = proteinGoalG.takeIf { it > 0 }
+            ?: targetWeightKg.takeIf { it > 0 }?.let { (it * 1.8f).toInt() }
+            ?: 130
+
     /** Vorname für die Begrüßung (leer = ohne Namen). */
     var userName: String
         get() = sp.getString("user_name", "") ?: ""

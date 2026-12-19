@@ -93,6 +93,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 stepGoal = vm.prefs.stepGoal,
                 activeGoal = vm.prefs.activeGoalKcal,
                 sleepGoalH = vm.prefs.sleepGoalHours,
+                proteinGoal = vm.prefs.effectiveProteinG,
                 actions = actions,
                 onManual = { manual = it },
                 onDeleteFood = { vm.deleteFood(it) },
@@ -145,6 +146,8 @@ private fun buildHome(vm: MainViewModel): HomeData {
         goalGirths = body.lastOrNull()?.values?.let { goalGirths(it, latestKg, target) },
         step = stepFor(today, vm.prefs.stepShift),
         stepDone = vm.prefs.stepDoneDate == today.toString(),
+        strengthDone = vm.strengthWeek,
+        strengthGoal = vm.prefs.strengthPerWeek,
     )
 }
 
@@ -174,6 +177,7 @@ internal fun DayContent(
     stepGoal: Int = 10000,
     activeGoal: Int = 500,
     sleepGoalH: Float = 8f,
+    proteinGoal: Int = 130,
 ) {
     val s = summary
     val budget = goal + s.activeBurnedKcal
@@ -181,6 +185,7 @@ internal fun DayContent(
     val rings = dayRings(
         s.eatenKcal, budget, s.activeBurnedKcal, activeGoal, s.steps, stepGoal,
         s.sleepMinutes, sleepGoalH, actions.requestHealthPermissions,
+        proteinG = s.proteinG, proteinGoal = proteinGoal,
     )
 
     Box(Modifier.fillMaxSize()) {

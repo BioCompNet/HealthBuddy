@@ -33,6 +33,8 @@ data class DaySummary(
     val activeBurnedKcal: Double = 0.0,
     val foods: List<FoodEntry> = emptyList(),
     val workouts: List<WorkoutEntry> = emptyList(),
+    /** Eiweiß des Tages in Gramm. */
+    val proteinG: Double = 0.0,
     /** Schlaf der letzten Nacht in Minuten, null = keine Berechtigung. */
     val sleepMinutes: Long? = null,
 )
@@ -89,6 +91,7 @@ class HealthConnectManager(private val context: Context) {
                 metrics = setOf(
                     StepsRecord.COUNT_TOTAL,
                     NutritionRecord.ENERGY_TOTAL,
+                    NutritionRecord.PROTEIN_TOTAL,
                     TotalCaloriesBurnedRecord.ENERGY_TOTAL,
                     ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
                 ),
@@ -140,6 +143,7 @@ class HealthConnectManager(private val context: Context) {
 
         return DaySummary(
             sleepMinutes = sleep,
+            proteinG = agg[NutritionRecord.PROTEIN_TOTAL]?.inGrams ?: 0.0,
             steps = agg[StepsRecord.COUNT_TOTAL] ?: 0L,
             eatenKcal = agg[NutritionRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
             totalBurnedKcal = agg[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
@@ -147,6 +151,18 @@ class HealthConnectManager(private val context: Context) {
             foods = foods,
             workouts = workouts,
         )
+    }
+
+    /** Krafttrainings seit Montag dieser Woche (von der Uhr oder eingetragen). */
+    suspend fun countStrengthThisWeek(today: LocalDate = LocalDate.now()): Int {
+        val zone = ZoneId.systemDefault()
+        val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val range = TimeRangeFilter.between(monday.atStartOfDay(zone).toInstant(), today.plusDays(1).atStartOfDay(zone).toInstant())
+        return client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records
+            .filter { it.exerciseType in STRENGTH_TYPES }
+            .map { it.startTime.atZone(zone).toLocalDate() }
+            .distinct()
+            .size
     }
 
     suspend fun readWeights(days: Long = 90): List<WeightPoint> {
@@ -289,6 +305,14 @@ class HealthConnectManager(private val context: Context) {
         /** Wird mit angefragt, ist aber nicht zwingend (Schlafring). */
         val OPTIONAL_PERMISSIONS = setOf(
             HealthPermission.getReadPermission(SleepSessionRecord::class),
+        )
+
+        /** Zählt als Krafttraining (ein Tag = eine Einheit). */
+        val STRENGTH_TYPES = setOf(
+            ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+            ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING,
+            ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS,
+            ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING,
         )
 
         /** Sportarten, die man in der App von Hand auswählen kann. */

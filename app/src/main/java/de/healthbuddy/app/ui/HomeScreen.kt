@@ -66,6 +66,9 @@ data class HomeData(
     val goalGirths: Girths?,
     val step: String,
     val stepDone: Boolean,
+    /** Krafttrainings diese Woche und Wochenziel. */
+    val strengthDone: Int = 0,
+    val strengthGoal: Int = 3,
 )
 
 private val Ink = Color(0xFF2E2850)
@@ -227,16 +230,23 @@ internal fun SoftCard(content: @Composable () -> Unit) {
 /** Ein Tagesring: Anteil 0..1 (darf über 1 gehen), Farbe, Symbol am Ende, Wert und Name. */
 data class DayRing(val share: Float, val color: Color, val icon: String, val value: String, val label: String, val onClick: (() -> Unit)? = null)
 
+/**
+ * Alle Tageswerte. Die ersten drei (Kalorien, Eiweiß, Schritte) sind die Ringe um die
+ * Figur, die übrigen stehen nur in der Übersicht darunter.
+ */
 internal fun dayRings(
     eaten: Double, budget: Double, active: Double, activeGoal: Int, steps: Long, stepGoal: Int,
     sleepMinutes: Long?, sleepGoalH: Float, onAllowSleep: () -> Unit,
+    proteinG: Double = 0.0, proteinGoal: Int = 130,
 ): List<DayRing> {
     val free = budget - eaten
     return listOf(
         DayRing(if (budget > 0) (eaten / budget).toFloat() else 0f, Color(0xFFFF8A70), "🍽️",
             if (free >= 0) de("%,.0f frei", free) else de("%,.0f drüber", -free), "Kalorien"),
-        DayRing((active / activeGoal).toFloat(), Color(0xFF42A5F5), "🔥", de("%,.0f", active) + " / " + String.format(Locale.GERMANY, "%,d kcal", activeGoal), "Aktivität"),
+        DayRing((proteinG / proteinGoal).toFloat(), Color(0xFFF4B400), "🥚",
+            de("%.0f", proteinG) + " / $proteinGoal g", "Eiweiß"),
         DayRing(steps.toFloat() / stepGoal, Color(0xFF4CB782), "👟", String.format(Locale.GERMANY, "%,d / %,d", steps, stepGoal), "Schritte"),
+        DayRing((active / activeGoal).toFloat(), Color(0xFF42A5F5), "🔥", de("%,.0f", active) + " / " + String.format(Locale.GERMANY, "%,d kcal", activeGoal), "Aktivität"),
         if (sleepMinutes == null) DayRing(0f, Color(0xFFA77FF0), "🌙", "Erlauben", "Schlaf", onAllowSleep)
         else DayRing(sleepMinutes / (sleepGoalH * 60f), Color(0xFFA77FF0), "🌙",
             "${sleepMinutes / 60}:" + "%02d".format(sleepMinutes % 60) + " / " + de("%.0f h", sleepGoalH.toDouble()), "Schlaf"),
@@ -245,11 +255,12 @@ internal fun dayRings(
 
 /** Avatar in der Mitte, die Tagesringe als Bögen drumherum, Abnahme direkt am Körper. */
 @Composable
-internal fun HeroRings(home: HomeData, rings: List<DayRing>, centerValue: String, centerLabel: String) {
+internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: String, centerLabel: String) {
+    val rings = allRings.take(3)
     val dark = isDark()
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val iconBg = if (dark) Color(0xFF2A2540) else Color.White
-    Box(Modifier.fillMaxWidth().height(352.dp)) {
+    Box(Modifier.fillMaxWidth().height(366.dp)) {
         Canvas(Modifier.fillMaxWidth().height(352.dp)) {
             val c = Offset(size.width / 2, 172.dp.toPx())
             // ruhiger Hintergrund hinter der Figur
@@ -298,6 +309,24 @@ internal fun HeroRings(home: HomeData, rings: List<DayRing>, centerValue: String
             Text(centerValue, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Text(" $centerLabel", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
         }
+        if (home.strengthGoal > 0) {
+            Row(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 336.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (dark) Color(0xFF4A2733) else Color(0xFFFFF0F4))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val done = home.strengthDone.coerceAtMost(home.strengthGoal)
+                Text("🏋️".repeat(done) + "◻️".repeat(home.strengthGoal - done), fontSize = 11.sp)
+                Text(
+                    "  Kraft ${home.strengthDone}/${home.strengthGoal} diese Woche" + if (home.strengthDone >= home.strengthGoal) " ✓" else "",
+                    fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC23E63),
+                )
+            }
+        }
         val m = home.milestone
         Box(Modifier.align(Alignment.TopStart)) {
             if (m != null && m.lostKg >= 0.1) Chip("Seit Start", de("−%.1f kg", m.lostKg), good = true)
@@ -312,7 +341,7 @@ internal fun HeroRings(home: HomeData, rings: List<DayRing>, centerValue: String
 @Composable
 internal fun RingLegend(rings: List<DayRing>) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        rings.chunked(2).forEach { row ->
+        rings.drop(1).chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { r ->
                     Row(

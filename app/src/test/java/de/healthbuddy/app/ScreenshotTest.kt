@@ -62,6 +62,7 @@ class ScreenshotTest {
         totalBurnedKcal = 2380.0,
         activeBurnedKcal = 410.0,
         sleepMinutes = 410,
+        proteinG = 93.0,
         foods = listOf(
             FoodEntry("1", "2 Brötchen mit Salami", 520.0, today(7, 45), MealType.MEAL_TYPE_BREAKFAST, true),
             FoodEntry("2", "Apfel", 80.0, today(10, 15), MealType.MEAL_TYPE_SNACK, true),
@@ -115,20 +116,22 @@ class ScreenshotTest {
             goalGirths = goalGirths(bodyHistory.last().values, 86.6, 80.0),
             step = SMALL_STEPS[0],
             stepDone = false,
+            strengthDone = 2,
+            strengthGoal = 3,
         )
     }
 
     @Test
     fun heute_hell() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
-            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19) }
+            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150) }
         }
     }
 
     @Test
     fun heute_dunkel() = paparazzi.snapshot {
         HealthBuddyTheme(dark = true, dynamic = false) {
-            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19) }
+            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150) }
         }
     }
 

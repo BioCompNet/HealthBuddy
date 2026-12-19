@@ -43,6 +43,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var history by mutableStateOf<List<DayTotals>>(emptyList())
         private set
+    var strengthWeek by mutableStateOf(0)
+        private set
     var costs by mutableStateOf(ai.costs.summary(prefs.monthlyLimitUsd.toDouble()))
         private set
     var nanoState by mutableStateOf(NanoState.UNKNOWN)
@@ -73,6 +75,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // Startgewicht für Meilensteine merken, sobald es den ersten Wert gibt
                     if (prefs.startWeightKg <= 0f) weights.firstOrNull()?.let { prefs.startWeightKg = it.kg.toFloat() }
                     history = health.readDailyTotals(28)
+                    strengthWeek = runCatching { health.countStrengthThisWeek() }.getOrDefault(0)
                 }
             } catch (e: Exception) {
                 error = e.message ?: e.toString()
