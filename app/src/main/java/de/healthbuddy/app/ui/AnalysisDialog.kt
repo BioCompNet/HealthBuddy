@@ -243,12 +243,9 @@ fun RunningDialog(label: String, spoken: String? = null) {
     androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
         androidx.compose.material3.Surface(shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 28.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (spoken != null) {
-                    ThinkingAnimation(TEXT_THINKING_STYLE, spoken, Modifier.fillMaxWidth())
-                } else {
-                    // Fotos haben keinen Text: dann kreisen die Emojis um die Kugel
-                    ThinkingAnimation(if (spoken != null) TEXT_THINKING_STYLE else ThinkingStyle.ORB, spoken.orEmpty(), Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(6.dp))
+                ThinkingAnimation(TEXT_THINKING_STYLE, spoken.orEmpty(), Modifier.fillMaxWidth())
+                if (spoken == null) {
+                    Spacer(Modifier.height(4.dp))
                     Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }

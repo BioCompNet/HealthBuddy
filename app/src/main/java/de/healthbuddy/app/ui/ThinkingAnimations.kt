@@ -249,77 +249,87 @@ internal fun foodArt(word: String): Int? {
     }
 }
 
-private val STOP = setOf("mit", "und", "ein", "eine", "einen", "einem", "dazu", "noch", "habe", "hab", "ich", "gegessen", "getrunken", "zum", "zur", "beim", "etwas", "bisschen", "dem", "der", "die", "das", "auf", "von")
+private val CANDIDATES = listOf(
+    R.drawable.food_brot, R.drawable.food_fleisch, R.drawable.food_kaese, R.drawable.food_obst,
+    R.drawable.food_salat, R.drawable.food_ei, R.drawable.food_nudeln, R.drawable.food_fisch,
+    R.drawable.food_shake, R.drawable.food_kaffee, R.drawable.food_suppe, R.drawable.food_burger,
+)
 
-/** E: Zauberkessel (Meshy Low-Poly): deine Worte werden Zutaten und fliegen in den Kessel. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * E: Zauberkessel (Meshy Low-Poly). Die KI rätselt: Kandidaten-Gerichte kreisen über dem Kessel,
+ * das vorderste wird „geprüft“ (Leuchten + Fragezeichen). Bewusst allgemein, ohne feste Zutaten.
+ */
 @Composable
 private fun CauldronThinking(spoken: String, t: Float, modifier: Modifier) {
-    val words = spoken.split(Regex("[\\s,]+")).filter { it.length > 1 && it.lowercase() !in STOP && it.any { c -> c.isLetter() } }
-        .ifEmpty { listOf("Essen") }
-    val n = words.size
+    val n = CANDIDATES.size
     Column(modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Zutaten-Chips: leuchten nacheinander auf, wenn sie in den Kessel fliegen
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            words.forEachIndexed { i, w ->
-                val lit = ((t * n) - i).let { it in 0f..1f }
-                val art = foodArt(w)
-                Row(
-                    Modifier.scale(if (lit) 1.08f else 1f).clip(RoundedCornerShape(16.dp))
-                        .background(
-                            if (lit) Brush.linearGradient(listOf(Color(0xFFFFD9C7), Color(0xFFE6DAFF)))
-                            else Brush.linearGradient(listOf(Color(0xFFFFF4EE), Color(0xFFF4F0FF))),
-                        )
-                        .padding(start = 4.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (art != null) Image(painterResource(art), null, Modifier.size(30.dp)) else Text("✨", fontSize = 18.sp, modifier = Modifier.padding(4.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(w, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF2E2850))
-                }
-            }
+        if (spoken.isNotBlank()) {
+            Text(
+                "„$spoken“", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF2E2850).copy(alpha = 0.6f),
+                maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
-        Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.BottomCenter) {
-            // Glühen hinter dem Kessel
-            Canvas(Modifier.size(240.dp).offset(y = 10.dp)) {
-                val c = Offset(center.x, center.y + 20f)
+        Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.BottomCenter) {
+            // Glühen und aufsteigende Funken
+            Canvas(Modifier.fillMaxWidth().height(280.dp)) {
+                val c = Offset(center.x, size.height - 90f)
                 drawCircle(
-                    Brush.radialGradient(listOf(Color(0x88C77DFF), Color(0x33FF8A65), Color.Transparent), c, size.minDimension / 2),
-                    radius = size.minDimension / 2 * (0.8f + 0.2f * pulse(t * 4)), center = c,
+                    Brush.radialGradient(listOf(Color(0x88C77DFF), Color(0x33FF8A65), Color.Transparent), c, 260f),
+                    radius = 260f * (0.8f + 0.2f * pulse(t * 4)), center = c,
                 )
-                // aufsteigende Funken
-                repeat(9) { i ->
-                    val p = (t * 3 + i / 9f) % 1f
-                    val x = c.x + sin((i * 1.7 + p * 5).toDouble()).toFloat() * 70f
-                    val y = c.y - 40f - p * 260f
+                repeat(10) { i ->
+                    val p = (t * 3 + i / 10f) % 1f
+                    val x = c.x + sin((i * 1.7 + p * 5).toDouble()).toFloat() * 80f
+                    val y = c.y - 60f - p * 420f
                     drawCircle(
                         if (i % 2 == 0) Color(0xFFFFC94D) else Color(0xFFC77DFF),
-                        radius = (4f + 5f * (1 - p)), center = Offset(x, y), alpha = (1 - p),
+                        radius = 3f + 5f * (1 - p), center = Offset(x, y), alpha = 1 - p,
                     )
                 }
             }
-            Image(
-                painterResource(R.drawable.kessel), null,
-                Modifier.size(170.dp).scale(1f + 0.03f * pulse(t * 4)),
-            )
-            // Die Zutat fliegt im Bogen von oben in den Kessel
-            val i = (t * n).toInt().coerceIn(0, n - 1)
-            val p = (t * n - i).coerceIn(0f, 1f)
-            val art = foodArt(words[i])
-            val side = if (i % 2 == 0) -1f else 1f
-            val x = side * 110f * (1 - p)
-            val y = -170f + 150f * p - 70f * sin(p * PI).toFloat()
-            Box(Modifier.offset(x.dp, y.dp).scale(1.1f - 0.7f * p).alpha(if (p > 0.85f) (1 - p) / 0.15f else 1f)) {
-                if (art != null) Image(painterResource(art), null, Modifier.size(64.dp)) else Text("✨", fontSize = 36.sp)
+            // Kandidaten kreisen als Karussell; hinten klein und blass, vorne groß
+            val ring = CANDIDATES.mapIndexed { i, art ->
+                val a = (t + i / n.toFloat()) * 2 * PI
+                Triple(art, a, cos(a).toFloat())  // depth: 1 = ganz vorne
+            }.sortedBy { it.third }
+            val front = ring.last().first
+            Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
+                ring.forEach { (art, a, depth) ->
+                    if (depth < 0f) Candidate(art, a, depth, art == front)
+                }
+            }
+            Image(painterResource(R.drawable.kessel), null, Modifier.size(150.dp).scale(1f + 0.03f * pulse(t * 4)))
+            Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
+                ring.forEach { (art, a, depth) ->
+                    if (depth >= 0f) Candidate(art, a, depth, art == front)
+                }
             }
         }
-        Spacer(Modifier.height(6.dp))
         // Ehrliche Anzeige: rollende Ziffern statt einer erfundenen Zahl
-        val roll = (t * 40).toInt()
+        val roll = (t * 60).toInt()
         Text(
             "≈ ${(roll * 7) % 10}${(roll * 3 + 4) % 10}${(roll + 7) % 10} kcal",
             fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Palette.FoodDark.copy(alpha = 0.55f),
         )
-        Text("Ich braue deine Kalorien zusammen …", fontSize = 13.sp, color = Color(0xFF6E6890))
+        Text("Ich überlege, was das sein könnte …", fontSize = 13.sp, color = Color(0xFF6E6890))
+    }
+}
+
+@Composable
+private fun Candidate(art: Int, a: Double, depth: Float, focused: Boolean) {
+    val x = sin(a).toFloat() * 125f
+    val y = -40f + depth * 22f
+    val s = 0.55f + 0.45f * (depth + 1f) / 2f
+    Box(Modifier.offset(x.dp, y.dp).scale(s).alpha(0.35f + 0.65f * (depth + 1f) / 2f), contentAlignment = Alignment.Center) {
+        if (focused) {
+            Box(Modifier.size(78.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xAAFFE08A), Color.Transparent))))
+        }
+        Image(painterResource(art), null, Modifier.size(62.dp))
+        if (focused) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(22.dp).clip(CircleShape).background(Color(0xFFAB47BC)),
+                contentAlignment = Alignment.Center,
+            ) { Text("?", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) }
+        }
     }
 }

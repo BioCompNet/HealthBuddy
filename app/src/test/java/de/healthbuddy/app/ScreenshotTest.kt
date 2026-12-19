@@ -319,14 +319,14 @@ class ScreenshotTest {
 
     /** Einzelbilder der Kessel-Animation, daraus wird eine Vorschau-Animation. */
     @Test fun kessel_film() {
-        for (k in 0 until 16) {
+        for (k in 0 until 24) {
             paparazzi.snapshot(name = "f%02d".format(k)) {
                 HealthBuddyTheme(dark = false, dynamic = false) {
                     androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
                         Box(Modifier.padding(horizontal = 14.dp, vertical = 30.dp)) {
                             androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
                                 Box(Modifier.padding(vertical = 28.dp, horizontal = 16.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                    de.healthbuddy.app.ui.ThinkingFrame(de.healthbuddy.app.ui.ThinkingStyle.CAULDRON, "2 Brötchen mit Mett und Zwiebeln", k / 16f, Modifier.fillMaxWidth())
+                                    de.healthbuddy.app.ui.ThinkingFrame(de.healthbuddy.app.ui.ThinkingStyle.CAULDRON, "2 Brötchen mit Mett und Zwiebeln", k / 24f, Modifier.fillMaxWidth())
                                 }
                             }
                         }
