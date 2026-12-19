@@ -155,11 +155,11 @@ private fun QuickSportTile(s: Sport, modifier: Modifier, onClick: () -> Unit) {
             .clickable(onClickLabel = "${s.name} eintragen", onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-            Text(s.emoji, fontSize = 24.sp)
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+            Text(s.emoji, fontSize = 21.sp)
         }
-        Spacer(Modifier.width(10.dp))
-        Text(s.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(8.dp))
+        Text(s.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -229,7 +229,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
         Column(Modifier.weight(1f)) {
             Text(s.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             Text(
-                if (s.strength && strengthGoal > 0) "Zählt für dein Kraftziel: ${strengthDone} von $strengthGoal diese Woche"
+                if (s.strength && strengthGoal > 0) "Kraftziel: $strengthDone von $strengthGoal diese Woche 💪"
                 else s.group.label,
                 color = Color.White.copy(alpha = 0.9f), fontSize = 12.5.sp,
             )
