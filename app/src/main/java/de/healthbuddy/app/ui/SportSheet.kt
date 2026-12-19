@@ -112,9 +112,9 @@ internal fun SportSheet(
                 )
                 Spacer(Modifier.height(12.dp))
                 // Schnellwahl: große Kacheln, die man ohne Suchen trifft
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SportCatalog.quick(recentKeys).forEach { q ->
-                        QuickSportTile(q, Modifier.weight(1f)) { sport = q }
+                SportCatalog.quick(recentKeys).chunked(2).forEachIndexed { r, row ->
+                    Row(Modifier.fillMaxWidth().padding(top = if (r > 0) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { q -> QuickSportTile(q, Modifier.weight(1f)) { sport = q } }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -150,14 +150,16 @@ internal fun SportSheet(
 @Composable
 private fun QuickSportTile(s: Sport, modifier: Modifier, onClick: () -> Unit) {
     val (a, b) = groupColors(s.group)
-    Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(a, b)))
-            .clickable(onClickLabel = "${s.name} eintragen", onClick = onClick).padding(vertical = 14.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier.heightIn(min = 64.dp).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(a, b)))
+            .clickable(onClickLabel = "${s.name} eintragen", onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(s.emoji, fontSize = 28.sp)
-        Spacer(Modifier.height(4.dp))
-        Text(s.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+            Text(s.emoji, fontSize = 24.sp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(s.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

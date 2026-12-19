@@ -73,8 +73,8 @@ object SportCatalog {
         Sport("squash", E.EXERCISE_TYPE_SQUASH, "Squash", "🎱", SportGroup.BALL, Triple(7.0, 9.0, 12.0)),
         Sport("golf", E.EXERCISE_TYPE_GOLF, "Golf", "⛳", SportGroup.BALL, Triple(3.5, 4.3, 5.3)),
         // Wasser & Winter
-        Sport("schwimmen", E.EXERCISE_TYPE_SWIMMING_POOL, "Schwimmen", "🏊", SportGroup.WATER, Triple(5.8, 8.3, 10.0), words = listOf("bahnen", "kraul", "brust", "hallenbad")),
-        Sport("freiwasser", E.EXERCISE_TYPE_SWIMMING_OPEN_WATER, "Freiwasser", "🌊", SportGroup.WATER, Triple(6.0, 8.3, 10.0), words = listOf("see", "meer")),
+        Sport("schwimmen", E.EXERCISE_TYPE_SWIMMING_POOL, "Schwimmen", "🏊", SportGroup.WATER, Triple(4.8, 5.8, 8.3), words = listOf("bahnen", "kraul", "brust", "hallenbad")),
+        Sport("freiwasser", E.EXERCISE_TYPE_SWIMMING_OPEN_WATER, "Freiwasser", "🌊", SportGroup.WATER, Triple(5.0, 6.0, 8.3), words = listOf("see", "meer")),
         Sport("wasserball", E.EXERCISE_TYPE_WATER_POLO, "Wasserball", "🤽", SportGroup.WATER, Triple(7.0, 10.0, 10.0), words = listOf("aquafitness", "aqua")),
         Sport("rudern", E.EXERCISE_TYPE_ROWING, "Rudern", "🛶", SportGroup.WATER, Triple(4.8, 7.0, 12.0), words = listOf("kanu", "kajak", "sup", "paddeln")),
         Sport("ski", E.EXERCISE_TYPE_SKIING, "Ski", "🎿", SportGroup.WATER, Triple(4.3, 5.3, 8.0), words = listOf("langlauf", "skifahren")),
