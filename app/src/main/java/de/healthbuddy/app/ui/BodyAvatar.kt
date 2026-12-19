@@ -67,15 +67,17 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
             drawLine(
                 dashColor.copy(alpha = 0.45f),
                 P(halfWidthAt(current, part) + 0.8f, y),
-                Offset(lx - 10f, rowY + 22f),
+                Offset(lx - 10f, valueY + 4f),
                 2.5f,
             )
-            drawText(measurer, part.label, Offset(lx, rowY - 6f), TextStyle(color = dashColor, fontSize = 12.sp))
+            val labelLayout = measurer.measure(part.label, TextStyle(color = dashColor, fontSize = 12.sp))
+            drawText(labelLayout, topLeft = Offset(lx, rowY - 8f))
+            val valueY = rowY - 8f + labelLayout.size.height
             val valueLayout = measurer.measure(
                 now?.let { de("%.1f cm", it) } ?: "–",
                 TextStyle(color = textColor, fontSize = 16.sp, fontWeight = FontWeight.Bold),
             )
-            drawText(valueLayout, topLeft = Offset(lx, rowY + 12f))
+            drawText(valueLayout, topLeft = Offset(lx, valueY))
             if (diff != null && kotlin.math.abs(diff) >= 0.05) {
                 // weniger Umfang = Fortschritt; beim Oberarm kann mehr auch Muskeln bedeuten (blau)
                 val color = when {
@@ -84,7 +86,7 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
                     else -> Palette.Over
                 }
                 drawText(
-                    measurer, de("%+.1f", diff), Offset(lx + valueLayout.size.width + 12f, rowY + 14f),
+                    measurer, de("%+.1f", diff), Offset(lx + valueLayout.size.width + 12f, valueY + 2f),
                     TextStyle(color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold),
                 )
             }

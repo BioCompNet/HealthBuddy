@@ -129,8 +129,8 @@ internal fun BodyContent(
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (total < 0) "Zusammen %.1f cm weniger Umfang. Stark! 💪".format(-total)
-                            else "Zusammen %+.1f cm Umfang.".format(total),
+                            if (total < 0) String.format(Locale.GERMANY, "Zusammen %.1f cm weniger Umfang. Stark! 💪", -total)
+                            else String.format(Locale.GERMANY, "Zusammen %+.1f cm Umfang.", total),
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
