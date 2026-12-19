@@ -101,5 +101,19 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- AppFunctions: "Mahlzeit eintragen" für Gemini (Android 16+). Die Klasse erzeugt der
+             AppFunctions-Compiler aus BaseHealthBuddyAppFunctionService. -->
+        <service
+            android:name=".appfunctions.HealthBuddyAppFunctionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE">
+            <property
+                android:name="android.app.appfunctions"
+                android:value="healthbuddy_app_functions.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

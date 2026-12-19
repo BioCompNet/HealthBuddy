@@ -19,16 +19,6 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log
-      - name: List generated AppFunction files
-        if: always()
-        run: |
-          echo "::notice::generated: $(find app/build/generated -path '*ksp*' -type f 2>/dev/null | grep -v '\.class$' | tr '\n' ' ' | head -c 3000)"
-          f=$(find app/build -name '*app_function*.xml' -o -name 'healthbuddy_app_functions*' 2>/dev/null | head -3 | tr '\n' ' ')
-          echo "::notice::xml: $f"
-          for x in $f; do echo "::notice::$(head -c 1500 $x | tr '\n' ' ')"; done
-          m=$(find app/build/intermediates -name AndroidManifest.xml -path '*merged_manifest*debug*' | head -1)
-          [ -n "$m" ] && echo "::notice::merged-af: $(grep -i -A6 'appfunction' $m | tr '\n' ' ' | head -c 3000)"
-          true
       - name: Report build errors
         if: failure()
         run: |

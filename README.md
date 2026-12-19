@@ -21,8 +21,10 @@ Fitness-Tracker-Daten über **Health Connect** auslesen und die Kalorienbilanz i
 - **Schnellzugriff:** Homescreen-Widget (Sprechen/Foto), Schnellkachel „Essen eintragen“,
   App-Shortcuts (lange aufs Symbol drücken).
 
-Noch offen: Ein-Satz-Befehl direkt an Gemini („Hey Google, trag in HealthBuddy … ein“) über AppFunctions,
-sobald Google den Zugang freischaltet.
+- **Gemini-Anbindung vorbereitet (AppFunctions):** Funktion „Mahlzeit eintragen“ ist eingebaut. Damit
+  Gemini sie nutzen darf, braucht es die Freischaltung im Google-Programm
+  (https://connected.google.com/console/help/?apply). Lokal prüfen:
+  `adb shell cmd app_function list-app-functions --package de.healthbuddy.app`
 
 ## Installieren
 
