@@ -1,0 +1,159 @@
+package de.healthbuddy.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import de.healthbuddy.app.Analysis
+import de.healthbuddy.app.ai.FoodAnalysis
+import de.healthbuddy.app.ai.FoodItem
+import kotlin.math.roundToInt
+
+/** Bearbeitbare Zeile im Bestätigungsdialog. */
+private class EditableItem(item: FoodItem) {
+    var name by mutableStateOf(item.name)
+    var grams by mutableStateOf(item.grams.roundToInt().toString())
+    var kcal by mutableStateOf(item.kcal.roundToInt().toString())
+    private val original = item
+
+    fun toItem(): FoodItem {
+        val g = grams.toNumber() ?: original.grams
+        val k = kcal.toNumber() ?: original.kcal
+        // Makros anteilig mitskalieren, wenn die kcal geändert wurden
+        val f = if (original.kcal > 0) k / original.kcal else 1.0
+        return FoodItem(name.trim(), g, k, original.proteinG * f, original.carbsG * f, original.fatG * f)
+    }
+}
+
+@Composable
+fun AnalysisDialog(result: Analysis.Result, onSave: (FoodAnalysis) -> Unit, onDismiss: () -> Unit) {
+    val a = result.analysis
+    var title by remember(a) { mutableStateOf(a.title) }
+    val items = remember(a) { mutableStateListOf<EditableItem>().apply { addAll(a.items.map { EditableItem(it) }) } }
+    val total = items.sumOf { it.kcal.toNumber() ?: 0.0 }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (a.isFood) "Soll ich das eintragen?" else "Kein Essen erkannt") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                result.photo?.let { bmp ->
+                    Image(
+                        bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (!a.isFood) {
+                    Text("Auf dem Foto sehe ich kein Essen. Du kannst trotzdem etwas eintragen.")
+                    Spacer(Modifier.height(8.dp))
+                }
+                OutlinedTextField(title, { title = it }, label = { Text("Mahlzeit") }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                items.forEachIndexed { i, it ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, modifier = Modifier.weight(2.2f))
+                        Spacer(Modifier.width(4.dp))
+                        OutlinedTextField(it.grams, { v -> it.grams = v }, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(4.dp))
+                        OutlinedTextField(it.kcal, { v -> it.kcal = v }, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
+                        IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
+                    }
+                }
+                TextButton(onClick = { items.add(EditableItem(FoodItem("", 0.0, 0.0))) }) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Text(" Lebensmittel hinzufügen")
+                }
+                Text("Gesamt: ${total.roundToInt()} kcal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Palette.FoodDark)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    a.source + if (a.costUsd > 0) " · Kosten: %.4f $".format(a.costUsd) else " · kostenlos",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = items.isNotEmpty() && title.isNotBlank(),
+                onClick = {
+                    onSave(a.copy(isFood = true, title = title.trim(), items = items.map { it.toItem() }.filter { it.name.isNotBlank() }))
+                },
+            ) { Text("Eintragen") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Verwerfen") } },
+    )
+}
+
+@Composable
+fun RunningDialog(label: String) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Einen Moment …") },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(color = Palette.Food)
+                Spacer(Modifier.width(16.dp))
+                Text(label)
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+@Composable
+fun FailedDialog(failed: Analysis.Failed, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (failed.limitReached) "Kostenlimit erreicht" else "Das hat nicht geklappt") },
+        text = {
+            Column(Modifier.padding(top = 4.dp)) {
+                Text(failed.message)
+                if (failed.limitReached) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Du kannst das Limit in den Einstellungen erhöhen oder diese eine Anfrage trotzdem senden.")
+                }
+            }
+        },
+        confirmButton = {
+            if (failed.retry != null) {
+                TextButton(onClick = failed.retry) { Text("Trotzdem senden") }
+            } else {
+                TextButton(onClick = onDismiss) { Text("OK") }
+            }
+        },
+        dismissButton = {
+            if (failed.retry != null) TextButton(onClick = onDismiss) { Text("Abbrechen") }
+        },
+    )
+}

@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,12 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.HealthConnectManager
-import de.healthbuddy.app.Prefs
 
 /** Liest eine Zahl, auch mit deutschem Komma ("72,5"). */
-private fun String.toNumber(): Double? = trim().replace(',', '.').toDoubleOrNull()
+internal fun String.toNumber(): Double? = trim().replace(',', '.').toDoubleOrNull()
 
-private val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+internal val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
 @Composable
 fun FoodDialog(initialName: String, onDismiss: () -> Unit, onSave: (String, Double) -> Unit) {
@@ -58,7 +56,7 @@ fun FoodDialog(initialName: String, onDismiss: () -> Unit, onSave: (String, Doub
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                Text("Die automatische Kalorien-Schätzung per KI kommt im nächsten Schritt.")
+                Text("Tipp: Mit „Sprechen“ oder „Foto“ schätzt die KI die Kalorien für dich.")
             }
         },
         confirmButton = {
@@ -144,52 +142,6 @@ fun WeightDialog(onDismiss: () -> Unit, onSave: (Double) -> Unit) {
                 enabled = value != null && value in 20.0..400.0,
                 onClick = { onSave(value ?: 0.0) },
             ) { Text("Eintragen") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
-}
-
-@Composable
-fun SettingsDialog(prefs: Prefs, onDismiss: () -> Unit) {
-    var goal by remember { mutableStateOf(prefs.dailyKcalGoal.toString()) }
-    var target by remember {
-        mutableStateOf(if (prefs.targetWeightKg > 0f) prefs.targetWeightKg.toString().replace('.', ',') else "")
-    }
-    var listen by remember { mutableStateOf(prefs.listenOnOpen) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Einstellungen") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = goal,
-                    onValueChange = { goal = it },
-                    label = { Text("Kalorienbudget pro Tag (kcal)") },
-                    keyboardOptions = numberKeyboard,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = target,
-                    onValueChange = { target = it },
-                    label = { Text("Zielgewicht (kg)") },
-                    keyboardOptions = numberKeyboard,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Beim Öffnen sofort zuhören", Modifier.weight(1f))
-                    Switch(checked = listen, onCheckedChange = { listen = it })
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                goal.trim().toIntOrNull()?.takeIf { it in 800..6000 }?.let { prefs.dailyKcalGoal = it }
-                prefs.targetWeightKg = target.toNumber()?.toFloat() ?: 0f
-                prefs.listenOnOpen = listen
-                onDismiss()
-            }) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )

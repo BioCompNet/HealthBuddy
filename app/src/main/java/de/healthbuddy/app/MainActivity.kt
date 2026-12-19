@@ -2,82 +2,145 @@ package de.healthbuddy.app
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.health.connect.client.PermissionController
+import de.healthbuddy.app.photos.PhotoWatchWorker
 import de.healthbuddy.app.ui.HealthBuddyTheme
-import de.healthbuddy.app.ui.TodayScreen
+import de.healthbuddy.app.ui.MainScreen
+import de.healthbuddy.app.ui.ScreenActions
+
+/** Was die App nach dem Start sofort tun soll. */
+private sealed interface StartAction {
+    data object Listen : StartAction
+    data object Camera : StartAction
+    data class Photo(val uri: Uri) : StartAction
+}
 
 class MainActivity : ComponentActivity() {
 
     private val vm: MainViewModel by viewModels()
+    private lateinit var speaker: Speaker
 
-    /** Wird hochgezählt, wenn die App sofort zuhören soll. */
-    private var listenRequest by mutableStateOf(0)
+    private var startAction by mutableStateOf<StartAction?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        speaker = Speaker(this)
 
-        if (savedInstanceState == null && (isVoiceIntent(intent) || vm.prefs.listenOnOpen)) {
-            listenRequest++
+        if (savedInstanceState == null) {
+            startAction = actionFor(intent) ?: if (vm.prefs.listenOnOpen) StartAction.Listen else null
         }
+        if (vm.prefs.watchPhotos) PhotoWatchWorker.schedule(this)
 
         setContent {
             HealthBuddyTheme {
-                var recognized by remember { mutableStateOf<String?>(null) }
-
                 val permissionLauncher = rememberLauncherForActivityResult(
                     PermissionController.createRequestPermissionResultContract()
                 ) { vm.refresh() }
 
+                // Ja/Nein nach dem Vorlesen
+                val confirmLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.StartActivityForResult()
+                ) { result ->
+                    val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                    val current = vm.analysis
+                    if (text != null && current is Analysis.Result) {
+                        when (Speaker.parseYesNo(text)) {
+                            true -> {
+                                vm.saveAnalysis(current.analysis)
+                                speaker.speak("Eingetragen.")
+                            }
+                            false -> {
+                                vm.dismissAnalysis()
+                                speaker.speak("Okay, nicht eingetragen.")
+                            }
+                            null -> Unit // Dialog bleibt offen, man kann tippen
+                        }
+                    }
+                }
+
                 val speechLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult()
                 ) { result ->
-                    val text = result.data
-                        ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                        ?.firstOrNull()
-                    if (!text.isNullOrBlank()) recognized = text
+                    val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                    if (!text.isNullOrBlank()) vm.analyzeText(text, fromVoice = true)
                 }
 
-                fun startListening() {
-                    val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Was hast du gegessen?")
-                    }
-                    runCatching { speechLauncher.launch(i) }
+                val cameraLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.TakePicturePreview()
+                ) { bmp -> if (bmp != null) vm.analyzePhoto(bmp) }
+
+                val galleryLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.PickVisualMedia()
+                ) { uri -> if (uri != null) vm.analyzePhoto(uri) }
+
+                fun recognizerIntent(prompt: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
                 }
+
+                fun listen() = runCatching { speechLauncher.launch(recognizerIntent("Was hast du gegessen?")) }
+                fun camera() = runCatching { cameraLauncher.launch(null) }
 
                 LaunchedEffect(Unit) { vm.refresh() }
 
-                // "Hey Google, öffne HealthBuddy" -> direkt zuhören
-                LaunchedEffect(listenRequest, vm.hasPermissions) {
-                    if (listenRequest > 0 && vm.hasPermissions) {
-                        listenRequest = 0
-                        startListening()
+                // Start-Aktion (Sprachbefehl, Widget, Benachrichtigung, Teilen) ausführen
+                LaunchedEffect(startAction, vm.hasPermissions) {
+                    val action = startAction ?: return@LaunchedEffect
+                    if (!vm.hasPermissions) return@LaunchedEffect
+                    startAction = null
+                    when (action) {
+                        StartAction.Listen -> listen()
+                        StartAction.Camera -> camera()
+                        is StartAction.Photo -> vm.analyzePhoto(action.uri)
                     }
                 }
 
-                TodayScreen(
+                // Bei Spracheingabe: Ergebnis vorlesen und per Sprache bestätigen lassen
+                LaunchedEffect(vm.analysis) {
+                    val a = vm.analysis
+                    if (a is Analysis.Result && a.fromVoice && vm.prefs.voiceConfirm) {
+                        speaker.speak(a.analysis.spokenSummary()) {
+                            if (a.analysis.isFood && a.analysis.items.isNotEmpty()) {
+                                runCatching { confirmLauncher.launch(recognizerIntent("Ja oder Nein?")) }
+                            }
+                        }
+                    }
+                }
+
+                // Widget aktuell halten
+                LaunchedEffect(vm.summary, vm.settingsVersion) {
+                    val s = vm.summary
+                    val remaining = vm.prefs.dailyKcalGoal - s.eatenKcal + s.activeBurnedKcal
+                    de.healthbuddy.app.widget.QuickAddWidget.update(this@MainActivity, remaining.toInt())
+                }
+
+                MainScreen(
                     vm = vm,
-                    healthConnectStatus = vm.health.availability,
-                    onRequestPermissions = { permissionLauncher.launch(HealthConnectManager.PERMISSIONS) },
-                    onInstallHealthConnect = { openHealthConnectInStore() },
-                    onSpeak = { startListening() },
-                    recognizedFood = recognized,
-                    onRecognizedHandled = { recognized = null },
+                    actions = ScreenActions(
+                        requestHealthPermissions = { permissionLauncher.launch(HealthConnectManager.PERMISSIONS) },
+                        installHealthConnect = { openHealthConnectInStore() },
+                        speak = { listen() },
+                        camera = { camera() },
+                        gallery = {
+                            galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                    ),
                 )
             }
         }
@@ -86,7 +149,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (isVoiceIntent(intent)) listenRequest++
+        actionFor(intent)?.let { startAction = it }
     }
 
     override fun onResume() {
@@ -94,7 +157,22 @@ class MainActivity : ComponentActivity() {
         vm.refresh()
     }
 
-    private fun isVoiceIntent(intent: Intent?) = intent?.action == ACTION_VOICE_FOOD
+    override fun onDestroy() {
+        speaker.shutdown()
+        super.onDestroy()
+    }
+
+    private fun actionFor(intent: Intent?): StartAction? = when (intent?.action) {
+        ACTION_VOICE_FOOD -> StartAction.Listen
+        ACTION_PHOTO_FOOD -> StartAction.Camera
+        ACTION_ANALYZE_PHOTO -> intent.data?.let { StartAction.Photo(it) }
+        Intent.ACTION_SEND -> sharedImage(intent)?.let { StartAction.Photo(it) }
+        else -> null
+    }
+
+    private fun sharedImage(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else @Suppress("DEPRECATION") (intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri)
 
     private fun openHealthConnectInStore() {
         val uri = Uri.parse("market://details?id=$HEALTH_CONNECT_PACKAGE&url=healthconnect%3A%2F%2Fonboarding")
@@ -105,6 +183,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_VOICE_FOOD = "de.healthbuddy.app.VOICE_FOOD"
+        const val ACTION_PHOTO_FOOD = "de.healthbuddy.app.PHOTO_FOOD"
+        const val ACTION_ANALYZE_PHOTO = "de.healthbuddy.app.ANALYZE_PHOTO"
         const val HEALTH_CONNECT_PACKAGE = "com.google.android.apps.healthdata"
     }
 }

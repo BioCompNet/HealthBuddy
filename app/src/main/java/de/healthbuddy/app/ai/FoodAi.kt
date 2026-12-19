@@ -1,0 +1,45 @@
+package de.healthbuddy.app.ai
+
+import android.content.Context
+import android.graphics.Bitmap
+import de.healthbuddy.app.AiProvider
+import de.healthbuddy.app.Prefs
+
+/**
+ * Einstiegspunkt für die Essens-Erkennung. Wählt je nach Einstellung
+ * Gemini Nano (lokal) oder Gemini Cloud und fällt bei "Automatisch" auf die Cloud zurück.
+ */
+class FoodAi(context: Context, private val prefs: Prefs) {
+    val costs = CostTracker(context)
+    val nano = GeminiNanoAnalyzer()
+    val cloud = GeminiCloudAnalyzer(prefs, costs)
+
+    suspend fun analyzeText(text: String, ignoreLimit: Boolean = false): FoodAnalysis =
+        run(
+            local = { nano.analyzeText(text) },
+            remote = { cloud.analyzeText(text, ignoreLimit) },
+        )
+
+    suspend fun analyzePhoto(bitmap: Bitmap, hint: String? = null, ignoreLimit: Boolean = false): FoodAnalysis =
+        run(
+            local = { nano.analyzePhoto(bitmap, hint) },
+            remote = { cloud.analyzePhoto(bitmap, hint, ignoreLimit) },
+        )
+
+    private suspend fun run(
+        local: suspend () -> FoodAnalysis,
+        remote: suspend () -> FoodAnalysis,
+    ): FoodAnalysis = when (prefs.aiProvider) {
+        AiProvider.NANO -> local()
+        AiProvider.CLOUD -> remote()
+        AiProvider.AUTO -> try {
+            local()
+        } catch (e: Exception) {
+            if (cloud.isConfigured) remote()
+            else throw AiUnavailableException(
+                "Lokale KI nicht nutzbar (${e.message}). Trag in den Einstellungen einen Gemini-API-Schlüssel ein, " +
+                    "dann nutze ich die Cloud als Ersatz."
+            )
+        }
+    }
+}

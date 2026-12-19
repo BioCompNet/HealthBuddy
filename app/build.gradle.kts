@@ -12,8 +12,8 @@ android {
         applicationId = "de.healthbuddy.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -52,4 +52,11 @@ dependencies {
 
     // Health Connect
     implementation("androidx.health.connect:connect-client:1.1.0")
+
+    // Hintergrund-Prüfung neuer Fotos
+    implementation("androidx.work:work-runtime-ktx:2.10.3")
+
+    // KI auf dem Gerät: Gemini Nano (Prompt API) und Bilderkennung für "ist das Essen?"
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
+    implementation("com.google.mlkit:image-labeling:17.0.9")
 }

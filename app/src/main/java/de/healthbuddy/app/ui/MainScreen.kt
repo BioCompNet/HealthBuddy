@@ -1,0 +1,80 @@
+package de.healthbuddy.app.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import de.healthbuddy.app.Analysis
+import de.healthbuddy.app.MainViewModel
+
+/** Aktionen, die die Oberfläche bei der Activity auslöst. */
+class ScreenActions(
+    val requestHealthPermissions: () -> Unit,
+    val installHealthConnect: () -> Unit,
+    val speak: () -> Unit,
+    val camera: () -> Unit,
+    val gallery: () -> Unit,
+)
+
+private data class Tab(val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab("Heute", Icons.Default.Today),
+    Tab("Verlauf", Icons.Default.Insights),
+    Tab("Einstellungen", Icons.Default.Settings),
+)
+
+@Composable
+fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                tabs.forEachIndexed { i, t ->
+                    NavigationBarItem(
+                        selected = tab == i,
+                        onClick = { tab = i },
+                        icon = { Icon(t.icon, contentDescription = null) },
+                        label = { Text(t.label) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Box(Modifier.padding(padding)) {
+            when (tab) {
+                0 -> TodayScreen(vm, actions)
+                1 -> HistoryScreen(vm)
+                else -> SettingsScreen(vm)
+            }
+        }
+    }
+
+    vm.error?.let { msg -> ErrorDialog(message = msg, onDismiss = { vm.clearError() }) }
+
+    when (val a = vm.analysis) {
+        Analysis.Idle -> Unit
+        is Analysis.Running -> RunningDialog(a.label)
+        is Analysis.Result -> AnalysisDialog(
+            result = a,
+            onSave = { vm.saveAnalysis(it) },
+            onDismiss = { vm.dismissAnalysis() },
+        )
+        is Analysis.Failed -> FailedDialog(a, onDismiss = { vm.dismissAnalysis() })
+    }
+}

@@ -1,0 +1,120 @@
+package de.healthbuddy.app.ai
+
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+/** Ein erkanntes Lebensmittel mit geschätzten Nährwerten. */
+data class FoodItem(
+    val name: String,
+    val grams: Double,
+    val kcal: Double,
+    val proteinG: Double = 0.0,
+    val carbsG: Double = 0.0,
+    val fatG: Double = 0.0,
+)
+
+/** Ergebnis einer Analyse (Text oder Foto). */
+data class FoodAnalysis(
+    val isFood: Boolean,
+    val title: String,
+    val items: List<FoodItem>,
+    /** Wer die Schätzung gemacht hat, z. B. "Gemini Nano (lokal)". */
+    val source: String,
+    /** Kosten dieser Anfrage in US-Dollar (0 bei lokal). */
+    val costUsd: Double = 0.0,
+) {
+    val totalKcal: Double get() = items.sumOf { it.kcal }
+    val totalProtein: Double get() = items.sumOf { it.proteinG }
+    val totalCarbs: Double get() = items.sumOf { it.carbsG }
+    val totalFat: Double get() = items.sumOf { it.fatG }
+
+    /** Kurzer Satz zum Vorlesen. */
+    fun spokenSummary(): String =
+        if (!isFood || items.isEmpty()) "Ich habe kein Essen erkannt."
+        else "$title, etwa ${totalKcal.roundToInt()} Kilokalorien. Soll ich das eintragen?"
+}
+
+class AiUnavailableException(message: String) : Exception(message)
+
+object FoodPrompt {
+
+    private const val JSON_FORMAT = """
+Antworte NUR mit JSON in genau diesem Format, ohne weiteren Text:
+{"is_food": true, "title": "kurzer deutscher Titel der Mahlzeit",
+ "items": [{"name": "Lebensmittel", "grams": 0, "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0}]}
+Regeln: Schätze realistische deutsche Portionsgrößen, wenn keine Menge genannt ist.
+"2 Brötchen" bedeutet zwei Stück. Zahlen ohne Einheit. kcal ist für die gesamte Menge des Eintrags.
+"""
+
+    fun forText(text: String) = """
+Du bist ein Ernährungsassistent. Zerlege die folgende Beschreibung einer Mahlzeit in einzelne
+Lebensmittel und schätze Menge und Nährwerte.
+Beschreibung: "$text"
+$JSON_FORMAT
+""".trimIndent()
+
+    fun forPhoto(hint: String?) = """
+Du bist ein Ernährungsassistent. Prüfe, ob auf dem Foto Essen oder ein Getränk zu sehen ist.
+Wenn ja, erkenne die einzelnen Bestandteile und schätze Menge und Nährwerte der sichtbaren Portion.
+Wenn nein, setze "is_food" auf false und "items" auf [].
+${if (!hint.isNullOrBlank()) "Hinweis des Nutzers: \"$hint\"" else ""}
+$JSON_FORMAT
+""".trimIndent()
+
+    /** JSON-Schema für Gemini (Cloud), damit die Antwort sicher passt. */
+    fun responseSchema(): JSONObject {
+        fun num() = JSONObject().put("type", "NUMBER")
+        val item = JSONObject()
+            .put("type", "OBJECT")
+            .put(
+                "properties", JSONObject()
+                    .put("name", JSONObject().put("type", "STRING"))
+                    .put("grams", num())
+                    .put("kcal", num())
+                    .put("protein_g", num())
+                    .put("carbs_g", num())
+                    .put("fat_g", num())
+            )
+            .put("required", JSONArray(listOf("name", "grams", "kcal")))
+        return JSONObject()
+            .put("type", "OBJECT")
+            .put(
+                "properties", JSONObject()
+                    .put("is_food", JSONObject().put("type", "BOOLEAN"))
+                    .put("title", JSONObject().put("type", "STRING"))
+                    .put("items", JSONObject().put("type", "ARRAY").put("items", item))
+            )
+            .put("required", JSONArray(listOf("is_food", "title", "items")))
+    }
+
+    /** Liest die Modellantwort, auch wenn drumherum noch Text oder ```json steht. */
+    fun parse(raw: String, source: String, costUsd: Double = 0.0): FoodAnalysis {
+        val start = raw.indexOf('{')
+        val end = raw.lastIndexOf('}')
+        if (start < 0 || end <= start) throw IllegalStateException("Die KI hat keine verwertbare Antwort geliefert.")
+        val obj = JSONObject(raw.substring(start, end + 1))
+        val arr = obj.optJSONArray("items") ?: JSONArray()
+        val items = (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val name = o.optString("name").ifBlank { return@mapNotNull null }
+            FoodItem(
+                name = name,
+                grams = o.optDouble("grams", 0.0).orZero(),
+                kcal = o.optDouble("kcal", 0.0).orZero(),
+                proteinG = o.optDouble("protein_g", 0.0).orZero(),
+                carbsG = o.optDouble("carbs_g", 0.0).orZero(),
+                fatG = o.optDouble("fat_g", 0.0).orZero(),
+            )
+        }
+        return FoodAnalysis(
+            isFood = obj.optBoolean("is_food", items.isNotEmpty()),
+            title = obj.optString("title").ifBlank { items.joinToString(", ") { it.name } },
+            items = items,
+            source = source,
+            costUsd = costUsd,
+        )
+    }
+
+    private fun Double.orZero() = if (isNaN() || this < 0) 0.0 else this
+}

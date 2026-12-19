@@ -3,11 +3,22 @@
     <shortcut
         android:shortcutId="voice_food"
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_foreground"
+        android:icon="@drawable/ic_shortcut_mic"
         android:shortcutShortLabel="@string/shortcut_voice_short"
         android:shortcutLongLabel="@string/shortcut_voice_long">
         <intent
             android:action="de.healthbuddy.app.VOICE_FOOD"
+            android:targetPackage="de.healthbuddy.app"
+            android:targetClass="de.healthbuddy.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="photo_food"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_camera"
+        android:shortcutShortLabel="@string/shortcut_photo_short"
+        android:shortcutLongLabel="@string/shortcut_photo_long">
+        <intent
+            android:action="de.healthbuddy.app.PHOTO_FOOD"
             android:targetPackage="de.healthbuddy.app"
             android:targetClass="de.healthbuddy.app.MainActivity" />
     </shortcut>

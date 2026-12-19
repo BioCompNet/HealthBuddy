@@ -11,6 +11,7 @@ import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -19,6 +20,7 @@ import androidx.health.connect.client.units.Mass
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -52,6 +54,8 @@ data class WorkoutEntry(
 )
 
 data class WeightPoint(val time: Instant, val kg: Double)
+
+data class DayTotals(val date: LocalDate, val eatenKcal: Double, val activeKcal: Double, val steps: Long)
 
 /**
  * Alles, was mit Health Connect zu tun hat.
@@ -129,7 +133,7 @@ class HealthConnectManager(private val context: Context) {
         )
     }
 
-    suspend fun readWeights(days: Long = 30): List<WeightPoint> {
+    suspend fun readWeights(days: Long = 90): List<WeightPoint> {
         val end = Instant.now()
         val start = end.minus(Duration.ofDays(days))
         return client.readRecords(
@@ -139,7 +143,42 @@ class HealthConnectManager(private val context: Context) {
             .sortedBy { it.time }
     }
 
-    suspend fun addFood(name: String, kcal: Double, mealType: Int = guessMealType()) {
+    suspend fun readDailyTotals(days: Int): List<DayTotals> {
+        val today = LocalDate.now()
+        val start = today.minusDays(days.toLong() - 1).atStartOfDay()
+        val end = today.plusDays(1).atStartOfDay()
+        val groups = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(
+                    NutritionRecord.ENERGY_TOTAL,
+                    ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
+                    StepsRecord.COUNT_TOTAL,
+                ),
+                timeRangeFilter = TimeRangeFilter.between(start, end),
+                timeRangeSlicer = Period.ofDays(1),
+            )
+        )
+        val byDate = groups.associateBy { it.startTime.toLocalDate() }
+        return (0 until days).map { i ->
+            val d = start.toLocalDate().plusDays(i.toLong())
+            val r = byDate[d]?.result
+            DayTotals(
+                date = d,
+                eatenKcal = r?.get(NutritionRecord.ENERGY_TOTAL)?.inKilocalories ?: 0.0,
+                activeKcal = r?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories ?: 0.0,
+                steps = r?.get(StepsRecord.COUNT_TOTAL) ?: 0L,
+            )
+        }
+    }
+
+    suspend fun addFood(
+        name: String,
+        kcal: Double,
+        proteinG: Double? = null,
+        carbsG: Double? = null,
+        fatG: Double? = null,
+        mealType: Int = guessMealType(),
+    ) {
         val now = Instant.now()
         val offset = offsetNow()
         client.insertRecords(
@@ -152,6 +191,9 @@ class HealthConnectManager(private val context: Context) {
                     metadata = Metadata.manualEntry(),
                     name = name,
                     energy = Energy.kilocalories(kcal),
+                    protein = proteinG?.takeIf { it > 0 }?.let { Mass.grams(it) },
+                    totalCarbohydrate = carbsG?.takeIf { it > 0 }?.let { Mass.grams(it) },
+                    totalFat = fatG?.takeIf { it > 0 }?.let { Mass.grams(it) },
                     mealType = mealType,
                 )
             )
