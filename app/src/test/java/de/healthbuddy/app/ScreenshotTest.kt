@@ -28,6 +28,7 @@ import de.healthbuddy.app.ai.FoodAnalysis
 import de.healthbuddy.app.ai.FoodItem
 import de.healthbuddy.app.body.BodyMeasurement
 import de.healthbuddy.app.body.BodyPart
+import de.healthbuddy.app.ui.YesterdayCard
 import de.healthbuddy.app.ui.AnalysisCard
 import de.healthbuddy.app.ui.BodyContent
 import de.healthbuddy.app.ui.CompareWith
