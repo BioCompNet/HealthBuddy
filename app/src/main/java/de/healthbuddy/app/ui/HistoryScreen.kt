@@ -55,6 +55,7 @@ fun HistoryScreen(vm: MainViewModel) {
         vm.prefs.dailyKcalGoal, vm.history, vm.weights, vm.prefs.targetWeightKg.toDouble(),
         direction = vm.prefs.direction, proteinGoal = vm.prefs.effectiveProteinG,
         plannedPace = vm.prefs.paceKgPerWeek.toDouble(), strength = vm.strengthWeek, endurance = vm.enduranceWeek,
+        credit = vm.creditByDay,
     )
 }
 
@@ -69,6 +70,7 @@ internal fun HistoryContent(
     plannedPace: Double = 0.5,
     strength: Int = 0,
     endurance: Int = 0,
+    credit: Map<LocalDate, Double> = emptyMap(),
 ) {
     // eine Quelle für Balken und Text: die letzten 14 Tage
     val days = allDays.takeLast(14)
@@ -87,13 +89,15 @@ internal fun HistoryContent(
 
         item {
             SectionCard("Kalorien, letzte 14 Tage", Icons.Default.BarChart, Palette.Food) {
-                KcalBars(days, goal, gain)
+                KcalBars(days, goal, gain, credit)
                 Spacer(Modifier.height(8.dp))
                 if (logged.isEmpty()) {
                     Text("Noch keine Mahlzeiten eingetragen.")
                 } else {
                     val avg = logged.map { it.eatenKcal }.average()
-                    val diff = avg - goal
+                    // Vergleich mit dem Tagesbudget inkl. Sport-Gutschrift
+                    val avgBudget = logged.map { goal + (credit[it.date] ?: 0.0) }.average()
+                    val diff = avg - avgBudget
                     Text(String.format(Locale.GERMANY, "Ø %,.0f kcal an %d von %d Tagen mit Einträgen", avg, logged.size, days.size))
                     Text(
                         when {
@@ -102,7 +106,9 @@ internal fun HistoryContent(
                             else -> String.format(Locale.GERMANY, "Im Schnitt %,.0f kcal über deinem Tagesziel (%,d).", diff, goal)
                         },
                     )
-                    Text("Sport-Gutschriften sind hier nicht eingerechnet.", style = MaterialTheme.typography.bodySmall)
+                    if (logged.any { (credit[it.date] ?: 0.0) >= 1 }) {
+                        Text("Trainingstage zählen mit ihrer Sport-Gutschrift (blauer Strich über dem Balken).", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -150,8 +156,8 @@ internal fun HistoryContent(
 }
 
 @Composable
-private fun KcalBars(days: List<DayTotals>, goal: Int, gain: Boolean = false) {
-    val maxV = (days.maxOfOrNull { maxOf(it.eatenKcal, goal.toDouble()) } ?: goal.toDouble()).coerceAtLeast(1.0) * 1.1
+private fun KcalBars(days: List<DayTotals>, goal: Int, gain: Boolean = false, credit: Map<LocalDate, Double> = emptyMap()) {
+    val maxV = (days.maxOfOrNull { maxOf(it.eatenKcal, goal + (credit[it.date] ?: 0.0)) } ?: goal.toDouble()).coerceAtLeast(1.0) * 1.1
     val line = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(Modifier.fillMaxWidth().height(140.dp)) {
         if (days.isEmpty()) return@Canvas
@@ -159,8 +165,9 @@ private fun KcalBars(days: List<DayTotals>, goal: Int, gain: Boolean = false) {
         val barW = slot * 0.6f
         days.forEachIndexed { i, d ->
             val h = (d.eatenKcal / maxV * size.height).toFloat()
+            val budget = goal + (credit[d.date] ?: 0.0)
             // kein Rot: über dem Ziel ist ein neutraler Farbton, kein Fehler
-            val onTrack = if (gain) d.eatenKcal >= goal * 0.95 else d.eatenKcal <= goal * 1.05
+            val onTrack = if (gain) d.eatenKcal >= budget * 0.95 else d.eatenKcal <= budget * 1.05
             val color = when {
                 d.eatenKcal == 0.0 -> line.copy(alpha = 0.2f)
                 onTrack -> Palette.Steps
@@ -172,6 +179,11 @@ private fun KcalBars(days: List<DayTotals>, goal: Int, gain: Boolean = false) {
                 size = Size(barW, h.coerceAtLeast(4f)),
                 cornerRadius = CornerRadius(8f, 8f),
             )
+            // Trainingstag: Budget inkl. Gutschrift als kurzer blauer Strich
+            if (budget - goal >= 1) {
+                val by = (size.height - budget / maxV * size.height).toFloat()
+                drawLine(Palette.Sport, Offset(i * slot + (slot - barW) / 2 - 2f, by), Offset(i * slot + (slot + barW) / 2 + 2f, by), 5f, cap = StrokeCap.Round)
+            }
         }
         val gy = (size.height - goal / maxV * size.height).toFloat()
         drawLine(line, Offset(0f, gy), Offset(size.width, gy), 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)))

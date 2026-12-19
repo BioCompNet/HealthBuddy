@@ -49,6 +49,32 @@ private val mealChoices = listOf(
     androidx.health.connect.client.records.MealType.MEAL_TYPE_SNACK to "Snack",
 )
 
+/** Mahlzeit, Heute/Gestern und Uhrzeit (gemeinsam für Hand-Eintrag und KI-Ergebnis). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun MealTimePicker(
+    meal: Int, onMeal: (Int) -> Unit,
+    yesterday: Boolean, onYesterday: (Boolean) -> Unit,
+    time: String, onTime: (String) -> Unit,
+) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+        mealChoices.forEach { (t, l) -> FilterChip(selected = meal == t, onClick = { onMeal(t) }, label = { Text(l) }) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FilterChip(selected = !yesterday, onClick = { onYesterday(false) }, label = { Text("Heute") })
+        Spacer(Modifier.width(6.dp))
+        FilterChip(selected = yesterday, onClick = { onYesterday(true) }, label = { Text("Gestern") })
+        Spacer(Modifier.width(8.dp))
+        OutlinedTextField(
+            time, onTime, label = { Text("Uhrzeit") }, singleLine = true, isError = parseTime(time) == null,
+            modifier = Modifier.width(100.dp),
+        )
+    }
+}
+
+/** Uhrzeit von "jetzt" im Format HH:mm. */
+internal fun nowHm(): String = java.time.LocalTime.now().format(hm)
+
 /** Essen von Hand eintragen oder bearbeiten: mit Eiweiß, Mahlzeit, Tag und Uhrzeit. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -99,19 +125,7 @@ fun FoodDialog(
                 } else {
                     TextButton(onClick = { more = true }) { Text("+ Kohlenhydrate und Fett") }
                 }
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                    mealChoices.forEach { (t, l) -> FilterChip(selected = meal == t, onClick = { meal = t }, label = { Text(l) }) }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = !yesterday, onClick = { yesterday = false }, label = { Text("Heute") })
-                    Spacer(Modifier.width(6.dp))
-                    FilterChip(selected = yesterday, onClick = { yesterday = true }, label = { Text("Gestern") })
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedTextField(
-                        time, { time = it }, label = { Text("Uhrzeit") }, singleLine = true, isError = parsedTime == null,
-                        modifier = Modifier.width(100.dp),
-                    )
-                }
+                MealTimePicker(meal, { meal = it }, yesterday, { yesterday = it }, time, { time = it })
             }
         },
         confirmButton = {
@@ -199,7 +213,7 @@ fun WorkoutDialog(
                 if (overlap != null) {
                     Text(
                         "⚠️ Deine Uhr hat um diese Zeit schon „${overlap.title}“ aufgezeichnet. Doppelt eintragen zählt die Kalorien doppelt.",
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                        color = androidx.compose.ui.graphics.Color(0xFF9A5B00),
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }

@@ -102,6 +102,7 @@ internal fun PlanWizardContent(
     var caution by remember { mutableStateOf(initial.medicalCaution) }
     var glp1 by remember { mutableStateOf(initial.glp1) }
     var ed by remember { mutableStateOf(initial.eatingDisorder) }
+    var strength by remember { mutableIntStateOf(initial.strengthPerWeek) }
     var details by remember { mutableStateOf(showDetails) }
 
     val input = PlanInput(
@@ -119,6 +120,7 @@ internal fun PlanWizardContent(
         medicalCaution = caution,
         glp1 = glp1 && direction != GoalDirection.GAIN,
         eatingDisorder = ed,
+        strengthPerWeek = strength,
     )
     val w = weight.toNumber() ?: 0.0
     val t = target.toNumber() ?: w
@@ -187,6 +189,18 @@ internal fun PlanWizardContent(
                         }
                         Small("💡 Sport zählt nicht im Alltag mit. An Trainingstagen bekommst du einen Teil der gemessenen Sport-Kalorien deiner Uhr dazu, so zählt nichts doppelt.")
                     }
+                    WCard {
+                        Label("🏋️ Krafttraining pro Woche (Ziel)")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (0..4).forEach { n ->
+                                Chip2(if (n == 4) "4+" else "$n×", strength == n, true, Modifier.weight(1f)) { strength = n }
+                            }
+                        }
+                        Small(
+                            if (direction == GoalDirection.GAIN) "2× pro Woche reicht, damit du Muskeln statt Fett aufbaust."
+                            else "2× pro Woche reicht, damit du beim Abnehmen Fett statt Muskeln verlierst. Zählt auch zu Hause mit Gewichten oder Bändern.",
+                        )
+                    }
                 }
                 2 -> {
                     Title("Dein Ziel", null)
@@ -213,7 +227,7 @@ internal fun PlanWizardContent(
                                 Box(Modifier.weight(1f)) { ReadOnlyTile("Jetzt", (weight.toNumber()?.let { deNum(it) } ?: "–") + " kg") }
                                 NumField("Ziel (kg)", target, Modifier.weight(1f)) { target = it }
                             }
-                            targetError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+                            targetError?.let { Text(it, color = Color(0xFF9A5B00), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
                         }
                     }
                     if (direction != GoalDirection.HOLD) {

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -136,7 +138,9 @@ private fun TemplateRow(t: FoodTemplate, fav: Boolean, onTemplate: (FoodTemplate
     ) {
         Text(
             if (fav) "★" else "☆", fontSize = 18.sp, color = if (fav) Color(0xFFF4B400) else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.clickable { onToggle(t) }.padding(end = 10.dp),
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = if (fav) "Kein Favorit mehr" else "Als Favorit merken") { onToggle(t) }
+                .wrapContentSize(Alignment.Center),
         )
         Column(Modifier.weight(1f)) {
             Text(t.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -162,7 +166,10 @@ internal fun InfoCard(icon: String, title: String, text: String, tint: Color, on
             Text(text, fontSize = 12.5.sp, lineHeight = 17.sp, color = Color(0xFF4A4468))
         }
         if (onClose != null) {
-            Text("✕", color = Color(0xFF7A7399), modifier = Modifier.clickable(onClick = onClose).padding(start = 8.dp))
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Schließen", onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) { Text("✕", color = Color(0xFF7A7399)) }
         }
     }
 }

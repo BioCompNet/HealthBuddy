@@ -100,7 +100,7 @@ class Prefs(context: Context) {
 
     /** Ziel für Krafttrainings pro Woche. */
     var strengthPerWeek: Int
-        get() = sp.getInt("strength_week", 3)
+        get() = sp.getInt("strength_week", 2)
         set(value) = sp.edit().putInt("strength_week", value).apply()
 
     /** Wirksames Eiweißziel. */
@@ -200,6 +200,14 @@ class Prefs(context: Context) {
     var lastAdjustText: String
         get() = sp.getString("last_adjust_text", "") ?: ""
         set(value) = sp.edit().putString("last_adjust_text", value).apply()
+    /** Vorgeschlagenes neues Tagesziel (0 = kein offener Vorschlag). */
+    var pendingAdjustKcal: Int
+        get() = sp.getInt("pending_adjust", 0)
+        set(value) = sp.edit().putInt("pending_adjust", value).apply()
+    /** Gewicht, mit dem Eiweiß und Untergrenze zuletzt berechnet wurden. */
+    var planWeightKg: Float
+        get() = sp.getFloat("plan_weight", 0f)
+        set(value) = sp.edit().putFloat("plan_weight", value).apply()
     /** Hinweis zum Nachjustieren gesehen. */
     var adjustSeen: Boolean
         get() = sp.getBoolean("adjust_seen", true)

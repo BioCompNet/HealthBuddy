@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -102,6 +103,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 actions = actions,
                 onManual = { manualMeal = null; manual = it },
                 onDeleteFood = { vm.deleteFood(it) },
+                onAcceptAdjust = vm::acceptAdjust,
+                onKeepGoal = vm::keepGoal,
                 onDeleteWorkout = { vm.deleteWorkout(it) },
                 onStepDone = vm::stepDone,
                 onOtherStep = vm::otherStep,
@@ -197,6 +200,8 @@ private fun buildHome(vm: MainViewModel): HomeData {
             else "Drei Nächte unter 7 Stunden. Im Schlaf bauen sich Muskeln auf. Heute lieber früher ins Bett."
         } else null,
         adjustNote = vm.prefs.lastAdjustText.takeIf { !vm.prefs.adjustSeen && it.isNotBlank() },
+        adjustOfferKcal = vm.prefs.pendingAdjustKcal,
+        adjustOldKcal = vm.prefs.dailyKcalGoal,
     )
 }
 
@@ -218,7 +223,7 @@ internal fun DayContent(
     goal: Int,
     actions: ScreenActions,
     onManual: (Manual) -> Unit,
-    onDeleteFood: (String) -> Unit,
+    onDeleteFood: (de.healthbuddy.app.FoodEntry) -> Unit,
     onDeleteWorkout: (WorkoutEntry) -> Unit,
     onStepDone: () -> Unit,
     onOtherStep: () -> Unit,
@@ -231,6 +236,8 @@ internal fun DayContent(
     onQuickAdd: (Int) -> Unit = {},
     onEditFood: (de.healthbuddy.app.FoodEntry) -> Unit = {},
     onCloseAdjust: () -> Unit = {},
+    onAcceptAdjust: () -> Unit = {},
+    onKeepGoal: () -> Unit = {},
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -273,7 +280,12 @@ internal fun DayContent(
             if (home.welcomeBack) item {
                 InfoCard("👋", "Schön, dass du wieder da bist", "Pausen gehören dazu. Trag heute einfach eine Mahlzeit ein, das reicht für den Neustart.", Color(0xFFEAF3FF))
             }
-            home.adjustNote?.let { note -> item { InfoCard("🔄", "Dein Tagesziel wurde angepasst", note, Color(0xFFF3EEFF), onCloseAdjust) } }
+            home.adjustNote?.let { note ->
+                item {
+                    if (home.adjustOfferKcal > 0) AdjustOfferCard(note, home.adjustOfferKcal, home.adjustOldKcal, onAcceptAdjust, onKeepGoal)
+                    else InfoCard("🔄", "Dein Tagesziel wurde angepasst", note, Color(0xFFF3EEFF), onCloseAdjust)
+                }
+            }
             home.sleepHint?.let { hint -> item { InfoCard("🌙", "Mehr Schlaf hilft", hint, Color(0xFFF1EBFD)) } }
             if (!home.simple) item { RingLegend(rings) }
             item {
@@ -320,7 +332,7 @@ private val mealSlots = listOf(
 @Composable
 private fun MealsCard(
     s: DaySummary, hour: Int, onAdd: (Int) -> Unit, onManual: () -> Unit, onGallery: () -> Unit, onWeight: () -> Unit,
-    onDelete: (String) -> Unit, onEdit: (de.healthbuddy.app.FoodEntry) -> Unit,
+    onDelete: (de.healthbuddy.app.FoodEntry) -> Unit, onEdit: (de.healthbuddy.app.FoodEntry) -> Unit,
 ) {
     SoftCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -339,18 +351,25 @@ private fun MealsCard(
                 Spacer(Modifier.width(10.dp))
                 if (items.isEmpty()) {
                     Text(slot.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    // 48 dp Tippfläche, sichtbar bleibt das kleine Plus
                     Box(
-                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { onAdd(slot.type) },
+                        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "${slot.label} eintragen") { onAdd(slot.type) },
                         contentAlignment = Alignment.Center,
-                    ) { Text("+", fontWeight = FontWeight.ExtraBold) }
+                    ) {
+                        Box(
+                            Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("+", fontWeight = FontWeight.ExtraBold) }
+                    }
                 } else {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(slot.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text(
-                                "  + mehr", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clickable { onAdd(slot.type) }.padding(vertical = 2.dp),
-                            )
+                            Box(
+                                Modifier.padding(start = 4.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                                    .clickable { onAdd(slot.type) }.padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("+ mehr", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) }
                         }
                         items.forEach { f ->
                             Row(
@@ -363,10 +382,10 @@ private fun MealsCard(
                                 )
                                 Text("${f.kcal.roundToInt()}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (f.ownEntry) {
-                                    Text(
-                                        " ✕", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.clickable { onDelete(f.id) }.padding(horizontal = 4.dp, vertical = 2.dp),
-                                    )
+                                    Box(
+                                        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "${f.name} löschen") { onDelete(f) },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text("✕", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
                         }
@@ -393,6 +412,36 @@ private fun EntryRow(title: String, subtitle: String, value: String, onDelete: (
         Text(value, fontWeight = FontWeight.SemiBold)
         if (onDelete != null) {
             IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Löschen") }
+        }
+    }
+}
+
+/** Vorschlag nach 2 Wochen: neues Tagesziel übernehmen oder das alte behalten. */
+@Composable
+private fun AdjustOfferCard(reason: String, newKcal: Int, oldKcal: Int, onAccept: () -> Unit, onKeep: () -> Unit) {
+    val lower = newKcal < oldKcal
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFFF3EEFF)).padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🔄", fontSize = 22.sp, modifier = Modifier.padding(end = 10.dp))
+            Text("Vorschlag für dein Tagesziel", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF2E2850))
+        }
+        Text(
+            String.format(Locale.GERMANY, "%,d kcal  →  %,d kcal", oldKcal, newKcal),
+            fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Color(0xFF2E2850), modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(reason, fontSize = 12.5.sp, lineHeight = 17.sp, color = Color(0xFF4A4468), modifier = Modifier.padding(top = 4.dp))
+        if (lower) {
+            Text(
+                "Kurz prüfen: Hast du in den letzten 3 Wochen alles eingetragen, auch Snacks und Getränke? " +
+                    "Fehlende Einträge lassen deinen Bedarf kleiner aussehen, als er ist.",
+                fontSize = 12.5.sp, lineHeight = 17.sp, color = Color(0xFF4A4468), modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onKeep, modifier = Modifier.weight(1f)) { Text("Behalten") }
+            Button(onClick = onAccept, modifier = Modifier.weight(1f)) { Text(if (lower) "Alles drin, übernehmen" else "Übernehmen", maxLines = 1) }
         }
     }
 }

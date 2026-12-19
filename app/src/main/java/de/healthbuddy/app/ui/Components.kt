@@ -112,49 +112,6 @@ fun SectionCard(
     }
 }
 
-/**
- * Kalorien-Ring: orange = gegessen, im Verhältnis zum Budget (plus Sport).
- * Wird rot, wenn das Budget überschritten ist.
- */
-@Composable
-fun CalorieRing(
-    eaten: Double,
-    budget: Double,
-    remaining: Double,
-    modifier: Modifier = Modifier,
-) {
-    val share = if (budget <= 0) 0f else (eaten / budget).toFloat()
-    val over = remaining < 0
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    Box(modifier.size(200.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(200.dp)) {
-            val stroke = 22.dp.toPx()
-            val inset = stroke / 2
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(track, 135f, 270f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-            drawArc(
-                brush = if (over) Brush.sweepGradient(listOf(Palette.Over, Palette.Over))
-                else Brush.sweepGradient(listOf(Palette.Steps, Palette.Food, Palette.FoodDark, Palette.Steps)),
-                startAngle = 135f,
-                sweepAngle = 270f * share.coerceIn(0f, 1f),
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                String.format(java.util.Locale.GERMANY, "%,d", kotlin.math.abs(remaining).toInt()),
-                fontSize = 40.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (over) Palette.Over else MaterialTheme.colorScheme.onSurface,
-            )
-            Text(if (over) "kcal zu viel" else "kcal übrig", style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
-
 /** Kleine Kennzahl mit farbigem Punkt. */
 @Composable
 fun Stat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {

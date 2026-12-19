@@ -44,8 +44,23 @@ import kotlin.math.roundToInt
 private class EditableItem(item: FoodItem) {
     var name by mutableStateOf(item.name)
     var grams by mutableStateOf(item.grams.roundToInt().toString())
+        private set
     var kcal by mutableStateOf(item.kcal.roundToInt().toString())
+        private set
     private val original = item
+    /** Hat man kcal selbst geändert, rechnen Gramm sie nicht mehr um. */
+    private var kcalTouched = false
+
+    fun setGramsText(v: String) {
+        grams = v
+        val g = v.toNumber() ?: return
+        if (!kcalTouched && original.grams > 0) kcal = (original.kcal * g / original.grams).roundToInt().toString()
+    }
+
+    fun setKcalText(v: String) {
+        kcal = v
+        kcalTouched = true
+    }
 
     fun toItem(): FoodItem {
         val g = grams.toNumber() ?: original.grams
@@ -57,14 +72,19 @@ private class EditableItem(item: FoodItem) {
 }
 
 @Composable
-fun AnalysisDialog(result: Analysis.Result, onSave: (FoodAnalysis) -> Unit, onDismiss: () -> Unit) {
-    val state = rememberAnalysisState(result.analysis)
+fun AnalysisDialog(
+    result: Analysis.Result,
+    onSave: (FoodAnalysis, Int, java.time.Instant) -> Unit,
+    onDismiss: () -> Unit,
+    initialMeal: Int? = null,
+) {
+    val state = rememberAnalysisState(result.analysis, initialMeal)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(dialogTitle(result.analysis)) },
         text = { AnalysisBody(result, state) },
         confirmButton = {
-            TextButton(enabled = state.canSave, onClick = { onSave(state.toAnalysis()) }) { Text("Eintragen") }
+            TextButton(enabled = state.canSave, onClick = { onSave(state.toAnalysis(), state.meal, state.instant()) }) { Text("Eintragen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Verwerfen") } },
     )
@@ -72,8 +92,8 @@ fun AnalysisDialog(result: Analysis.Result, onSave: (FoodAnalysis) -> Unit, onDi
 
 /** Gleicher Inhalt wie der Dialog, aber als Karte (für Vorschaubilder). */
 @Composable
-internal fun AnalysisCard(result: Analysis.Result) {
-    val state = rememberAnalysisState(result.analysis)
+internal fun AnalysisCard(result: Analysis.Result, initialMeal: Int? = null) {
+    val state = rememberAnalysisState(result.analysis, initialMeal)
     androidx.compose.material3.Card(Modifier.padding(16.dp)) {
         Column(Modifier.padding(20.dp)) {
             Text(dialogTitle(result.analysis), style = MaterialTheme.typography.headlineSmall)
@@ -89,10 +109,17 @@ internal fun AnalysisCard(result: Analysis.Result) {
 
 private fun dialogTitle(a: FoodAnalysis) = if (a.isFood) "Soll ich das eintragen?" else "Kein Essen erkannt"
 
-private class AnalysisState(val analysis: FoodAnalysis) {
+private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?) {
     var title by mutableStateOf(analysis.title)
     val items = mutableStateListOf<EditableItem>().apply { addAll(analysis.items.map { EditableItem(it) }) }
-    val canSave: Boolean get() = items.isNotEmpty() && title.isNotBlank()
+    var meal by mutableStateOf(initialMeal ?: de.healthbuddy.app.HealthConnectManager.guessMealType())
+    var yesterday by mutableStateOf(false)
+    var time by mutableStateOf(nowHm())
+    val canSave: Boolean get() = items.isNotEmpty() && title.isNotBlank() && parseTime(time) != null
+    fun instant(): java.time.Instant {
+        val day = java.time.LocalDate.now().let { if (yesterday) it.minusDays(1) else it }
+        return day.atTime(parseTime(time) ?: java.time.LocalTime.now()).atZone(java.time.ZoneId.systemDefault()).toInstant()
+    }
     fun toAnalysis() = analysis.copy(
         isFood = true,
         title = title.trim(),
@@ -101,7 +128,7 @@ private class AnalysisState(val analysis: FoodAnalysis) {
 }
 
 @Composable
-private fun rememberAnalysisState(a: FoodAnalysis) = remember(a) { AnalysisState(a) }
+private fun rememberAnalysisState(a: FoodAnalysis, initialMeal: Int? = null) = remember(a) { AnalysisState(a, initialMeal) }
 
 @Composable
 private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
@@ -126,9 +153,9 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, modifier = Modifier.weight(2.2f))
                 Spacer(Modifier.width(4.dp))
-                OutlinedTextField(it.grams, { v -> it.grams = v }, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(4.dp))
-                OutlinedTextField(it.kcal, { v -> it.kcal = v }, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
+                OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
                 IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
             }
         }
@@ -141,6 +168,8 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             "Schätzung, etwa ${(total * 0.8).roundToInt()}–${(total * 1.2).roundToInt()} kcal. Öl, Soße oder Getränk vergessen? Einfach oben ergänzen.",
             style = MaterialTheme.typography.bodySmall,
         )
+        Spacer(Modifier.height(6.dp))
+        MealTimePicker(state.meal, { state.meal = it }, state.yesterday, { state.yesterday = it }, state.time, { state.time = it })
         Spacer(Modifier.height(4.dp))
         Text(
             a.source + if (a.costUsd > 0) " · Kosten: %.4f $".format(a.costUsd) else " · kostenlos",

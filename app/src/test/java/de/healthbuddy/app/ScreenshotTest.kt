@@ -117,7 +117,7 @@ class ScreenshotTest {
             step = SMALL_STEPS[0],
             stepDone = false,
             strengthDone = 2,
-            strengthGoal = 3,
+            strengthGoal = 2,
             enduranceMin = 95,
             enduranceGoal = 150,
         )
@@ -151,7 +151,8 @@ class ScreenshotTest {
     @Test
     fun verlauf() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
-            Frame(1) { HistoryContent(2000, history, weights, 85.0) }
+            val credit = listOf(1L, 3L, 6L, 8L, 10L, 13L).associate { LocalDate.now().minusDays(it) to 160.0 }
+            Frame(1) { HistoryContent(2000, history, weights, 85.0, credit = credit) }
         }
     }
 
@@ -272,7 +273,8 @@ class ScreenshotTest {
         HealthBuddyTheme(dark = false, dynamic = false) {
             val simpleHome = home.copy(
                 simple = true, welcomeBack = true,
-                adjustNote = "In 3 Wochen hast du im Schnitt 2.180 kcal gegessen und dein Trend lag bei −0,31 kg pro Woche. Neues Tagesziel: 2.050 kcal (vorher 2.200).",
+                adjustNote = "In 3 Wochen hast du im Schnitt 2.180 kcal gegessen und dein Trend lag bei −0,31 kg pro Woche.",
+                adjustOfferKcal = 2050, adjustOldKcal = 2200,
             )
             Frame(0) { DayContent(simpleHome, summary, 2200, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150) }
         }

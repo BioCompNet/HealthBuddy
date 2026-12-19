@@ -18,6 +18,7 @@ fun Prefs.planInput(weightKg: Double?): PlanInput = PlanInput(
     medicalCaution = medicalCaution,
     glp1 = glp1,
     eatingDisorder = eatingDisorder,
+    strengthPerWeek = strengthPerWeek,
 )
 
 /** Speichert Antworten und Ergebnis. */
@@ -41,6 +42,9 @@ fun Prefs.applyPlan(input: PlanInput, plan: EnergyPlan) {
     medicalCaution = input.medicalCaution
     glp1 = input.glp1
     eatingDisorder = input.eatingDisorder
+    strengthPerWeek = input.strengthPerWeek
+    planWeightKg = input.weightKg.toFloat()
+    pendingAdjustKcal = 0
     dailyKcalGoal = plan.targetKcal
     planAdjustment = plan.adjustment
     planFloorKcal = plan.floorKcal

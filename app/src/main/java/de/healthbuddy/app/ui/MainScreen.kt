@@ -44,8 +44,21 @@ private val tabs = listOf(
 @Composable
 fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+
+    // Nach dem Löschen: „Rückgängig“ anbieten
+    val undo = vm.undo
+    androidx.compose.runtime.LaunchedEffect(undo) {
+        if (undo == null) return@LaunchedEffect
+        val r = snackbar.showSnackbar(
+            message = undo.text, actionLabel = "Rückgängig",
+            duration = androidx.compose.material3.SnackbarDuration.Long,
+        )
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoLast() else vm.dismissUndo()
+    }
 
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         bottomBar = {
             NavigationBar {
                 tabs.forEachIndexed { i, t ->
@@ -87,7 +100,8 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
         is Analysis.Running -> RunningDialog(a.label)
         is Analysis.Result -> AnalysisDialog(
             result = a,
-            onSave = { vm.saveAnalysis(it) },
+            onSave = { a2, meal, time -> vm.saveAnalysis(a2, meal, time) },
+            initialMeal = vm.pendingMealType,
             onDismiss = { vm.dismissAnalysis() },
         )
         is Analysis.Failed -> FailedDialog(a, onDismiss = { vm.dismissAnalysis() })

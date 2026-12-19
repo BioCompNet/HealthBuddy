@@ -84,6 +84,9 @@ data class HomeData(
     val sleepHint: String? = null,
     /** Hinweis nach dem automatischen Nachjustieren. */
     val adjustNote: String? = null,
+    /** Vorgeschlagenes neues Tagesziel (0 = keins) und das bisherige. */
+    val adjustOfferKcal: Int = 0,
+    val adjustOldKcal: Int = 0,
 )
 
 private val Ink = Color(0xFF2E2850)
@@ -340,7 +343,7 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
                     .align(Alignment.TopCenter)
                     .padding(top = 336.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (dark) Color(0xFF4A2733) else Color(0xFFFFF0F4))
+                    .background(if (dark) Color(0xFF33294A) else Color(0xFFF1EEFF))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -349,7 +352,7 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
                     Text("🏋️".repeat(done) + "◻️".repeat(home.strengthGoal - done), fontSize = 11.sp)
                     Text(
                         "  Kraft ${home.strengthDone}/${home.strengthGoal}" + if (home.strengthDone >= home.strengthGoal) " ✓" else "",
-                        fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC23E63),
+                        fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (dark) Color(0xFFC9B8FF) else Color(0xFF5B3FC4),
                     )
                 }
                 if (home.enduranceGoal > 0) {

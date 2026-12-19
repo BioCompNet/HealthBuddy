@@ -48,6 +48,8 @@ data class PlanInput(
     val glp1: Boolean = false,
     /** Essstörung jetzt oder früher: kein Defizit, Begleitung empfehlen. */
     val eatingDisorder: Boolean = false,
+    /** Krafttrainings pro Woche (geplant). */
+    val strengthPerWeek: Int = 2,
 )
 
 data class EnergyPlan(
@@ -152,13 +154,19 @@ object EnergyCalc {
         val proteinBase = when (direction) {
             // bei Übergewicht auf das Zielgewicht beziehen, sonst überschätzt
             GoalDirection.LOSE -> if (i.targetKg in 35.0..i.weightKg) i.targetKg else i.weightKg
-            else -> i.weightKg
+            // Halten: bei Übergewicht auf ein Referenzgewicht (BMI 25) beziehen
+            GoalDirection.HOLD -> minOf(i.weightKg, referenceWeight(i.heightCm))
+            GoalDirection.GAIN -> i.weightKg
         }
         val proteinPerKg = when (direction) {
             GoalDirection.HOLD -> 1.6
             else -> 1.8
         } + if (i.glp1) 0.2 else 0.0
         if (i.glp1) notes += "Mit Abnehmspritze gehen leicht Muskeln verloren: Eiweiß und Krafttraining haben Vorrang."
+        if (i.strengthPerWeek == 0 && direction != GoalDirection.HOLD) {
+            notes += "Tipp: 2× Krafttraining pro Woche sorgt dafür, dass " +
+                (if (direction == GoalDirection.LOSE) "du Fett statt Muskeln verlierst." else "du Muskeln statt Fett aufbaust.")
+        }
         if (direction == GoalDirection.GAIN) notes += "Zunehmen klappt mit Krafttraining am besten, sonst wird es vor allem Fett."
 
         val weeks = when {
@@ -184,6 +192,9 @@ object EnergyCalc {
             ),
         )
     }
+
+    /** Gewicht bei BMI 25 für diese Größe. */
+    fun referenceWeight(heightCm: Double) = 25.0 * (heightCm / 100) * (heightCm / 100)
 
     private fun round10(v: Double) = (v / 10).roundToInt() * 10
     private fun de1(v: Double) = String.format(java.util.Locale.GERMANY, "%.2f", v).trimEnd('0').trimEnd(',')
