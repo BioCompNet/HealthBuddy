@@ -121,7 +121,9 @@ class HealthConnectManager(private val context: Context) {
         val ownPackage = context.packageName
         val foods = readFoods(range)
 
-        val workouts = readAll(ExerciseSessionRecord::class, range)
+        // auch Trainings, die gestern begonnen haben und in den Tag hineinreichen (z. B. 23:45–00:15)
+        val workouts = readAll(ExerciseSessionRecord::class, TimeRangeFilter.between(start.minus(Duration.ofDays(1)), end))
+            .filter { it.endTime.isAfter(start) && it.startTime.isBefore(end) }
             .map {
                 WorkoutEntry(
                     id = it.metadata.id,
@@ -136,7 +138,9 @@ class HealthConnectManager(private val context: Context) {
             .sortedBy { it.start }
             // aktive kcal im Zeitraum des Trainings; aggregate entfernt Doppelte aus mehreren Apps
             .map { w -> w.copy(kcal = activeKcal(w.start, w.end)) }
-        val mergedKcal = mergeIntervals(workouts.map { it.start to it.end }).sumOf { activeKcal(it.first, it.second) }
+        // Gutschrift nur für den Teil, der heute liegt
+        val mergedKcal = mergeIntervals(workouts.map { maxOf(it.start, start) to minOf(it.end, end) })
+            .sumOf { activeKcal(it.first, it.second) }
 
         val sleepPerm = HealthPermission.getReadPermission(SleepSessionRecord::class)
         val sleep = if (sleepPerm in client.permissionController.getGrantedPermissions()) {
@@ -179,11 +183,16 @@ class HealthConnectManager(private val context: Context) {
 
     /** Aktive kcal in einem Zeitfenster, über alle Apps ohne Doppelte (Health-Connect-Priorität). */
     private suspend fun activeKcal(from: Instant, to: Instant): Double =
-        runCatching {
-            client.aggregate(
+        try {
+            if (!to.isAfter(from)) 0.0
+            else client.aggregate(
                 AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(from, to)),
             )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0
-        }.getOrDefault(0.0)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e // abgebrochen: nicht als 0 kcal werten
+        } catch (e: Exception) {
+            0.0
+        }
 
     private fun sleepMinutesOf(sessions: List<SleepSessionRecord>): Long =
         mergeIntervals(sessions.map { it.startTime to it.endTime }).sumOf { Duration.between(it.first, it.second).toMinutes() }
@@ -214,8 +223,19 @@ class HealthConnectManager(private val context: Context) {
         val start = LocalDate.now().minusDays(days).atStartOfDay(zone).toInstant()
         val range = TimeRangeFilter.between(start, end)
         val sessions = readAll(ExerciseSessionRecord::class, range)
-        // Zeitfenster zusammenführen, damit Uhr + Handeintrag nicht doppelt zählen
-        val merged = mergeIntervals(sessions.map { it.startTime to it.endTime })
+        // Zeitfenster zusammenführen, damit Uhr + Handeintrag nicht doppelt zählen,
+        // und an Mitternacht teilen, damit jeder Tag nur seinen Teil bekommt (wie in readDay)
+        val merged = mergeIntervals(sessions.map { it.startTime to it.endTime }).flatMap { (a, b) ->
+            val parts = mutableListOf<Pair<Instant, Instant>>()
+            var s = a
+            while (s.isBefore(b)) {
+                val midnight = s.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()
+                val e = minOf(b, midnight)
+                parts += s to e
+                s = e
+            }
+            parts
+        }
         return merged.groupBy { it.first.atZone(zone).toLocalDate() }
             .mapValues { (_, w) -> w.sumOf { activeKcal(it.first, it.second) } }
     }

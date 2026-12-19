@@ -121,7 +121,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onCloseAdjust = vm::adjustSeen,
             )
             val m = home.milestone
-            val due = m != null && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
+            val due = m != null && vm.prefs.planDone && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
                 else m.reachedKg > vm.prefs.celebratedKg
             if (m != null && due) {
                 MilestoneDialog(home) { vm.celebrated(if (m.goalReached) de.healthbuddy.app.motivation.GOAL_CELEBRATED else m.reachedKg) }

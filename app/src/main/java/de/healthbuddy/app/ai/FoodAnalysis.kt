@@ -119,12 +119,21 @@ $JSON_FORMAT
         )
     }
 
-    /** Zahl auch aus Texten wie "150 g", "12,5" oder "ca. 300" lesen. */
+    /**
+     * Zahl auch aus Texten wie "150 g", "12,5" oder "ca. 300" lesen. Mengen wie "2 Stück" oder
+     * "1 Scheibe" sind keine Gramm und zählen als 0 (dann bleibt die kcal-Schätzung des Modells).
+     */
     private fun num(o: JSONObject, key: String): Double {
         val v = o.opt(key) ?: return 0.0
         if (v is Number) return v.toDouble().orZero()
-        val m = Regex("""-?\d+(?:[.,]\d+)?""").find(v.toString()) ?: return 0.0
-        return (m.value.replace(',', '.').toDoubleOrNull() ?: 0.0).orZero()
+        val m = Regex("""(-?\d+(?:[.,]\d+)?)\s*([a-zäöüß]*)""", RegexOption.IGNORE_CASE).find(v.toString()) ?: return 0.0
+        val x = (m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0).orZero()
+        return when (m.groupValues[2].lowercase()) {
+            "", "g", "gr", "gramm", "ml", "kcal" -> x
+            "l", "liter", "kg" -> x * 1000
+            "cl" -> x * 10
+            else -> 0.0
+        }
     }
 
     private fun Double.orZero() = if (isNaN() || this < 0) 0.0 else this

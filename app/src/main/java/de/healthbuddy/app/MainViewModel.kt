@@ -103,7 +103,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var refreshJob: kotlinx.coroutines.Job? = null
     private var creditLoadedAt = 0L
-    private var creditDirty = true
+    /** Zählt Sport-Änderungen; der Cache gilt nur für den Stand, mit dem er geladen wurde. */
+    private var creditWrites = 0
+    private var creditGenLoaded = -1
     private var creditPctUsed = -1
 
     fun refresh() {
@@ -122,7 +124,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     summary = health.readDay()
                     summaryLoaded = true
                     // Startgewicht für Meilensteine merken, sobald es den ersten Wert gibt
-                    if (prefs.startWeightKg <= 0f) weights.firstOrNull()?.let { prefs.startWeightKg = it.kg.toFloat() }
+                    if (prefs.planDone && prefs.startWeightKg <= 0f) weights.firstOrNull()?.let { prefs.startWeightKg = it.kg.toFloat() }
                     history = health.readDailyTotals(28)
                     strengthWeek = safely(0) { health.countStrengthThisWeek() }
                     enduranceWeek = safely(0) { health.enduranceMinutesThisWeek() }
@@ -132,13 +134,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     loggedDays = safely(history.filter { it.eatenKcal > 0 }.map { it.date }.toSet()) { health.readLoggedDays(400) }
                     // viele Einzelabfragen: nur neu lesen, wenn Sport geändert wurde oder es älter als 10 min ist
                     val now = System.currentTimeMillis()
-                    if (creditDirty || now - creditLoadedAt > 10 * 60_000 || creditPctUsed != prefs.sportCreditPct) {
-                        creditByDay = safely(creditByDay) {
-                            health.workoutKcalByDay(28).mapValues { it.value * prefs.sportCreditPct / 100.0 }
+                    val gen = creditWrites
+                    val pct = prefs.sportCreditPct
+                    if (gen != creditGenLoaded || now - creditLoadedAt > 10 * 60_000 || creditPctUsed != pct) {
+                        val loaded = safely<Map<java.time.LocalDate, Double>?>(null) {
+                            health.workoutKcalByDay(28).mapValues { it.value * pct / 100.0 }
                         }
-                        creditLoadedAt = now
-                        creditDirty = false
-                        creditPctUsed = prefs.sportCreditPct
+                        kotlinx.coroutines.yield() // abgebrochen? dann keinen halben Stand merken
+                        if (loaded != null) {
+                            creditByDay = loaded
+                            creditLoadedAt = now
+                            creditGenLoaded = gen
+                            creditPctUsed = pct
+                        }
                     }
                     kotlinx.coroutines.yield() // abgebrochen? dann hier aufhören
                     maybeRecalcForWeight()
@@ -207,8 +215,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addWorkout(type: Int, minutes: Long, kcal: Double?, start: java.time.Instant? = null) = write {
-        creditDirty = true
         if (start != null) health.addWorkout(type, minutes, kcal, start) else health.addWorkout(type, minutes, kcal)
+        creditWrites++
     }
 
     // ---- Bedarf ----
@@ -304,8 +312,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun deleteWorkout(w: WorkoutEntry) = write {
-        creditDirty = true
         val ownKcal = health.deleteWorkout(w.id, w.clientRecordId, w.start, w.end)
+        creditWrites++
         val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
         undo = UndoInfo("„${w.title}“ gelöscht") {
             health.addWorkout(w.exerciseType, minutes, ownKcal, w.start)
@@ -314,8 +322,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun undoLast() {
         val u = undo ?: return
         undo = null
-        creditDirty = true
-        write { u.restore() }
+        write { u.restore(); creditWrites++ }
     }
     fun dismissUndo() { undo = null }
     fun clearError() { error = null }

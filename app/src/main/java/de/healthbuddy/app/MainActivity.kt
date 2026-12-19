@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
         speaker = Speaker(this)
 
         if (savedInstanceState == null) {
-            startAction = actionFor(intent) ?: if (vm.prefs.listenOnOpen) StartAction.Listen else null
+            startAction = actionFor(intent) ?: if (vm.prefs.listenOnOpen && vm.prefs.planDone) StartAction.Listen else null
         }
         if (vm.prefs.watchPhotos) PhotoWatchWorker.schedule(this)
 

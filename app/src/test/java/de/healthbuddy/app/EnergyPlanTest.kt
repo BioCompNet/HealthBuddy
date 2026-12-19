@@ -135,5 +135,12 @@ class EnergyPlanTest {
         val salat = NutritionTable.lookup("Salat")
         assertTrue(nudel != salat)
         assertNull(NutritionTable.lookup("Reis mit Curry")?.takeIf { it == NutritionTable.lookup("Ei") })
+        // Gericht aus zwei Tabellenwörtern: Modell schätzen lassen, nicht Salami-Werte nehmen
+        assertNull(NutritionTable.lookup("Pizza Salami"))
+        assertTrue(NutritionTable.lookup("Hüttenkäse")!!.kcal < 150)
+        assertTrue(NutritionTable.lookup("Körniger Frischkäse")!!.kcal < 150)
+        assertTrue(NutritionTable.lookup("Erdbeereis") != NutritionTable.lookup("Reis"))
+        assertTrue(NutritionTable.lookup("Pfannkuchen") != NutritionTable.lookup("Kuchen"))
+        assertEquals(NutritionTable.lookup("Reis"), NutritionTable.lookup("Basmatireis"))
     }
 }

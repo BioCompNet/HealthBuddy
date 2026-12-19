@@ -152,7 +152,13 @@ fun SettingsScreen(vm: MainViewModel) {
             else -> null
         }
         if (targetProblem != null) notes += "$targetProblem Nicht gespeichert."
-        else if (t != null && targetChanged) {
+        else if (t == null && target.isBlank() && p.targetWeightKg > 0f) {
+            // Feld geleert: kein Zielgewicht mehr
+            p.targetWeightKg = 0f
+            if (p.celebratedKg >= de.healthbuddy.app.motivation.GOAL_CELEBRATED) {
+                p.celebratedKg = de.healthbuddy.app.motivation.reachedMilestone(p.startWeightKg.toDouble(), nowKg, p.direction)
+            }
+        } else if (t != null && targetChanged) {
             p.targetWeightKg = t.toFloat()
             if (p.celebratedKg >= de.healthbuddy.app.motivation.GOAL_CELEBRATED) {
                 p.celebratedKg = de.healthbuddy.app.motivation.reachedMilestone(p.startWeightKg.toDouble(), nowKg, p.direction)

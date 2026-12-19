@@ -46,13 +46,17 @@ internal fun parseGrams(t: String): Double? =
     if (t.isBlank()) 0.0 else t.toNumber()?.takeIf { it.isFinite() && it in 0.0..1000.0 }
 
 /**
- * Zeitpunkt aus Heute/Gestern und Uhrzeit. Eine Uhrzeit "später als jetzt" bei Heute meint gestern
- * (z. B. um 0:20 den Snack von 23:45 nachtragen), genau wie beim Sport.
+ * Bei "Heute" eine Uhrzeit, die viel später als jetzt ist, meint gestern: z. B. um 0:20 den Snack
+ * von 23:45 nachtragen. Eine nur etwas spätere Zeit (um 18:30 das Abendessen für 19:00) bleibt heute.
  */
+internal fun mealMeansYesterday(time: java.time.LocalTime, now: java.time.LocalTime = java.time.LocalTime.now()): Boolean =
+    java.time.Duration.between(now, time).toMinutes() > 6 * 60
+
+/** Zeitpunkt aus Heute/Gestern und Uhrzeit (siehe [mealMeansYesterday]). */
 internal fun mealInstant(yesterday: Boolean, time: java.time.LocalTime, today: java.time.LocalDate = java.time.LocalDate.now()): java.time.Instant {
     val zone = java.time.ZoneId.systemDefault()
-    val t = (if (yesterday) today.minusDays(1) else today).atTime(time).atZone(zone).toInstant()
-    return if (!yesterday && t.isAfter(java.time.Instant.now().plusSeconds(300))) t.minus(java.time.Duration.ofDays(1)) else t
+    val day = if (yesterday || (today == java.time.LocalDate.now() && mealMeansYesterday(time))) today.minusDays(1) else today
+    return day.atTime(time).atZone(zone).toInstant()
 }
 
 /** Liest "7", "7:30" oder "07.30" als Uhrzeit. */
@@ -88,8 +92,10 @@ internal fun MealTimePicker(
         Spacer(Modifier.width(6.dp))
         FilterChip(selected = yesterday, onClick = { onYesterday(true) }, label = { Text("Gestern") })
         Spacer(Modifier.width(8.dp))
+        val t = parseTime(time)
         OutlinedTextField(
-            time, onTime, label = { Text("Uhrzeit") }, singleLine = true, isError = parseTime(time) == null,
+            time, onTime, singleLine = true, isError = t == null,
+            label = { Text(if (!yesterday && t != null && mealMeansYesterday(t)) "Uhrzeit (gestern)" else "Uhrzeit") },
             modifier = Modifier.width(100.dp),
         )
     }
