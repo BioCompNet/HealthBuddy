@@ -78,6 +78,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             weightFromHealth = latest != null,
             onDone = { input, plan -> vm.savePlan(input, plan) },
             onDismiss = { vm.planWizardOpen = false },
+            creditPct = vm.prefs.sportCreditPct,
         )
     }
 

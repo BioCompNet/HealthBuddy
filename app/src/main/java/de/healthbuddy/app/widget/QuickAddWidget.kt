@@ -27,12 +27,19 @@ class QuickAddWidget : AppWidgetProvider() {
             )
 
         private fun views(context: Context): RemoteViews {
-            val remaining = context.getSharedPreferences("healthbuddy", Context.MODE_PRIVATE)
-                .getInt("widget_remaining", Int.MIN_VALUE)
+            val sp = context.getSharedPreferences("healthbuddy", Context.MODE_PRIVATE)
+            val remaining = sp.getInt("widget_remaining", Int.MIN_VALUE)
+            val gain = sp.getString("direction", "") == "GAIN"
             return RemoteViews(context.packageName, R.layout.widget_quick).apply {
                 setTextViewText(
                     R.id.widget_remaining,
-                    if (remaining == Int.MIN_VALUE) "HealthBuddy" else "Noch $remaining kcal übrig",
+                    when {
+                        remaining == Int.MIN_VALUE -> "HealthBuddy"
+                        gain && remaining > 0 -> "Noch $remaining kcal bis zum Ziel"
+                        gain -> "Tagesziel erreicht ✓"
+                        remaining >= 0 -> "Noch $remaining kcal frei"
+                        else -> "${-remaining} kcal über Plan"
+                    },
                 )
                 setOnClickPendingIntent(R.id.widget_speak, launch(context, MainActivity.ACTION_VOICE_FOOD, 1))
                 setOnClickPendingIntent(R.id.widget_photo, launch(context, MainActivity.ACTION_PHOTO_FOOD, 2))

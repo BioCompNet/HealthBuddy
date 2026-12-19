@@ -82,6 +82,8 @@ data class Milestone(
     /** Geschätzte Tage bis zum nächsten Meilenstein beim aktuellen Tempo, null = unbekannt. */
     val etaDays: Int?,
     val direction: GoalDirection = GoalDirection.LOSE,
+    /** Zielgewicht erreicht: keine weiteren Etappen, ab jetzt halten. */
+    val goalReached: Boolean = false,
 ) {
     /** "−" beim Abnehmen, "+" beim Zunehmen. */
     val sign: String get() = if (direction == GoalDirection.GAIN) "+" else "−"
@@ -95,14 +97,21 @@ fun computeMilestone(
     weights: List<WeightPoint>,
     trendPerWeek: Double?,
     direction: GoalDirection = GoalDirection.LOSE,
+    targetKg: Double = 0.0,
 ): Milestone? {
     val current = weights.lastOrNull()?.kg ?: return null
     if (startKg <= 0 || direction == GoalDirection.HOLD) return null
     val stepKg = milestoneStep(direction)
     val sign = if (direction == GoalDirection.GAIN) 1.0 else -1.0
     val done = ((current - startKg) * sign).coerceAtLeast(0.0)
+    // Etappen enden am Zielgewicht, danach wird nicht weiter angefeuert
+    val total = if (targetKg > 0) ((targetKg - startKg) * sign).takeIf { it > 0 } else null
+    if (total != null && done >= total - 0.05) {
+        val r = floor(total).toInt()
+        return Milestone(startKg, current, done, r, r, 1f, 0.0, null, direction, goalReached = true)
+    }
     val reached = (floor(done / stepKg) * stepKg).toInt()
-    val next = reached + stepKg
+    val next = total?.let { minOf(reached + stepKg, kotlin.math.ceil(it).toInt()) } ?: (reached + stepKg)
     val remaining = next - done
     val perDay = trendPerWeek?.let { it * sign / 7.0 }
     val eta = if (perDay != null && perDay > 0.005) kotlin.math.ceil(remaining / perDay).toInt() else null

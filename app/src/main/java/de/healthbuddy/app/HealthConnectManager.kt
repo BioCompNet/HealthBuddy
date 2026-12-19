@@ -124,14 +124,10 @@ class HealthConnectManager(private val context: Context) {
                 )
             }
             .sortedBy { it.start }
-            .map { w ->
-                // aktive kcal genau im Zeitraum des Trainings
-                val kcal = runCatching {
-                    client.aggregate(
-                        AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(w.start, w.end)),
-                    )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
-                }.getOrNull() ?: 0.0
-                w.copy(kcal = kcal)
+            .let { list ->
+                // aktive kcal genau im Zeitraum der Trainings, mit einem einzigen Lesezugriff
+                val actives = runCatching { client.readRecords(ReadRecordsRequest(ActiveCaloriesBurnedRecord::class, range)).records }.getOrDefault(emptyList())
+                list.map { w -> w.copy(kcal = activeKcalIn(actives, w.start, w.end)) }
             }
 
         val sleepPerm = HealthPermission.getReadPermission(SleepSessionRecord::class)
@@ -167,7 +163,7 @@ class HealthConnectManager(private val context: Context) {
                     id = it.metadata.id,
                     name = it.name ?: "Essen",
                     kcal = it.energy?.inKilocalories ?: 0.0,
-                    time = it.startTime,
+                    time = it.endTime,
                     mealType = it.mealType,
                     ownEntry = it.metadata.dataOrigin.packageName == ownPackage,
                     proteinG = it.protein?.inGrams ?: 0.0,
@@ -176,6 +172,25 @@ class HealthConnectManager(private val context: Context) {
                 )
             }
             .sortedBy { it.time }
+    }
+
+    /** Trainings-kcal pro Tag (für das Nachjustieren), überlappende Trainings zählen einmal. */
+    suspend fun workoutKcalByDay(days: Long): Map<LocalDate, Double> {
+        val zone = ZoneId.systemDefault()
+        val end = LocalDate.now().plusDays(1).atStartOfDay(zone).toInstant()
+        val start = LocalDate.now().minusDays(days).atStartOfDay(zone).toInstant()
+        val range = TimeRangeFilter.between(start, end)
+        val sessions = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.sortedBy { it.startTime }
+        val actives = client.readRecords(ReadRecordsRequest(ActiveCaloriesBurnedRecord::class, range)).records
+        // Zeitfenster zusammenführen, damit Uhr + Handeintrag nicht doppelt zählen
+        val merged = mutableListOf<Pair<Instant, Instant>>()
+        sessions.forEach { s ->
+            val last = merged.lastOrNull()
+            if (last != null && !s.startTime.isAfter(last.second)) merged[merged.size - 1] = last.first to maxOf(last.second, s.endTime)
+            else merged += s.startTime to s.endTime
+        }
+        return merged.groupBy { it.first.atZone(zone).toLocalDate() }
+            .mapValues { (_, w) -> w.sumOf { activeKcalIn(actives, it.first, it.second) } }
     }
 
     /** Alle Mahlzeiten eines Tages. */
@@ -351,6 +366,16 @@ class HealthConnectManager(private val context: Context) {
             client.deleteRecords(ActiveCaloriesBurnedRecord::class, emptyList(), listOf("$clientRecordId-kcal"))
         }
     }
+
+    /** Anteil der aktiven kcal-Einträge, der in [from, to) fällt. */
+    private fun activeKcalIn(actives: List<ActiveCaloriesBurnedRecord>, from: Instant, to: Instant): Double =
+        actives.sumOf { r ->
+            val total = Duration.between(r.startTime, r.endTime).toMillis().coerceAtLeast(1)
+            val s = maxOf(r.startTime, from)
+            val e = minOf(r.endTime, to)
+            val overlap = Duration.between(s, e).toMillis()
+            if (overlap <= 0) 0.0 else r.energy.inKilocalories * overlap / total
+        }
 
     private fun offsetNow(): ZoneOffset = ZoneId.systemDefault().rules.getOffset(Instant.now())
 

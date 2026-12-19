@@ -151,7 +151,11 @@ fun WorkoutDialog(
     val minutesValue = minutes.trim().toLongOrNull()
     var startText by remember { mutableStateOf(java.time.LocalTime.now().minusMinutes(30).format(hm)) }
     val zone = java.time.ZoneId.systemDefault()
-    val startInstant = parseTime(startText)?.let { java.time.LocalDate.now().atTime(it).atZone(zone).toInstant() }
+    val startInstant = parseTime(startText)?.let {
+        val t = java.time.LocalDate.now().atTime(it).atZone(zone).toInstant()
+        // nach Mitternacht: eine Uhrzeit "später als jetzt" meint gestern
+        if (t.isAfter(java.time.Instant.now())) t.minus(java.time.Duration.ofDays(1)) else t
+    }
     val endInstant = startInstant?.plusSeconds((minutesValue ?: 0) * 60)
     // Training, das die Uhr zur selben Zeit schon aufgezeichnet hat
     val overlap = if (startInstant != null && endInstant != null) existing.firstOrNull {

@@ -66,7 +66,7 @@ abstract class BaseHealthBuddyAppFunctionService : AppFunctionService() {
             fatG = analysis.totalFat,
         )
         val day = health.readDay()
-        val remaining = prefs.dailyKcalGoal + day.activeBurnedKcal - day.eatenKcal
+        val remaining = de.healthbuddy.app.goal.dayBudget(prefs.dailyKcalGoal, day.workoutKcal, prefs.sportCreditPct) - day.eatenKcal
         return LoggedMeal(analysis.title, analysis.totalKcal.roundToInt(), remaining.roundToInt())
     }
 }

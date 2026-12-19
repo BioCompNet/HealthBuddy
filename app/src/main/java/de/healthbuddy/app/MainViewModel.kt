@@ -77,11 +77,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var settingsVersion by mutableStateOf(0)
         private set
 
+    private var refreshJob: kotlinx.coroutines.Job? = null
+
     fun refresh() {
         refreshCosts()
         viewModelScope.launch { nanoState = ai.nano.state() }
         if (!health.isAvailable) return
-        viewModelScope.launch {
+        // nur ein Lesedurchlauf gleichzeitig, der neueste gewinnt
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             loading = true
             try {
                 hasPermissions = health.hasAllPermissions()
@@ -98,6 +102,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     yesterdayFoods = runCatching { health.readFoodsOn(java.time.LocalDate.now().minusDays(1)) }.getOrDefault(emptyList())
                     maybeAdjustPlan()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = e.message ?: e.toString()
             } finally {
@@ -166,14 +172,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun adjustSeen() { prefs.adjustSeen = true; settingsVersion++ }
 
     /** Alle 2 Wochen den Bedarf an die echten Daten anpassen. */
-    private fun maybeAdjustPlan() {
+    private suspend fun maybeAdjustPlan() {
         if (!prefs.planDone) return
         val last = runCatching { java.time.LocalDate.parse(prefs.lastAdjustDate) }.getOrNull()
         val today = java.time.LocalDate.now()
         if (last != null && last.plusDays(14).isAfter(today)) return
         val intake = history.associate { it.date to it.eatenKcal }
         val w = weights.map { it.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.kg }
-        val adj = de.healthbuddy.app.goal.AdaptiveTdee.evaluate(intake, w, prefs.dailyKcalGoal, prefs.planAdjustment, prefs.planFloorKcal, today)
+        val credit = runCatching { health.workoutKcalByDay(22) }.getOrDefault(emptyMap())
+            .mapValues { it.value * prefs.sportCreditPct / 100.0 }
+        val adj = de.healthbuddy.app.goal.AdaptiveTdee.evaluate(intake, w, prefs.dailyKcalGoal, prefs.planAdjustment, prefs.planFloorKcal, today, credit)
             ?: return
         prefs.dailyKcalGoal = adj.newKcal
         prefs.lastAdjustDate = today.toString()

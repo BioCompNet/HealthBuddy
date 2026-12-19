@@ -175,6 +175,9 @@ class Prefs(context: Context) {
     var medicalCaution: Boolean
         get() = sp.getBoolean("medical_caution", false)
         set(value) = sp.edit().putBoolean("medical_caution", value).apply()
+    var eatingDisorder: Boolean
+        get() = sp.getBoolean("eating_disorder", false)
+        set(value) = sp.edit().putBoolean("eating_disorder", value).apply()
     var glp1: Boolean
         get() = sp.getBoolean("glp1", false)
         set(value) = sp.edit().putBoolean("glp1", value).apply()

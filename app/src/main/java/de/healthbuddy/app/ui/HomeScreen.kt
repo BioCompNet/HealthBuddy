@@ -366,7 +366,9 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
             if (m != null && m.doneKg >= 0.1) Chip("Seit Start", m.sign + de("%.1f kg", m.doneKg), good = true)
             else if (now == null) Chip("Tipp", "Miss dich im\nKörper-Tab", good = false)
         }
-        if (m != null) {
+        if (m != null && m.goalReached) {
+            Box(Modifier.align(Alignment.TopEnd)) { Chip("🎯 Ziel", "erreicht ✓", good = true) }
+        } else if (m != null) {
             Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 ${m.sign}${m.nextKg} kg", "${(m.progress * 100).roundToInt()} %", good = false) }
         }
     }
@@ -475,7 +477,11 @@ internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
                 }
             }
             Text(
-                "Nächstes Ziel: ${m.sign}${m.nextKg} kg. Gönn dir heute etwas, das nicht ums Essen geht. ✨",
+                when {
+                    m.goalReached -> "Zielgewicht erreicht! Ab jetzt geht es ums Halten, stell im Fragebogen auf „Halten“ um. ✨"
+                    m.direction == GoalDirection.GAIN -> "Nächstes Ziel: ${m.sign}${m.nextKg} kg. Feier das mit deinem Lieblingsessen oder einem neuen Trainingsrekord. ✨"
+                    else -> "Nächstes Ziel: ${m.sign}${m.nextKg} kg. Gönn dir heute etwas, das nicht ums Essen geht. ✨"
+                },
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
             )
             Button(

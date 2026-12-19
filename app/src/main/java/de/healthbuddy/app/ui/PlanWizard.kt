@@ -68,10 +68,11 @@ fun PlanWizard(
     weightFromHealth: Boolean,
     onDone: (PlanInput, EnergyPlan) -> Unit,
     onDismiss: () -> Unit,
+    creditPct: Int = 50,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            PlanWizardContent(initial, weightFromHealth, onDone = onDone, onCancel = onDismiss)
+            PlanWizardContent(initial, weightFromHealth, onDone = onDone, onCancel = onDismiss, creditPct = creditPct)
         }
     }
 }
@@ -84,6 +85,7 @@ internal fun PlanWizardContent(
     showDetails: Boolean = false,
     onDone: (PlanInput, EnergyPlan) -> Unit,
     onCancel: () -> Unit,
+    creditPct: Int = 50,
 ) {
     var step by remember { mutableIntStateOf(startStep) }
     var sex by remember { mutableStateOf(initial.sex) }
@@ -99,6 +101,7 @@ internal fun PlanWizardContent(
     var pace by remember { mutableStateOf(initial.paceKgPerWeek) }
     var caution by remember { mutableStateOf(initial.medicalCaution) }
     var glp1 by remember { mutableStateOf(initial.glp1) }
+    var ed by remember { mutableStateOf(initial.eatingDisorder) }
     var details by remember { mutableStateOf(showDetails) }
 
     val input = PlanInput(
@@ -114,8 +117,17 @@ internal fun PlanWizardContent(
         targetKg = target.toNumber() ?: (weight.toNumber() ?: 0.0),
         paceKgPerWeek = pace,
         medicalCaution = caution,
-        glp1 = glp1,
+        glp1 = glp1 && direction != GoalDirection.GAIN,
+        eatingDisorder = ed,
     )
+    val w = weight.toNumber() ?: 0.0
+    val t = target.toNumber() ?: w
+    // Ziel muss zur Richtung passen
+    val targetError = when {
+        direction == GoalDirection.LOSE && t >= w -> "Beim Abnehmen muss das Ziel unter deinem Gewicht liegen."
+        direction == GoalDirection.GAIN && t <= w -> "Beim Zunehmen muss das Ziel über deinem Gewicht liegen."
+        else -> null
+    }
     val result = EnergyCalc.compute(input)
 
     Box(Modifier.fillMaxSize()) {
@@ -184,6 +196,15 @@ internal fun PlanWizardContent(
                             if (d != direction) {
                                 direction = d
                                 pace = when (d) { GoalDirection.LOSE -> 0.5; GoalDirection.GAIN -> 0.25; GoalDirection.HOLD -> 0.0 }
+                                // passendes Ziel vorschlagen
+                                val now = weight.toNumber()
+                                if (now != null) target = deNum(
+                                    when (d) {
+                                        GoalDirection.LOSE -> if (t < now) t else now - 5
+                                        GoalDirection.GAIN -> if (t > now) t else now + 5
+                                        GoalDirection.HOLD -> now
+                                    },
+                                )
                             }
                         }
                         if (direction != GoalDirection.HOLD) {
@@ -192,6 +213,7 @@ internal fun PlanWizardContent(
                                 Box(Modifier.weight(1f)) { ReadOnlyTile("Jetzt", (weight.toNumber()?.let { deNum(it) } ?: "–") + " kg") }
                                 NumField("Ziel (kg)", target, Modifier.weight(1f)) { target = it }
                             }
+                            targetError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
                         }
                     }
                     if (direction != GoalDirection.HOLD) {
@@ -222,11 +244,12 @@ internal fun PlanWizardContent(
                     }
                     WCard {
                         Label("Trifft etwas davon zu?")
-                        CheckRow("Schwanger, stillend oder Essstörung", caution) { caution = it }
-                        CheckRow("Ich nehme eine Abnehmspritze (GLP-1)", glp1) { glp1 = it }
+                        CheckRow("Schwanger oder stillend", caution) { caution = it }
+                        CheckRow("Essstörung (jetzt oder früher)", ed) { ed = it }
+                        if (direction != GoalDirection.GAIN) CheckRow("Ich nehme eine Abnehmspritze (GLP-1)", glp1) { glp1 = it }
                     }
                 }
-                else -> ResultStep(result, details) { details = !details }
+                else -> ResultStep(result, details, creditPct) { details = !details }
             }
         }
 
@@ -238,7 +261,7 @@ internal fun PlanWizardContent(
             TextButton(onClick = { if (step == 0) onCancel() else step-- }) { Text(if (step == 0) "Später" else "Zurück") }
             val canNext = when (step) {
                 0 -> input.age > 0 && input.heightCm > 0 && input.weightKg > 0
-                2, 3 -> result is PlanResult.Ok
+                2, 3 -> result is PlanResult.Ok && (direction == GoalDirection.HOLD || targetError == null)
                 else -> true
             }
             Button(
@@ -260,7 +283,7 @@ internal fun PlanWizardContent(
 }
 
 @Composable
-private fun ResultStep(result: PlanResult, details: Boolean, onToggle: () -> Unit) {
+private fun ResultStep(result: PlanResult, details: Boolean, creditPct: Int, onToggle: () -> Unit) {
     when (result) {
         is PlanResult.Blocked -> {
             Title("Hier stoppe ich", null)
@@ -288,7 +311,17 @@ private fun ResultStep(result: PlanResult, details: Boolean, onToggle: () -> Uni
                 Text(goalLine, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
             }
             WCard {
-                Text("🏃 An Trainingstagen kommt die Hälfte deiner gemessenen Sport-Kalorien dazu.", fontSize = 13.sp)
+                Text(
+                    "🧮 " + deInt(p.dailyNoSport) + " kcal Alltag " + (if (p.adjustment >= 0) "+ " else "− ") + deInt(kotlin.math.abs(p.adjustment)) +
+                        " = " + deInt(p.targetKcal) + " kcal an Tagen ohne Sport.",
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (creditPct > 0) "🏃 An Trainingstagen kommen $creditPct % deiner gemessenen Sport-Kalorien dazu."
+                    else "🏃 Sport-Kalorien werden nicht dazugerechnet (Einstellung 0 %).",
+                    fontSize = 13.sp,
+                )
                 Spacer(Modifier.height(6.dp))
                 Text("🔄 Alle 2 Wochen vergleiche ich, was du isst, mit deinem Gewichtstrend und passe die Zahl an. Das ist genauer als jede Formel.", fontSize = 13.sp)
                 p.notes.forEach { Text("ℹ️ $it", fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
@@ -303,8 +336,9 @@ private fun ResultStep(result: PlanResult, details: Boolean, onToggle: () -> Uni
                         Line("Grundumsatz in Ruhe", deInt(p.bmr) + " kcal")
                         Line("Formel", if (p.usedKatch) "Katch-McArdle (Körperfett)" else "Mifflin-St Jeor")
                         Line("× Alltag (PAL)", deInt(p.dailyNoSport) + " kcal")
-                        Line("Mit deinem Sport im Schnitt", "≈ " + deInt(p.averageWithSport) + " kcal")
                         Line("Ziel " + p.direction.label.lowercase(), (if (p.adjustment >= 0) "+" else "−") + deInt(kotlin.math.abs(p.adjustment)) + " kcal")
+                        Line("= Tagesziel ohne Sport", deInt(p.targetKcal) + " kcal")
+                        Line("Gesamtbedarf mit Sport (Info)", "≈ " + deInt(p.averageWithSport) + " kcal")
                         Line("Untergrenze", "nie unter " + deInt(p.floorKcal) + " kcal")
                         Line("Eiweiß", "${p.proteinG} g (1,6–2,0 g je kg)")
                     }

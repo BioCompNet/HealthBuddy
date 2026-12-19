@@ -17,6 +17,7 @@ fun Prefs.planInput(weightKg: Double?): PlanInput = PlanInput(
     paceKgPerWeek = paceKgPerWeek.toDouble(),
     medicalCaution = medicalCaution,
     glp1 = glp1,
+    eatingDisorder = eatingDisorder,
 )
 
 /** Speichert Antworten und Ergebnis. */
@@ -35,14 +36,17 @@ fun Prefs.applyPlan(input: PlanInput, plan: EnergyPlan) {
     sportMinutes = input.sportMinutes
     direction = plan.direction
     targetWeightKg = input.targetKg.toFloat()
-    paceKgPerWeek = input.paceKgPerWeek.toFloat()
+    // das tatsächlich geplante Tempo (nach Deckel und Untergrenze)
+    paceKgPerWeek = plan.paceKgPerWeek.toFloat()
     medicalCaution = input.medicalCaution
     glp1 = input.glp1
+    eatingDisorder = input.eatingDisorder
     dailyKcalGoal = plan.targetKcal
     planAdjustment = plan.adjustment
     planFloorKcal = plan.floorKcal
     planProteinG = plan.proteinG
     proteinGoalG = 0
-    lastAdjustDate = java.time.LocalDate.now().toString()
+    // erstes Nachjustieren frühestens nach 4 Wochen (Wasser und Glykogen am Anfang verfälschen sonst)
+    lastAdjustDate = java.time.LocalDate.now().plusDays(14).toString()
     planDone = true
 }

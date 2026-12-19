@@ -46,6 +46,8 @@ data class PlanInput(
     val medicalCaution: Boolean = false,
     /** Abnehmspritze (GLP-1): Eiweiß und Krafttraining besonders wichtig. */
     val glp1: Boolean = false,
+    /** Essstörung jetzt oder früher: kein Defizit, Begleitung empfehlen. */
+    val eatingDisorder: Boolean = false,
 )
 
 data class EnergyPlan(
@@ -107,11 +109,17 @@ object EnergyCalc {
         if (i.direction == GoalDirection.LOSE && bmi < 18.5) return PlanResult.Blocked(
             "Mit einem BMI unter 18,5 ist Abnehmen nicht gesund. Wähl „Halten“ oder „Zunehmen“.",
         )
+        if (i.direction == GoalDirection.LOSE && i.targetKg > 0 && i.targetKg < i.weightKg && bmi(i.targetKg, i.heightCm) < 18.5) return PlanResult.Blocked(
+            "Dieses Zielgewicht läge unter BMI 18,5. Bitte wähl ein höheres Ziel.",
+        )
         val notes = mutableListOf<String>()
         var direction = i.direction
-        if (i.medicalCaution && direction == GoalDirection.LOSE) {
+        if ((i.medicalCaution || i.eatingDisorder) && direction == GoalDirection.LOSE) {
             direction = GoalDirection.HOLD
-            notes += "Wegen Schwangerschaft, Stillzeit oder Essstörung rechne ich ohne Defizit. Bitte nur mit ärztlicher Begleitung abnehmen."
+            notes += "Ich rechne ohne Defizit. Abnehmen bitte nur mit ärztlicher Begleitung."
+        }
+        if (i.eatingDisorder) {
+            notes += "Bei einer Essstörung kann Kalorienzählen schaden. Sprich bitte mit deiner Ärztin, deinem Arzt oder einer Beratungsstelle, bevor du die App so nutzt."
         }
 
         val katch = i.bodyFatPct?.takeIf { it in 3.0..70.0 }
@@ -187,7 +195,8 @@ object EnergyCalc {
  */
 fun ewmaTrend(points: List<Pair<java.time.LocalDate, Double>>, halfLifeDays: Double = 7.0): List<Pair<java.time.LocalDate, Double>> {
     if (points.isEmpty()) return emptyList()
-    val sorted = points.sortedBy { it.first }
+    // mehrere Wiegungen am selben Tag = ein Tageswert
+    val sorted = points.groupBy { it.first }.map { (d, l) -> d to l.map { it.second }.average() }.sortedBy { it.first }
     var trend = sorted.first().second
     var last = sorted.first().first
     val out = mutableListOf(last to trend)
@@ -225,7 +234,14 @@ object AdaptiveTdee {
     const val MAX_STEP = 150
     const val MIN_LOGGED_SHARE = 0.7
     const val MIN_WEIGHINGS = 8
+    /** Tage unter diesem Anteil des Ziels gelten als unvollständig eingetragen. */
+    const val COMPLETE_SHARE = 0.6
 
+    /**
+     * [creditByDay] = an Trainingstagen gutgeschriebene kcal. Sie stecken in der gegessenen Menge
+     * und damit im gemessenen Bedarf, werden aber an Trainingstagen extra dazugegeben. Darum
+     * werden sie abgezogen, bevor daraus das Ziel für Tage ohne Sport wird.
+     */
     fun evaluate(
         intakeByDay: Map<java.time.LocalDate, Double>,
         weights: List<Pair<java.time.LocalDate, Double>>,
@@ -233,12 +249,17 @@ object AdaptiveTdee {
         plannedAdjustment: Int,
         floorKcal: Int,
         today: java.time.LocalDate = java.time.LocalDate.now(),
+        creditByDay: Map<java.time.LocalDate, Double> = emptyMap(),
     ): Adjustment? {
         val from = today.minusDays(WINDOW_DAYS.toLong())
         val days = (1..WINDOW_DAYS).map { today.minusDays(it.toLong()) }
-        val logged = days.mapNotNull { d -> intakeByDay[d]?.takeIf { it > 300 } }
+        val complete = days.filter { d -> (intakeByDay[d] ?: 0.0) >= currentTarget * COMPLETE_SHARE }
+        val logged = complete.map { intakeByDay.getValue(it) }
         if (logged.size < WINDOW_DAYS * MIN_LOGGED_SHARE) return null
-        val w = weights.filter { !it.first.isBefore(from.minusDays(14)) }
+        val avgCredit = days.sumOf { creditByDay[it] ?: 0.0 } / days.size
+        // eine Wiegung pro Tag (Mittelwert), langer Vorlauf für den Trend
+        val w = weights.filter { !it.first.isBefore(from.minusDays(28)) }
+            .groupBy { it.first }.map { (d, l) -> d to l.map { it.second }.average() }
         if (w.count { !it.first.isBefore(from) } < MIN_WEIGHINGS) return null
         val trend = ewmaTrend(w).filter { !it.first.isBefore(from) }
         if (trend.size < 2) return null
@@ -246,7 +267,7 @@ object AdaptiveTdee {
         val changePerDay = (trend.last().second - trend.first().second) / span
         val avgIntake = logged.average()
         val tdee = avgIntake - changePerDay * EnergyCalc.KCAL_PER_KG
-        val ideal = tdee + plannedAdjustment
+        val ideal = tdee - avgCredit + plannedAdjustment
         val step = (ideal - currentTarget).coerceIn(-MAX_STEP.toDouble(), MAX_STEP.toDouble())
         val next = (((currentTarget + step) / 10).roundToInt() * 10).coerceAtLeast(floorKcal)
         if (abs(next - currentTarget) < 30) return null

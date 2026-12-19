@@ -177,7 +177,7 @@ private fun buildHome(vm: MainViewModel): HomeData {
         name = vm.prefs.userName,
         greeting = greeting(java.time.LocalTime.now().hour),
         streak = computeStreak(logged, today),
-        milestone = computeMilestone(vm.prefs.startWeightKg.toDouble(), vm.weights, weightTrendPerWeek(vm.weights), direction),
+        milestone = computeMilestone(vm.prefs.startWeightKg.toDouble(), vm.weights, weightTrendPerWeek(vm.weights), direction, target),
         girths = body.lastOrNull()?.values,
         firstGirths = body.firstOrNull()?.values,
         goalGirths = body.lastOrNull()?.values?.let { goalGirths(it, latestKg, target) },
@@ -192,7 +192,9 @@ private fun buildHome(vm: MainViewModel): HomeData {
         simple = vm.prefs.simpleMode,
         showPrevious = vm.prefs.showPreviousOutline,
         sleepHint = if (nights.size >= 3 && nights.all { it < 7 * 60 }) {
-            "Drei Nächte unter 7 Stunden. Wenig Schlaf kostet im Defizit Muskeln und macht hungrig. Heute lieber früher ins Bett, ein kleineres Defizit ist heute völlig okay."
+            if (direction == de.healthbuddy.app.goal.GoalDirection.LOSE)
+                "Drei Nächte unter 7 Stunden. Wenig Schlaf kostet im Defizit Muskeln und macht hungrig. Heute lieber früher ins Bett, ein kleineres Defizit ist heute völlig okay."
+            else "Drei Nächte unter 7 Stunden. Im Schlaf bauen sich Muskeln auf. Heute lieber früher ins Bett."
         } else null,
         adjustNote = vm.prefs.lastAdjustText.takeIf { !vm.prefs.adjustSeen && it.isNotBlank() },
     )

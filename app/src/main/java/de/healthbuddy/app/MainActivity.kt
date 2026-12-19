@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                 // Widget aktuell halten
                 LaunchedEffect(vm.summary, vm.settingsVersion) {
                     val s = vm.summary
-                    val remaining = vm.prefs.dailyKcalGoal - s.eatenKcal + s.activeBurnedKcal
+                    val remaining = de.healthbuddy.app.goal.dayBudget(vm.prefs.dailyKcalGoal, s.workoutKcal, vm.prefs.sportCreditPct) - s.eatenKcal
                     de.healthbuddy.app.widget.QuickAddWidget.update(this@MainActivity, remaining.toInt())
                 }
 
