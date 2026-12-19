@@ -16,6 +16,8 @@ android {
         targetSdk = 36
         versionCode = 2
         versionName = "0.2.0"
+        // Nur Pixel (arm64) – spart ca. 30 MB in der APK
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     buildTypes {
