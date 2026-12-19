@@ -7,6 +7,7 @@ import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
@@ -32,6 +33,8 @@ data class DaySummary(
     val activeBurnedKcal: Double = 0.0,
     val foods: List<FoodEntry> = emptyList(),
     val workouts: List<WorkoutEntry> = emptyList(),
+    /** Schlaf der letzten Nacht in Minuten, null = keine Berechtigung. */
+    val sleepMinutes: Long? = null,
 )
 
 data class FoodEntry(
@@ -123,7 +126,20 @@ class HealthConnectManager(private val context: Context) {
             }
             .sortedBy { it.start }
 
+        val sleepPerm = HealthPermission.getReadPermission(SleepSessionRecord::class)
+        val sleep = if (sleepPerm in client.permissionController.getGrantedPermissions()) {
+            // Nacht = Schlaf, der heute endet (ab 18 Uhr am Vortag)
+            val from = date.minusDays(1).atTime(18, 0).atZone(zone).toInstant()
+            client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(from, end)))
+                .records
+                .filter { !it.endTime.isBefore(start) }
+                .sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }
+        } else {
+            null
+        }
+
         return DaySummary(
+            sleepMinutes = sleep,
             steps = agg[StepsRecord.COUNT_TOTAL] ?: 0L,
             eatenKcal = agg[NutritionRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
             totalBurnedKcal = agg[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
@@ -268,6 +284,11 @@ class HealthConnectManager(private val context: Context) {
             HealthPermission.getWritePermission(ExerciseSessionRecord::class),
             HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class),
             HealthPermission.getWritePermission(WeightRecord::class),
+        )
+
+        /** Wird mit angefragt, ist aber nicht zwingend (Schlafring). */
+        val OPTIONAL_PERMISSIONS = setOf(
+            HealthPermission.getReadPermission(SleepSessionRecord::class),
         )
 
         /** Sportarten, die man in der App von Hand auswählen kann. */

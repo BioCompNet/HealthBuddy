@@ -126,77 +126,6 @@ internal fun HomeHeader(home: HomeData) {
 }
 
 @Composable
-internal fun HeroCard(home: HomeData) {
-    val dark = isDark()
-    val bg = if (dark) {
-        Brush.radialGradient(listOf(Color(0xFF2F4A46), Color(0xFF29323F), Color(0xFF2B2640)), center = Offset(500f, 380f), radius = 900f)
-    } else {
-        Brush.radialGradient(listOf(Color.White, Color(0xFFE7F8F3), Color(0xFFECE6FB)), center = Offset(500f, 380f), radius = 900f)
-    }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(430.dp)
-            .clip(RoundedCornerShape(30.dp))
-            .background(bg),
-    ) {
-        // Du heute, in der Mitte
-        AvatarFigure(
-            home.girths ?: emptyMap(), null,
-            Modifier.align(Alignment.TopCenter).offset(x = (-14).dp).padding(top = 16.dp).height(320.dp).aspectRatio(0.86f),
-        )
-        // Ziel-Ich, blass rechts daneben
-        home.goalGirths?.let { goal ->
-            Column(
-                Modifier.align(Alignment.TopEnd).padding(top = 112.dp, end = 4.dp).width(92.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                AvatarFigure(goal, null, Modifier.height(130.dp).aspectRatio(0.86f).graphicsLayer(alpha = 0.42f), shadow = false)
-                Text(
-                    "Dein Ziel-Ich" + (goal[BodyPart.WAIST]?.let { "\n" + de("%.0f cm Bauch", it) } ?: ""),
-                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (dark) Color(0xFFCBC3EC) else Color(0xFF6B6390),
-                    textAlign = TextAlign.Center, lineHeight = 13.sp,
-                )
-            }
-        }
-        // Erfolge links
-        Column(Modifier.align(Alignment.TopStart).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val m = home.milestone
-            if (m != null && m.lostKg >= 0.1) Chip("Seit Start", de("−%.1f kg", m.lostKg), good = true)
-            girthChange(home.firstGirths, home.girths)?.takeIf { it <= -0.5 }?.let { Chip("Umfang", de("−%.0f cm", -it), good = true) }
-            home.girths?.get(BodyPart.WAIST)?.let { Chip("Bauch", de("%.0f cm", it), good = false) }
-            if (home.girths == null) Chip("Tipp", "Miss dich im\nKörper-Tab", good = false)
-        }
-        // Nächster Meilenstein unten
-        Surface(
-            Modifier.align(Alignment.BottomCenter).padding(14.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = (if (dark) Color(0xFF221E33) else Color.White).copy(alpha = 0.9f),
-        ) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                val m = home.milestone
-                if (m == null) {
-                    Text("Trag dein Gewicht ein, dann zeige ich dir hier deinen nächsten Meilenstein. 🏅", fontSize = 13.sp)
-                } else {
-                    Row {
-                        Text("Nächster Meilenstein: −${m.nextKg} kg 🏅", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${(m.progress * 100).roundToInt()} %", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    GradientBar(m.progress)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        de("Nur noch %.1f kg.", m.remainingKg) +
-                            (m.etaDays?.let { d -> if (d <= 60) " Bei deinem Tempo etwa in $d ${if (d == 1) "Tag" else "Tagen"}." else "" } ?: " Jeder Tag bringt dich näher."),
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun Chip(label: String, value: String, good: Boolean) {
     val dark = isDark()
     Column(
@@ -211,68 +140,6 @@ private fun Chip(label: String, value: String, good: Boolean) {
             value, fontSize = if (value.contains('\n')) 13.sp else 17.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp,
             color = if (good) (if (dark) Color(0xFF7FD8A8) else Good) else (if (dark) Color.White else Ink),
         )
-    }
-}
-
-@Composable
-private fun GradientBar(progress: Float) {
-    Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-        val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
-        drawRoundRect(Color(0xFFE6E1F4).copy(alpha = 0.8f), cornerRadius = r)
-        if (progress > 0f) {
-            drawRoundRect(
-                Brush.horizontalGradient(listOf(Mint, Sky, Lilac), endX = size.width),
-                size = Size(maxOf(size.height, size.width * progress), size.height), cornerRadius = r,
-            )
-        }
-    }
-}
-
-/** Kalorien des Tages, freundlich formuliert. */
-@Composable
-internal fun TodayKcalCard(eaten: Double, burned: Double, budget: Double, hour: Int) {
-    val remaining = budget - eaten
-    SoftCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(86.dp), contentAlignment = Alignment.Center) {
-                val share = if (budget > 0) (eaten / budget).toFloat() else 0f
-                val track = MaterialTheme.colorScheme.surfaceVariant
-                Canvas(Modifier.size(86.dp)) {
-                    val sw = 9.dp.toPx()
-                    val inset = sw / 2
-                    val arcSize = Size(size.width - sw, size.height - sw)
-                    drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(sw))
-                    drawArc(
-                        if (remaining >= 0) Coral else Amber, -90f, 360f * share.coerceIn(0f, 1f), false,
-                        Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round),
-                    )
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(de("%,.0f", abs(remaining)), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                    Text(if (remaining >= 0) "kcal frei" else "kcal drüber", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(
-                    when {
-                        eaten <= 0 -> "Neuer Tag, neue Chance"
-                        remaining >= 0 -> "Heute läuft gut"
-                        else -> "Heute etwas mehr"
-                    },
-                    fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                )
-                Text(
-                    de("%,.0f gegessen", eaten) + " · " + de("%,.0f durch Bewegung", burned) + "\n" + when {
-                        eaten <= 0 -> "Sag mir einfach, was du isst."
-                        remaining < 0 -> "Kein Drama, ein Tag entscheidet nichts."
-                        hour >= 16 && remaining >= 450 -> "Abendessen ist noch locker drin."
-                        else -> "Du hast noch Luft für den Tag."
-                    },
-                    fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 17.sp,
-                )
-            }
-        }
     }
 }
 
@@ -347,37 +214,6 @@ internal fun WeekCard(streak: Streak) {
 }
 
 @Composable
-internal fun QuickActions(onPhoto: () -> Unit, onSpeak: () -> Unit, onSport: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-        ActionBubble("📷", "Foto", Color(0xFFFFF1E6), 56, onPhoto)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier
-                    .shadow(10.dp, CircleShape, ambientColor = Sky, spotColor = Sky)
-                    .size(76.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Mint, Sky)))
-                    .clickable(onClick = onSpeak),
-                contentAlignment = Alignment.Center,
-            ) { Text("🎙️", fontSize = 32.sp) }
-            Text("Sagen", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp))
-        }
-        ActionBubble("🏃", "Sport", Color(0xFFE8F1FF), 56, onSport)
-    }
-}
-
-@Composable
-private fun ActionBubble(emoji: String, label: String, bg: Color, sizeDp: Int, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(sizeDp.dp).clip(RoundedCornerShape(20.dp)).background(bg).clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) { Text(emoji, fontSize = 24.sp) }
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp))
-    }
-}
-
-@Composable
 internal fun SoftCard(content: @Composable () -> Unit) {
     Surface(
         Modifier.fillMaxWidth(),
@@ -385,6 +221,150 @@ internal fun SoftCard(content: @Composable () -> Unit) {
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = 1.dp,
     ) { Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { content() } }
+}
+
+/** Ein Tagesring: Anteil 0..1 (darf über 1 gehen), Farbe, Symbol am Ende, Wert und Name. */
+data class DayRing(val share: Float, val color: Color, val icon: String, val value: String, val label: String, val onClick: (() -> Unit)? = null)
+
+internal fun dayRings(
+    eaten: Double, budget: Double, active: Double, activeGoal: Int, steps: Long, stepGoal: Int,
+    sleepMinutes: Long?, sleepGoalH: Float, onAllowSleep: () -> Unit,
+): List<DayRing> {
+    val free = budget - eaten
+    return listOf(
+        DayRing(if (budget > 0) (eaten / budget).toFloat() else 0f, Color(0xFFFF8A70), "🍽️",
+            if (free >= 0) de("%,.0f frei", free) else de("%,.0f drüber", -free), "Kalorien"),
+        DayRing((active / activeGoal).toFloat(), Color(0xFF42A5F5), "🔥", de("%,.0f", active) + " / " + String.format(Locale.GERMANY, "%,d kcal", activeGoal), "Aktivität"),
+        DayRing(steps.toFloat() / stepGoal, Color(0xFF4CB782), "👟", String.format(Locale.GERMANY, "%,d / %,d", steps, stepGoal), "Schritte"),
+        if (sleepMinutes == null) DayRing(0f, Color(0xFFA77FF0), "🌙", "Erlauben", "Schlaf", onAllowSleep)
+        else DayRing(sleepMinutes / (sleepGoalH * 60f), Color(0xFFA77FF0), "🌙",
+            "${sleepMinutes / 60}:" + "%02d".format(sleepMinutes % 60) + " / " + de("%.0f h", sleepGoalH.toDouble()), "Schlaf"),
+    )
+}
+
+/** Avatar in der Mitte, die Tagesringe als Bögen drumherum, Abnahme direkt am Körper. */
+@Composable
+internal fun HeroRings(home: HomeData, rings: List<DayRing>, centerValue: String, centerLabel: String) {
+    val dark = isDark()
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val iconBg = if (dark) Color(0xFF2A2540) else Color.White
+    Box(Modifier.fillMaxWidth().height(352.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(352.dp)) {
+            val c = Offset(size.width / 2, 172.dp.toPx())
+            // ruhiger Hintergrund hinter der Figur
+            drawCircle(
+                Brush.radialGradient(
+                    if (dark) listOf(Color(0xFF34494A), Color(0xFF2B2F40), Color(0xFF2A2640)) else listOf(Color.White, Color(0xFFE9F8F4), Color(0xFFEFE9FB)),
+                    center = Offset(c.x, c.y - 20.dp.toPx()), radius = 120.dp.toPx(),
+                ),
+                radius = 114.dp.toPx(), center = c,
+            )
+            val sw = 7.dp.toPx()
+            rings.forEachIndexed { i, r ->
+                val rad = 160.dp.toPx() - i * 13.dp.toPx()
+                val tl = Offset(c.x - rad, c.y - rad)
+                val sz = Size(rad * 2, rad * 2)
+                drawArc(r.color.copy(alpha = 0.16f), 135f, 270f, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
+                val sweep = 270f * r.share.coerceIn(0f, 1f)
+                if (sweep > 0.5f) drawArc(r.color, 135f, sweep, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
+            }
+            // Symbole am Ende der Bögen, innen zuerst, damit die äußeren oben liegen
+            rings.indices.reversed().forEach { i ->
+                val r = rings[i]
+                val rad = 160.dp.toPx() - i * 13.dp.toPx()
+                val a = Math.toRadians((135f + 270f * r.share.coerceIn(0f, 1f)).toDouble())
+                val p = Offset(c.x + rad * kotlin.math.cos(a).toFloat(), c.y + rad * kotlin.math.sin(a).toFloat())
+                drawCircle(iconBg, 11.dp.toPx(), p)
+                drawCircle(r.color, 11.dp.toPx(), p, style = Stroke(2.dp.toPx()))
+                val t = measurer.measure(r.icon, androidx.compose.ui.text.TextStyle(fontSize = 10.sp))
+                drawText(t, topLeft = Offset(p.x - t.size.width / 2f, p.y - t.size.height / 2f))
+            }
+        }
+        val first = home.firstGirths
+        val now = home.girths
+        val tags = if (first != null && now != null) {
+            listOf(BodyPart.CHEST, BodyPart.WAIST, BodyPart.HIPS).mapNotNull { p ->
+                val a = first[p]; val b = now[p]
+                if (a != null && b != null && b - a <= -0.5) p to (p.label + " " + de("%.1f", b - a).removeSuffix(",0").replace("-", "−")) else null
+            }
+        } else emptyList()
+        AvatarFigure(
+            now ?: emptyMap(), first?.takeIf { it != now },
+            Modifier.align(Alignment.TopCenter).padding(top = 52.dp).height(254.dp).aspectRatio(0.86f),
+            shadow = false, tags = tags,
+        )
+        Row(Modifier.align(Alignment.TopCenter).padding(top = 304.dp), verticalAlignment = Alignment.Bottom) {
+            Text(centerValue, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text(" $centerLabel", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+        }
+        val m = home.milestone
+        Box(Modifier.align(Alignment.TopStart)) {
+            if (m != null && m.lostKg >= 0.1) Chip("Seit Start", de("−%.1f kg", m.lostKg), good = true)
+            else if (now == null) Chip("Tipp", "Miss dich im\nKörper-Tab", good = false)
+        }
+        if (m != null) {
+            Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 −${m.nextKg} kg", "${(m.progress * 100).roundToInt()} %", good = false) }
+        }
+    }
+}
+
+@Composable
+internal fun RingLegend(rings: List<DayRing>) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        rings.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { r ->
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .then(if (r.onClick != null) Modifier.clickable(onClick = r.onClick) else Modifier)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(26.dp).clip(CircleShape).background(r.color), contentAlignment = Alignment.Center) {
+                            Text(r.icon, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(r.value, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                            Text(r.label, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Schwebende Leiste für die drei häufigsten Aktionen. */
+@Composable
+internal fun ActionPill(onPhoto: () -> Unit, onSpeak: () -> Unit, onSport: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .shadow(12.dp, RoundedCornerShape(30.dp))
+            .clip(RoundedCornerShape(30.dp))
+            .background(Ink)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        PillButton("📷 Foto", null, onPhoto)
+        PillButton("🎙️ Sagen", Brush.linearGradient(listOf(Mint, Sky)), onSpeak)
+        PillButton("🏃 Sport", null, onSport)
+    }
+}
+
+@Composable
+private fun PillButton(text: String, bg: Brush?, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(22.dp))
+            .then(if (bg != null) Modifier.background(bg) else Modifier)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) { Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
 }
 
 /** Feier-Dialog bei einem neuen Meilenstein. */

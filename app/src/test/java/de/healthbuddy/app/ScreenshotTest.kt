@@ -61,6 +61,7 @@ class ScreenshotTest {
         eatenKcal = 1240.0,
         totalBurnedKcal = 2380.0,
         activeBurnedKcal = 410.0,
+        sleepMinutes = 410,
         foods = listOf(
             FoodEntry("1", "2 Brötchen mit Salami", 520.0, today(7, 45), MealType.MEAL_TYPE_BREAKFAST, true),
             FoodEntry("2", "Apfel", 80.0, today(10, 15), MealType.MEAL_TYPE_SNACK, true),

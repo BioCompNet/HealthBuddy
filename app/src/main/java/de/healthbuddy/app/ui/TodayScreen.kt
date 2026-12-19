@@ -1,5 +1,16 @@
 package de.healthbuddy.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.health.connect.client.records.MealType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -79,6 +90,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 home = home,
                 summary = vm.summary,
                 goal = vm.prefs.dailyKcalGoal,
+                stepGoal = vm.prefs.stepGoal,
+                activeGoal = vm.prefs.activeGoalKcal,
+                sleepGoalH = vm.prefs.sleepGoalHours,
                 actions = actions,
                 onManual = { manual = it },
                 onDeleteFood = { vm.deleteFood(it) },
@@ -157,65 +171,120 @@ internal fun DayContent(
     onStepDone: () -> Unit,
     onOtherStep: () -> Unit,
     hour: Int = java.time.LocalTime.now().hour,
+    stepGoal: Int = 10000,
+    activeGoal: Int = 500,
+    sleepGoalH: Float = 8f,
 ) {
     val s = summary
     val budget = goal + s.activeBurnedKcal
+    val free = budget - s.eatenKcal
+    val rings = dayRings(
+        s.eatenKcal, budget, s.activeBurnedKcal, activeGoal, s.steps, stepGoal,
+        s.sleepMinutes, sleepGoalH, actions.requestHealthPermissions,
+    )
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
-    ) {
-        item { HomeHeader(home) }
-        item { HeroCard(home) }
-        item { TodayKcalCard(s.eatenKcal, s.activeBurnedKcal, budget, hour) }
-        item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }
-        item { WeekCard(home.streak) }
-        item {
-            QuickActions(onPhoto = actions.camera, onSpeak = actions.speak, onSport = { onManual(Manual.Workout) })
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onManual(Manual.Food) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                    Icon(Icons.Default.Edit, contentDescription = null)
-                    Text(" Von Hand", maxLines = 1)
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 96.dp),
+        ) {
+            item { HomeHeader(home) }
+            item {
+                HeroRings(
+                    home, rings,
+                    centerValue = String.format(Locale.GERMANY, "%,.0f", kotlin.math.abs(free)),
+                    centerLabel = if (free >= 0) "kcal frei" else "kcal drüber",
+                )
+            }
+            item { RingLegend(rings) }
+            item { MealsCard(s, hour, onAdd = { onManual(Manual.Food) }, onGallery = actions.gallery, onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood) }
+            if (s.workouts.isNotEmpty()) item {
+                SoftCard {
+                    Text("Training heute", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    s.workouts.forEach { w ->
+                        val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
+                        EntryRow(
+                            title = w.title,
+                            subtitle = "${timeFmt.format(w.start)} · ${if (w.ownEntry) "eingetragen" else "von der Uhr"}",
+                            value = "$minutes min",
+                            onDelete = if (w.ownEntry) ({ onDeleteWorkout(w) }) else null,
+                        )
+                    }
                 }
-                OutlinedButton(onClick = actions.gallery, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = null)
-                    Text(" Galerie", maxLines = 1)
+            }
+            item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }
+            item { WeekCard(home.streak) }
+        }
+        ActionPill(
+            onPhoto = actions.camera, onSpeak = actions.speak, onSport = { onManual(Manual.Workout) },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+        )
+    }
+}
+
+private data class MealSlot(val type: Int, val label: String, val icon: String, val tint: Color)
+
+private val mealSlots = listOf(
+    MealSlot(MealType.MEAL_TYPE_BREAKFAST, "Frühstück", "🥐", Color(0xFFFFF1E6)),
+    MealSlot(MealType.MEAL_TYPE_LUNCH, "Mittag", "🍝", Color(0xFFFDEEF0)),
+    MealSlot(MealType.MEAL_TYPE_DINNER, "Abendessen", "🍲", Color(0xFFEDEBFB)),
+    MealSlot(MealType.MEAL_TYPE_SNACK, "Snacks", "🍎", Color(0xFFEEF9F5)),
+)
+
+/** Mahlzeiten nach Frühstück, Mittag, Abend und Snacks; fehlende Hauptmahlzeiten mit Plus. */
+@Composable
+private fun MealsCard(
+    s: DaySummary, hour: Int, onAdd: () -> Unit, onGallery: () -> Unit, onWeight: () -> Unit, onDelete: (String) -> Unit,
+) {
+    SoftCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Mahlzeiten", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text(String.format(Locale.GERMANY, "%,.0f kcal", s.eatenKcal), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        mealSlots.forEach { slot ->
+            val items = s.foods.filter { f ->
+                f.mealType == slot.type || (slot.type == MealType.MEAL_TYPE_SNACK && f.mealType == MealType.MEAL_TYPE_UNKNOWN)
+            }
+            if (items.isEmpty() && slot.type == MealType.MEAL_TYPE_SNACK) return@forEach
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(slot.tint), contentAlignment = Alignment.Center) {
+                    Text(slot.icon, fontSize = 16.sp)
                 }
-                OutlinedButton(onClick = { onManual(Manual.Weight) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                    Icon(Icons.Default.MonitorWeight, contentDescription = null)
-                    Text(" Gewicht", maxLines = 1)
+                Spacer(Modifier.width(10.dp))
+                if (items.isEmpty()) {
+                    Text(slot.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Box(
+                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onAdd),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("+", fontWeight = FontWeight.ExtraBold) }
+                } else {
+                    Column(Modifier.weight(1f)) {
+                        Text(slot.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        items.forEach { f ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${f.name} · ${timeFmt.format(f.time)}", fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+                                )
+                                Text("${f.kcal.roundToInt()}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (f.ownEntry) {
+                                    Text(
+                                        " ✕", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.clickable { onDelete(f.id) }.padding(horizontal = 4.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text("${items.sumOf { it.kcal }.roundToInt()}", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
-
-        item {
-            SectionCard("Essen heute", Icons.Default.Restaurant, Palette.Food) {
-                if (s.foods.isEmpty()) Text("Noch nichts eingetragen. Sag einfach, was du gegessen hast.")
-                s.foods.forEach { f ->
-                    EntryRow(
-                        title = f.name,
-                        subtitle = "${timeFmt.format(f.time)} · ${HealthConnectManager.mealName(f.mealType)}",
-                        value = "${f.kcal.roundToInt()} kcal",
-                        onDelete = if (f.ownEntry) ({ onDeleteFood(f.id) }) else null,
-                    )
-                }
-            }
-        }
-
-        item {
-            SectionCard("Training heute", Icons.AutoMirrored.Filled.DirectionsRun, Palette.Sport) {
-                if (s.workouts.isEmpty()) Text("Noch kein Training. Trainings deiner Uhr erscheinen automatisch.")
-                s.workouts.forEach { w ->
-                    val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
-                    EntryRow(
-                        title = w.title,
-                        subtitle = "${timeFmt.format(w.start)} · ${if (w.ownEntry) "eingetragen" else "von der Uhr"}",
-                        value = "$minutes min",
-                        onDelete = if (w.ownEntry) ({ onDeleteWorkout(w) }) else null,
-                    )
-                }
-            }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onAdd) { Text("✍️ Von Hand") }
+            TextButton(onClick = onGallery) { Text("🖼️ Galerie") }
+            TextButton(onClick = onWeight) { Text("⚖️ Gewicht") }
         }
     }
 }

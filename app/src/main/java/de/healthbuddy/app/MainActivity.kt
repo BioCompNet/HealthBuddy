@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
                 MainScreen(
                     vm = vm,
                     actions = ScreenActions(
-                        requestHealthPermissions = { permissionLauncher.launch(HealthConnectManager.PERMISSIONS) },
+                        requestHealthPermissions = { permissionLauncher.launch(HealthConnectManager.PERMISSIONS + HealthConnectManager.OPTIONAL_PERMISSIONS) },
                         installHealthConnect = { openHealthConnectInStore() },
                         speak = { listen() },
                         camera = { camera() },

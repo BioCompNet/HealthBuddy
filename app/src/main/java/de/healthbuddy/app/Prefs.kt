@@ -82,6 +82,17 @@ class Prefs(context: Context) {
         get() = sp.getFloat("monthly_limit", 5f)
         set(value) = sp.edit().putFloat("monthly_limit", value).apply()
 
+    /** Tagesziele für die Ringe. */
+    var stepGoal: Int
+        get() = sp.getInt("step_goal", 10000)
+        set(value) = sp.edit().putInt("step_goal", value).apply()
+    var activeGoalKcal: Int
+        get() = sp.getInt("active_goal", 500)
+        set(value) = sp.edit().putInt("active_goal", value).apply()
+    var sleepGoalHours: Float
+        get() = sp.getFloat("sleep_goal", 8f)
+        set(value) = sp.edit().putFloat("sleep_goal", value).apply()
+
     /** Vorname für die Begrüßung (leer = ohne Namen). */
     var userName: String
         get() = sp.getString("user_name", "") ?: ""

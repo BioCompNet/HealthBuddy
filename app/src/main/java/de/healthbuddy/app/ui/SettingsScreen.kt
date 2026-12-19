@@ -65,6 +65,9 @@ fun SettingsScreen(vm: MainViewModel) {
     var name by remember { mutableStateOf(p.userName) }
     var start by remember { mutableStateOf(if (p.startWeightKg > 0) p.startWeightKg.show() else "") }
     var goal by remember { mutableStateOf(p.dailyKcalGoal.toString()) }
+    var stepGoal by remember { mutableStateOf(p.stepGoal.toString()) }
+    var activeGoal by remember { mutableStateOf(p.activeGoalKcal.toString()) }
+    var sleepGoal by remember { mutableStateOf(p.sleepGoalHours.show()) }
     var target by remember { mutableStateOf(if (p.targetWeightKg > 0) p.targetWeightKg.show() else "") }
     var listen by remember { mutableStateOf(p.listenOnOpen) }
     var confirm by remember { mutableStateOf(p.voiceConfirm) }
@@ -96,6 +99,9 @@ fun SettingsScreen(vm: MainViewModel) {
         goal.trim().toIntOrNull()?.takeIf { it in 800..6000 }?.let { p.dailyKcalGoal = it }
         p.targetWeightKg = target.toNumber()?.toFloat() ?: 0f
         p.userName = name
+        stepGoal.trim().toIntOrNull()?.takeIf { it in 1000..50000 }?.let { p.stepGoal = it }
+        activeGoal.trim().toIntOrNull()?.takeIf { it in 50..3000 }?.let { p.activeGoalKcal = it }
+        sleepGoal.toNumber()?.takeIf { it in 4.0..12.0 }?.let { p.sleepGoalHours = it.toFloat() }
         start.toNumber()?.takeIf { it in 30.0..300.0 }?.let { p.startWeightKg = it.toFloat() }
         p.listenOnOpen = listen
         p.voiceConfirm = confirm
@@ -126,6 +132,12 @@ fun SettingsScreen(vm: MainViewModel) {
                 OutlinedTextField(goal, { goal = it; saved = false }, label = { Text("Kalorienbudget pro Tag (kcal)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(target, { target = it; saved = false }, label = { Text("Zielgewicht (kg)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(stepGoal, { stepGoal = it; saved = false }, label = { Text("Schritte") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(activeGoal, { activeGoal = it; saved = false }, label = { Text("Aktiv kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(sleepGoal, { sleepGoal = it; saved = false }, label = { Text("Schlaf h") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(start, { start = it; saved = false }, label = { Text("Startgewicht für Meilensteine (kg)") }, supportingText = { Text("Wird sonst automatisch aus deinem ersten Wert genommen.") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
             }

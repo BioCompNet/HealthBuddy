@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,7 +71,15 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
  * gestrichelter Umriss dort, wo die Figur früher breiter war.
  */
 @Composable
-fun AvatarFigure(current: Girths, previous: Girths?, modifier: Modifier = Modifier, shadow: Boolean = true) {
+fun AvatarFigure(
+    current: Girths,
+    previous: Girths?,
+    modifier: Modifier = Modifier,
+    shadow: Boolean = true,
+    /** Kleine Schildchen direkt am Körper, z. B. "Bauch −10". */
+    tags: List<Pair<BodyPart, String>> = emptyList(),
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val image = ImageBitmap.imageResource(R.drawable.avatar_lowpoly)
     val dashColor = MaterialTheme.colorScheme.onSurfaceVariant
     val mesh = remember(current) { AvatarWarp.mesh(AvatarWarp.Scales(current)) }
@@ -172,9 +181,20 @@ private fun de(fmt: String, v: Double) = String.format(java.util.Locale.GERMANY,
  */
 internal object AvatarWarp {
     private const val CX = 512f
-    private const val X0 = 152f
-    private const val Y0 = 40f
-    private const val BS = 0.75f
+    const val X0 = 152f
+    const val Y0 = 40f
+    const val BS = 0.75f
+
+    /** Stelle im Originalbild, an der ein Schildchen für die Körperstelle sitzt. */
+    fun anchor(p: BodyPart): Pair<Float, Float> = when (p) {
+        BodyPart.NECK -> CX to 268f
+        BodyPart.CHEST -> CX to 372f
+        BodyPart.UPPER_ARM -> (CX + 225f) to 470f
+        BodyPart.WAIST -> CX to 515f
+        BodyPart.HIPS -> CX to 640f
+        BodyPart.THIGH -> (CX + 75f) to 745f
+        BodyPart.CALF -> (CX + 74f) to 880f
+    }
     const val BMP_W = 540f
     const val BMP_H = 727f
     const val MESH_W = 40
