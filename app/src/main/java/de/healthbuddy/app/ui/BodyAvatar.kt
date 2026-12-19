@@ -55,7 +55,9 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
     val image = ImageBitmap.imageResource(R.drawable.avatar_lowpoly)
     val dashColor = MaterialTheme.colorScheme.onSurfaceVariant
     val mesh = remember(current) { AvatarWarp.mesh(AvatarWarp.Scales(current)) }
-    val outline = remember(previous) { previous?.let { AvatarWarp.outline(AvatarWarp.Scales(it)) } }
+    val outline = remember(current, previous) {
+        previous?.let { AvatarWarp.outline(AvatarWarp.Scales(it)) to AvatarWarp.outline(AvatarWarp.Scales(current)) }
+    }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
 
     Column(modifier.fillMaxWidth()) {
@@ -75,12 +77,18 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
                     topLeft = Offset(AvatarWarp.BMP_W * 0.2f, AvatarWarp.BMP_H - 14f),
                     size = androidx.compose.ui.geometry.Size(AvatarWarp.BMP_W * 0.6f, 18f),
                 )
-                outline?.let { pts ->
+                outline?.let { (pts, now) ->
+                    // nur dort stricheln, wo sich der Umriss wirklich verändert hat
                     val path = Path().apply {
-                        moveTo(pts[0], pts[1])
-                        var i = 2
-                        while (i < pts.size) { lineTo(pts[i], pts[i + 1]); i += 2 }
-                        close()
+                        var drawing = false
+                        var i = 0
+                        while (i < pts.size) {
+                            val changed = abs(pts[i] - now[i]) > 1.5f
+                            if (changed && drawing) lineTo(pts[i], pts[i + 1])
+                            else if (changed) moveTo(pts[i], pts[i + 1])
+                            drawing = changed
+                            i += 2
+                        }
                     }
                     drawPath(
                         path, dashColor.copy(alpha = 0.9f),
