@@ -318,16 +318,17 @@ private fun CauldronThinking(spoken: String, t: Float, modifier: Modifier) {
 @Composable
 private fun Candidate(art: Int, a: Double, depth: Float, focused: Boolean) {
     val x = sin(a).toFloat() * 125f
-    val y = -40f + depth * 22f
-    val s = 0.55f + 0.45f * (depth + 1f) / 2f
+    val d = (depth + 1f) / 2f
+    val y = -78f + depth * 38f
+    val s = 0.5f + 0.75f * d * d
     Box(Modifier.offset(x.dp, y.dp).scale(s).alpha(0.35f + 0.65f * (depth + 1f) / 2f), contentAlignment = Alignment.Center) {
         if (focused) {
-            Box(Modifier.size(78.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xAAFFE08A), Color.Transparent))))
+            Box(Modifier.size(92.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFFFE08A), Color(0x88FFC94D), Color.Transparent))))
         }
         Image(painterResource(art), null, Modifier.size(62.dp))
         if (focused) {
             Box(
-                Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(22.dp).clip(CircleShape).background(Color(0xFFAB47BC)),
+                Modifier.align(Alignment.TopEnd).offset((-4).dp, 4.dp).size(24.dp).clip(CircleShape).background(Color(0xFFAB47BC)),
                 contentAlignment = Alignment.Center,
             ) { Text("?", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) }
         }
