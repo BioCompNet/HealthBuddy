@@ -191,7 +191,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
                 }
                 Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, isError = parsePortionGrams(it.grams) == null, label = { Text("Gramm") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, isError = parsePortionGrams(it.grams) == null, label = { Text(de.healthbuddy.app.food.Units.long(it.name)) }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
@@ -236,15 +236,15 @@ private fun ItemPortion(item: EditableItem) {
 }
 
 /** Gewählte Denk-Animation für gesprochenen oder getippten Text. */
-val TEXT_THINKING_STYLE = ThinkingStyle.WORDS
+val TEXT_THINKING_STYLE = ThinkingStyle.CAULDRON
 
 @Composable
 fun RunningDialog(label: String, spoken: String? = null) {
     androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
         androidx.compose.material3.Surface(shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 28.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (spoken != null && TEXT_THINKING_STYLE == ThinkingStyle.WORDS) {
-                    ThinkingAnimation(ThinkingStyle.WORDS, spoken, Modifier.fillMaxWidth())
+                if (spoken != null) {
+                    ThinkingAnimation(TEXT_THINKING_STYLE, spoken, Modifier.fillMaxWidth())
                 } else {
                     // Fotos haben keinen Text: dann kreisen die Emojis um die Kugel
                     ThinkingAnimation(if (spoken != null) TEXT_THINKING_STYLE else ThinkingStyle.ORB, spoken.orEmpty(), Modifier.fillMaxWidth())

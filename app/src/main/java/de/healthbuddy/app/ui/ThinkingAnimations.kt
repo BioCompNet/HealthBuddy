@@ -47,7 +47,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Vier Vorschläge für die „KI denkt nach“-Animation. */
-enum class ThinkingStyle { ORB, BUBBLE, PLATE, WORDS }
+enum class ThinkingStyle { ORB, BUBBLE, PLATE, WORDS, CAULDRON }
 
 private val FOODS = listOf("🥖", "🧀", "🍎", "🥗", "🍳", "🥩", "🍝", "🥑")
 
@@ -55,7 +55,8 @@ private val FOODS = listOf("🥖", "🧀", "🍎", "🥗", "🍳", "🥩", "🍝
 @Composable
 fun ThinkingAnimation(style: ThinkingStyle, spoken: String, modifier: Modifier = Modifier) {
     val tr = rememberInfiniteTransition(label = "thinking")
-    val t by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    val ms = if (style == ThinkingStyle.CAULDRON) 4800 else 2400
+    val t by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing), RepeatMode.Restart), label = "t")
     ThinkingFrame(style, spoken, t, modifier)
 }
 
@@ -67,6 +68,7 @@ fun ThinkingFrame(style: ThinkingStyle, spoken: String, t: Float, modifier: Modi
         ThinkingStyle.BUBBLE -> BubbleThinking(t, modifier)
         ThinkingStyle.PLATE -> PlateThinking(t, modifier)
         ThinkingStyle.WORDS -> WordsThinking(spoken, t, modifier)
+        ThinkingStyle.CAULDRON -> CauldronThinking(spoken, t, modifier)
     }
 }
 
@@ -223,5 +225,101 @@ private fun WordsThinking(spoken: String, t: Float, modifier: Modifier) {
         Spacer(Modifier.height(14.dp))
         Text("≈ ${(t * 520).roundToInt()} kcal", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Palette.FoodDark)
         Text("Ich rechne mit …", fontSize = 13.sp, color = Color(0xFF6E6890))
+    }
+}
+
+/** Low-Poly-Bild (Meshy) passend zu einem Wort, sonst null. */
+internal fun foodArt(word: String): Int? {
+    val w = word.lowercase()
+    fun has(vararg k: String) = k.any { w.contains(it) }
+    return when {
+        has("burger", "pommes", "nugget", "hotdog", "döner", "pizza") -> R.drawable.food_burger
+        has("suppe", "brühe", "eintopf") -> R.drawable.food_suppe
+        has("kaffee", "tee", "cappuccino", "latte", "espresso", "kakao", "schokolade") && !has("teig", "wurst") -> R.drawable.food_kaffee
+        has("shake", "smoothie", "milch", "saft", "cola", "limo", "drink") && !has("reis", "brötchen") -> R.drawable.food_shake
+        has("brötchen", "brot", "semmel", "toast", "croissant", "baguette", "brezel", "kuchen", "waffel") -> R.drawable.food_brot
+        has("mett", "hack", "fleisch", "wurst", "salami", "schinken", "schnitzel", "steak", "hähnchen", "huhn", "chicken", "speck", "bacon", "frikadelle") -> R.drawable.food_fleisch
+        has("lachs", "fisch", "thunfisch", "garnele", "hering", "forelle") -> R.drawable.food_fisch
+        has("käse", "gouda", "mozzarella", "feta", "camembert", "quark", "joghurt") -> R.drawable.food_kaese
+        w == "ei" || w == "eier" || has("omelett", "rührei", "spiegelei") -> R.drawable.food_ei
+        has("nudel", "pasta", "spaghetti", "penne", "lasagne", "reis", "kartoffel") -> R.drawable.food_nudeln
+        has("salat", "gemüse", "gurke", "tomate", "zwiebel", "paprika", "karotte", "möhre", "brokkoli", "spinat") -> R.drawable.food_salat
+        has("apfel", "banane", "birne", "obst", "beere", "orange", "traube", "kiwi", "mango", "ananas", "melone") -> R.drawable.food_obst
+        else -> null
+    }
+}
+
+private val STOP = setOf("mit", "und", "ein", "eine", "einen", "einem", "dazu", "noch", "habe", "hab", "ich", "gegessen", "getrunken", "zum", "zur", "beim", "etwas", "bisschen", "dem", "der", "die", "das", "auf", "von")
+
+/** E: Zauberkessel (Meshy Low-Poly): deine Worte werden Zutaten und fliegen in den Kessel. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CauldronThinking(spoken: String, t: Float, modifier: Modifier) {
+    val words = spoken.split(Regex("[\\s,]+")).filter { it.length > 1 && it.lowercase() !in STOP && it.any { c -> c.isLetter() } }
+        .ifEmpty { listOf("Essen") }
+    val n = words.size
+    Column(modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Zutaten-Chips: leuchten nacheinander auf, wenn sie in den Kessel fliegen
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            words.forEachIndexed { i, w ->
+                val lit = ((t * n) - i).let { it in 0f..1f }
+                val art = foodArt(w)
+                Row(
+                    Modifier.scale(if (lit) 1.08f else 1f).clip(RoundedCornerShape(16.dp))
+                        .background(
+                            if (lit) Brush.linearGradient(listOf(Color(0xFFFFD9C7), Color(0xFFE6DAFF)))
+                            else Brush.linearGradient(listOf(Color(0xFFFFF4EE), Color(0xFFF4F0FF))),
+                        )
+                        .padding(start = 4.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (art != null) Image(painterResource(art), null, Modifier.size(30.dp)) else Text("✨", fontSize = 18.sp, modifier = Modifier.padding(4.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(w, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF2E2850))
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.BottomCenter) {
+            // Glühen hinter dem Kessel
+            Canvas(Modifier.size(240.dp).offset(y = 10.dp)) {
+                val c = Offset(center.x, center.y + 20f)
+                drawCircle(
+                    Brush.radialGradient(listOf(Color(0x88C77DFF), Color(0x33FF8A65), Color.Transparent), c, size.minDimension / 2),
+                    radius = size.minDimension / 2 * (0.8f + 0.2f * pulse(t * 4)), center = c,
+                )
+                // aufsteigende Funken
+                repeat(9) { i ->
+                    val p = (t * 3 + i / 9f) % 1f
+                    val x = c.x + sin((i * 1.7 + p * 5).toDouble()).toFloat() * 70f
+                    val y = c.y - 40f - p * 260f
+                    drawCircle(
+                        if (i % 2 == 0) Color(0xFFFFC94D) else Color(0xFFC77DFF),
+                        radius = (4f + 5f * (1 - p)), center = Offset(x, y), alpha = (1 - p),
+                    )
+                }
+            }
+            Image(
+                painterResource(R.drawable.kessel), null,
+                Modifier.size(170.dp).scale(1f + 0.03f * pulse(t * 4)),
+            )
+            // Die Zutat fliegt im Bogen von oben in den Kessel
+            val i = (t * n).toInt().coerceIn(0, n - 1)
+            val p = (t * n - i).coerceIn(0f, 1f)
+            val art = foodArt(words[i])
+            val side = if (i % 2 == 0) -1f else 1f
+            val x = side * 110f * (1 - p)
+            val y = -170f + 150f * p - 70f * sin(p * PI).toFloat()
+            Box(Modifier.offset(x.dp, y.dp).scale(1.1f - 0.7f * p).alpha(if (p > 0.85f) (1 - p) / 0.15f else 1f)) {
+                if (art != null) Image(painterResource(art), null, Modifier.size(64.dp)) else Text("✨", fontSize = 36.sp)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        // Ehrliche Anzeige: rollende Ziffern statt einer erfundenen Zahl
+        val roll = (t * 40).toInt()
+        Text(
+            "≈ ${(roll * 7) % 10}${(roll * 3 + 4) % 10}${(roll + 7) % 10} kcal",
+            fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Palette.FoodDark.copy(alpha = 0.55f),
+        )
+        Text("Ich braue deine Kalorien zusammen …", fontSize = 13.sp, color = Color(0xFF6E6890))
     }
 }

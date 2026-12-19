@@ -315,6 +315,27 @@ class ScreenshotTest {
     @Test fun denken_c_teller() = denken(de.healthbuddy.app.ui.ThinkingStyle.PLATE, 0.8f)
     @Test fun denken_d_woerter() = denken(de.healthbuddy.app.ui.ThinkingStyle.WORDS, 0.6f)
 
+    @Test fun denken_e_kessel() = denken(de.healthbuddy.app.ui.ThinkingStyle.CAULDRON, 0.42f)
+
+    /** Einzelbilder der Kessel-Animation, daraus wird eine Vorschau-Animation. */
+    @Test fun kessel_film() {
+        for (k in 0 until 16) {
+            paparazzi.snapshot(name = "f%02d".format(k)) {
+                HealthBuddyTheme(dark = false, dynamic = false) {
+                    androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                        Box(Modifier.padding(horizontal = 14.dp, vertical = 30.dp)) {
+                            androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+                                Box(Modifier.padding(vertical = 28.dp, horizontal = 16.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    de.healthbuddy.app.ui.ThinkingFrame(de.healthbuddy.app.ui.ThinkingStyle.CAULDRON, "2 Brötchen mit Mett und Zwiebeln", k / 16f, Modifier.fillMaxWidth())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun daten_sichern() = sheet {
         de.healthbuddy.app.ui.BackupCard("Gesichert ✓ Bewahre die Datei gut auf.", {}, {})
     }

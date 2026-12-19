@@ -12,6 +12,7 @@ data class PortionUnit(val singular: String, val plural: String, val grams: Doub
 object Portions {
 
     private val GRAM = PortionUnit("Gramm", "Gramm", 1.0)
+    private val ML = PortionUnit("Milliliter", "Milliliter", 1.0)
 
     private val table: List<Pair<List<String>, List<PortionUnit>>> = listOf(
         listOf("käse", "gouda", "emmentaler") to listOf(PortionUnit("Scheibe", "Scheiben", 25.0, "🧀"), PortionUnit("Packung", "Packungen", 150.0, "📦")),
@@ -76,7 +77,7 @@ object Portions {
         val hit = table.firstOrNull { (keys, _) -> keys.any { k -> (' ' in k && n.contains(k)) || words.any { it == k } } }
             ?: table.filter { (keys, _) -> keys.any { k -> k.length >= 4 && words.any { it.endsWith(k) } } }
                 .maxByOrNull { (keys, _) -> keys.filter { k -> words.any { it.endsWith(k) } }.maxOf { it.length } }
-        return hit?.second?.plus(GRAM) ?: emptyList()
+        return hit?.second?.plus(if (Units.isLiquid(name)) ML else GRAM) ?: emptyList()
     }
 
     /** Anzahl in einer Einheit, auf halbe Stück gerundet (für "≈ 2 Scheiben"). */
@@ -89,4 +90,34 @@ object Portions {
         c % 1.0 == 0.0 -> c.toInt().toString()
         else -> String.format(java.util.Locale.GERMANY, "%.1f", c)
     }
+}
+
+/**
+ * Richtige Mengeneinheit: Getränke, Suppen und andere flüssige Speisen in Milliliter, alles andere
+ * in Gramm. Für die kcal-Rechnung gilt näherungsweise 1 ml ≈ 1 g.
+ */
+object Units {
+    /** Wortenden, die etwas Flüssiges bezeichnen („Tomatensuppe“, „Vollmilch“, „Milchshake“). */
+    private val LIQUID_ENDINGS = listOf(
+        "milch", "shake", "kaffee", "tee", "saft", "wasser", "cola", "limo", "limonade", "bier", "wein", "sekt", "schorle",
+        "suppe", "brühe", "bouillon", "smoothie", "latte", "cappuccino", "espresso", "macchiato", "kakao", "chai",
+        "trinkschokolade", "drink", "getränk", "eistee", "kefir", "ayran", "lassi", "fanta", "sprite", "energy", "radler",
+        "spezi", "gazpacho", "sojadrink", "haferdrink", "mandeldrink", "proteinshake",
+    )
+    private val LIQUID_PHRASES = listOf("heiße schokolade", "warme schokolade", "red bull", "eis tee")
+
+    fun isLiquid(name: String): Boolean {
+        val n = name.lowercase().trim()
+        // Nur das Hauptwort zählt: „Müsli mit Milch“ ist fest, „Kaffee mit Milch“ flüssig
+        val head = n.split(" mit ", " und ", ",", "(").first()
+        if (LIQUID_PHRASES.any { head.contains(it) }) return true
+        val words = head.split(' ', '-', '/').filter { it.isNotBlank() }
+        return words.any { w -> LIQUID_ENDINGS.any { w.endsWith(it) } }
+    }
+
+    /** „ml“ oder „g“. */
+    fun short(name: String) = if (isLiquid(name)) "ml" else "g"
+
+    /** „Milliliter“ oder „Gramm“. */
+    fun long(name: String) = if (isLiquid(name)) "Milliliter" else "Gramm"
 }

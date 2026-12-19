@@ -234,6 +234,7 @@ internal fun FoodSheet(
                     },
                     onCount = { c -> count = c; applyPortion(c, unit) },
                     kcalPer100 = per.kcal,
+                    foodName = name,
                 )
             }
             // Ergebnis groß, Felder darunter zum Korrigieren
@@ -303,8 +304,10 @@ internal fun PortionPicker(
     onUnit: (Int) -> Unit,
     onCount: (Double) -> Unit,
     kcalPer100: Double,
+    foodName: String = "",
 ) {
     val unit = units[unitIndex]
+    val g1 = de.healthbuddy.app.food.Units.short(foodName)
     val isGram = unit.grams <= 1.0
     val step = if (isGram) 10.0 else if (count < 1.0 || unit.grams >= 100) 0.5 else 1.0
     Column(
@@ -318,7 +321,7 @@ internal fun PortionPicker(
             modifier = Modifier.padding(top = 6.dp),
         ) {
             units.forEachIndexed { i, u ->
-                val text = if (u.grams <= 1.0) "Gramm" else "${u.emoji} ${u.singular} · ${u.grams.roundToInt()} g"
+                val text = if (u.grams <= 1.0) u.singular else "${u.emoji} ${u.singular} · ${u.grams.roundToInt()} $g1"
                 Pill(text.trim(), selected = i == unitIndex, color = Palette.Food) { onUnit(i) }
             }
         }
@@ -326,12 +329,12 @@ internal fun PortionPicker(
             StepButton("−", enabled = count - step >= (if (isGram) 10.0 else 0.5)) { onCount(count - step) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    if (isGram) "${count.roundToInt()} g" else "${de.healthbuddy.app.food.Portions.formatCount(count)} ${unit.label(count)}",
+                    if (isGram) "${count.roundToInt()} $g1" else "${de.healthbuddy.app.food.Portions.formatCount(count)} ${unit.label(count)}",
                     fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418),
                 )
                 val g = count * unit.grams
                 Text(
-                    (if (isGram) "" else "${g.roundToInt()} g · ") + "${(kcalPer100 * g / 100).roundToInt()} kcal",
+                    (if (isGram) "" else "${g.roundToInt()} $g1 · ") + "${(kcalPer100 * g / 100).roundToInt()} kcal",
                     fontSize = 12.5.sp, color = Color(0xFF8A5A3C),
                 )
             }

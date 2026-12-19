@@ -33,3 +33,15 @@ class SportSpeechTest {
         assertNull(SportSpeech.detect("Brötchen mit Mett"))
     }
 }
+
+class UnitsTest {
+    private fun u(s: String) = de.healthbuddy.app.food.Units.short(s)
+    @Test fun fluessigInMl() {
+        listOf("Milchshake Vanille", "Kaffee", "Kaffee mit Milch", "Tomatensuppe", "Hühnerbrühe", "Cola", "Orangensaft",
+            "Heiße Schokolade", "Latte Macchiato", "Bier", "Grüner Tee", "Vollmilch").forEach { assertEquals(it, "ml", u(it)) }
+    }
+    @Test fun festInGramm() {
+        listOf("Cheeseburger", "Müsli mit Milch", "Milchreis", "Milchschokolade", "Weintrauben", "Wassermelone",
+            "Teewurst", "Kaffeekuchen", "Brötchen mit Mett").forEach { assertEquals(it, "g", u(it)) }
+    }
+}

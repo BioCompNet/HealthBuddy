@@ -370,7 +370,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 items.forEachIndexed { i, it ->
                     health.addFood(
-                        name = it.name.trim(),
+                        // Menge mit richtiger Einheit im Namen: „Milchshake, 300 ml“, „Cheeseburger, 200 g“
+                        name = it.name.trim().let { n ->
+                            if (it.grams >= 1) "$n, ${Math.round(it.grams)} ${de.healthbuddy.app.food.Units.short(n)}" else n
+                        },
                         kcal = it.kcal,
                         proteinG = it.proteinG.takeIf { p -> p > 0 },
                         carbsG = it.carbsG.takeIf { c -> c > 0 },
