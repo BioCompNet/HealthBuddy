@@ -281,7 +281,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Speichert eine (ggf. bearbeitete) KI-Erkennung als eine Mahlzeit. */
-    fun saveAnalysis(a: FoodAnalysis, meal: Int, time: java.time.Instant) {
+    fun saveAnalysis(
+        a: FoodAnalysis,
+        meal: Int = pendingMealType ?: HealthConnectManager.guessMealType(),
+        time: java.time.Instant = java.time.Instant.now(),
+    ) {
         analysis = Analysis.Idle
         pendingMealType = null
         write {
