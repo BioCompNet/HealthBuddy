@@ -441,7 +441,7 @@ private fun AdjustOfferCard(reason: String, newKcal: Int, oldKcal: Int, onAccept
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onKeep, modifier = Modifier.weight(1f)) { Text("Behalten") }
-            Button(onClick = onAccept, modifier = Modifier.weight(1f)) { Text(if (lower) "Alles drin, übernehmen" else "Übernehmen", maxLines = 1) }
+            Button(onClick = onAccept, modifier = Modifier.weight(1f)) { Text("Übernehmen", maxLines = 1) }
         }
     }
 }
