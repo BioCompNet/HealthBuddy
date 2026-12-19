@@ -58,61 +58,91 @@ private class EditableItem(item: FoodItem) {
 
 @Composable
 fun AnalysisDialog(result: Analysis.Result, onSave: (FoodAnalysis) -> Unit, onDismiss: () -> Unit) {
-    val a = result.analysis
-    var title by remember(a) { mutableStateOf(a.title) }
-    val items = remember(a) { mutableStateListOf<EditableItem>().apply { addAll(a.items.map { EditableItem(it) }) } }
-    val total = items.sumOf { it.kcal.toNumber() ?: 0.0 }
-
+    val state = rememberAnalysisState(result.analysis)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (a.isFood) "Soll ich das eintragen?" else "Kein Essen erkannt") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                result.photo?.let { bmp ->
-                    Image(
-                        bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (!a.isFood) {
-                    Text("Auf dem Foto sehe ich kein Essen. Du kannst trotzdem etwas eintragen.")
-                    Spacer(Modifier.height(8.dp))
-                }
-                OutlinedTextField(title, { title = it }, label = { Text("Mahlzeit") }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                items.forEachIndexed { i, it ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, modifier = Modifier.weight(2.2f))
-                        Spacer(Modifier.width(4.dp))
-                        OutlinedTextField(it.grams, { v -> it.grams = v }, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                        Spacer(Modifier.width(4.dp))
-                        OutlinedTextField(it.kcal, { v -> it.kcal = v }, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
-                        IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
-                    }
-                }
-                TextButton(onClick = { items.add(EditableItem(FoodItem("", 0.0, 0.0))) }) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Text(" Lebensmittel hinzufügen")
-                }
-                Text("Gesamt: ${total.roundToInt()} kcal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Palette.FoodDark)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    a.source + if (a.costUsd > 0) " · Kosten: %.4f $".format(a.costUsd) else " · kostenlos",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        },
+        title = { Text(dialogTitle(result.analysis)) },
+        text = { AnalysisBody(result, state) },
         confirmButton = {
-            TextButton(
-                enabled = items.isNotEmpty() && title.isNotBlank(),
-                onClick = {
-                    onSave(a.copy(isFood = true, title = title.trim(), items = items.map { it.toItem() }.filter { it.name.isNotBlank() }))
-                },
-            ) { Text("Eintragen") }
+            TextButton(enabled = state.canSave, onClick = { onSave(state.toAnalysis()) }) { Text("Eintragen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Verwerfen") } },
     )
+}
+
+/** Gleicher Inhalt wie der Dialog, aber als Karte (für Vorschaubilder). */
+@Composable
+internal fun AnalysisCard(result: Analysis.Result) {
+    val state = rememberAnalysisState(result.analysis)
+    androidx.compose.material3.Card(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(20.dp)) {
+            Text(dialogTitle(result.analysis), style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(12.dp))
+            AnalysisBody(result, state)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                TextButton(onClick = {}) { Text("Verwerfen") }
+                TextButton(onClick = {}) { Text("Eintragen") }
+            }
+        }
+    }
+}
+
+private fun dialogTitle(a: FoodAnalysis) = if (a.isFood) "Soll ich das eintragen?" else "Kein Essen erkannt"
+
+private class AnalysisState(val analysis: FoodAnalysis) {
+    var title by mutableStateOf(analysis.title)
+    val items = mutableStateListOf<EditableItem>().apply { addAll(analysis.items.map { EditableItem(it) }) }
+    val canSave: Boolean get() = items.isNotEmpty() && title.isNotBlank()
+    fun toAnalysis() = analysis.copy(
+        isFood = true,
+        title = title.trim(),
+        items = items.map { it.toItem() }.filter { it.name.isNotBlank() },
+    )
+}
+
+@Composable
+private fun rememberAnalysisState(a: FoodAnalysis) = remember(a) { AnalysisState(a) }
+
+@Composable
+private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
+    val a = result.analysis
+    val items = state.items
+    val total = items.sumOf { it.kcal.toNumber() ?: 0.0 }
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        result.photo?.let { bmp ->
+            Image(
+                bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)),
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        if (!a.isFood) {
+            Text("Auf dem Foto sehe ich kein Essen. Du kannst trotzdem etwas eintragen.")
+            Spacer(Modifier.height(8.dp))
+        }
+        OutlinedTextField(state.title, { state.title = it }, label = { Text("Mahlzeit") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        items.forEachIndexed { i, it ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, modifier = Modifier.weight(2.2f))
+                Spacer(Modifier.width(4.dp))
+                OutlinedTextField(it.grams, { v -> it.grams = v }, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(4.dp))
+                OutlinedTextField(it.kcal, { v -> it.kcal = v }, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
+                IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
+            }
+        }
+        TextButton(onClick = { items.add(EditableItem(FoodItem("", 0.0, 0.0))) }) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Text(" Lebensmittel hinzufügen")
+        }
+        Text("Gesamt: ${total.roundToInt()} kcal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Palette.FoodDark)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            a.source + if (a.costUsd > 0) " · Kosten: %.4f $".format(a.costUsd) else " · kostenlos",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
 }
 
 @Composable

@@ -141,7 +141,7 @@ internal fun DayContent(
                     Stat("gegessen", "${s.eatenKcal.roundToInt()}", Palette.Food)
                     Stat("Sport", "+${s.activeBurnedKcal.roundToInt()}", Palette.Sport)
                     Stat("Budget", "$goal", Palette.Steps)
-                    Stat("Schritte", "%,d".format(s.steps), Palette.StepsDark)
+                    Stat("Schritte", String.format(Locale.GERMANY, "%,d", s.steps), Palette.StepsDark)
                 }
             }
         }

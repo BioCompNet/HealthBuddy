@@ -145,7 +145,7 @@ fun CalorieRing(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "%,d".format(kotlin.math.abs(remaining).toInt()),
+                String.format(java.util.Locale.GERMANY, "%,d", kotlin.math.abs(remaining).toInt()),
                 fontSize = 40.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (over) Palette.Over else MaterialTheme.colorScheme.onSurface,

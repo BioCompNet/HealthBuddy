@@ -17,6 +17,10 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.MealType
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import androidx.compose.ui.unit.dp
+import de.healthbuddy.app.ai.FoodAnalysis
+import de.healthbuddy.app.ai.FoodItem
+import de.healthbuddy.app.ui.AnalysisCard
 import de.healthbuddy.app.ui.DayContent
 import de.healthbuddy.app.ui.HealthBuddyTheme
 import de.healthbuddy.app.ui.HistoryContent
@@ -105,9 +109,28 @@ class ScreenshotTest {
     }
 
     @Test
-    fun widget() {
-        val view = paparazzi.inflate<android.view.View>(R.layout.widget_quick)
-        view.findViewById<android.widget.TextView>(R.id.widget_remaining).text = "Noch 1.170 kcal übrig"
-        paparazzi.snapshot(view)
+    fun bestaetigung() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 120.dp)) {
+                    AnalysisCard(
+                        Analysis.Result(
+                            FoodAnalysis(
+                                isFood = true,
+                                title = "2 Brötchen mit Salami",
+                                items = listOf(
+                                    FoodItem("Brötchen", 120.0, 324.0, 10.8, 63.6, 1.8),
+                                    FoodItem("Salami", 40.0, 152.0, 8.4, 0.4, 13.2),
+                                    FoodItem("Butter", 10.0, 74.0, 0.1, 0.1, 8.3),
+                                ),
+                                source = "Gemini Nano (lokal)",
+                            ),
+                            fromVoice = true,
+                            photo = null,
+                        )
+                    )
+                }
+            }
+        }
     }
 }
