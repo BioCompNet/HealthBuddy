@@ -15,10 +15,15 @@ class FoodAi(context: Context, private val prefs: Prefs) {
     val cloud = GeminiCloudAnalyzer(prefs, costs)
 
     suspend fun analyzeText(text: String, ignoreLimit: Boolean = false): FoodAnalysis =
-        run(
-            local = { nano.analyzeText(text) },
-            remote = { cloud.analyzeText(text, ignoreLimit) },
-        ).let { a ->
+        try {
+            run(
+                local = { nano.analyzeText(text) },
+                remote = { cloud.analyzeText(text, ignoreLimit) },
+            )
+        } catch (e: IllegalStateException) {
+            // Antwort unlesbar: nicht abbrechen, sondern den Text zum Selbst-Ausfüllen anbieten
+            FoodAnalysis(isFood = true, title = text, items = emptyList(), source = "Ohne KI-Schätzung (${e.message})")
+        }.let { a ->
             // Gesagtes ist immer Essen; erkennt die KI nichts, bleibt der Text als Eintrag zum Ausfüllen
             if (a.items.isNotEmpty()) a.copy(isFood = true)
             else a.copy(isFood = true, title = text, items = listOf(FoodItem(text, 0.0, 0.0)))
@@ -40,6 +45,7 @@ class FoodAi(context: Context, private val prefs: Prefs) {
             local()
         } catch (e: Exception) {
             if (cloud.isConfigured) remote()
+            else if (e is IllegalStateException) throw e // Antwort unlesbar: Aufrufer bietet Selbst-Ausfüllen an
             else throw AiUnavailableException(
                 "Lokale KI nicht nutzbar (${e.message}). Trag in den Einstellungen einen Gemini-API-Schlüssel ein, " +
                     "dann nutze ich die Cloud als Ersatz."

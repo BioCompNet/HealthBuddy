@@ -50,27 +50,32 @@ class GeminiNanoAnalyzer {
 
     suspend fun analyzeText(text: String): FoodAnalysis {
         ensureReady()
+        val first = ask(TextPart(FoodPrompt.forText(text)))
+        val parsed = runCatching { FoodPrompt.parse(first, SOURCE) }
+        // Kleines Modell hat kein JSON geliefert: einmal mit einfachem Zeilenformat nachfragen
+        val a = parsed.getOrNull()?.takeIf { it.items.isNotEmpty() }
+            ?: runCatching { FoodPrompt.parse(ask(TextPart(FoodPrompt.forTextSimple(text))), SOURCE) }.getOrNull()?.takeIf { it.items.isNotEmpty() }
+            ?: throw (parsed.exceptionOrNull() ?: IllegalStateException("Die KI hat nichts erkannt."))
+        return NutritionTable.refine(a)
+    }
+
+    private suspend fun ask(text: TextPart, image: ImagePart? = null): String {
+        val config: com.google.mlkit.genai.prompt.GenerateContentRequest.Builder.() -> Unit = {
+            temperature = 0.2f
+            topK = 10
+            candidateCount = 1
+            maxOutputTokens = 600
+        }
         val response = model.generateContent(
-            generateContentRequest(TextPart(FoodPrompt.forText(text))) {
-                temperature = 0.2f
-                topK = 10
-                candidateCount = 1
-            }
+            if (image != null) generateContentRequest(image, text, config) else generateContentRequest(text, config),
         )
-        return NutritionTable.refine(FoodPrompt.parse((response.candidates.firstOrNull()?.text ?: throw AiUnavailableException("Gemini Nano hat keine Antwort geliefert.")), SOURCE))
+        return response.candidates.firstOrNull()?.text ?: throw AiUnavailableException("Gemini Nano hat keine Antwort geliefert.")
     }
 
     suspend fun analyzePhoto(bitmap: Bitmap, hint: String?): FoodAnalysis {
         ensureReady()
         val scaled = GeminiCloudAnalyzer.scaleDown(bitmap, 768)
-        val response = model.generateContent(
-            generateContentRequest(ImagePart(scaled), TextPart(FoodPrompt.forPhoto(hint))) {
-                temperature = 0.2f
-                topK = 10
-                candidateCount = 1
-            }
-        )
-        return NutritionTable.refine(FoodPrompt.parse((response.candidates.firstOrNull()?.text ?: throw AiUnavailableException("Gemini Nano hat keine Antwort geliefert.")), SOURCE))
+        return NutritionTable.refine(FoodPrompt.parse(ask(TextPart(FoodPrompt.forPhoto(hint)), ImagePart(scaled)), SOURCE))
     }
 
     private suspend fun ensureReady() {

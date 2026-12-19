@@ -62,6 +62,14 @@ Beschreibung: "$text"
 $JSON_FORMAT
 """.trimIndent()
 
+    /** Kürzeres Format für einen zweiten Versuch, wenn das kleine Modell kein JSON liefert. */
+    fun forTextSimple(text: String) = """
+Liste die Lebensmittel aus dieser Mahlzeit auf, eine Zeile pro Lebensmittel, genau so:
+Name; Gramm; kcal; Eiweiß in g
+Nur Zahlen ohne Einheit, keine anderen Wörter. Hörfehler sinnvoll korrigieren (z. B. "Matt" = Mett).
+Mahlzeit: "$text"
+""".trimIndent()
+
     fun forPhoto(hint: String?) = """
 Du bist ein Ernährungsassistent. Prüfe, ob auf dem Foto Essen oder ein Getränk zu sehen ist.
 Wenn ja, erkenne die einzelnen Bestandteile und schätze Menge und Nährwerte der sichtbaren Portion.
@@ -100,8 +108,13 @@ $JSON_FORMAT
     fun parse(raw: String, source: String, costUsd: Double = 0.0): FoodAnalysis {
         val start = raw.indexOf('{')
         val end = raw.lastIndexOf('}')
-        if (start < 0 || end <= start) throw IllegalStateException("Die KI hat keine verwertbare Antwort geliefert.")
-        val obj = JSONObject(raw.substring(start, end + 1))
+        val obj = (if (start >= 0 && end > start) runCatching { JSONObject(raw.substring(start, end + 1)) }.getOrNull() else null)
+            ?: salvage(raw)
+            ?: parseLines(raw)
+            ?: throw IllegalStateException(
+                "Die KI hat keine verwertbare Antwort geliefert" +
+                    (raw.trim().take(80).takeIf { it.isNotEmpty() }?.let { ": „$it…“" } ?: " (leere Antwort)."),
+            )
         val arr = obj.optJSONArray("items") ?: JSONArray()
         val items = (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -122,6 +135,25 @@ $JSON_FORMAT
             source = source,
             costUsd = costUsd,
         )
+    }
+
+    /** Abgeschnittenes JSON retten: einzelne {"name": …}-Objekte einsammeln. */
+    private fun salvage(raw: String): JSONObject? {
+        val objs = Regex("""\{[^{}]*"name"[^{}]*\}""").findAll(raw).mapNotNull { runCatching { JSONObject(it.value) }.getOrNull() }.toList()
+        if (objs.isEmpty()) return null
+        val title = Regex(""""title"\s*:\s*"([^"]*)"""").find(raw)?.groupValues?.get(1).orEmpty()
+        return JSONObject().put("is_food", true).put("title", title).put("items", JSONArray(objs))
+    }
+
+    /** Einfaches Zeilenformat "Name; Gramm; kcal; Eiweiß" (Notlösung für das kleine Modell). */
+    private fun parseLines(raw: String): JSONObject? {
+        val items = raw.lines().mapNotNull { line ->
+            val p = line.trim().trimStart('-', '*', '•', ' ').split(';').map { it.trim() }
+            if (p.size < 3 || p[0].isBlank()) return@mapNotNull null
+            JSONObject().put("name", p[0]).put("grams", p[1]).put("kcal", p[2]).put("protein_g", p.getOrElse(3) { "0" })
+        }
+        if (items.isEmpty()) return null
+        return JSONObject().put("is_food", true).put("items", JSONArray(items))
     }
 
     /**
