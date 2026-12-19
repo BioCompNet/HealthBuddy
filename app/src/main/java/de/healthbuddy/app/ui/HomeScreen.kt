@@ -148,7 +148,7 @@ internal fun HomeHeader(home: HomeData) {
 }
 
 @Composable
-private fun Chip(label: String, value: String, good: Boolean) {
+private fun Chip(label: String, value: String, good: Boolean, sub: String? = null) {
     val dark = isDark()
     Column(
         Modifier
@@ -162,6 +162,7 @@ private fun Chip(label: String, value: String, good: Boolean) {
             value, fontSize = if (value.contains('\n')) 13.sp else 17.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp,
             color = if (good) (if (dark) Color(0xFF7FD8A8) else Good) else (if (dark) Color.White else Ink),
         )
+        sub?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (dark) Color(0xFF7FD8A8) else Good) }
     }
 }
 
@@ -366,7 +367,11 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
         }
         val m = home.milestone
         Box(Modifier.align(Alignment.TopStart)) {
-            if (m != null && m.doneKg >= 0.1) Chip("Seit Start", m.sign + de("%.1f kg", m.doneKg), good = true)
+            // aktuelles Gewicht, darunter der Erfolg seit Start
+            if (m != null) Chip(
+                "⚖️ Gewicht", de("%.1f kg", m.currentKg), good = false,
+                sub = if (m.doneKg >= 0.1) m.sign + de("%.1f", m.doneKg) + " seit Start" else null,
+            )
             else if (now == null) Chip("Tipp", "Miss dich im\nKörper-Tab", good = false)
         }
         if (m != null && m.goalReached) {
