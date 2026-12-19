@@ -1,24 +1,44 @@
 package de.healthbuddy.app.ui
 
+import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.healthbuddy.app.R
 import de.healthbuddy.app.body.BodyPart
-import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.min
 
 /** Umfänge in cm je Körperstelle (fehlende Werte = typischer Wert). */
 typealias Girths = Map<BodyPart, Double>
@@ -26,215 +46,239 @@ typealias Girths = Map<BodyPart, Double>
 private fun Girths.cm(p: BodyPart) = this[p] ?: p.typicalCm
 
 /**
- * Figur von vorne, deren Breiten aus den gemessenen Umfängen berechnet werden.
- * [current] wird farbig gefüllt, [previous] gestrichelt darübergelegt, damit man
- * die Veränderung sieht. Rechts stehen die Werte mit Differenz.
+ * Low-Poly-Figur (mit Meshy AI gestaltet), die je Körperstelle passend zu den
+ * gemessenen Umfängen verformt wird. [current] wird gezeigt, [previous] als
+ * gestrichelter Umriss dahinter. Darunter stehen die Werte mit Differenz.
  */
 @Composable
 fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier) {
-    val measurer = rememberTextMeasurer()
-    val textColor = MaterialTheme.colorScheme.onSurface
+    val image = ImageBitmap.imageResource(R.drawable.avatar_lowpoly)
     val dashColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(modifier.fillMaxWidth().aspectRatio(0.78f)) {
-        // Figur links (Mitte bei 32 % der Breite), Werte rechts
-        val unit = size.height / 106f
-        val cx = size.width * 0.27f
-        fun P(x: Float, y: Float) = Offset(cx + x * unit, (y + 3f) * unit)
+    val mesh = remember(current) { AvatarWarp.mesh(AvatarWarp.Scales(current)) }
+    val outline = remember(previous) { previous?.let { AvatarWarp.outline(AvatarWarp.Scales(it)) } }
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
 
-        // Schatten am Boden
-        drawOval(
-            Color.Black.copy(alpha = 0.08f),
-            topLeft = P(-13f, 99.2f), size = androidx.compose.ui.geometry.Size(26f * unit, 2.6f * unit),
-        )
-        val fill = Brush.verticalGradient(listOf(Palette.Voice, Color(0xFF5C6BC0), Color(0xFF7E57C2)), startY = P(0f, 0f).y, endY = P(0f, 100f).y)
-        val shine = Brush.radialGradient(
-            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0f)),
-            center = P(-6f, 22f), radius = 40f * unit,
-        )
-        val shapes = bodyPaths(current, ::P)
-        shapes.forEach {
-            drawPath(it, fill)
-            drawPath(it, shine)
-        }
-        // dezente Messlinien auf dem Körper (Brust, Bauch, Hüfte)
-        val sCur = Shape(current)
-        listOf(26f to sCur.chest, 39.5f to sCur.waist, 50f to sCur.hips).forEach { (y, w) ->
-            val path = Path().apply {
-                moveTo(P(-w * 0.97f, y).x, P(0f, y).y)
-                quadraticTo(P(0f, 0f).x, P(0f, y + 1.6f).y, P(w * 0.97f, y).x, P(0f, y).y)
-            }
-            drawPath(path, Color.White.copy(alpha = 0.55f), style = Stroke(2f))
-        }
-        previous?.let { prev ->
-            val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-            bodyPaths(prev, ::P).take(1).forEach {
-                drawPath(it, dashColor.copy(alpha = 0.85f), style = Stroke(2.5f, pathEffect = dash, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            }
-        }
-
-        // Werte mit Differenz: gleichmäßig untereinander rechts, mit Linie zur Messstelle
-        val labels = listOf(
-            BodyPart.NECK to 14f, BodyPart.CHEST to 26f, BodyPart.UPPER_ARM to 28f, BodyPart.WAIST to 40f,
-            BodyPart.HIPS to 50f, BodyPart.THIGH to 58f, BodyPart.CALF to 82f,
-        )
-        val lx = size.width * 0.58f
-        val top = 10f * unit
-        val step = (size.height - top - 6f * unit) / labels.size
-        labels.forEachIndexed { i, (part, y) ->
-            val now = current[part]
-            val before = previous?.get(part)
-            val diff = if (now != null && before != null) now - before else null
-            val rowY = top + i * step
-            val labelLayout = measurer.measure(part.label, TextStyle(color = dashColor, fontSize = 12.sp))
-            drawText(labelLayout, topLeft = Offset(lx, rowY - 8f))
-            val valueY = rowY - 8f + labelLayout.size.height
-            drawLine(
-                dashColor.copy(alpha = 0.45f),
-                P(halfWidthAt(current, part) + 0.8f, y),
-                Offset(lx - 10f, valueY + 4f),
-                2.5f,
-            )
-            val valueLayout = measurer.measure(
-                now?.let { de("%.1f cm", it) } ?: "–",
-                TextStyle(color = textColor, fontSize = 16.sp, fontWeight = FontWeight.Bold),
-            )
-            drawText(valueLayout, topLeft = Offset(lx, valueY))
-            if (diff != null && kotlin.math.abs(diff) >= 0.05) {
-                // weniger Umfang = Fortschritt; beim Oberarm kann mehr auch Muskeln bedeuten (blau)
-                val color = when {
-                    part == BodyPart.UPPER_ARM -> Palette.SportDark
-                    diff < 0 -> Palette.StepsDark
-                    else -> Palette.Over
-                }
-                drawText(
-                    measurer, de("%+.1f", diff), Offset(lx + valueLayout.size.width + 12f, valueY + 2f),
-                    TextStyle(color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold),
+    Column(modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
+            // Bildbereich etwas breiter als die Vorlage, damit eine kräftigere Figur Platz hat
+            val boxW = AvatarWarp.BMP_W * 1.12f
+            val k = min(size.width / boxW, size.height / AvatarWarp.BMP_H)
+            val dx = (size.width - AvatarWarp.BMP_W * k) / 2
+            val dy = (size.height - AvatarWarp.BMP_H * k) / 2
+            withTransform({
+                translate(dx, dy)
+                scale(k, k, pivot = Offset.Zero)
+            }) {
+                // Schatten am Boden
+                drawOval(
+                    Color.Black.copy(alpha = 0.07f),
+                    topLeft = Offset(AvatarWarp.BMP_W * 0.2f, AvatarWarp.BMP_H - 14f),
+                    size = androidx.compose.ui.geometry.Size(AvatarWarp.BMP_W * 0.6f, 18f),
                 )
+                outline?.let { pts ->
+                    val path = Path().apply {
+                        moveTo(pts[0], pts[1])
+                        var i = 2
+                        while (i < pts.size) { lineTo(pts[i], pts[i + 1]); i += 2 }
+                        close()
+                    }
+                    drawPath(
+                        path, dashColor.copy(alpha = 0.9f),
+                        style = Stroke(
+                            2.dp.toPx() / k,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx() / k, 5.dp.toPx() / k)),
+                            cap = StrokeCap.Round,
+                        ),
+                    )
+                }
+                drawIntoCanvas {
+                    it.nativeCanvas.drawBitmapMesh(
+                        image.asAndroidBitmap(), AvatarWarp.MESH_W, AvatarWarp.MESH_H, mesh, 0, null, 0, paint,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.padding(top = 6.dp))
+        val parts = BodyPart.entries
+        parts.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { p -> ValueTile(p, current[p], previous?.get(p), Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
+}
+
+@Composable
+private fun ValueTile(part: BodyPart, now: Double?, before: Double?, modifier: Modifier) {
+    val diff = if (now != null && before != null) now - before else null
+    Row(
+        modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.size(8.dp).background(partColor(part), CircleShape))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(part.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(now?.let { de("%.1f cm", it) } ?: "–", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                if (diff != null && abs(diff) >= 0.05) {
+                    // weniger Umfang = Fortschritt; beim Oberarm kann mehr auch Muskeln bedeuten (blau)
+                    val c = when {
+                        part == BodyPart.UPPER_ARM -> Palette.SportDark
+                        diff < 0 -> Palette.StepsDark
+                        else -> Palette.Over
+                    }
+                    Text("  " + de("%+.1f", diff), color = c, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+private fun partColor(p: BodyPart) = when (p) {
+    BodyPart.NECK, BodyPart.UPPER_ARM -> Color(0xFF8FD9C8)
+    BodyPart.CHEST, BodyPart.WAIST -> Color(0xFFF2876F)
+    BodyPart.HIPS, BodyPart.THIGH -> Color(0xFF5CC9B0)
+    BodyPart.CALF -> Color(0xFFB9A6E8)
 }
 
 private fun de(fmt: String, v: Double) = String.format(java.util.Locale.GERMANY, fmt, v)
 
-/** Halbe Breite (in Einheiten) der Figur auf Höhe einer Messstelle, für die Hilfslinien. */
-private fun halfWidthAt(g: Girths, part: BodyPart): Float {
-    val s = Shape(g)
-    return when (part) {
-        BodyPart.NECK -> s.neck
-        BodyPart.CHEST -> s.chest
-        BodyPart.UPPER_ARM -> s.armOuterAt(0.25f)
-        BodyPart.WAIST -> s.waist
-        BodyPart.HIPS -> s.hips
-        BodyPart.THIGH -> s.legX + s.thigh * 0.95f
-        BodyPart.CALF -> s.legX + s.calf
-    }
-}
-
 /**
- * Proportionen der Figur. 100 Einheiten = Körpergröße (1 Einheit ≈ 1,75 cm).
- * Breiten von vorne werden aus den Umfängen abgeleitet.
+ * Verformung der Vorlage. Koordinaten in Pixeln des 1024x1024-Originalbilds; die
+ * Vorlage im App-Paket ist der Ausschnitt ab ([X0], [Y0]) verkleinert um [BS].
+ * Verschoben wird nur waagerecht: der Rumpf je Höhe um die Mitte, Arme und Beine
+ * um ihre eigene Achse. Hüfte und Beine hängen zusammen, damit nichts ausfranst.
  */
-private class Shape(g: Girths) {
-    private fun half(cm: Double, f: Double) = (cm / PI * f / 2 / 1.75).toFloat()
-    val neck = half(g.cm(BodyPart.NECK), 0.92)
-    val chest = half(g.cm(BodyPart.CHEST), 1.12)
-    val waist = half(g.cm(BodyPart.WAIST), 1.12)
-    val hips = half(g.cm(BodyPart.HIPS), 1.15)
-    val arm = half(g.cm(BodyPart.UPPER_ARM), 0.95)
-    val thigh = half(g.cm(BodyPart.THIGH), 1.16)
-    val calf = half(g.cm(BodyPart.CALF), 1.1)
-    val shoulder = chest * 1.08f + 1.2f
-    val legX = maxOf(hips - thigh * 0.92f, thigh * 0.70f)
+internal object AvatarWarp {
+    private const val CX = 512f
+    private const val X0 = 152f
+    private const val Y0 = 40f
+    private const val BS = 0.75f
+    const val BMP_W = 540f
+    const val BMP_H = 727f
+    const val MESH_W = 40
+    const val MESH_H = 72
 
-    // Arm in leichter A-Haltung
-    private val ang = Math.toRadians(15.0)
-    private val ux = kotlin.math.sin(ang).toFloat()
-    private val uy = kotlin.math.cos(ang).toFloat()
-    private val jx = shoulder + arm * 0.30f
-    private val jy = 20.3f
-    private val armLen = 31f
-    private val profile = listOf(
-        0f to 1.0f, 0.10f to 1.10f, 0.28f to 1.0f, 0.46f to 0.78f, 0.56f to 0.84f,
-        0.76f to 0.66f, 0.90f to 0.50f, 0.97f to 0.60f,
+    /** Umfänge der Figur auf dem Bild (eher kräftig). */
+    private val REF = mapOf(
+        BodyPart.NECK to 43.0, BodyPart.CHEST to 114.0, BodyPart.UPPER_ARM to 36.0, BodyPart.WAIST to 114.0,
+        BodyPart.HIPS to 112.0, BodyPart.THIGH to 64.0, BodyPart.CALF to 41.0,
     )
 
-    fun armOuterAt(t: Float) = jx + ux * armLen * t + uy * arm
+    /** Unterschiede werden etwas verstärkt, damit auch 2 cm sichtbar sind. */
+    private const val EX = 1.5f
 
-    /** Rechte Hälfte der Kontur vom Hals über Arm, Rumpf und Bein bis zum Schritt. */
-    fun rightOutline(): List<Pair<Float, Float>> {
-        val pts = mutableListOf<Pair<Float, Float>>()
-        pts += neck * 0.95f to 11.2f
-        pts += neck to 14.2f
-        pts += neck + (shoulder - neck) * 0.45f to 16.3f
-        pts += shoulder - arm * 0.3f to 17.4f
-        pts += shoulder + arm * 0.55f to 18.6f
-        val outer = profile.map { (t, w) ->
-            val cx = jx + ux * armLen * t
-            val cy = jy + uy * armLen * t
-            (cx + uy * arm * w) to (cy - ux * arm * w)
-        }
-        val inner = profile.map { (t, w) ->
-            val cx = jx + ux * armLen * t
-            val cy = jy + uy * armLen * t
-            (cx - uy * arm * w) to (cy + ux * arm * w)
-        }
-        pts += outer
-        pts += (jx + ux * (armLen + 2.2f)) to (jy + uy * (armLen + 2.2f))
-        pts += inner.reversed().filter { it.second > 26.5f }
-        pts += chest * 0.90f to 24.8f
-        pts += chest to 26f
-        pts += (chest + waist) / 2 * 0.99f to 33f
-        pts += waist to 39.5f
-        pts += (waist + hips) / 2 to 45f
-        pts += hips to 50f
-        val l = legX
-        pts += l + thigh * 0.98f to 56f
-        pts += l + thigh * 0.80f to 64f
-        pts += l + thigh * 0.60f to 72.5f
-        pts += l + calf * 0.70f to 76f
-        pts += l + calf to 82f
-        pts += l + calf * 0.70f to 90f
-        pts += l + calf * 0.42f to 96f
-        pts += l + calf * 0.55f to 98.6f
-        pts += l + calf * 0.15f to 99.4f
-        pts += l - calf * 0.45f to 99.4f
-        pts += l - calf * 0.55f to 97.5f
-        pts += l - calf * 0.40f to 92f
-        pts += l - calf * 0.55f to 84f
-        pts += l - calf * 0.45f to 76.5f
-        pts += l - thigh * 0.45f to 72f
-        pts += l - thigh * 0.62f to 64f
-        pts += maxOf(l - thigh * 0.85f, 0.5f) to 57f
-        pts += 0.45f to 53.5f
-        return pts
+    class Scales(g: Girths) {
+        private fun s(p: BodyPart) = (1 + (g.cm(p) / REF.getValue(p) - 1) * EX).toFloat().coerceIn(0.6f, 1.6f)
+        val neck = s(BodyPart.NECK)
+        val chest = s(BodyPart.CHEST)
+        val arm = s(BodyPart.UPPER_ARM)
+        val waist = s(BodyPart.WAIST)
+        val hips = s(BodyPart.HIPS)
+        val thigh = s(BodyPart.THIGH)
+        val calf = s(BodyPart.CALF)
     }
-}
 
-/** Körper (eine durchgehende Kontur) und Kopf als Pfade. */
-private fun bodyPaths(g: Girths, p: (Float, Float) -> Offset): List<Path> {
-    val right = Shape(g).rightOutline()
-    val all = right + right.reversed().map { (x, y) -> -x to y }
-    val body = smoothPath(all.map { (x, y) -> p(x, y) })
-    val headPts = listOf(0f to -0.6f, 3.9f to 0.3f, 5.3f to 3.6f, 5.1f to 7.2f, 4.1f to 10f, 2.3f to 11.8f, 0f to 12.4f)
-    val headAll = headPts + headPts.subList(1, headPts.size - 1).reversed().map { (x, y) -> -x to y }
-    val head = smoothPath(headAll.map { (x, y) -> p(x, y) })
-    return listOf(body, head)
-}
+    private fun interp(y: Float, ys: FloatArray, vs: FloatArray): Float {
+        if (y <= ys[0]) return vs[0]
+        for (i in 1 until ys.size) {
+            if (y <= ys[i]) {
+                val t = (y - ys[i - 1]) / (ys[i] - ys[i - 1])
+                return vs[i - 1] + (vs[i] - vs[i - 1]) * t
+            }
+        }
+        return vs.last()
+    }
 
-/** Weiche geschlossene Kurve durch alle Punkte (Catmull-Rom als kubische Bézierkurven). */
-private fun smoothPath(pts: List<Offset>): Path = Path().apply {
-    val n = pts.size
-    if (n < 3) return@apply
-    fun at(i: Int) = pts[((i % n) + n) % n]
-    moveTo(at(0).x, at(0).y)
-    for (i in 0 until n) {
-        val p0 = at(i - 1); val p1 = at(i); val p2 = at(i + 1); val p3 = at(i + 2)
-        cubicTo(
-            p1.x + (p2.x - p0.x) / 6f, p1.y + (p2.y - p0.y) / 6f,
-            p2.x - (p3.x - p1.x) / 6f, p2.y - (p3.y - p1.y) / 6f,
-            p2.x, p2.y,
+    private fun smooth(t: Float): Float {
+        val c = t.coerceIn(0f, 1f); return c * c * (3 - 2 * c)
+    }
+
+    private fun softClamp(u: Float, h: Float, band: Float = 25f): Float {
+        val a = abs(u)
+        val inner = min(a, h)
+        val extra = (a - h).coerceIn(0f, band)
+        val eased = extra - extra * extra / (2 * band)
+        return Math.signum(u) * (inner + eased)
+    }
+
+    private val TORSO_Y = floatArrayOf(230f, 262f, 300f, 365f, 440f, 510f, 600f, 650f, 1024f)
+    private val HT_Y = floatArrayOf(230f, 262f, 300f, 360f, 460f, 520f, 600f, 660f, 720f, 1024f)
+    private val HT_V = floatArrayOf(50f, 55f, 150f, 152f, 140f, 148f, 146f, 150f, 240f, 240f)
+    private val ARM_Y = floatArrayOf(400f, 560f, 640f, 700f)
+    private val HA_Y = floatArrayOf(440f, 560f, 660f)
+    private val HA_V = floatArrayOf(55f, 38f, 25f)
+    private val LEG_Y = floatArrayOf(640f, 740f, 830f, 900f, 960f, 1000f)
+    private val LC_Y = floatArrayOf(700f, 860f, 980f)
+    private val LC_V = floatArrayOf(75f, 73f, 84f)
+    private val HL_V = floatArrayOf(68f, 40f, 38f)
+
+    /** Neue x-Position eines Bildpunkts (x, y) im Originalbild. */
+    fun forward(x: Float, y: Float, s: Scales): Float {
+        val st = interp(
+            y, TORSO_Y,
+            floatArrayOf(1f, s.neck, s.neck * 0.4f + s.chest * 0.6f, s.chest, (s.chest + s.waist) / 2, s.waist, (s.waist + s.hips) / 2, s.hips, s.hips),
         )
+        val ht = interp(y, HT_Y, HT_V)
+        var nx = x + (st - 1) * softClamp(x - CX, ht)
+        // Arme um ihre Achse
+        val wy = smooth((y - 400) / 60) * (1 - smooth((y - 690) / 30))
+        if (wy > 0f) {
+            val sa = interp(y, ARM_Y, floatArrayOf(s.arm, s.arm, 1 + (s.arm - 1) * 0.5f, 1f))
+            val ha = interp(y, HA_Y, HA_V)
+            for (side in intArrayOf(-1, 1)) {
+                val ax = CX + side * (CX - (298f - (y - 460f) * 0.6f))
+                val u = x - ax
+                val w = 1 - smooth((abs(u) - ha) / 35f)
+                nx += wy * w * (sa - 1) * u
+            }
+        }
+        // Beine um ihre Mitte, relativ zur Hüfte
+        val wl = smooth((y - 640) / 60)
+        if (wl > 0f) {
+            val sl = interp(y, LEG_Y, floatArrayOf(s.thigh, s.thigh, (s.thigh + s.calf) / 2, s.calf, 1 + (s.calf - 1) * 0.4f, 1f))
+            val half = interp(y, LC_Y, HL_V)
+            val off = interp(y, LC_Y, LC_V)
+            for (side in intArrayOf(-1, 1)) {
+                val u = x - (CX + side * off)
+                val w = 1 - smooth((abs(u) - half) / 30f)
+                nx += wl * w * (sl / st - 1) * u * st
+            }
+        }
+        return nx
     }
-    close()
+
+    /** Gitterpunkte für drawBitmapMesh, in Pixeln der App-Vorlage. */
+    fun mesh(s: Scales): FloatArray {
+        val out = FloatArray((MESH_W + 1) * (MESH_H + 1) * 2)
+        var i = 0
+        for (r in 0..MESH_H) {
+            val by = BMP_H * r / MESH_H
+            val sy = Y0 + by / BS
+            for (c in 0..MESH_W) {
+                val bx = BMP_W * c / MESH_W
+                val sx = X0 + bx / BS
+                out[i++] = (forward(sx, sy, s) - X0) * BS
+                out[i++] = by
+            }
+        }
+        return out
+    }
+
+    /** Verformter Umriss (x,y abwechselnd) in Pixeln der App-Vorlage. */
+    fun outline(s: Scales): FloatArray {
+        val src = AVATAR_OUTLINE
+        val out = FloatArray(src.size)
+        var i = 0
+        while (i < src.size) {
+            out[i] = (forward(src[i], src[i + 1], s) - X0) * BS
+            out[i + 1] = (src[i + 1] - Y0) * BS
+            i += 2
+        }
+        return out
+    }
 }
