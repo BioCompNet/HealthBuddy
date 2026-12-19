@@ -136,7 +136,11 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             Icon(Icons.Default.Add, contentDescription = null)
             Text(" Lebensmittel hinzufügen")
         }
-        Text("Gesamt: ${total.roundToInt()} kcal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Palette.FoodDark)
+        Text("Gesamt: ${total.roundToInt()} kcal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "Schätzung, etwa ${(total * 0.8).roundToInt()}–${(total * 1.2).roundToInt()} kcal. Öl, Soße oder Getränk vergessen? Einfach oben ergänzen.",
+            style = MaterialTheme.typography.bodySmall,
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             a.source + if (a.costUsd > 0) " · Kosten: %.4f $".format(a.costUsd) else " · kostenlos",

@@ -1,0 +1,116 @@
+package de.healthbuddy.app
+
+import de.healthbuddy.app.ai.NutritionTable
+import de.healthbuddy.app.goal.AdaptiveTdee
+import de.healthbuddy.app.goal.DailyActivity
+import de.healthbuddy.app.goal.EnergyCalc
+import de.healthbuddy.app.goal.GoalDirection
+import de.healthbuddy.app.goal.PlanInput
+import de.healthbuddy.app.goal.PlanResult
+import de.healthbuddy.app.goal.Sex
+import de.healthbuddy.app.goal.trendPerWeek
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class EnergyPlanTest {
+    private val base = PlanInput(
+        sex = Sex.MALE, age = 45, heightCm = 182.0, weightKg = 98.0,
+        activity = DailyActivity.SITTING, direction = GoalDirection.LOSE, targetKg = 85.0, paceKgPerWeek = 0.5,
+    )
+
+    private fun ok(i: PlanInput) = (EnergyCalc.compute(i) as PlanResult.Ok).plan
+
+    @Test
+    fun mifflinMatchesHandCalculation() {
+        // 10*98 + 6,25*182 - 5*45 + 5 = 1897,5
+        assertEquals(1898, ok(base).bmr)
+        assertEquals(2750, ok(base).dailyNoSport) // 1897,5 * 1,45
+    }
+
+    @Test
+    fun loseHalfKiloIs550Deficit() {
+        val p = ok(base)
+        assertEquals(-550, p.adjustment)
+        assertEquals(2200, p.targetKcal)
+        assertEquals(26, p.weeksToGoal)
+        assertEquals(153, p.proteinG) // 1,8 g je kg Zielgewicht
+    }
+
+    @Test
+    fun neverBelowFloor() {
+        val small = base.copy(sex = Sex.FEMALE, heightCm = 160.0, weightKg = 70.0, targetKg = 60.0, activity = DailyActivity.LOW, paceKgPerWeek = 1.0)
+        val p = ok(small)
+        assertTrue(p.targetKcal >= p.floorKcal - 5)
+        assertTrue(p.floorKcal >= 1200)
+        assertTrue(p.paceKgPerWeek <= 0.7)
+    }
+
+    @Test
+    fun paceCappedAtOnePercent() {
+        val p = ok(base.copy(weightKg = 60.0, heightCm = 175.0, targetKg = 55.0, paceKgPerWeek = 1.0))
+        assertTrue(p.paceKgPerWeek <= 0.6 + 1e-9)
+    }
+
+    @Test
+    fun gainIsSmallSurplus() {
+        val p = ok(base.copy(weightKg = 62.0, heightCm = 180.0, age = 25, direction = GoalDirection.GAIN, targetKg = 70.0, paceKgPerWeek = 0.25))
+        assertEquals(280, p.adjustment)
+        assertTrue(p.weeksToGoal!! in 30..34)
+    }
+
+    @Test
+    fun safetyBlocks() {
+        assertTrue(EnergyCalc.compute(base.copy(age = 16)) is PlanResult.Blocked)
+        assertTrue(EnergyCalc.compute(base.copy(weightKg = 55.0, heightCm = 180.0, targetKg = 50.0)) is PlanResult.Blocked)
+        assertEquals(GoalDirection.HOLD, ok(base.copy(medicalCaution = true)).direction)
+    }
+
+    @Test
+    fun katchUsedWithBodyFat() {
+        val p = ok(base.copy(bodyFatPct = 30.0))
+        assertTrue(p.usedKatch)
+        assertEquals(1852, p.bmr) // 370 + 21,6 * 68,6
+    }
+
+    @Test
+    fun adaptiveAdjustsWithinLimit() {
+        val today = LocalDate.of(2026, 12, 19)
+        // isst 2.200, nimmt aber nur 0,25 kg pro Woche ab -> Bedarf niedriger als gedacht
+        val intake = (1..21).associate { today.minusDays(it.toLong()) to 2200.0 }
+        val weights = (0..34).map { i -> today.minusDays((34 - i).toLong()) to 98.0 - i * 0.25 / 7 }
+        val adj = AdaptiveTdee.evaluate(intake, weights, 2200, -550, 1900, today)
+        assertNotNull(adj)
+        assertEquals(2050, adj!!.newKcal) // höchstens -150 je Schritt
+    }
+
+    @Test
+    fun adaptiveNeedsEnoughData() {
+        val today = LocalDate.of(2026, 12, 19)
+        val intake = (1..10).associate { today.minusDays(it.toLong()) to 2200.0 }
+        val weights = (0..30).map { i -> today.minusDays((30 - i).toLong()) to 98.0 }
+        assertNull(AdaptiveTdee.evaluate(intake, weights, 2200, -550, 1900, today))
+    }
+
+    @Test
+    fun trendIsSmoothed() {
+        val today = LocalDate.of(2026, 12, 19)
+        val pts = (0..28).map { i -> today.minusDays((28 - i).toLong()) to 90.0 - i * 0.1 + if (i % 2 == 0) 0.6 else -0.6 }
+        val t = trendPerWeek(pts, 28, today)!!
+        assertTrue(t < 0)
+    }
+
+    @Test
+    fun nutritionLookupPrefersLongestMatch() {
+        val frisch = NutritionTable.lookup("Frischkäse")
+        val kaese = NutritionTable.lookup("Käse")
+        assertTrue(frisch != kaese)
+        val nudel = NutritionTable.lookup("Nudelsalat")
+        val salat = NutritionTable.lookup("Salat")
+        assertTrue(nudel != salat)
+        assertNull(NutritionTable.lookup("Reis mit Curry")?.takeIf { it == NutritionTable.lookup("Ei") })
+    }
+}

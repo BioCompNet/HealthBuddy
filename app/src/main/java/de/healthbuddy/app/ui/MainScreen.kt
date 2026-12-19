@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import de.healthbuddy.app.Analysis
 import de.healthbuddy.app.MainViewModel
+import de.healthbuddy.app.goal.planInput
 
 /** Aktionen, die die Oberfläche bei der Activity auslöst. */
 class ScreenActions(
@@ -69,6 +70,16 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     }
 
     vm.error?.let { msg -> ErrorDialog(message = msg, onDismiss = { vm.clearError() }) }
+
+    if (vm.planWizardOpen && vm.hasPermissions) {
+        val latest = vm.weights.lastOrNull()?.kg
+        PlanWizard(
+            initial = vm.prefs.planInput(latest),
+            weightFromHealth = latest != null,
+            onDone = { input, plan -> vm.savePlan(input, plan) },
+            onDismiss = { vm.planWizardOpen = false },
+        )
+    }
 
     when (val a = vm.analysis) {
         Analysis.Idle -> Unit

@@ -59,6 +59,8 @@ fun BodyScreen(vm: MainViewModel) {
         onCompare = { compare = it },
         onMeasure = { measuring = true },
         onDelete = { vm.deleteBody(it) },
+        direction = vm.prefs.direction,
+        showPrevious = vm.prefs.showPreviousOutline,
     )
     if (measuring) {
         MeasureDialog(
@@ -89,6 +91,8 @@ internal fun BodyContent(
     onCompare: (CompareWith) -> Unit,
     onMeasure: () -> Unit,
     onDelete: (Long) -> Unit,
+    direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
+    showPrevious: Boolean = true,
 ) {
     val current = measurements.lastOrNull()
     val reference = pickReference(measurements, compare)
@@ -112,7 +116,7 @@ internal fun BodyContent(
                         else "Farbig: ${current.date.format(dFmt)}  ·  gestrichelt: ${reference.date.format(dFmt)}",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    BodyAvatar(current = current.values, previous = reference?.values)
+                    BodyAvatar(current = current.values, previous = reference?.values, direction = direction, showPrevious = showPrevious)
                     if (measurements.size >= 2) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Vergleich:", style = MaterialTheme.typography.bodySmall)
@@ -122,15 +126,22 @@ internal fun BodyContent(
                         }
                     }
                     reference?.let { ref ->
-                        val total = BodyPart.entries.sumOf { p ->
+                        val gain = direction == de.healthbuddy.app.goal.GoalDirection.GAIN
+                        // beim Zunehmen zählt Zuwachs an Brust, Arm und Beinen, beim Abnehmen weniger Umfang
+                        val parts = if (gain) listOf(BodyPart.CHEST, BodyPart.UPPER_ARM, BodyPart.THIGH, BodyPart.CALF)
+                        else BodyPart.entries.filter { it != BodyPart.UPPER_ARM }
+                        val total = parts.sumOf { p ->
                             val a = current.values[p]
                             val b = ref.values[p]
-                            if (a != null && b != null && p != BodyPart.UPPER_ARM) a - b else 0.0
+                            if (a != null && b != null) a - b else 0.0
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (total < 0) String.format(Locale.GERMANY, "Zusammen %.1f cm weniger Umfang. Stark! 💪", -total)
-                            else String.format(Locale.GERMANY, "Zusammen %+.1f cm Umfang.", total),
+                            when {
+                                gain && total > 0 -> String.format(Locale.GERMANY, "Zusammen %.1f cm mehr an Brust, Arm und Beinen. Stark! 💪", total)
+                                !gain && total < 0 -> String.format(Locale.GERMANY, "Zusammen %.1f cm weniger Umfang. Stark! 💪", -total)
+                                else -> String.format(Locale.GERMANY, "Zusammen %+.1f cm. Umfänge ändern sich langsam, bleib dran.", total)
+                            },
                             fontWeight = FontWeight.SemiBold,
                         )
                     }

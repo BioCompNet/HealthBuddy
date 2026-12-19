@@ -69,7 +69,7 @@ class ScreenshotTest {
             FoodEntry("3", "Spaghetti Bolognese", 640.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true),
         ),
         workouts = listOf(
-            WorkoutEntry("w1", "Laufen", ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, today(6, 30), today(7, 5), false),
+            WorkoutEntry("w1", "Laufen", ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, today(6, 30), today(7, 5), false, kcal = 320.0),
             WorkoutEntry("w2", "Krafttraining", ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING, today(18, 0), today(18, 40), true),
         ),
     )
@@ -81,7 +81,7 @@ class ScreenshotTest {
     private val history = (0 until 28).map { i ->
         val d = LocalDate.now().minusDays((27 - i).toLong())
         val eaten = if (i % 9 == 4) 0.0 else 1650.0 + (i * 137 % 700)
-        DayTotals(d, eaten, 250.0 + (i * 53 % 400), 6000L + i * 210)
+        DayTotals(d, eaten, 250.0 + (i * 53 % 400), 6000L + i * 210, if (eaten > 0) 105.0 + (i % 5) * 9 else 0.0)
     }
 
     private val noActions = ScreenActions({}, {}, {}, {}, {})
@@ -118,6 +118,8 @@ class ScreenshotTest {
             stepDone = false,
             strengthDone = 2,
             strengthGoal = 3,
+            enduranceMin = 95,
+            enduranceGoal = 150,
         )
     }
 
@@ -205,6 +207,74 @@ class ScreenshotTest {
                     )
                 }
             }
+        }
+    }
+
+    private val planInput = de.healthbuddy.app.goal.PlanInput(
+        sex = de.healthbuddy.app.goal.Sex.MALE, age = 45, heightCm = 182.0, weightKg = 98.0,
+        activity = de.healthbuddy.app.goal.DailyActivity.SITTING, sportSessionsPerWeek = 3, sportMinutes = 45,
+        direction = de.healthbuddy.app.goal.GoalDirection.LOSE, targetKg = 85.0, paceKgPerWeek = 0.5,
+    )
+
+    private fun wizard(step: Int, details: Boolean = false) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                de.healthbuddy.app.ui.PlanWizardContent(planInput, weightFromHealth = true, startStep = step, showDetails = details, onDone = { _, _ -> }, onCancel = {})
+            }
+        }
+    }
+
+    @Test fun fragebogen_1() = wizard(0)
+    @Test fun fragebogen_2() = wizard(1)
+    @Test fun fragebogen_3() = wizard(2)
+    @Test fun fragebogen_4() = wizard(3, details = true)
+
+    @Test
+    fun schnell_eintragen() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 60.dp, start = 16.dp, end = 16.dp)) {
+                    de.healthbuddy.app.ui.QuickAddCard(
+                        mealLabel = "Frühstück",
+                        favorites = listOf(de.healthbuddy.app.food.FoodTemplate("Skyr mit Beeren", 210.0, 24.0)),
+                        recent = listOf(
+                            de.healthbuddy.app.food.FoodTemplate("2 Brötchen mit Salami", 520.0, 19.0, count = 6),
+                            de.healthbuddy.app.food.FoodTemplate("Haferflocken mit Milch", 380.0, 15.0, count = 4),
+                            de.healthbuddy.app.food.FoodTemplate("Cappuccino", 90.0, 5.0, count = 9),
+                        ),
+                        yesterday = listOf(
+                            FoodEntry("y1", "Haferflocken mit Milch", 380.0, today(7, 30), MealType.MEAL_TYPE_BREAKFAST, true),
+                            FoodEntry("y2", "Cappuccino", 90.0, today(7, 35), MealType.MEAL_TYPE_BREAKFAST, true),
+                        ),
+                        onTemplate = {}, onToggleFavorite = {}, onCopyYesterday = {}, onSpeak = {}, onPhoto = {}, onManual = {}, onDismiss = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun heute_zunehmen() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            val gainHome = home.copy(
+                direction = de.healthbuddy.app.goal.GoalDirection.GAIN,
+                milestone = Milestone(62.0, 64.4, 2.4, 3, 2, 0.4f, 0.6, 21, de.healthbuddy.app.goal.GoalDirection.GAIN),
+                girths = bodyHistory.first().values.mapValues { (p, v) -> if (p == BodyPart.WAIST) v else v + 1.5 },
+                firstGirths = bodyHistory.first().values,
+                step = de.healthbuddy.app.motivation.GAIN_STEPS[1],
+            )
+            Frame(0) { DayContent(gainHome, summary, 2900, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 120) }
+        }
+    }
+
+    @Test
+    fun heute_einfach() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            val simpleHome = home.copy(
+                simple = true, welcomeBack = true,
+                adjustNote = "In 3 Wochen hast du im Schnitt 2.180 kcal gegessen und dein Trend lag bei −0,31 kg pro Woche. Neues Tagesziel: 2.050 kcal (vorher 2.200).",
+            )
+            Frame(0) { DayContent(simpleHome, summary, 2200, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150) }
         }
     }
 }

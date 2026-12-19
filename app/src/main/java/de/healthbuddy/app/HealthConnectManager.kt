@@ -37,7 +37,10 @@ data class DaySummary(
     val proteinG: Double = 0.0,
     /** Schlaf der letzten Nacht in Minuten, null = keine Berechtigung. */
     val sleepMinutes: Long? = null,
-)
+) {
+    /** Von der Uhr (oder von Hand) gemessene kcal während der Trainings. */
+    val workoutKcal: Double get() = workouts.sumOf { it.kcal }
+}
 
 data class FoodEntry(
     val id: String,
@@ -46,6 +49,9 @@ data class FoodEntry(
     val time: Instant,
     val mealType: Int,
     val ownEntry: Boolean,
+    val proteinG: Double = 0.0,
+    val carbsG: Double = 0.0,
+    val fatG: Double = 0.0,
 )
 
 data class WorkoutEntry(
@@ -56,11 +62,13 @@ data class WorkoutEntry(
     val end: Instant,
     val ownEntry: Boolean,
     val clientRecordId: String? = null,
+    /** Aktive kcal während des Trainings. */
+    val kcal: Double = 0.0,
 )
 
 data class WeightPoint(val time: Instant, val kg: Double)
 
-data class DayTotals(val date: LocalDate, val eatenKcal: Double, val activeKcal: Double, val steps: Long)
+data class DayTotals(val date: LocalDate, val eatenKcal: Double, val activeKcal: Double, val steps: Long, val proteinG: Double = 0.0)
 
 /**
  * Alles, was mit Health Connect zu tun hat.
@@ -100,19 +108,7 @@ class HealthConnectManager(private val context: Context) {
         )
 
         val ownPackage = context.packageName
-        val foods = client.readRecords(ReadRecordsRequest(NutritionRecord::class, range))
-            .records
-            .map {
-                FoodEntry(
-                    id = it.metadata.id,
-                    name = it.name ?: "Essen",
-                    kcal = it.energy?.inKilocalories ?: 0.0,
-                    time = it.startTime,
-                    mealType = it.mealType,
-                    ownEntry = it.metadata.dataOrigin.packageName == ownPackage,
-                )
-            }
-            .sortedBy { it.time }
+        val foods = readFoods(range)
 
         val workouts = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range))
             .records
@@ -128,6 +124,15 @@ class HealthConnectManager(private val context: Context) {
                 )
             }
             .sortedBy { it.start }
+            .map { w ->
+                // aktive kcal genau im Zeitraum des Trainings
+                val kcal = runCatching {
+                    client.aggregate(
+                        AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(w.start, w.end)),
+                    )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                }.getOrNull() ?: 0.0
+                w.copy(kcal = kcal)
+            }
 
         val sleepPerm = HealthPermission.getReadPermission(SleepSessionRecord::class)
         val sleep = if (sleepPerm in client.permissionController.getGrantedPermissions()) {
@@ -151,6 +156,65 @@ class HealthConnectManager(private val context: Context) {
             foods = foods,
             workouts = workouts,
         )
+    }
+
+    private suspend fun readFoods(range: TimeRangeFilter): List<FoodEntry> {
+        val ownPackage = context.packageName
+        return client.readRecords(ReadRecordsRequest(NutritionRecord::class, range))
+            .records
+            .map {
+                FoodEntry(
+                    id = it.metadata.id,
+                    name = it.name ?: "Essen",
+                    kcal = it.energy?.inKilocalories ?: 0.0,
+                    time = it.startTime,
+                    mealType = it.mealType,
+                    ownEntry = it.metadata.dataOrigin.packageName == ownPackage,
+                    proteinG = it.protein?.inGrams ?: 0.0,
+                    carbsG = it.totalCarbohydrate?.inGrams ?: 0.0,
+                    fatG = it.totalFat?.inGrams ?: 0.0,
+                )
+            }
+            .sortedBy { it.time }
+    }
+
+    /** Alle Mahlzeiten eines Tages. */
+    suspend fun readFoodsOn(date: LocalDate): List<FoodEntry> {
+        val zone = ZoneId.systemDefault()
+        return readFoods(TimeRangeFilter.between(date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant()))
+    }
+
+    /** Mahlzeiten der letzten Tage, für "Zuletzt gegessen". */
+    suspend fun readRecentFoods(days: Long = 21): List<FoodEntry> {
+        val end = Instant.now()
+        return readFoods(TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end))
+    }
+
+    /** Schlaf der letzten Nächte in Minuten (neueste zuerst), leer ohne Berechtigung. */
+    suspend fun readSleepNights(nights: Int = 3, today: LocalDate = LocalDate.now()): List<Long> {
+        val perm = HealthPermission.getReadPermission(SleepSessionRecord::class)
+        if (perm !in client.permissionController.getGrantedPermissions()) return emptyList()
+        val zone = ZoneId.systemDefault()
+        val from = today.minusDays(nights.toLong()).atTime(18, 0).atZone(zone).toInstant()
+        val to = today.plusDays(1).atStartOfDay(zone).toInstant()
+        val sessions = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(from, to))).records
+        return (0 until nights).map { i ->
+            val day = today.minusDays(i.toLong())
+            val s = day.minusDays(1).atTime(18, 0).atZone(zone).toInstant()
+            val e = day.atTime(18, 0).atZone(zone).toInstant()
+            sessions.filter { it.endTime.isAfter(s) && !it.endTime.isAfter(e) }.sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }
+        }.filter { it > 0 }
+    }
+
+    /** Ausdauer-Minuten seit Montag dieser Woche. */
+    suspend fun enduranceMinutesThisWeek(today: LocalDate = LocalDate.now()): Int {
+        val zone = ZoneId.systemDefault()
+        val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val range = TimeRangeFilter.between(monday.atStartOfDay(zone).toInstant(), today.plusDays(1).atStartOfDay(zone).toInstant())
+        return client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records
+            .filter { it.exerciseType in ENDURANCE_TYPES }
+            .sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }
+            .toInt()
     }
 
     /** Krafttrainings seit Montag dieser Woche (von der Uhr oder eingetragen). */
@@ -185,6 +249,7 @@ class HealthConnectManager(private val context: Context) {
                     NutritionRecord.ENERGY_TOTAL,
                     ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
                     StepsRecord.COUNT_TOTAL,
+                    NutritionRecord.PROTEIN_TOTAL,
                 ),
                 timeRangeFilter = TimeRangeFilter.between(start, end),
                 timeRangeSlicer = Period.ofDays(1),
@@ -199,6 +264,7 @@ class HealthConnectManager(private val context: Context) {
                 eatenKcal = r?.get(NutritionRecord.ENERGY_TOTAL)?.inKilocalories ?: 0.0,
                 activeKcal = r?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories ?: 0.0,
                 steps = r?.get(StepsRecord.COUNT_TOTAL) ?: 0L,
+                proteinG = r?.get(NutritionRecord.PROTEIN_TOTAL)?.inGrams ?: 0.0,
             )
         }
     }
@@ -210,9 +276,10 @@ class HealthConnectManager(private val context: Context) {
         carbsG: Double? = null,
         fatG: Double? = null,
         mealType: Int = guessMealType(),
+        time: Instant = Instant.now(),
     ) {
-        val now = Instant.now()
-        val offset = offsetNow()
+        val now = time
+        val offset = ZoneId.systemDefault().rules.getOffset(time)
         client.insertRecords(
             listOf(
                 NutritionRecord(
@@ -232,10 +299,9 @@ class HealthConnectManager(private val context: Context) {
         )
     }
 
-    suspend fun addWorkout(exerciseType: Int, minutes: Long, kcal: Double?) {
-        val end = Instant.now()
-        val start = end.minus(Duration.ofMinutes(minutes))
-        val offset = offsetNow()
+    suspend fun addWorkout(exerciseType: Int, minutes: Long, kcal: Double?, start: Instant = Instant.now().minus(Duration.ofMinutes(minutes))) {
+        val end = start.plus(Duration.ofMinutes(minutes))
+        val offset = ZoneId.systemDefault().rules.getOffset(start)
         // Gemeinsame ID, damit beim Löschen die zugehörigen Kalorien mit verschwinden
         val clientId = "workout-" + java.util.UUID.randomUUID()
         val records = mutableListOf<androidx.health.connect.client.records.Record>(
@@ -312,6 +378,20 @@ class HealthConnectManager(private val context: Context) {
             ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
             ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING,
             ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS,
+        )
+
+        /** Zählt als Ausdauer (Minuten pro Woche). */
+        val ENDURANCE_TYPES = setOf(
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL,
+            ExerciseSessionRecord.EXERCISE_TYPE_BIKING,
+            ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY,
+            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL,
+            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER,
+            ExerciseSessionRecord.EXERCISE_TYPE_HIKING,
+            ExerciseSessionRecord.EXERCISE_TYPE_WALKING,
+            ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE,
+            ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL,
             ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING,
         )
 

@@ -84,6 +84,11 @@ fun SettingsScreen(vm: MainViewModel) {
     var tOut by remember { mutableStateOf(p.textPriceOut.show()) }
     var fIn by remember { mutableStateOf(p.photoPriceIn.show()) }
     var fOut by remember { mutableStateOf(p.photoPriceOut.show()) }
+    var credit by remember { mutableStateOf(p.sportCreditPct) }
+    var simple by remember { mutableStateOf(p.simpleMode) }
+    var showPrev by remember { mutableStateOf(p.showPreviousOutline) }
+    var stepAuto by remember { mutableStateOf(p.stepGoalAuto) }
+    var endurance by remember { mutableStateOf(p.enduranceMinutesGoal.toString()) }
     var models by remember { mutableStateOf<List<String>>(emptyList()) }
     var modelInfo by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
@@ -99,7 +104,13 @@ fun SettingsScreen(vm: MainViewModel) {
     }
 
     fun save() {
-        goal.trim().toIntOrNull()?.takeIf { it in 800..6000 }?.let { p.dailyKcalGoal = it }
+        // nie unter die Untergrenze (Grundumsatz, mind. 1.200 kcal)
+        goal.trim().toIntOrNull()?.takeIf { it in 1200..6000 }?.let { p.dailyKcalGoal = maxOf(it, if (p.direction == de.healthbuddy.app.goal.GoalDirection.LOSE) p.planFloorKcal else 1200) }
+        p.sportCreditPct = credit
+        p.simpleMode = simple
+        p.showPreviousOutline = showPrev
+        p.stepGoalAuto = stepAuto
+        endurance.trim().toIntOrNull()?.takeIf { it in 0..1500 }?.let { p.enduranceMinutesGoal = it }
         p.targetWeightKg = target.toNumber()?.toFloat() ?: 0f
         p.userName = name
         stepGoal.trim().toIntOrNull()?.takeIf { it in 1000..50000 }?.let { p.stepGoal = it }
@@ -131,10 +142,41 @@ fun SettingsScreen(vm: MainViewModel) {
         item { Text("Einstellungen", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
 
         item {
+            SectionCard("Bedarf", Icons.Default.Flag, Palette.Food) {
+                if (p.planDone) {
+                    Text(
+                        "${p.direction.icon} ${p.direction.label} · ${p.dailyKcalGoal} kcal pro Tag · ${p.effectiveProteinG} g Eiweiß",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (p.lastAdjustText.isNotBlank()) Text("Zuletzt angepasst: " + p.lastAdjustText, style = MaterialTheme.typography.bodySmall)
+                    else Text("Alle 2 Wochen passe ich das Ziel an deine echten Daten an.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text("Beantworte ein paar Fragen, dann rechne ich deinen Bedarf aus.")
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { vm.planWizardOpen = true }) { Text(if (p.planDone) "Bedarf neu berechnen" else "Fragebogen starten") }
+                Spacer(Modifier.height(10.dp))
+                Text("Sport-Kalorien der Uhr an Trainingstagen", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0, 50, 100).forEach { v ->
+                        FilterChip(selected = credit == v, onClick = { credit = v; saved = false }, label = { Text("$v %") })
+                    }
+                }
+                Text(
+                    "Uhren schätzen den Verbrauch oft zu hoch. 50 % ist ein guter Mittelweg, das Nachjustieren gleicht den Rest aus.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+
+        item {
             SectionCard("Ziele", Icons.Default.Flag, Palette.Steps) {
                 OutlinedTextField(name, { name = it; saved = false }, label = { Text("Dein Vorname (für die Begrüßung)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(goal, { goal = it; saved = false }, label = { Text("Kalorienbudget pro Tag (kcal)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    goal, { goal = it; saved = false }, label = { Text("Tagesziel (kcal)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth(),
+                    supportingText = { Text("Mindestens 1.200 kcal. Wird vom Fragebogen und beim Nachjustieren gesetzt.") },
+                )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(target, { target = it; saved = false }, label = { Text("Zielgewicht (kg)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
@@ -146,10 +188,23 @@ fun SettingsScreen(vm: MainViewModel) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     OutlinedTextField(proteinGoal, { proteinGoal = it; saved = false }, label = { Text("Eiweiß g/Tag") }, placeholder = { Text("auto") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                     OutlinedTextField(strengthGoal, { strengthGoal = it; saved = false }, label = { Text("Kraft pro Woche") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(endurance, { endurance = it; saved = false }, label = { Text("Ausdauer min/Wo") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
-                Text("Eiweiß leer lassen = 1,8 g je kg Zielgewicht. Viel Eiweiß und Krafttraining schützen im Defizit die Muskeln.", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (p.direction == de.healthbuddy.app.goal.GoalDirection.GAIN) "Eiweiß leer lassen = Wert aus dem Fragebogen. Krafttraining sorgt dafür, dass du Muskeln statt Fett aufbaust."
+                    else "Eiweiß leer lassen = Wert aus dem Fragebogen. Viel Eiweiß und Krafttraining schützen im Defizit die Muskeln.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                SwitchRow("Schrittziel automatisch (dein Schnitt + 1.000)", stepAuto) { stepAuto = it; saved = false }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(start, { start = it; saved = false }, label = { Text("Startgewicht für Meilensteine (kg)") }, supportingText = { Text("Wird sonst automatisch aus deinem ersten Wert genommen.") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
+            }
+        }
+
+        item {
+            SectionCard("Darstellung", Icons.Default.AutoAwesome, Palette.Weight) {
+                SwitchRow("Einfach-Modus (nur Kalorien, Mahlzeiten, kleiner Schritt)", simple) { simple = it; saved = false }
+                SwitchRow("Vorher-Umriss am Avatar zeigen", showPrev) { showPrev = it; saved = false }
             }
         }
 

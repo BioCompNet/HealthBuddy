@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import de.healthbuddy.app.body.BodyPart
+import de.healthbuddy.app.goal.GoalDirection
 import de.healthbuddy.app.motivation.DayMark
 import de.healthbuddy.app.motivation.Milestone
 import de.healthbuddy.app.motivation.Streak
@@ -69,6 +70,20 @@ data class HomeData(
     /** Krafttrainings diese Woche und Wochenziel. */
     val strengthDone: Int = 0,
     val strengthGoal: Int = 3,
+    /** Ausdauer-Minuten diese Woche und Ziel. */
+    val enduranceMin: Int = 0,
+    val enduranceGoal: Int = 150,
+    val direction: GoalDirection = GoalDirection.LOSE,
+    /** Nach einer Pause wieder da. */
+    val welcomeBack: Boolean = false,
+    /** Einfach-Modus: weniger auf dem Bildschirm. */
+    val simple: Boolean = false,
+    /** Gestrichelten Vorher-Umriss zeigen. */
+    val showPrevious: Boolean = true,
+    /** Hinweis bei mehreren kurzen Nächten. */
+    val sleepHint: String? = null,
+    /** Hinweis nach dem automatischen Nachjustieren. */
+    val adjustNote: String? = null,
 )
 
 private val Ink = Color(0xFF2E2850)
@@ -238,11 +253,17 @@ internal fun dayRings(
     eaten: Double, budget: Double, active: Double, activeGoal: Int, steps: Long, stepGoal: Int,
     sleepMinutes: Long?, sleepGoalH: Float, onAllowSleep: () -> Unit,
     proteinG: Double = 0.0, proteinGoal: Int = 130,
+    direction: GoalDirection = GoalDirection.LOSE,
 ): List<DayRing> {
     val free = budget - eaten
+    val kcalText = when {
+        direction == GoalDirection.GAIN && free > 0 -> de("noch %,.0f", free)
+        direction == GoalDirection.GAIN -> "Ziel erreicht ✓"
+        free >= 0 -> de("%,.0f frei", free)
+        else -> de("%,.0f über Plan", -free)
+    }
     return listOf(
-        DayRing(if (budget > 0) (eaten / budget).toFloat() else 0f, Color(0xFFFF8A70), "🍽️",
-            if (free >= 0) de("%,.0f frei", free) else de("%,.0f drüber", -free), "Kalorien"),
+        DayRing(if (budget > 0) (eaten / budget).toFloat() else 0f, Color(0xFFFF8A70), "🍽️", kcalText, "Kalorien"),
         DayRing((proteinG / proteinGoal).toFloat(), Color(0xFFF4B400), "🥚",
             de("%.0f", proteinG) + " / $proteinGoal g", "Eiweiß"),
         DayRing(steps.toFloat() / stepGoal, Color(0xFF4CB782), "👟", String.format(Locale.GERMANY, "%,d / %,d", steps, stepGoal), "Schritte"),
@@ -256,7 +277,7 @@ internal fun dayRings(
 /** Avatar in der Mitte, die Tagesringe als Bögen drumherum, Abnahme direkt am Körper. */
 @Composable
 internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: String, centerLabel: String) {
-    val rings = allRings.take(3)
+    val rings = if (home.simple) allRings.take(1) else allRings.take(3)
     val dark = isDark()
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val iconBg = if (dark) Color(0xFF2A2540) else Color.White
@@ -295,13 +316,17 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
         val first = home.firstGirths
         val now = home.girths
         val tags = if (first != null && now != null) {
-            listOf(BodyPart.CHEST, BodyPart.WAIST, BodyPart.HIPS).mapNotNull { p ->
+            // Fortschritt am Körper: beim Abnehmen weniger Umfang, beim Zunehmen mehr Muskeln
+            val gain = home.direction == GoalDirection.GAIN
+            val parts = if (gain) listOf(BodyPart.CHEST, BodyPart.UPPER_ARM, BodyPart.THIGH) else listOf(BodyPart.CHEST, BodyPart.WAIST, BodyPart.HIPS)
+            parts.mapNotNull { p ->
                 val a = first[p]; val b = now[p]
-                if (a != null && b != null && b - a <= -0.5) p to (p.label + " " + de("%.1f", b - a).removeSuffix(",0").replace("-", "−")) else null
+                val d = if (a != null && b != null) b - a else null
+                if (d != null && (if (gain) d >= 0.5 else d <= -0.5)) p to (p.label + " " + de("%+.1f", d).removeSuffix(",0").replace("-", "−")) else null
             }
         } else emptyList()
         AvatarFigure(
-            now ?: emptyMap(), first?.takeIf { it != now },
+            now ?: emptyMap(), first?.takeIf { it != now && home.showPrevious },
             Modifier.align(Alignment.TopCenter).padding(top = 52.dp).height(254.dp).aspectRatio(0.86f),
             shadow = false, tags = tags,
         )
@@ -309,7 +334,7 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
             Text(centerValue, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Text(" $centerLabel", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
         }
-        if (home.strengthGoal > 0) {
+        if (!home.simple && (home.strengthGoal > 0 || home.enduranceGoal > 0)) {
             Row(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -319,21 +344,30 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val done = home.strengthDone.coerceAtMost(home.strengthGoal)
-                Text("🏋️".repeat(done) + "◻️".repeat(home.strengthGoal - done), fontSize = 11.sp)
-                Text(
-                    "  Kraft ${home.strengthDone}/${home.strengthGoal} diese Woche" + if (home.strengthDone >= home.strengthGoal) " ✓" else "",
-                    fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC23E63),
-                )
+                if (home.strengthGoal > 0) {
+                    val done = home.strengthDone.coerceAtMost(home.strengthGoal)
+                    Text("🏋️".repeat(done) + "◻️".repeat(home.strengthGoal - done), fontSize = 11.sp)
+                    Text(
+                        "  Kraft ${home.strengthDone}/${home.strengthGoal}" + if (home.strengthDone >= home.strengthGoal) " ✓" else "",
+                        fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC23E63),
+                    )
+                }
+                if (home.enduranceGoal > 0) {
+                    Text(
+                        (if (home.strengthGoal > 0) "  ·  " else "") + "🏃 ${home.enduranceMin}/${home.enduranceGoal} min" +
+                            if (home.enduranceMin >= home.enduranceGoal) " ✓" else "",
+                        fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E7FC2),
+                    )
+                }
             }
         }
         val m = home.milestone
         Box(Modifier.align(Alignment.TopStart)) {
-            if (m != null && m.lostKg >= 0.1) Chip("Seit Start", de("−%.1f kg", m.lostKg), good = true)
+            if (m != null && m.doneKg >= 0.1) Chip("Seit Start", m.sign + de("%.1f kg", m.doneKg), good = true)
             else if (now == null) Chip("Tipp", "Miss dich im\nKörper-Tab", good = false)
         }
         if (m != null) {
-            Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 −${m.nextKg} kg", "${(m.progress * 100).roundToInt()} %", good = false) }
+            Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 ${m.sign}${m.nextKg} kg", "${(m.progress * 100).roundToInt()} %", good = false) }
         }
     }
 }
@@ -411,7 +445,8 @@ internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
             Text("🏅", fontSize = 44.sp)
             Text("Meilenstein geschafft!", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
             Text(
-                "Minus ${m.reachedKg} kg seit dem Start. Das hast du mit vielen kleinen Schritten geschafft, nicht mit einem großen.",
+                (if (m.direction == GoalDirection.GAIN) "Plus" else "Minus") +
+                    " ${m.reachedKg} kg seit dem Start. Das hast du mit vielen kleinen Schritten geschafft, nicht mit einem großen.",
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
             )
             if (home.firstGirths != null && home.girths != null && home.firstGirths != home.girths) {
@@ -421,14 +456,18 @@ internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
                     AvatarFigure(home.girths, null, Modifier.height(190.dp).aspectRatio(0.86f), shadow = false)
                 }
                 Text("Start · heute", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val gain = m.direction == GoalDirection.GAIN
                 val badges = BodyPart.entries.mapNotNull { p ->
                     val a = home.firstGirths[p]; val b = home.girths[p]
-                    if (a != null && b != null && b - a <= -0.5 && p != BodyPart.UPPER_ARM) p to (b - a) else null
-                }.sortedBy { it.second }.take(3)
+                    if (a == null || b == null) return@mapNotNull null
+                    val d = b - a
+                    if (gain && d >= 0.5 && p != BodyPart.WAIST) p to d
+                    else if (!gain && d <= -0.5 && p != BodyPart.UPPER_ARM) p to d else null
+                }.sortedByDescending { kotlin.math.abs(it.second) }.take(3)
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     badges.forEach { (p, d) ->
                         Text(
-                            "${p.label} " + de("%.0f cm", d).replace("-", "−"),
+                            "${p.label} " + de("%+.0f cm", d).replace("-", "−"),
                             Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFEEF9F5)).padding(horizontal = 10.dp, vertical = 6.dp),
                             color = Good, fontWeight = FontWeight.Bold, fontSize = 12.5.sp,
                         )
@@ -436,7 +475,7 @@ internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
                 }
             }
             Text(
-                "Nächstes Ziel: −${m.nextKg} kg. Gönn dir heute etwas, das nicht ums Essen geht. ✨",
+                "Nächstes Ziel: ${m.sign}${m.nextKg} kg. Gönn dir heute etwas, das nicht ums Essen geht. ✨",
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
             )
             Button(

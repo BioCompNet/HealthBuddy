@@ -87,7 +87,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("step_goal", 10000)
         set(value) = sp.edit().putInt("step_goal", value).apply()
     var activeGoalKcal: Int
-        get() = sp.getInt("active_goal", 500)
+        get() = sp.getInt("active_goal", 300)
         set(value) = sp.edit().putInt("active_goal", value).apply()
     var sleepGoalHours: Float
         get() = sp.getFloat("sleep_goal", 8f)
@@ -106,8 +106,14 @@ class Prefs(context: Context) {
     /** Wirksames Eiweißziel. */
     val effectiveProteinG: Int
         get() = proteinGoalG.takeIf { it > 0 }
+            ?: planProteinG.takeIf { it > 0 }
             ?: targetWeightKg.takeIf { it > 0 }?.let { (it * 1.8f).toInt() }
             ?: 130
+
+    /** Eiweißziel aus dem Fragebogen (0 = noch nicht berechnet). */
+    var planProteinG: Int
+        get() = sp.getInt("plan_protein", 0)
+        set(value) = sp.edit().putInt("plan_protein", value).apply()
 
     /** Vorname für die Begrüßung (leer = ohne Namen). */
     var userName: String
@@ -133,6 +139,91 @@ class Prefs(context: Context) {
     var celebratedKg: Int
         get() = sp.getInt("celebrated_kg", 0)
         set(value) = sp.edit().putInt("celebrated_kg", value).apply()
+
+    // ---- Bedarfs-Fragebogen ----
+    var planDone: Boolean
+        get() = sp.getBoolean("plan_done", false)
+        set(value) = sp.edit().putBoolean("plan_done", value).apply()
+    var sex: de.healthbuddy.app.goal.Sex
+        get() = runCatching { de.healthbuddy.app.goal.Sex.valueOf(sp.getString("sex", null) ?: "") }.getOrDefault(de.healthbuddy.app.goal.Sex.MALE)
+        set(value) = sp.edit().putString("sex", value.name).apply()
+    var age: Int
+        get() = sp.getInt("age", 0)
+        set(value) = sp.edit().putInt("age", value).apply()
+    var heightCm: Float
+        get() = sp.getFloat("height_cm", 0f)
+        set(value) = sp.edit().putFloat("height_cm", value).apply()
+    /** Körperfett in %, 0 = unbekannt. */
+    var bodyFatPct: Float
+        get() = sp.getFloat("body_fat", 0f)
+        set(value) = sp.edit().putFloat("body_fat", value).apply()
+    var dailyActivity: de.healthbuddy.app.goal.DailyActivity
+        get() = runCatching { de.healthbuddy.app.goal.DailyActivity.valueOf(sp.getString("activity", null) ?: "") }.getOrDefault(de.healthbuddy.app.goal.DailyActivity.SITTING)
+        set(value) = sp.edit().putString("activity", value.name).apply()
+    var sportSessions: Int
+        get() = sp.getInt("sport_sessions", 2)
+        set(value) = sp.edit().putInt("sport_sessions", value).apply()
+    var sportMinutes: Int
+        get() = sp.getInt("sport_minutes", 45)
+        set(value) = sp.edit().putInt("sport_minutes", value).apply()
+    var direction: de.healthbuddy.app.goal.GoalDirection
+        get() = runCatching { de.healthbuddy.app.goal.GoalDirection.valueOf(sp.getString("direction", null) ?: "") }.getOrDefault(de.healthbuddy.app.goal.GoalDirection.LOSE)
+        set(value) = sp.edit().putString("direction", value.name).apply()
+    var paceKgPerWeek: Float
+        get() = sp.getFloat("pace", 0.5f)
+        set(value) = sp.edit().putFloat("pace", value).apply()
+    var medicalCaution: Boolean
+        get() = sp.getBoolean("medical_caution", false)
+        set(value) = sp.edit().putBoolean("medical_caution", value).apply()
+    var glp1: Boolean
+        get() = sp.getBoolean("glp1", false)
+        set(value) = sp.edit().putBoolean("glp1", value).apply()
+    /** Geplante Änderung je Tag (negativ = Defizit), für das Nachjustieren. */
+    var planAdjustment: Int
+        get() = sp.getInt("plan_adjust", -500)
+        set(value) = sp.edit().putInt("plan_adjust", value).apply()
+    /** Untergrenze für das Tagesziel. */
+    var planFloorKcal: Int
+        get() = sp.getInt("plan_floor", 1500)
+        set(value) = sp.edit().putInt("plan_floor", value).apply()
+    /** Anteil der Sport-kcal der Uhr, der an Trainingstagen gutgeschrieben wird (0, 50, 100). */
+    var sportCreditPct: Int
+        get() = sp.getInt("sport_credit", 50)
+        set(value) = sp.edit().putInt("sport_credit", value).apply()
+    /** Letztes Nachjustieren (ISO-Datum) und die Erklärung dazu. */
+    var lastAdjustDate: String
+        get() = sp.getString("last_adjust", "") ?: ""
+        set(value) = sp.edit().putString("last_adjust", value).apply()
+    var lastAdjustText: String
+        get() = sp.getString("last_adjust_text", "") ?: ""
+        set(value) = sp.edit().putString("last_adjust_text", value).apply()
+    /** Hinweis zum Nachjustieren gesehen. */
+    var adjustSeen: Boolean
+        get() = sp.getBoolean("adjust_seen", true)
+        set(value) = sp.edit().putBoolean("adjust_seen", value).apply()
+
+    // ---- Darstellung ----
+    /** Einfach-Modus: nur Kalorienring, Mahlzeiten und kleiner Schritt. */
+    var simpleMode: Boolean
+        get() = sp.getBoolean("simple_mode", false)
+        set(value) = sp.edit().putBoolean("simple_mode", value).apply()
+    /** Gestrichelten Vorher-Umriss am Avatar zeigen. */
+    var showPreviousOutline: Boolean
+        get() = sp.getBoolean("show_prev_outline", true)
+        set(value) = sp.edit().putBoolean("show_prev_outline", value).apply()
+    /** Schrittziel automatisch aus dem eigenen Schnitt. */
+    var stepGoalAuto: Boolean
+        get() = sp.getBoolean("step_auto", true)
+        set(value) = sp.edit().putBoolean("step_auto", value).apply()
+    /** Ausdauer-Ziel in Minuten pro Woche (WHO: 150). */
+    var enduranceMinutesGoal: Int
+        get() = sp.getInt("endurance_goal", 150)
+        set(value) = sp.edit().putInt("endurance_goal", value).apply()
+
+    /** Lieblingsessen als JSON-Liste. */
+    var favoritesJson: String
+        get() = sp.getString("favorites", "[]") ?: "[]"
+        set(value) = sp.edit().putString("favorites", value).apply()
 
     companion object {
         const val DEFAULT_TEXT_MODEL = "gemini-flash-lite-latest"

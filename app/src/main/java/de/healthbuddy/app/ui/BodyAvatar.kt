@@ -52,14 +52,20 @@ private fun Girths.cm(p: BodyPart) = this[p] ?: p.typicalCm
  * gestrichelter Umriss dahinter. Darunter stehen die Werte mit Differenz.
  */
 @Composable
-fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier) {
+fun BodyAvatar(
+    current: Girths,
+    previous: Girths?,
+    modifier: Modifier = Modifier,
+    direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
+    showPrevious: Boolean = true,
+) {
     Column(modifier.fillMaxWidth()) {
-        AvatarFigure(current, previous, Modifier.fillMaxWidth().aspectRatio(0.86f))
+        AvatarFigure(current, previous?.takeIf { showPrevious }, Modifier.fillMaxWidth().aspectRatio(0.86f))
         Spacer(Modifier.padding(top = 6.dp))
         val parts = BodyPart.entries
         parts.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { p -> ValueTile(p, current[p], previous?.get(p), Modifier.weight(1f)) }
+                row.forEach { p -> ValueTile(p, current[p], previous?.get(p), Modifier.weight(1f), direction) }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
@@ -156,7 +162,10 @@ fun AvatarFigure(
 }
 
 @Composable
-private fun ValueTile(part: BodyPart, now: Double?, before: Double?, modifier: Modifier) {
+private fun ValueTile(
+    part: BodyPart, now: Double?, before: Double?, modifier: Modifier,
+    direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
+) {
     val diff = if (now != null && before != null) now - before else null
     Row(
         modifier
@@ -171,11 +180,13 @@ private fun ValueTile(part: BodyPart, now: Double?, before: Double?, modifier: M
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(now?.let { de("%.1f cm", it) } ?: "–", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 if (diff != null && abs(diff) >= 0.05) {
-                    // weniger Umfang = Fortschritt; beim Oberarm kann mehr auch Muskeln bedeuten (blau)
+                    // Fortschritt grün, alles andere neutral (nie Rot): beim Abnehmen weniger Umfang,
+                    // beim Zunehmen mehr Umfang außer am Bauch; der Oberarm darf immer wachsen (blau)
+                    val good = if (direction == de.healthbuddy.app.goal.GoalDirection.GAIN) part != BodyPart.WAIST && diff > 0 else diff < 0
                     val c = when {
+                        good -> Palette.StepsDark
                         part == BodyPart.UPPER_ARM -> Palette.SportDark
-                        diff < 0 -> Palette.StepsDark
-                        else -> Palette.Over
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                     Text("  " + de("%+.1f", diff), color = c, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }

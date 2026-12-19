@@ -50,7 +50,12 @@ object NutritionTable {
         listOf("pizza") to Per100(260.0, 11.0, 32.0, 10.0),
         listOf("döner") to Per100(215.0, 12.0, 20.0, 10.0),
         listOf("burger") to Per100(250.0, 13.0, 24.0, 11.0),
-        listOf("salat") to Per100(20.0, 1.3, 2.5, 0.2),
+        listOf("nudelsalat") to Per100(170.0, 4.0, 18.0, 9.0),
+        listOf("kartoffelsalat") to Per100(140.0, 2.0, 14.0, 8.0),
+        listOf("wurstsalat") to Per100(220.0, 10.0, 3.0, 19.0),
+        listOf("obstsalat") to Per100(55.0, 0.6, 12.0, 0.2),
+        listOf("käsekuchen") to Per100(230.0, 7.0, 25.0, 11.0),
+        listOf("salat", "blattsalat") to Per100(20.0, 1.3, 2.5, 0.2),
         listOf("tomate") to Per100(18.0, 0.9, 3.0, 0.2),
         listOf("gurke") to Per100(15.0, 0.6, 2.0, 0.1),
         listOf("schokolade") to Per100(540.0, 7.0, 55.0, 32.0),
@@ -65,19 +70,26 @@ object NutritionTable {
         listOf("cappuccino", "latte") to Per100(40.0, 2.2, 3.2, 2.0),
     )
 
-    private fun lookup(name: String): Per100? {
+    /** Zubereitung, die die Tabellenwerte (roh/einfach) unbrauchbar macht. */
+    private val PREPARED = listOf("gebraten", "frittiert", "paniert", "überbacken", "sahne", "soße", "sauce", "mit öl", "in öl", "gratin")
+
+    internal fun lookup(name: String): Per100? {
         val n = name.lowercase()
-        // ganze Wörter bevorzugen, damit "ei" nicht in "Reis" passt
-        val words = n.split(' ', '-', ',', '/').filter { it.isNotBlank() }
-        return table.firstOrNull { (keys, _) ->
-            keys.any { k -> words.any { w -> w == k || (k.length >= 4 && w.contains(k)) } }
-        }?.second
+        val words = n.split(' ', '-', ',', '/', '(', ')').filter { it.isNotBlank() }
+        val all = table.flatMap { (keys, per) -> keys.map { it to per } }
+        // 1. ganzes Wort (damit "ei" nicht in "Reis" passt)
+        all.firstOrNull { (k, _) -> words.any { it == k } }?.let { return it.second }
+        // 2. zusammengesetzte Wörter: der längste passende Begriff gewinnt
+        //    ("Frischkäse" vor "Käse", "Nudelsalat" vor "Salat")
+        return all.filter { (k, _) -> k.length >= 4 && words.any { it.contains(k) } }
+            .maxByOrNull { it.first.length }?.second
     }
 
     fun refine(analysis: FoodAnalysis): FoodAnalysis {
         val items = analysis.items.map { item ->
             val per = lookup(item.name)
-            if (per == null || item.grams <= 0) item
+            val prepared = PREPARED.any { item.name.lowercase().contains(it) }
+            if (per == null || item.grams <= 0 || prepared) item
             else item.copy(
                 kcal = per.kcal * item.grams / 100.0,
                 proteinG = per.protein * item.grams / 100.0,

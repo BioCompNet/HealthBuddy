@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.DayTotals
 import de.healthbuddy.app.MainViewModel
 import de.healthbuddy.app.WeightPoint
+import de.healthbuddy.app.goal.GoalDirection
+import androidx.compose.ui.graphics.Color
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -36,30 +39,42 @@ import kotlin.math.roundToInt
 
 private val dateFmt = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMAN)
 
-/** Gewichtstrend in kg pro Woche (lineare Regression), null bei zu wenig Daten. */
-fun weightTrendPerWeek(points: List<WeightPoint>): Double? {
-    if (points.size < 3) return null
-    val t0 = points.first().time.epochSecond
-    val xs = points.map { (it.time.epochSecond - t0) / 86400.0 }
-    val ys = points.map { it.kg }
-    if (xs.last() - xs.first() < 7) return null
-    val mx = xs.average()
-    val my = ys.average()
-    val num = xs.indices.sumOf { (xs[it] - mx) * (ys[it] - my) }
-    val den = xs.sumOf { (it - mx) * (it - mx) }
-    if (den == 0.0) return null
-    return num / den * 7
-}
+/**
+ * Gewichtstrend in kg pro Woche: geglättet (Wasser-Schwankungen fallen raus) über die
+ * letzten 4 Wochen, damit er das aktuelle Tempo zeigt. Null bei zu wenig Daten.
+ */
+fun weightTrendPerWeek(points: List<WeightPoint>, today: LocalDate = LocalDate.now()): Double? =
+    de.healthbuddy.app.goal.trendPerWeek(
+        points.map { it.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.kg }, 28, today,
+    )
 
 @Composable
 fun HistoryScreen(vm: MainViewModel) {
-    HistoryContent(vm.prefs.dailyKcalGoal, vm.history, vm.weights, vm.prefs.targetWeightKg.toDouble())
+    @Suppress("UNUSED_VARIABLE") val v = vm.settingsVersion
+    HistoryContent(
+        vm.prefs.dailyKcalGoal, vm.history, vm.weights, vm.prefs.targetWeightKg.toDouble(),
+        direction = vm.prefs.direction, proteinGoal = vm.prefs.effectiveProteinG,
+        plannedPace = vm.prefs.paceKgPerWeek.toDouble(), strength = vm.strengthWeek, endurance = vm.enduranceWeek,
+    )
 }
 
 @Composable
-internal fun HistoryContent(goal: Int, days: List<DayTotals>, weights: List<WeightPoint>, target: Double) {
+internal fun HistoryContent(
+    goal: Int,
+    allDays: List<DayTotals>,
+    weights: List<WeightPoint>,
+    target: Double,
+    direction: GoalDirection = GoalDirection.LOSE,
+    proteinGoal: Int = 130,
+    plannedPace: Double = 0.5,
+    strength: Int = 0,
+    endurance: Int = 0,
+) {
+    // eine Quelle für Balken und Text: die letzten 14 Tage
+    val days = allDays.takeLast(14)
     val logged = days.filter { it.eatenKcal > 0 }
     val trend = weightTrendPerWeek(weights)
+    val gain = direction == GoalDirection.GAIN
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -68,20 +83,26 @@ internal fun HistoryContent(goal: Int, days: List<DayTotals>, weights: List<Weig
     ) {
         item { Text("Verlauf", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
 
+        item { WeekSummary(allDays, weights, direction, proteinGoal, plannedPace, trend, strength, endurance) }
+
         item {
             SectionCard("Kalorien, letzte 14 Tage", Icons.Default.BarChart, Palette.Food) {
-                KcalBars(days.takeLast(14), goal)
+                KcalBars(days, goal, gain)
                 Spacer(Modifier.height(8.dp))
                 if (logged.isEmpty()) {
                     Text("Noch keine Mahlzeiten eingetragen.")
                 } else {
                     val avg = logged.map { it.eatenKcal }.average()
-                    val under = logged.sumOf { goal + it.activeKcal - it.eatenKcal }
-                    Text("Ø ${avg.roundToInt()} kcal pro Tag an ${logged.size} Tagen mit Einträgen (28 Tage)")
+                    val diff = avg - goal
+                    Text(String.format(Locale.GERMANY, "Ø %,.0f kcal an %d von %d Tagen mit Einträgen", avg, logged.size, days.size))
                     Text(
-                        if (under >= 0) "Zusammen ${under.roundToInt()} kcal unter Budget, grob %.1f kg Fett.".format(under / 7700)
-                        else "Zusammen ${(-under).roundToInt()} kcal über Budget.",
+                        when {
+                            kotlin.math.abs(diff) < 50 -> "Im Schnitt genau auf deinem Tagesziel (%s kcal). 👍".format(String.format(Locale.GERMANY, "%,d", goal))
+                            diff < 0 -> String.format(Locale.GERMANY, "Im Schnitt %,.0f kcal unter deinem Tagesziel (%,d).", -diff, goal)
+                            else -> String.format(Locale.GERMANY, "Im Schnitt %,.0f kcal über deinem Tagesziel (%,d).", diff, goal)
+                        },
                     )
+                    Text("Sport-Gutschriften sind hier nicht eingerechnet.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -93,7 +114,7 @@ internal fun HistoryContent(goal: Int, days: List<DayTotals>, weights: List<Weig
                 } else {
                     WeightChart(weights, target.takeIf { it > 0 })
                     Spacer(Modifier.height(8.dp))
-                    trend?.let { Text("Trend: %+.2f kg pro Woche".format(it)) }
+                    trend?.let { Text(String.format(Locale.GERMANY, "Geglätteter Trend der letzten 4 Wochen: %+.2f kg pro Woche", it)) }
                 }
             }
         }
@@ -104,15 +125,23 @@ internal fun HistoryContent(goal: Int, days: List<DayTotals>, weights: List<Weig
                 when {
                     target <= 0 -> Text("Setz in den Einstellungen ein Zielgewicht, dann rechne ich aus, wann du es erreichst.")
                     latest == null -> Text("Trag dein Gewicht ein, dann kann ich rechnen.")
-                    latest <= target -> Text("🎉 Ziel erreicht! Du bist bei %.1f kg.".format(latest))
+                    direction == GoalDirection.HOLD -> Text(String.format(Locale.GERMANY, "Du hältst dein Gewicht. Aktuell %.1f kg, Trend %+.2f kg pro Woche.", latest, trend ?: 0.0))
+                    if (gain) latest >= target else latest <= target ->
+                        Text(String.format(Locale.GERMANY, "🎉 Ziel erreicht! Du bist bei %.1f kg.", latest))
                     trend == null -> Text("Noch zu wenige Gewichtswerte über mindestens eine Woche für eine Prognose.")
-                    trend >= 0 -> Text("Im Moment geht das Gewicht nicht nach unten (%+.2f kg pro Woche). Bleib dran!".format(trend))
+                    (if (gain) trend <= 0 else trend >= 0) -> Text(
+                        String.format(
+                            Locale.GERMANY,
+                            "Im Moment bewegt sich das Gewicht nicht in Richtung Ziel (%+.2f kg pro Woche). Das ist normal, Wasser schwankt. Gib es 2 Wochen, dann passe ich dein Ziel an.",
+                            trend,
+                        ),
+                    )
                     else -> {
-                        val weeks = (latest - target) / -trend
+                        val weeks = kotlin.math.abs(latest - target) / kotlin.math.abs(trend)
                         val date = LocalDate.now().plusDays((weeks * 7).roundToInt().toLong())
                         Text("Bei deinem Tempo erreichst du %.1f kg etwa am".format(target))
                         Text(date.format(dateFmt), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("Noch %.1f kg, rund %.0f Wochen.".format(latest - target, weeks))
+                        Text(String.format(Locale.GERMANY, "Noch %.1f kg, rund %.0f Wochen.", kotlin.math.abs(latest - target), weeks))
                     }
                 }
             }
@@ -121,20 +150,21 @@ internal fun HistoryContent(goal: Int, days: List<DayTotals>, weights: List<Weig
 }
 
 @Composable
-private fun KcalBars(days: List<DayTotals>, goal: Int) {
-    val maxV = (days.maxOfOrNull { maxOf(it.eatenKcal, goal + it.activeKcal) } ?: goal.toDouble()).coerceAtLeast(1.0) * 1.1
+private fun KcalBars(days: List<DayTotals>, goal: Int, gain: Boolean = false) {
+    val maxV = (days.maxOfOrNull { maxOf(it.eatenKcal, goal.toDouble()) } ?: goal.toDouble()).coerceAtLeast(1.0) * 1.1
     val line = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(Modifier.fillMaxWidth().height(140.dp)) {
         if (days.isEmpty()) return@Canvas
         val slot = size.width / days.size
         val barW = slot * 0.6f
         days.forEachIndexed { i, d ->
-            val budget = goal + d.activeKcal
             val h = (d.eatenKcal / maxV * size.height).toFloat()
+            // kein Rot: über dem Ziel ist ein neutraler Farbton, kein Fehler
+            val onTrack = if (gain) d.eatenKcal >= goal * 0.95 else d.eatenKcal <= goal * 1.05
             val color = when {
                 d.eatenKcal == 0.0 -> line.copy(alpha = 0.2f)
-                d.eatenKcal > budget -> Palette.Over
-                else -> Palette.Steps
+                onTrack -> Palette.Steps
+                else -> Color(0xFFB9A6F2)
             }
             drawRoundRect(
                 color = color,
@@ -148,7 +178,7 @@ private fun KcalBars(days: List<DayTotals>, goal: Int) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(days.firstOrNull()?.date?.let { "${it.dayOfMonth}.${it.monthValue}." } ?: "", style = MaterialTheme.typography.bodySmall)
-        Text("– – Budget $goal kcal", style = MaterialTheme.typography.bodySmall)
+        Text("– – Ziel $goal kcal", style = MaterialTheme.typography.bodySmall)
         Text("heute", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -175,5 +205,44 @@ private fun WeightChart(points: List<WeightPoint>, target: Double?) {
         Text("%.1f kg".format(points.first().kg), style = MaterialTheme.typography.bodySmall)
         if (target != null) Text("– – Ziel %.1f kg".format(target), style = MaterialTheme.typography.bodySmall)
         Text("%.1f kg".format(points.last().kg), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Wochenansicht: Durchschnitt statt Einzeltage, Trend gegen das geplante Tempo. */
+@Composable
+private fun WeekSummary(
+    days: List<DayTotals>, weights: List<WeightPoint>, direction: GoalDirection, proteinGoal: Int,
+    plannedPace: Double, trend: Double?, strength: Int, endurance: Int,
+) {
+    val monday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    val week = days.filter { !it.date.isBefore(monday) }
+    val logged = week.filter { it.eatenKcal > 0 }
+    SectionCard("Diese Woche", Icons.Default.Insights, Palette.Voice) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Stat("Ø kcal", if (logged.isEmpty()) "–" else String.format(Locale.GERMANY, "%,.0f", logged.map { it.eatenKcal }.average()), Palette.FoodDark)
+            Stat("Ø Eiweiß", if (logged.isEmpty()) "–" else String.format(Locale.GERMANY, "%.0f g", logged.map { it.proteinG }.average()), Color(0xFFC48A00))
+            Stat("Ø Schritte", if (week.isEmpty()) "–" else String.format(Locale.GERMANY, "%,.0f", week.map { it.steps.toDouble() }.average()), Palette.StepsDark)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(String.format(Locale.GERMANY, "Eingetragen an %d von %d Tagen · 🏋️ %d× Kraft · 🏃 %d min Ausdauer", logged.size, week.size, strength, endurance), style = MaterialTheme.typography.bodySmall)
+        if (logged.isNotEmpty()) {
+            val p = logged.map { it.proteinG }.average()
+            Text(
+                if (p >= proteinGoal * 0.9) "🥚 Eiweiß im Ziel, das schützt deine Muskeln."
+                else String.format(Locale.GERMANY, "🥚 Im Schnitt fehlen %.0f g Eiweiß pro Tag, z. B. ein Skyr oder Quark.", proteinGoal - p),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (trend != null && direction != GoalDirection.HOLD) {
+            val wanted = if (direction == GoalDirection.GAIN) plannedPace else -plannedPace
+            Text(
+                String.format(Locale.GERMANY, "⚖️ Trend %+.2f kg/Woche, geplant %+.2f kg/Woche", trend, wanted) +
+                    when {
+                        kotlin.math.abs(trend - wanted) <= 0.2 -> " · genau im Plan ✓"
+                        else -> " · ich passe dein Ziel automatisch an"
+                    },
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }

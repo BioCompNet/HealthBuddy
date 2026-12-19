@@ -2,6 +2,7 @@ package de.healthbuddy.app.motivation
 
 import de.healthbuddy.app.WeightPoint
 import de.healthbuddy.app.body.BodyPart
+import de.healthbuddy.app.goal.GoalDirection
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -70,8 +71,9 @@ fun computeStreak(logged: Set<LocalDate>, today: LocalDate = LocalDate.now()): S
 data class Milestone(
     val startKg: Double,
     val currentKg: Double,
-    val lostKg: Double,
-    /** Nächster Meilenstein in kg Abnahme (5, 10, 15 …). */
+    /** Geschaffte kg in Zielrichtung (ab- oder zugenommen). */
+    val doneKg: Double,
+    /** Nächster Meilenstein in kg (2, 4, 6 … beim Abnehmen, 1, 2, 3 … beim Zunehmen). */
     val nextKg: Int,
     /** Zuletzt erreichter Meilenstein (0 = noch keiner). */
     val reachedKg: Int,
@@ -79,24 +81,43 @@ data class Milestone(
     val remainingKg: Double,
     /** Geschätzte Tage bis zum nächsten Meilenstein beim aktuellen Tempo, null = unbekannt. */
     val etaDays: Int?,
-)
+    val direction: GoalDirection = GoalDirection.LOSE,
+) {
+    /** "−" beim Abnehmen, "+" beim Zunehmen. */
+    val sign: String get() = if (direction == GoalDirection.GAIN) "+" else "−"
+}
 
-const val MILESTONE_STEP_KG = 5
+/** Kleine, nahe Etappen statt großer Sprünge. */
+fun milestoneStep(direction: GoalDirection) = if (direction == GoalDirection.GAIN) 1 else 2
 
-fun computeMilestone(startKg: Double, weights: List<WeightPoint>, trendPerWeek: Double?): Milestone? {
+fun computeMilestone(
+    startKg: Double,
+    weights: List<WeightPoint>,
+    trendPerWeek: Double?,
+    direction: GoalDirection = GoalDirection.LOSE,
+): Milestone? {
     val current = weights.lastOrNull()?.kg ?: return null
-    if (startKg <= 0) return null
-    val lost = (startKg - current).coerceAtLeast(0.0)
-    val reached = (floor(lost / MILESTONE_STEP_KG) * MILESTONE_STEP_KG).toInt()
-    val next = reached + MILESTONE_STEP_KG
-    val remaining = next - lost
-    val perDay = trendPerWeek?.let { -it / 7.0 }
-    val eta = if (perDay != null && perDay > 0.01) kotlin.math.ceil(remaining / perDay).toInt() else null
+    if (startKg <= 0 || direction == GoalDirection.HOLD) return null
+    val stepKg = milestoneStep(direction)
+    val sign = if (direction == GoalDirection.GAIN) 1.0 else -1.0
+    val done = ((current - startKg) * sign).coerceAtLeast(0.0)
+    val reached = (floor(done / stepKg) * stepKg).toInt()
+    val next = reached + stepKg
+    val remaining = next - done
+    val perDay = trendPerWeek?.let { it * sign / 7.0 }
+    val eta = if (perDay != null && perDay > 0.005) kotlin.math.ceil(remaining / perDay).toInt() else null
     return Milestone(
-        startKg = startKg, currentKg = current, lostKg = lost, nextKg = next, reachedKg = reached,
-        progress = ((lost - reached) / MILESTONE_STEP_KG).toFloat().coerceIn(0f, 1f),
-        remainingKg = remaining, etaDays = eta,
+        startKg = startKg, currentKg = current, doneKg = done, nextKg = next, reachedKg = reached,
+        progress = ((done - reached) / stepKg).toFloat().coerceIn(0f, 1f),
+        remainingKg = remaining, etaDays = eta, direction = direction,
     )
+}
+
+/** Wieder da nach mindestens 3 Tagen ohne Eintrag (und heute noch nichts). */
+fun isWelcomeBack(logged: Set<LocalDate>, today: LocalDate = LocalDate.now()): Boolean {
+    if (today in logged || logged.isEmpty()) return false
+    val last = logged.filter { it.isBefore(today) }.maxOrNull() ?: return false
+    return java.time.temporal.ChronoUnit.DAYS.between(last, today) >= 3
 }
 
 /**
@@ -115,28 +136,50 @@ fun goalGirths(current: Map<BodyPart, Double>, currentKg: Double?, targetKg: Dou
     }
 }
 
-/** Kleine, konkrete Vorschläge (Wenn-dann-Pläne), einer pro Tag. */
-val SMALL_STEPS = listOf(
+/** Kleine, konkrete Vorschläge (Wenn-dann-Pläne), einer pro Tag. Für alle Ziele: */
+val COMMON_STEPS = listOf(
     "15 Minuten Spaziergang nach dem Abendessen 🚶",
-    "Vor jeder Mahlzeit ein großes Glas Wasser trinken 💧",
-    "Heute eine Portion Gemüse mehr auf den Teller 🥦",
     "Treppe statt Aufzug, wann immer es geht 🪜",
-    "Nach 20 Uhr nur noch Tee oder Wasser 🍵",
-    "Mittags langsam essen, Gabel zwischendurch ablegen 🍽️",
     "10 Kniebeugen, während der Kaffee durchläuft ☕",
-    "Süßes heute bewusst genießen, statt nebenbei zu naschen 🍫",
     "Abends 10 Minuten dehnen 🧘",
     "Zum nächsten Termin oder Einkauf zu Fuß gehen 👟",
     "Heute alles eintragen, auch die kleinen Snacks ✍️",
     "Eine Mahlzeit heute mit viel Eiweiß (Quark, Ei, Hähnchen) 💪",
     "Früher ins Bett, 30 Minuten mehr Schlaf 😴",
+)
+
+/** Nur beim Abnehmen oder Halten: sättigen, bewusst essen. */
+val LOSE_STEPS = listOf(
+    "Vor jeder Mahlzeit ein großes Glas Wasser trinken 💧",
+    "Heute eine Portion Gemüse mehr auf den Teller 🥦",
+    "Nach 20 Uhr nur noch Tee oder Wasser 🍵",
+    "Mittags langsam essen, Gabel zwischendurch ablegen 🍽️",
+    "Süßes heute bewusst genießen, statt nebenbei zu naschen 🍫",
     "Obst statt Keks als Nachmittags-Snack 🍎",
 )
 
-fun stepFor(date: LocalDate, shift: Int): String {
-    val n = SMALL_STEPS.size
+/** Nur beim Zunehmen: mehr Energie ohne Völlegefühl. */
+val GAIN_STEPS = listOf(
+    "Eine Handvoll Nüsse als Snack einplanen 🥜",
+    "Heute einen Shake mit Milch, Banane und Haferflocken 🥤",
+    "Erst essen, dann trinken, damit mehr reinpasst 🍽️",
+    "Eine feste Zwischenmahlzeit am Nachmittag einplanen ⏰",
+    "Einen Löffel Olivenöl oder Nussmus extra ins Essen 🫒",
+    "Nach dem Krafttraining innerhalb von 2 Stunden essen 🏋️",
+)
+
+/** Alle Vorschläge für ein Ziel (für Tests und Beispiele). */
+fun stepsFor(direction: GoalDirection): List<String> =
+    COMMON_STEPS + if (direction == GoalDirection.GAIN) GAIN_STEPS else LOSE_STEPS
+
+/** Für Beispielbilder und ältere Aufrufe. */
+val SMALL_STEPS: List<String> get() = stepsFor(GoalDirection.LOSE)
+
+fun stepFor(date: LocalDate, shift: Int, direction: GoalDirection = GoalDirection.LOSE): String {
+    val list = stepsFor(direction)
+    val n = list.size
     val i = ((date.toEpochDay() + shift) % n + n) % n
-    return SMALL_STEPS[i.toInt()]
+    return list[i.toInt()]
 }
 
 fun greeting(hour: Int): String = when (hour) {

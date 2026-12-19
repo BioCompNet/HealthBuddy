@@ -40,9 +40,25 @@ class MotivationTest {
         val w = listOf(WeightPoint(Instant.now(), 86.6))
         val m = computeMilestone(96.0, w, -0.84)!!
         assertEquals(10, m.nextKg)
-        assertEquals(5, m.reachedKg)
+        assertEquals(8, m.reachedKg)
         assertEquals(0.6, m.remainingKg, 1e-9)
         assertEquals(5, m.etaDays)
         assertNull(computeMilestone(0.0, w, null))
+    }
+
+    @Test
+    fun gainMilestoneCountsUp() {
+        val w = listOf(WeightPoint(Instant.now(), 64.5))
+        val m = computeMilestone(62.0, w, 0.2, de.healthbuddy.app.goal.GoalDirection.GAIN)!!
+        assertEquals(2, m.reachedKg)
+        assertEquals(3, m.nextKg)
+        assertEquals("+", m.sign)
+        assertNull(computeMilestone(62.0, w, 0.2, de.healthbuddy.app.goal.GoalDirection.HOLD))
+    }
+
+    @Test
+    fun welcomeBackAfterPause() {
+        assertEquals(true, de.healthbuddy.app.motivation.isWelcomeBack(setOf(today.minusDays(4)), today))
+        assertEquals(false, de.healthbuddy.app.motivation.isWelcomeBack(setOf(today.minusDays(1)), today))
     }
 }

@@ -56,6 +56,7 @@ import de.healthbuddy.app.motivation.computeMilestone
 import de.healthbuddy.app.motivation.computeStreak
 import de.healthbuddy.app.motivation.goalGirths
 import de.healthbuddy.app.motivation.greeting
+import de.healthbuddy.app.motivation.isWelcomeBack
 import de.healthbuddy.app.motivation.stepFor
 import java.time.LocalDate
 import java.time.ZoneId
@@ -71,6 +72,9 @@ internal enum class Manual { None, Food, Workout, Weight }
 @Composable
 fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     var manual by remember { mutableStateOf(Manual.None) }
+    var quickMeal by remember { mutableStateOf<Int?>(null) }
+    var editFood by remember { mutableStateOf<de.healthbuddy.app.FoodEntry?>(null) }
+    var manualMeal by remember { mutableStateOf<Int?>(null) }
 
     when {
         vm.health.availability != HealthConnectClient.SDK_AVAILABLE -> SetupBox(
@@ -90,16 +94,20 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 home = home,
                 summary = vm.summary,
                 goal = vm.prefs.dailyKcalGoal,
-                stepGoal = vm.prefs.stepGoal,
+                stepGoal = vm.effectiveStepGoal,
                 activeGoal = vm.prefs.activeGoalKcal,
                 sleepGoalH = vm.prefs.sleepGoalHours,
                 proteinGoal = vm.prefs.effectiveProteinG,
+                sportCreditPct = vm.prefs.sportCreditPct,
                 actions = actions,
-                onManual = { manual = it },
+                onManual = { manualMeal = null; manual = it },
                 onDeleteFood = { vm.deleteFood(it) },
                 onDeleteWorkout = { vm.deleteWorkout(it) },
                 onStepDone = vm::stepDone,
                 onOtherStep = vm::otherStep,
+                onQuickAdd = { quickMeal = it },
+                onEditFood = { editFood = it },
+                onCloseAdjust = vm::adjustSeen,
             )
             val m = home.milestone
             if (m != null && m.reachedKg > vm.prefs.celebratedKg) {
@@ -108,15 +116,42 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
         }
     }
 
+    quickMeal?.let { meal ->
+        QuickAddDialog(
+            mealLabel = HealthConnectManager.mealName(meal),
+            favorites = vm.favorites,
+            recent = vm.recentFoods,
+            yesterday = vm.yesterdayFoods.filter { it.mealType == meal },
+            onTemplate = { vm.addTemplate(it, meal); quickMeal = null },
+            onToggleFavorite = { vm.toggleFavorite(it) },
+            onCopyYesterday = { vm.copyYesterday(meal); quickMeal = null },
+            onSpeak = { vm.pendingMealType = meal; quickMeal = null; actions.speak() },
+            onPhoto = { vm.pendingMealType = meal; quickMeal = null; actions.camera() },
+            onManual = { manualMeal = meal; quickMeal = null; manual = Manual.Food },
+            onDismiss = { quickMeal = null },
+        )
+    }
+
+    editFood?.let { f ->
+        FoodDialog(
+            initial = f,
+            mealType = f.mealType,
+            onDismiss = { editFood = null },
+            onSave = { vm.saveFood(it, replaceId = f.id); editFood = null },
+        )
+    }
+
     when (manual) {
         Manual.Food -> FoodDialog(
-            initialName = "",
+            initial = null,
+            mealType = manualMeal,
             onDismiss = { manual = Manual.None },
-            onSave = { name, kcal -> vm.addFood(name, kcal); manual = Manual.None },
+            onSave = { vm.saveFood(it); manual = Manual.None },
         )
         Manual.Workout -> WorkoutDialog(
             onDismiss = { manual = Manual.None },
-            onSave = { type, minutes, kcal -> vm.addWorkout(type, minutes, kcal); manual = Manual.None },
+            onSave = { type, minutes, kcal, start -> vm.addWorkout(type, minutes, kcal, start); manual = Manual.None },
+            existing = vm.summary.workouts,
         )
         Manual.Weight -> WeightDialog(
             onDismiss = { manual = Manual.None },
@@ -136,18 +171,30 @@ private fun buildHome(vm: MainViewModel): HomeData {
     val body = vm.body
     val latestKg = vm.weights.lastOrNull()?.kg
     val target = vm.prefs.targetWeightKg.toDouble()
+    val direction = vm.prefs.direction
+    val nights = vm.sleepNights
     return HomeData(
         name = vm.prefs.userName,
         greeting = greeting(java.time.LocalTime.now().hour),
         streak = computeStreak(logged, today),
-        milestone = computeMilestone(vm.prefs.startWeightKg.toDouble(), vm.weights, weightTrendPerWeek(vm.weights)),
+        milestone = computeMilestone(vm.prefs.startWeightKg.toDouble(), vm.weights, weightTrendPerWeek(vm.weights), direction),
         girths = body.lastOrNull()?.values,
         firstGirths = body.firstOrNull()?.values,
         goalGirths = body.lastOrNull()?.values?.let { goalGirths(it, latestKg, target) },
-        step = stepFor(today, vm.prefs.stepShift),
+        step = stepFor(today, vm.prefs.stepShift, direction),
         stepDone = vm.prefs.stepDoneDate == today.toString(),
         strengthDone = vm.strengthWeek,
         strengthGoal = vm.prefs.strengthPerWeek,
+        enduranceMin = vm.enduranceWeek,
+        enduranceGoal = vm.prefs.enduranceMinutesGoal,
+        direction = direction,
+        welcomeBack = isWelcomeBack(logged, today),
+        simple = vm.prefs.simpleMode,
+        showPrevious = vm.prefs.showPreviousOutline,
+        sleepHint = if (nights.size >= 3 && nights.all { it < 7 * 60 }) {
+            "Drei Nächte unter 7 Stunden. Wenig Schlaf kostet im Defizit Muskeln und macht hungrig. Heute lieber früher ins Bett, ein kleineres Defizit ist heute völlig okay."
+        } else null,
+        adjustNote = vm.prefs.lastAdjustText.takeIf { !vm.prefs.adjustSeen && it.isNotBlank() },
     )
 }
 
@@ -178,14 +225,21 @@ internal fun DayContent(
     activeGoal: Int = 500,
     sleepGoalH: Float = 8f,
     proteinGoal: Int = 130,
+    sportCreditPct: Int = 50,
+    onQuickAdd: (Int) -> Unit = {},
+    onEditFood: (de.healthbuddy.app.FoodEntry) -> Unit = {},
+    onCloseAdjust: () -> Unit = {},
 ) {
     val s = summary
-    val budget = goal + s.activeBurnedKcal
+    // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
+    val credit = s.workoutKcal * sportCreditPct / 100.0
+    val budget = goal + credit
     val free = budget - s.eatenKcal
+    val gain = home.direction == de.healthbuddy.app.goal.GoalDirection.GAIN
     val rings = dayRings(
         s.eatenKcal, budget, s.activeBurnedKcal, activeGoal, s.steps, stepGoal,
         s.sleepMinutes, sleepGoalH, actions.requestHealthPermissions,
-        proteinG = s.proteinG, proteinGoal = proteinGoal,
+        proteinG = s.proteinG, proteinGoal = proteinGoal, direction = home.direction,
     )
 
     Box(Modifier.fillMaxSize()) {
@@ -199,19 +253,42 @@ internal fun DayContent(
                 HeroRings(
                     home, rings,
                     centerValue = String.format(Locale.GERMANY, "%,.0f", kotlin.math.abs(free)),
-                    centerLabel = if (free >= 0) "kcal frei" else "kcal drüber",
+                    centerLabel = when {
+                        gain && free > 0 -> "kcal bis zum Ziel"
+                        gain -> "kcal über dem Ziel 🎉"
+                        free >= 0 -> "kcal frei"
+                        else -> "kcal über Plan"
+                    },
                 )
             }
-            item { RingLegend(rings) }
-            item { MealsCard(s, hour, onAdd = { onManual(Manual.Food) }, onGallery = actions.gallery, onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood) }
-            if (s.workouts.isNotEmpty()) item {
+            if (credit >= 1) item {
+                Text(
+                    String.format(Locale.GERMANY, "inkl. +%,.0f kcal für dein Training (%d %% der Uhr-Messung)", credit, sportCreditPct),
+                    fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+            if (home.welcomeBack) item {
+                InfoCard("👋", "Schön, dass du wieder da bist", "Pausen gehören dazu. Trag heute einfach eine Mahlzeit ein, das reicht für den Neustart.", Color(0xFFEAF3FF))
+            }
+            home.adjustNote?.let { note -> item { InfoCard("🔄", "Dein Tagesziel wurde angepasst", note, Color(0xFFF3EEFF), onCloseAdjust) } }
+            home.sleepHint?.let { hint -> item { InfoCard("🌙", "Mehr Schlaf hilft", hint, Color(0xFFF1EBFD)) } }
+            if (!home.simple) item { RingLegend(rings) }
+            item {
+                MealsCard(
+                    s, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,
+                    onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
+                )
+            }
+            if (!home.simple && s.workouts.isNotEmpty()) item {
                 SoftCard {
                     Text("Training heute", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     s.workouts.forEach { w ->
                         val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
                         EntryRow(
                             title = w.title,
-                            subtitle = "${timeFmt.format(w.start)} · ${if (w.ownEntry) "eingetragen" else "von der Uhr"}",
+                            subtitle = "${timeFmt.format(w.start)} · ${if (w.ownEntry) "eingetragen" else "von der Uhr"}" +
+                                if (w.kcal >= 1) " · ${w.kcal.roundToInt()} kcal" else "",
                             value = "$minutes min",
                             onDelete = if (w.ownEntry) ({ onDeleteWorkout(w) }) else null,
                         )
@@ -219,7 +296,7 @@ internal fun DayContent(
                 }
             }
             item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }
-            item { WeekCard(home.streak) }
+            if (!home.simple) item { WeekCard(home.streak) }
         }
         ActionPill(
             onPhoto = actions.camera, onSpeak = actions.speak, onSport = { onManual(Manual.Workout) },
@@ -240,7 +317,8 @@ private val mealSlots = listOf(
 /** Mahlzeiten nach Frühstück, Mittag, Abend und Snacks; fehlende Hauptmahlzeiten mit Plus. */
 @Composable
 private fun MealsCard(
-    s: DaySummary, hour: Int, onAdd: () -> Unit, onGallery: () -> Unit, onWeight: () -> Unit, onDelete: (String) -> Unit,
+    s: DaySummary, hour: Int, onAdd: (Int) -> Unit, onManual: () -> Unit, onGallery: () -> Unit, onWeight: () -> Unit,
+    onDelete: (String) -> Unit, onEdit: (de.healthbuddy.app.FoodEntry) -> Unit,
 ) {
     SoftCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -260,14 +338,23 @@ private fun MealsCard(
                 if (items.isEmpty()) {
                     Text(slot.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     Box(
-                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onAdd),
+                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { onAdd(slot.type) },
                         contentAlignment = Alignment.Center,
                     ) { Text("+", fontWeight = FontWeight.ExtraBold) }
                 } else {
                     Column(Modifier.weight(1f)) {
-                        Text(slot.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(slot.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(
+                                "  + mehr", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { onAdd(slot.type) }.padding(vertical = 2.dp),
+                            )
+                        }
                         items.forEach { f ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = if (f.ownEntry) Modifier.clickable { onEdit(f) } else Modifier,
+                            ) {
                                 Text(
                                     "${f.name} · ${timeFmt.format(f.time)}", fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
@@ -287,7 +374,7 @@ private fun MealsCard(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onAdd) { Text("✍️ Von Hand") }
+            TextButton(onClick = onManual) { Text("✍️ Von Hand") }
             TextButton(onClick = onGallery) { Text("🖼️ Galerie") }
             TextButton(onClick = onWeight) { Text("⚖️ Gewicht") }
         }

@@ -45,6 +45,9 @@ Antworte NUR mit JSON in genau diesem Format, ohne weiteren Text:
  "items": [{"name": "Lebensmittel", "grams": 0, "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0}]}
 Regeln: Schätze realistische deutsche Portionsgrößen, wenn keine Menge genannt ist.
 "2 Brötchen" bedeutet zwei Stück. Zahlen ohne Einheit. kcal ist für die gesamte Menge des Eintrags.
+Vergiss versteckte Kalorien nicht: Bratfett oder Öl beim Gebratenen, Butter oder Aufstrich,
+Soßen und Dressings als eigene Einträge, wenn sie üblich sind. Getränke (z. B. Saft, Bier, Wein)
+ebenfalls als eigenen Eintrag, wenn sie genannt oder zu sehen sind.
 """
 
     fun forText(text: String) = """

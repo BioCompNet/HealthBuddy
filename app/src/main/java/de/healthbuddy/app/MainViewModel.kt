@@ -14,6 +14,7 @@ import de.healthbuddy.app.ai.CostSummary
 import de.healthbuddy.app.ai.FoodAi
 import de.healthbuddy.app.ai.FoodAnalysis
 import de.healthbuddy.app.ai.NanoState
+import de.healthbuddy.app.goal.applyPlan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,6 +46,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var strengthWeek by mutableStateOf(0)
         private set
+    var enduranceWeek by mutableStateOf(0)
+        private set
+    /** Schlaf der letzten Nächte in Minuten (neueste zuerst). */
+    var sleepNights by mutableStateOf<List<Long>>(emptyList())
+        private set
+    var recentFoods by mutableStateOf<List<de.healthbuddy.app.food.FoodTemplate>>(emptyList())
+        private set
+    var yesterdayFoods by mutableStateOf<List<FoodEntry>>(emptyList())
+        private set
+    var favorites by mutableStateOf(de.healthbuddy.app.food.FoodTemplates.fromJson(prefs.favoritesJson))
+        private set
+    /** Bedarfs-Fragebogen offen (beim ersten Start automatisch). */
+    var planWizardOpen by mutableStateOf(!prefs.planDone)
+    /** Mahlzeit, zu der das nächste KI-Ergebnis gehört (null = nach Uhrzeit). */
+    var pendingMealType by mutableStateOf<Int?>(null)
     var costs by mutableStateOf(ai.costs.summary(prefs.monthlyLimitUsd.toDouble()))
         private set
     var nanoState by mutableStateOf(NanoState.UNKNOWN)
@@ -76,6 +92,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (prefs.startWeightKg <= 0f) weights.firstOrNull()?.let { prefs.startWeightKg = it.kg.toFloat() }
                     history = health.readDailyTotals(28)
                     strengthWeek = runCatching { health.countStrengthThisWeek() }.getOrDefault(0)
+                    enduranceWeek = runCatching { health.enduranceMinutesThisWeek() }.getOrDefault(0)
+                    sleepNights = runCatching { health.readSleepNights(3) }.getOrDefault(emptyList())
+                    recentFoods = runCatching { de.healthbuddy.app.food.FoodTemplates.recent(health.readRecentFoods(21)) }.getOrDefault(emptyList())
+                    yesterdayFoods = runCatching { health.readFoodsOn(java.time.LocalDate.now().minusDays(1)) }.getOrDefault(emptyList())
+                    maybeAdjustPlan()
                 }
             } catch (e: Exception) {
                 error = e.message ?: e.toString()
@@ -107,7 +128,70 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addFood(name: String, kcal: Double) = write { health.addFood(name, kcal) }
-    fun addWorkout(type: Int, minutes: Long, kcal: Double?) = write { health.addWorkout(type, minutes, kcal) }
+
+    /** Essen mit allen Angaben speichern; mit [replaceId] wird ein Eintrag ersetzt (Bearbeiten). */
+    fun saveFood(e: FoodEntry, replaceId: String? = null) = write {
+        health.addFood(e.name, e.kcal, e.proteinG, e.carbsG, e.fatG, e.mealType, e.time)
+        if (replaceId != null) health.deleteFood(replaceId)
+    }
+
+    /** Ein Favorit oder zuletzt gegessenes Essen mit einem Tipp eintragen. */
+    fun addTemplate(t: de.healthbuddy.app.food.FoodTemplate, mealType: Int?) = write {
+        health.addFood(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, mealType ?: HealthConnectManager.guessMealType())
+    }
+
+    /** Die Mahlzeit von gestern noch einmal eintragen. */
+    fun copyYesterday(mealType: Int) = write {
+        yesterdayFoods.filter { it.mealType == mealType }.forEach {
+            health.addFood(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, mealType)
+        }
+    }
+
+    fun toggleFavorite(t: de.healthbuddy.app.food.FoodTemplate) {
+        favorites = de.healthbuddy.app.food.FoodTemplates.toggle(favorites, t)
+        prefs.favoritesJson = de.healthbuddy.app.food.FoodTemplates.toJson(favorites)
+    }
+
+    fun addWorkout(type: Int, minutes: Long, kcal: Double?, start: java.time.Instant? = null) = write {
+        if (start != null) health.addWorkout(type, minutes, kcal, start) else health.addWorkout(type, minutes, kcal)
+    }
+
+    // ---- Bedarf ----
+    fun savePlan(input: de.healthbuddy.app.goal.PlanInput, plan: de.healthbuddy.app.goal.EnergyPlan) {
+        prefs.applyPlan(input, plan)
+        planWizardOpen = false
+        settingsChanged()
+    }
+
+    fun adjustSeen() { prefs.adjustSeen = true; settingsVersion++ }
+
+    /** Alle 2 Wochen den Bedarf an die echten Daten anpassen. */
+    private fun maybeAdjustPlan() {
+        if (!prefs.planDone) return
+        val last = runCatching { java.time.LocalDate.parse(prefs.lastAdjustDate) }.getOrNull()
+        val today = java.time.LocalDate.now()
+        if (last != null && last.plusDays(14).isAfter(today)) return
+        val intake = history.associate { it.date to it.eatenKcal }
+        val w = weights.map { it.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.kg }
+        val adj = de.healthbuddy.app.goal.AdaptiveTdee.evaluate(intake, w, prefs.dailyKcalGoal, prefs.planAdjustment, prefs.planFloorKcal, today)
+            ?: return
+        prefs.dailyKcalGoal = adj.newKcal
+        prefs.lastAdjustDate = today.toString()
+        prefs.lastAdjustText = adj.reason + " Neues Tagesziel: ${adj.newKcal} kcal (vorher ${adj.oldKcal})."
+        prefs.adjustSeen = false
+        settingsVersion++
+    }
+
+    /** Persönliches Schrittziel: eigener 14-Tage-Schnitt + 1.000, gedeckelt nach Alter. */
+    val effectiveStepGoal: Int
+        get() {
+            if (!prefs.stepGoalAuto) return prefs.stepGoal
+            val days = history.takeLast(15).dropLast(1).filter { it.steps > 500 }
+            if (days.size < 5) return prefs.stepGoal
+            val cap = if (prefs.age >= 60) 8000 else 10000
+            val avg = days.map { it.steps }.average()
+            return (((avg + 1000) / 500).toInt() * 500).coerceIn(3000, cap)
+        }
     fun addWeight(kg: Double) = write { health.addWeight(kg) }
     fun deleteFood(id: String) = write { health.deleteFood(id) }
     fun deleteWorkout(w: WorkoutEntry) = write { health.deleteWorkout(w.id, w.clientRecordId) }
@@ -131,6 +215,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Speichert eine (ggf. bearbeitete) KI-Erkennung als eine Mahlzeit. */
     fun saveAnalysis(a: FoodAnalysis) {
         analysis = Analysis.Idle
+        val meal = pendingMealType
+        pendingMealType = null
         write {
             health.addFood(
                 name = a.title,
@@ -138,11 +224,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 proteinG = a.totalProtein,
                 carbsG = a.totalCarbs,
                 fatG = a.totalFat,
+                mealType = meal ?: HealthConnectManager.guessMealType(),
             )
         }
     }
 
-    fun dismissAnalysis() { analysis = Analysis.Idle }
+    fun dismissAnalysis() { analysis = Analysis.Idle; pendingMealType = null }
 
     fun analyzeText(text: String, fromVoice: Boolean, ignoreLimit: Boolean = false) {
         analysis = Analysis.Running("Ich schätze „$text“ …")
