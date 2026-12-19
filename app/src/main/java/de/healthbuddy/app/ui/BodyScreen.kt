@@ -1,0 +1,196 @@
+package de.healthbuddy.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import de.healthbuddy.app.MainViewModel
+import de.healthbuddy.app.body.BodyMeasurement
+import de.healthbuddy.app.body.BodyPart
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+private val dFmt = DateTimeFormatter.ofPattern("d. MMM yyyy", Locale.GERMAN)
+
+/** Womit die aktuelle Messung verglichen wird. */
+enum class CompareWith(val label: String) { FIRST("Erste Messung"), MONTH("Vor ~30 Tagen"), PREVIOUS("Letzte Messung") }
+
+@Composable
+fun BodyScreen(vm: MainViewModel) {
+    var compare by rememberSaveable { mutableStateOf(CompareWith.FIRST) }
+    var measuring by remember { mutableStateOf(false) }
+    BodyContent(
+        measurements = vm.body,
+        compare = compare,
+        onCompare = { compare = it },
+        onMeasure = { measuring = true },
+        onDelete = { vm.deleteBody(it) },
+    )
+    if (measuring) {
+        MeasureDialog(
+            last = vm.body.lastOrNull(),
+            onDismiss = { measuring = false },
+            onSave = { vm.addBody(it); measuring = false },
+        )
+    }
+}
+
+private fun pickReference(list: List<BodyMeasurement>, mode: CompareWith): BodyMeasurement? {
+    if (list.size < 2) return null
+    val current = list.last()
+    val earlier = list.dropLast(1)
+    return when (mode) {
+        CompareWith.FIRST -> earlier.first()
+        CompareWith.PREVIOUS -> earlier.last()
+        CompareWith.MONTH -> earlier.minByOrNull {
+            kotlin.math.abs(ChronoUnit.DAYS.between(it.date, current.date) - 30)
+        }
+    }
+}
+
+@Composable
+internal fun BodyContent(
+    measurements: List<BodyMeasurement>,
+    compare: CompareWith,
+    onCompare: (CompareWith) -> Unit,
+    onMeasure: () -> Unit,
+    onDelete: (Long) -> Unit,
+) {
+    val current = measurements.lastOrNull()
+    val reference = pickReference(measurements, compare)
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        item { Text("Körper", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+
+        item {
+            SectionCard("Dein Avatar", Icons.Default.Accessibility, Palette.Voice) {
+                if (current == null) {
+                    Text("Miss deine Umfänge mit einem Maßband, dann entsteht hier deine Figur. Bei jeder neuen Messung siehst du gestrichelt, wie es vorher war.")
+                    Spacer(Modifier.height(8.dp))
+                    BodyAvatar(current = emptyMap(), previous = null)
+                } else {
+                    Text(
+                        if (reference == null) "Stand ${current.date.format(dFmt)}"
+                        else "Farbig: ${current.date.format(dFmt)}  ·  gestrichelt: ${reference.date.format(dFmt)}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    BodyAvatar(current = current.values, previous = reference?.values)
+                    if (measurements.size >= 2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CompareWith.entries.forEach { c ->
+                                FilterChip(selected = c == compare, onClick = { onCompare(c) }, label = { Text(c.label) })
+                            }
+                        }
+                    }
+                    reference?.let { ref ->
+                        val total = BodyPart.entries.sumOf { p ->
+                            val a = current.values[p]
+                            val b = ref.values[p]
+                            if (a != null && b != null && p != BodyPart.UPPER_ARM) a - b else 0.0
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (total < 0) "Zusammen %.1f cm weniger Umfang. Stark! 💪".format(-total)
+                            else "Zusammen %+.1f cm Umfang.".format(total),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = onMeasure, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Straighten, contentDescription = null)
+                    Text("  Neu messen")
+                }
+            }
+        }
+
+        if (measurements.isNotEmpty()) {
+            item {
+                SectionCard("Messungen", Icons.Default.History, Palette.Weight) {
+                    measurements.reversed().forEach { m ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(m.date.format(dFmt), fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    BodyPart.entries.mapNotNull { p -> m.values[p]?.let { "${p.label} %.1f".format(it) } }.joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            IconButton(onClick = { onDelete(m.id) }) { Icon(Icons.Default.Delete, contentDescription = "Löschen") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MeasureDialog(last: BodyMeasurement?, onDismiss: () -> Unit, onSave: (Map<BodyPart, Double>) -> Unit) {
+    val fields = remember {
+        mutableStateMapOf<BodyPart, String>().apply {
+            BodyPart.entries.forEach { p -> put(p, last?.values?.get(p)?.let { "%.1f".format(it) } ?: "") }
+        }
+    }
+    val parsed = fields.mapNotNull { (p, v) -> v.toNumber()?.takeIf { it in 10.0..250.0 }?.let { p to it } }.toMap()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Umfänge messen (cm)") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Maßband waagerecht, eng anliegend aber nicht einschnüren. Leere Felder werden übersprungen.", style = MaterialTheme.typography.bodySmall)
+                BodyPart.entries.forEach { p ->
+                    OutlinedTextField(
+                        value = fields[p] ?: "",
+                        onValueChange = { fields[p] = it },
+                        label = { Text(p.label) },
+                        supportingText = { Text(p.hint) },
+                        keyboardOptions = numberKeyboard,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = parsed.isNotEmpty(), onClick = { onSave(parsed) }) { Text("Speichern") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}

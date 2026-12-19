@@ -30,6 +30,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val health = HealthConnectManager(app)
     val prefs = Prefs(app)
     val ai = FoodAi(app, prefs)
+    private val bodyStore = de.healthbuddy.app.body.BodyStore(app)
+
+    var body by mutableStateOf(bodyStore.all())
+        private set
 
     var hasPermissions by mutableStateOf(false)
         private set
@@ -103,6 +107,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteFood(id: String) = write { health.deleteFood(id) }
     fun deleteWorkout(w: WorkoutEntry) = write { health.deleteWorkout(w.id, w.clientRecordId) }
     fun clearError() { error = null }
+
+    fun addBody(values: Map<de.healthbuddy.app.body.BodyPart, Double>) {
+        bodyStore.add(java.time.LocalDate.now(), values)
+        body = bodyStore.all()
+    }
+
+    fun deleteBody(id: Long) {
+        bodyStore.delete(id)
+        body = bodyStore.all()
+    }
 
     /** Speichert eine (ggf. bearbeitete) KI-Erkennung als eine Mahlzeit. */
     fun saveAnalysis(a: FoodAnalysis) {

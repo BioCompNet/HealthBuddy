@@ -3,6 +3,7 @@ package de.healthbuddy.app.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
@@ -35,6 +36,7 @@ private data class Tab(val label: String, val icon: ImageVector)
 private val tabs = listOf(
     Tab("Heute", Icons.Default.Today),
     Tab("Verlauf", Icons.Default.Insights),
+    Tab("Körper", Icons.Default.Accessibility),
     Tab("Einstellungen", Icons.Default.Settings),
 )
 
@@ -60,6 +62,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             when (tab) {
                 0 -> TodayScreen(vm, actions)
                 1 -> HistoryScreen(vm)
+                2 -> BodyScreen(vm)
                 else -> SettingsScreen(vm)
             }
         }

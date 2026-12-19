@@ -3,6 +3,7 @@ package de.healthbuddy.app
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
@@ -20,7 +21,11 @@ import app.cash.paparazzi.Paparazzi
 import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.ai.FoodAnalysis
 import de.healthbuddy.app.ai.FoodItem
+import de.healthbuddy.app.body.BodyMeasurement
+import de.healthbuddy.app.body.BodyPart
 import de.healthbuddy.app.ui.AnalysisCard
+import de.healthbuddy.app.ui.BodyContent
+import de.healthbuddy.app.ui.CompareWith
 import de.healthbuddy.app.ui.DayContent
 import de.healthbuddy.app.ui.HealthBuddyTheme
 import de.healthbuddy.app.ui.HistoryContent
@@ -78,7 +83,10 @@ class ScreenshotTest {
         Scaffold(
             bottomBar = {
                 NavigationBar {
-                    listOf("Heute" to Icons.Default.Today, "Verlauf" to Icons.Default.Insights, "Einstellungen" to Icons.Default.Settings)
+                    listOf(
+                        "Heute" to Icons.Default.Today, "Verlauf" to Icons.Default.Insights,
+                        "Körper" to Icons.Default.Accessibility, "Einstellungen" to Icons.Default.Settings,
+                    )
                         .forEachIndexed { i, (label, icon) ->
                             NavigationBarItem(selected = i == tab, onClick = {}, icon = { Icon(icon, null) }, label = { Text(label) })
                         }
@@ -105,6 +113,35 @@ class ScreenshotTest {
     fun verlauf() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
             Frame(1) { HistoryContent(2000, history, weights, 85.0) }
+        }
+    }
+
+    private val bodyHistory = listOf(
+        BodyMeasurement(1, LocalDate.now().minusDays(70), mapOf(
+            BodyPart.NECK to 42.0, BodyPart.CHEST to 112.0, BodyPart.UPPER_ARM to 35.0, BodyPart.WAIST to 108.0,
+            BodyPart.HIPS to 112.0, BodyPart.THIGH to 64.0, BodyPart.CALF to 41.0,
+        )),
+        BodyMeasurement(2, LocalDate.now().minusDays(35), mapOf(
+            BodyPart.NECK to 41.0, BodyPart.CHEST to 109.0, BodyPart.UPPER_ARM to 35.5, BodyPart.WAIST to 103.5,
+            BodyPart.HIPS to 109.0, BodyPart.THIGH to 62.0, BodyPart.CALF to 40.5,
+        )),
+        BodyMeasurement(3, LocalDate.now(), mapOf(
+            BodyPart.NECK to 40.0, BodyPart.CHEST to 106.5, BodyPart.UPPER_ARM to 36.0, BodyPart.WAIST to 98.0,
+            BodyPart.HIPS to 106.0, BodyPart.THIGH to 60.5, BodyPart.CALF to 40.0,
+        )),
+    )
+
+    @Test
+    fun koerper() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            Frame(2) { BodyContent(bodyHistory, CompareWith.FIRST, {}, {}, {}) }
+        }
+    }
+
+    @Test
+    fun koerper_dunkel() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = true, dynamic = false) {
+            Frame(2) { BodyContent(bodyHistory, CompareWith.FIRST, {}, {}, {}) }
         }
     }
 
