@@ -48,6 +48,7 @@ data class WorkoutEntry(
     val start: Instant,
     val end: Instant,
     val ownEntry: Boolean,
+    val clientRecordId: String? = null,
 )
 
 data class WeightPoint(val time: Instant, val kg: Double)
@@ -113,6 +114,7 @@ class HealthConnectManager(private val context: Context) {
                     start = it.startTime,
                     end = it.endTime,
                     ownEntry = it.metadata.dataOrigin.packageName == ownPackage,
+                    clientRecordId = it.metadata.clientRecordId,
                 )
             }
             .sortedBy { it.start }
@@ -160,13 +162,15 @@ class HealthConnectManager(private val context: Context) {
         val end = Instant.now()
         val start = end.minus(Duration.ofMinutes(minutes))
         val offset = offsetNow()
+        // Gemeinsame ID, damit beim Löschen die zugehörigen Kalorien mit verschwinden
+        val clientId = "workout-" + java.util.UUID.randomUUID()
         val records = mutableListOf<androidx.health.connect.client.records.Record>(
             ExerciseSessionRecord(
                 startTime = start,
                 startZoneOffset = offset,
                 endTime = end,
                 endZoneOffset = offset,
-                metadata = Metadata.manualEntry(),
+                metadata = Metadata.manualEntry(clientRecordId = clientId),
                 exerciseType = exerciseType,
                 title = exerciseName(exerciseType),
             )
@@ -178,7 +182,7 @@ class HealthConnectManager(private val context: Context) {
                 endTime = end,
                 endZoneOffset = offset,
                 energy = Energy.kilocalories(kcal),
-                metadata = Metadata.manualEntry(),
+                metadata = Metadata.manualEntry(clientRecordId = "$clientId-kcal"),
             )
         }
         client.insertRecords(records)
@@ -201,8 +205,11 @@ class HealthConnectManager(private val context: Context) {
         client.deleteRecords(NutritionRecord::class, listOf(id), emptyList())
     }
 
-    suspend fun deleteWorkout(id: String) {
+    suspend fun deleteWorkout(id: String, clientRecordId: String?) {
         client.deleteRecords(ExerciseSessionRecord::class, listOf(id), emptyList())
+        if (clientRecordId != null) {
+            client.deleteRecords(ActiveCaloriesBurnedRecord::class, emptyList(), listOf("$clientRecordId-kcal"))
+        }
     }
 
     private fun offsetNow(): ZoneOffset = ZoneId.systemDefault().rules.getOffset(Instant.now())

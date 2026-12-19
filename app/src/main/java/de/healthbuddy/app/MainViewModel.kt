@@ -46,11 +46,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 block()
-                error = null
+                refresh()
             } catch (e: Exception) {
-                error = e.message ?: e.toString()
+                // Fehler bleibt sichtbar, bis man ihn bestätigt
+                error = "Speichern fehlgeschlagen: " + (e.message ?: e.toString())
             }
-            refresh()
         }
     }
 
@@ -58,6 +58,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun addWorkout(type: Int, minutes: Long, kcal: Double?) = write { health.addWorkout(type, minutes, kcal) }
     fun addWeight(kg: Double) = write { health.addWeight(kg) }
     fun deleteFood(id: String) = write { health.deleteFood(id) }
-    fun deleteWorkout(id: String) = write { health.deleteWorkout(id) }
+    fun deleteWorkout(w: WorkoutEntry) = write { health.deleteWorkout(w.id, w.clientRecordId) }
     fun clearError() { error = null }
 }

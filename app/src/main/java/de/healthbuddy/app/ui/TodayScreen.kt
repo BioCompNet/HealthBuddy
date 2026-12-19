@@ -227,7 +227,7 @@ private fun DayContent(
                 title = w.title,
                 subtitle = "${timeFmt.format(w.start)} · ${if (w.ownEntry) "eingetragen" else "vom Tracker"}",
                 value = "$minutes min",
-                onDelete = if (w.ownEntry) ({ vm.deleteWorkout(w.id) }) else null,
+                onDelete = if (w.ownEntry) ({ vm.deleteWorkout(w) }) else null,
             )
         }
     }
