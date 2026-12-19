@@ -164,8 +164,16 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
         )
         Manual.Workout -> WorkoutDialog(
             onDismiss = { manual = Manual.None },
-            onSave = { type, minutes, kcal, start -> vm.addWorkout(type, minutes, kcal, start); manual = Manual.None },
+            onSave = { sport, minutes, kcal, start ->
+                vm.addWorkout(sport.type, minutes, kcal, start)
+                vm.prefs.recentSports = de.healthbuddy.app.sport.SportCatalog.remember(vm.prefs.recentSports, sport.key)
+                manual = Manual.None
+            },
             existing = vm.summary.workouts,
+            weightKg = vm.weights.lastOrNull()?.kg ?: vm.prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 80.0,
+            recentKeys = vm.prefs.recentSports,
+            strengthDone = vm.strengthWeek,
+            strengthGoal = vm.prefs.strengthPerWeek,
         )
         Manual.Weight -> WeightDialog(
             onDismiss = { manual = Manual.None },

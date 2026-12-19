@@ -274,6 +274,36 @@ class ScreenshotTest {
         }
     }
 
+    private fun sheet(content: @Composable () -> Unit) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(horizontal = 14.dp, vertical = 30.dp)) { content() }
+            }
+        }
+    }
+
+    @Test fun sport_auswahl() = sheet {
+        de.healthbuddy.app.ui.SportSheet({}, { _, _, _, _ -> }, emptyList(), 98.0, emptyList(), 1, 2)
+    }
+
+    @Test fun sport_schwimmen() = sheet {
+        de.healthbuddy.app.ui.SportSheet(
+            {}, { _, _, _, _ -> }, emptyList(), 98.0, emptyList(), 1, 2,
+            initialSport = de.healthbuddy.app.sport.SportCatalog.byKey("schwimmen"),
+        )
+    }
+
+    @Test fun sport_gym() = sheet {
+        de.healthbuddy.app.ui.SportSheet(
+            {}, { _, _, _, _ -> }, emptyList(), 98.0, emptyList(), 1, 2,
+            initialSport = de.healthbuddy.app.sport.SportCatalog.byKey("gym"),
+        )
+    }
+
+    @Test fun essen_portion() = sheet {
+        de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Käse", initialCount = 2.0)
+    }
+
     @Test
     fun gestern_karte() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {

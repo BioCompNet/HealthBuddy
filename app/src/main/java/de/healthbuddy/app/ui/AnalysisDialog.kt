@@ -3,6 +3,9 @@ package de.healthbuddy.app.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -162,6 +165,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                 OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
                 IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
             }
+            ItemPortion(it)
         }
         TextButton(onClick = { items.add(EditableItem(FoodItem("", 0.0, 0.0))) }) {
             Icon(Icons.Default.Add, contentDescription = null)
@@ -179,6 +183,24 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             a.source + if (a.costUsd > 0) " · Kosten: %.4f $".format(a.costUsd) else " · kostenlos",
             style = MaterialTheme.typography.bodySmall,
         )
+    }
+}
+
+/** Unter einer Zeile: "≈ 2 Scheiben" mit − / +, wenn das Lebensmittel eine übliche Portion hat. */
+@Composable
+private fun ItemPortion(item: EditableItem) {
+    if (de.healthbuddy.app.ai.NutritionTable.lookup(item.name) == null) return
+    val unit = de.healthbuddy.app.food.Portions.unitsFor(item.name).firstOrNull()?.takeIf { it.grams > 1.0 } ?: return
+    val g = parsePortionGrams(item.grams) ?: return
+    val count = de.healthbuddy.app.food.Portions.countFor(g, unit)
+    val step = if (count < 1.0 || unit.grams >= 100) 0.5 else 1.0
+    Row(
+        Modifier.padding(start = 4.dp, bottom = 4.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFF1E8)).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("${unit.emoji} ≈ ${de.healthbuddy.app.food.Portions.formatCount(count)} ${unit.label(count)}", fontSize = 13.sp, color = Color(0xFF6B3A1E), modifier = Modifier.padding(horizontal = 6.dp))
+        TextButton(enabled = count - step >= 0.5, onClick = { item.setGramsText(((count - step) * unit.grams).roundToInt().toString()) }) { Text("−", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        TextButton(onClick = { item.setGramsText(((count + step) * unit.grams).roundToInt().toString()) }) { Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
     }
 }
 

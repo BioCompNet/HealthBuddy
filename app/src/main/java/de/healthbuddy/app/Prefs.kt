@@ -102,6 +102,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("protein_goal", 0)
         set(value) = sp.edit().putInt("protein_goal", value).apply()
 
+    /** Zuletzt eingetragene Sportarten (Schlüssel aus dem SportCatalog), neueste zuerst. */
+    var recentSports: List<String>
+        get() = sp.getString("recent_sports", "")!!.split(',').filter { it.isNotBlank() }
+        set(value) = sp.edit().putString("recent_sports", value.joinToString(",")).apply()
+
     /** Ziel für Krafttrainings pro Woche. */
     var strengthPerWeek: Int
         get() = sp.getInt("strength_week", 2)

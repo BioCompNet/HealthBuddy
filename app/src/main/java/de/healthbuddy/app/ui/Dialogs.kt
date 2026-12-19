@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +24,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import kotlin.math.roundToInt
 import de.healthbuddy.app.HealthConnectManager
 
 /** Liest eine Zahl, auch mit deutschem Komma ("72,5"). */
@@ -32,7 +40,7 @@ internal fun String.toNumber(): Double? = trim().replace(',', '.').toDoubleOrNul
 
 internal val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
-private val hm = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+internal val hm = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
 /** kcal lesen, auch mit Tausenderpunkt ("1.500") und Komma; nur 0..10.000 und endliche Werte. */
 internal fun parseKcal(t: String): Double? {
@@ -79,10 +87,10 @@ internal fun parseTime(t: String): java.time.LocalTime? {
 }
 
 private val mealChoices = listOf(
-    androidx.health.connect.client.records.MealType.MEAL_TYPE_BREAKFAST to "Frühstück",
-    androidx.health.connect.client.records.MealType.MEAL_TYPE_LUNCH to "Mittag",
-    androidx.health.connect.client.records.MealType.MEAL_TYPE_DINNER to "Abend",
-    androidx.health.connect.client.records.MealType.MEAL_TYPE_SNACK to "Snack",
+    androidx.health.connect.client.records.MealType.MEAL_TYPE_BREAKFAST to "🥐 Frühstück",
+    androidx.health.connect.client.records.MealType.MEAL_TYPE_LUNCH to "🍝 Mittag",
+    androidx.health.connect.client.records.MealType.MEAL_TYPE_DINNER to "🍲 Abend",
+    androidx.health.connect.client.records.MealType.MEAL_TYPE_SNACK to "🍎 Snack",
 )
 
 /** Mahlzeit, Heute/Gestern und Uhrzeit (gemeinsam für Hand-Eintrag und KI-Ergebnis). */
@@ -93,19 +101,23 @@ internal fun MealTimePicker(
     yesterday: Boolean, onYesterday: (Boolean) -> Unit,
     time: String, onTime: (String) -> Unit,
 ) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-        mealChoices.forEach { (t, l) -> FilterChip(selected = meal == t, onClick = { onMeal(t) }, label = { Text(l) }) }
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 10.dp),
+    ) {
+        mealChoices.forEach { (t, l) -> Pill(l, selected = meal == t, color = Palette.Food) { onMeal(t) } }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(selected = !yesterday, onClick = { onYesterday(false) }, label = { Text("Heute") })
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Pill("Heute", selected = !yesterday, color = Palette.Food) { onYesterday(false) }
         Spacer(Modifier.width(6.dp))
-        FilterChip(selected = yesterday, onClick = { onYesterday(true) }, label = { Text("Gestern") })
+        Pill("Gestern", selected = yesterday, color = Palette.Food) { onYesterday(true) }
         Spacer(Modifier.width(8.dp))
         val t = parseTime(time)
         OutlinedTextField(
             time, onTime, singleLine = true, isError = t == null,
             label = { Text(if (!yesterday && t != null && mealMeansYesterday(t)) "Uhrzeit (gestern)" else "Uhrzeit") },
-            modifier = Modifier.width(100.dp),
+            modifier = Modifier.width(110.dp),
         )
     }
 }
@@ -113,8 +125,7 @@ internal fun MealTimePicker(
 /** Uhrzeit von "jetzt" im Format HH:mm. */
 internal fun nowHm(): String = java.time.LocalTime.now().format(hm)
 
-/** Essen von Hand eintragen oder bearbeiten: mit Eiweiß, Mahlzeit, Tag und Uhrzeit. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** Essen von Hand eintragen oder bearbeiten: mit smarter Portion, Eiweiß, Mahlzeit, Tag und Uhrzeit. */
 @Composable
 fun FoodDialog(
     initial: de.healthbuddy.app.FoodEntry?,
@@ -122,6 +133,25 @@ fun FoodDialog(
     onDismiss: () -> Unit,
     onSave: (de.healthbuddy.app.FoodEntry) -> Unit,
     initialName: String = "",
+) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        FoodSheet(initial, mealType, onDismiss, onSave, initialName, Modifier.padding(horizontal = 14.dp))
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun FoodSheet(
+    initial: de.healthbuddy.app.FoodEntry?,
+    mealType: Int?,
+    onDismiss: () -> Unit,
+    onSave: (de.healthbuddy.app.FoodEntry) -> Unit,
+    initialName: String = "",
+    modifier: Modifier = Modifier,
+    initialCount: Double? = null,
 ) {
     val zone = java.time.ZoneId.systemDefault()
     val startTime = initial?.time?.atZone(zone)
@@ -140,164 +170,184 @@ fun FoodDialog(
     var yesterday by remember { mutableStateOf(startTime?.toLocalDate()?.isBefore(today) == true) }
     var time by remember { mutableStateOf((startTime?.toLocalTime() ?: java.time.LocalTime.now()).format(hm)) }
     var more by remember { mutableStateOf(carbs.isNotEmpty() || fat.isNotEmpty()) }
+
+    // Smarte Portion: bekannte Lebensmittel in Scheiben, Stück, Bechern … statt Gramm
+    val per = remember(name) { de.healthbuddy.app.ai.NutritionTable.lookup(name) }
+    val units = remember(name) { if (per != null) de.healthbuddy.app.food.Portions.unitsFor(name) else emptyList() }
+    var unitIndex by remember(units) { mutableIntStateOf(0) }
+    val unit = units.getOrNull(unitIndex)
+    var count by remember(units) { mutableStateOf(initialCount ?: 1.0) }
+    var portionUsed by remember { mutableStateOf(false) }
+    fun applyPortion(c: Double, u: de.healthbuddy.app.food.PortionUnit) {
+        val p = per ?: return
+        val g = c * u.grams
+        kcal = (p.kcal * g / 100).roundToInt().toString()
+        protein = (p.protein * g / 100).roundToInt().toString()
+        carbs = (p.carbs * g / 100).roundToInt().toString()
+        fat = (p.fat * g / 100).roundToInt().toString()
+        portionUsed = true
+    }
+    // Neues Essen mit bekannter Portion: gleich ausfüllen, solange man keine kcal getippt hat
+    remember { if (initial == null && unit != null && kcal.isBlank()) applyPortion(count, unit); 0 }
+    androidx.compose.runtime.LaunchedEffect(units) {
+        if (initial == null && unit != null && (kcal.isBlank() || portionUsed)) applyPortion(count, unit)
+    }
+
     val kcalValue = parseKcal(kcal)
     val gramsOk = parseGrams(protein) != null && parseGrams(carbs) != null && parseGrams(fat) != null
     val parsedTime = parseTime(time)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Essen eintragen" else "Essen bearbeiten") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(name, { name = it }, label = { Text("Was hast du gegessen?") }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Row {
-                    OutlinedTextField(kcal, { kcal = it }, label = { Text("kcal") }, isError = kcal.isNotBlank() && kcalValue == null, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedTextField(protein, { protein = it }, label = { Text("Eiweiß g") }, isError = parseGrams(protein) == null, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+    val ok = name.isNotBlank() && kcalValue != null && gramsOk && parsedTime != null
+
+    androidx.compose.material3.Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        color = androidx.compose.material3.MaterialTheme.colorScheme.surface,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(18.dp).heightIn(max = 720.dp).verticalScroll(rememberScrollState())) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(46.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp))
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Palette.Food, Color(0xFFFFB38A)))),
+                    contentAlignment = Alignment.Center,
+                ) { Text("🍽️", fontSize = 22.sp) }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(if (initial == null) "Essen eintragen" else "Essen bearbeiten", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Kurz eintippen, den Rest rechne ich aus.", fontSize = 12.5.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (more) {
-                    Row {
-                        OutlinedTextField(carbs, { carbs = it }, label = { Text("Kohlenh. g") }, isError = parseGrams(carbs) == null, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedTextField(fat, { fat = it }, label = { Text("Fett g") }, isError = parseGrams(fat) == null, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                    }
-                } else {
-                    TextButton(onClick = { more = true }) { Text("+ Kohlenhydrate und Fett") }
-                }
-                MealTimePicker(meal, { meal = it }, yesterday, { yesterday = it }, time, { time = it })
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && kcalValue != null && gramsOk && parsedTime != null,
-                onClick = {
-                    // Bearbeiten: ursprünglicher Tag bleibt, solange Heute/Gestern nicht umgestellt wurde
-                    // (nur bei Einträgen von gestern; bei heutigen gilt dieselbe Regel wie beim Neu-Eintragen)
-                    val keepDay = startTime != null && startTime.toLocalDate() != today && yesterday == (startTime.toLocalDate().isBefore(today))
-                    val at = if (keepDay) startTime!!.toLocalDate().atTime(parsedTime ?: java.time.LocalTime.now()).atZone(zone).toInstant()
-                    else mealInstant(yesterday, parsedTime ?: java.time.LocalTime.now(), today)
-                    onSave(
-                        de.healthbuddy.app.FoodEntry(
-                            id = initial?.id ?: "",
-                            name = name.trim(),
-                            kcal = kcalValue ?: 0.0,
-                            time = at,
-                            mealType = meal,
-                            ownEntry = true,
-                            proteinG = parseGrams(protein) ?: 0.0,
-                            carbsG = parseGrams(carbs) ?: 0.0,
-                            fatG = parseGrams(fat) ?: 0.0,
-                        ),
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                name, { name = it }, label = { Text("Was hast du gegessen?") }, singleLine = true,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+            )
+            if (unit != null && per != null) {
+                PortionPicker(
+                    units, unitIndex, count,
+                    onUnit = { i ->
+                        val u = units[i]
+                        // gleiche Menge behalten, in der neuen Einheit gezählt
+                        val grams = (unit.grams * count)
+                        val c = if (u.grams <= 1.0) (Math.round(grams / 10.0) * 10.0).coerceAtLeast(10.0)
+                            else de.healthbuddy.app.food.Portions.countFor(grams, u).coerceAtLeast(0.5)
+                        unitIndex = i; count = c; applyPortion(c, u)
+                    },
+                    onCount = { c -> count = c; applyPortion(c, unit) },
+                    kcalPer100 = per.kcal,
+                )
+            }
+            // Ergebnis groß, Felder darunter zum Korrigieren
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                OutlinedTextField(kcal, { kcal = it }, label = { Text("kcal") }, isError = kcal.isNotBlank() && kcalValue == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                OutlinedTextField(protein, { protein = it }, label = { Text("🥚 Eiweiß g") }, isError = parseGrams(protein) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
+            }
+            if (more) {
+                Row(Modifier.padding(top = 4.dp)) {
+                    OutlinedTextField(carbs, { carbs = it }, label = { Text("🍞 Kohlenh. g") }, isError = parseGrams(carbs) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(fat, { fat = it }, label = { Text("🧈 Fett g") }, isError = parseGrams(fat) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
+                }
+            } else {
+                TextButton(onClick = { more = true }) { Text("+ Kohlenhydrate und Fett") }
+            }
+            MealTimePicker(meal, { meal = it }, yesterday, { yesterday = it }, time, { time = it })
+            val label = buildString {
+                append(if (initial == null) "Eintragen" else "Speichern")
+                kcalValue?.let { append(" · ${it.roundToInt()} kcal") }
+            }
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 54.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                    .background(
+                        if (ok) androidx.compose.ui.graphics.Brush.linearGradient(listOf(Palette.Food, Color(0xFFFFB38A)))
+                        else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFC9CDD6), Color(0xFFC9CDD6))),
                     )
-                },
-            ) { Text(if (initial == null) "Eintragen" else "Speichern") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
+                    .clickable(enabled = ok) {
+                        // Bearbeiten: ursprünglicher Tag bleibt, solange Heute/Gestern nicht umgestellt wurde
+                        // (nur bei Einträgen von gestern; bei heutigen gilt dieselbe Regel wie beim Neu-Eintragen)
+                        val keepDay = startTime != null && startTime.toLocalDate() != today && yesterday == (startTime.toLocalDate().isBefore(today))
+                        val at = if (keepDay) startTime!!.toLocalDate().atTime(parsedTime ?: java.time.LocalTime.now()).atZone(zone).toInstant()
+                        else mealInstant(yesterday, parsedTime ?: java.time.LocalTime.now(), today)
+                        // Portion im Namen merken ("Käse, 2 Scheiben"), damit man es im Tagebuch sieht
+                        val finalName = if (initial == null && portionUsed && unit != null && unit.grams > 1.0)
+                            "${name.trim()}, ${de.healthbuddy.app.food.Portions.formatCount(count)} ${unit.label(count)}" else name.trim()
+                        onSave(
+                            de.healthbuddy.app.FoodEntry(
+                                id = initial?.id ?: "",
+                                name = finalName,
+                                kcal = kcalValue ?: 0.0,
+                                time = at,
+                                mealType = meal,
+                                ownEntry = true,
+                                proteinG = parseGrams(protein) ?: 0.0,
+                                carbsG = parseGrams(carbs) ?: 0.0,
+                                fatG = parseGrams(fat) ?: 0.0,
+                            ),
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Text(label, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp) }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Abbrechen") }
+        }
+    }
+}
+
+/** Einheit wählen (Scheibe, Packung, Gramm) und mit − / + zählen. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun PortionPicker(
+    units: List<de.healthbuddy.app.food.PortionUnit>,
+    unitIndex: Int,
+    count: Double,
+    onUnit: (Int) -> Unit,
+    onCount: (Double) -> Unit,
+    kcalPer100: Double,
+) {
+    val unit = units[unitIndex]
+    val isGram = unit.grams <= 1.0
+    val step = if (isGram) 10.0 else if (count < 1.0 || unit.grams >= 100) 0.5 else 1.0
+    Column(
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+            .background(Color(0xFFFFF1E8)).padding(12.dp),
+    ) {
+        Text("Wie viel?", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF6B3A1E))
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(top = 6.dp),
+        ) {
+            units.forEachIndexed { i, u ->
+                val text = if (u.grams <= 1.0) "Gramm" else "${u.emoji} ${u.singular} · ${u.grams.roundToInt()} g"
+                Pill(text.trim(), selected = i == unitIndex, color = Palette.Food) { onUnit(i) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            StepButton("−", enabled = count - step >= (if (isGram) 10.0 else 0.5)) { onCount(count - step) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    if (isGram) "${count.roundToInt()} g" else "${de.healthbuddy.app.food.Portions.formatCount(count)} ${unit.label(count)}",
+                    fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418),
+                )
+                val g = count * unit.grams
+                Text(
+                    (if (isGram) "" else "${g.roundToInt()} g · ") + "${(kcalPer100 * g / 100).roundToInt()} kcal",
+                    fontSize = 12.5.sp, color = Color(0xFF8A5A3C),
+                )
+            }
+            StepButton("+", enabled = count + step <= (if (isGram) 3000.0 else 50.0)) { onCount(count + step) }
+        }
+    }
 }
 
 @Composable
-fun WorkoutDialog(
-    onDismiss: () -> Unit,
-    onSave: (Int, Long, Double?, java.time.Instant) -> Unit,
-    existing: List<de.healthbuddy.app.WorkoutEntry> = emptyList(),
-) {
-    var type by remember { mutableIntStateOf(HealthConnectManager.WORKOUT_TYPES.first()) }
-    var minutes by remember { mutableStateOf("30") }
-    var kcal by remember { mutableStateOf("") }
-    val minutesValue = minutes.trim().toLongOrNull()?.takeIf { it in 1..600 }
-    var startText by remember { mutableStateOf(java.time.LocalTime.now().minusMinutes(30).format(hm)) }
-    // Beginn folgt der Dauer ("gerade fertig"), bis man ihn selbst ändert
-    var startEdited by remember { mutableStateOf(false) }
-    val zone = java.time.ZoneId.systemDefault()
-    val startInstant = parseTime(startText)?.let {
-        val t = java.time.LocalDate.now().atTime(it).atZone(zone).toInstant()
-        // nach Mitternacht: eine Uhrzeit "später als jetzt" meint gestern
-        if (t.isAfter(java.time.Instant.now())) t.minus(java.time.Duration.ofDays(1)) else t
-    }
-    val endInstant = startInstant?.plusSeconds((minutesValue ?: 0) * 60)
-    val endsInFuture = endInstant != null && endInstant.isAfter(java.time.Instant.now().plusSeconds(60))
-    val movedToYesterday = startInstant != null && startInstant.atZone(zone).toLocalDate().isBefore(java.time.LocalDate.now())
-    val kcalValue = if (kcal.isBlank()) null else parseKcal(kcal)
-    // Training, das die Uhr zur selben Zeit schon aufgezeichnet hat
-    val overlap = if (startInstant != null && endInstant != null) existing.firstOrNull {
-        !it.ownEntry && it.start.isBefore(endInstant) && it.end.isAfter(startInstant)
-    } else null
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Sport eintragen") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                HealthConnectManager.WORKOUT_TYPES.chunked(2).forEach { row ->
-                    Row {
-                        row.forEach { t ->
-                            FilterChip(
-                                selected = t == type,
-                                onClick = { type = t },
-                                label = { Text(HealthConnectManager.exerciseName(t)) },
-                                modifier = Modifier.padding(end = 8.dp),
-                            )
-                        }
-                    }
-                }
-                Row {
-                    OutlinedTextField(
-                        value = startText,
-                        onValueChange = { startText = it; startEdited = true },
-                        label = { Text(if (movedToYesterday) "Beginn (gestern)" else "Beginn") },
-                        isError = startInstant == null,
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedTextField(
-                        value = minutes,
-                        onValueChange = {
-                            minutes = it
-                            val m = it.trim().toLongOrNull()
-                            if (!startEdited && m != null && m in 1..600) startText = java.time.LocalTime.now().minusMinutes(m).format(hm)
-                        },
-                        label = { Text("Minuten") },
-                        isError = minutes.isNotBlank() && minutesValue == null,
-                        keyboardOptions = numberKeyboard,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (endsInFuture) {
-                    Text(
-                        "Das Training würde in der Zukunft enden. Bitte Beginn oder Dauer anpassen.",
-                        color = warnColor(),
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-                if (overlap != null) {
-                    Text(
-                        "⚠️ Deine Uhr hat um diese Zeit schon „${overlap.title}“ aufgezeichnet. Doppelt eintragen zählt die Kalorien doppelt.",
-                        color = warnColor(),
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = kcal,
-                    onValueChange = { kcal = it },
-                    label = { Text("Verbrannte kcal (optional)") },
-                    isError = kcal.isNotBlank() && kcalValue == null,
-                    keyboardOptions = numberKeyboard,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("Trainings, die deine Uhr aufzeichnet, erscheinen automatisch. Trag hier nur ein, was die Uhr nicht erfasst hat.")
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = minutesValue != null && startInstant != null && !endsInFuture && (kcal.isBlank() || kcalValue != null),
-                onClick = { onSave(type, minutesValue ?: 0, kcalValue, startInstant ?: java.time.Instant.now()) },
-            ) { Text("Eintragen") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
+private fun StepButton(t: String, enabled: Boolean, onClick: () -> Unit) {
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(52.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .background(if (enabled) Palette.Food else Color(0xFFE3D6CE))
+            .clickable(enabled = enabled, onClickLabel = if (t == "+") "Mehr" else "Weniger", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(t, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold) }
 }
 
 @Composable

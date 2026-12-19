@@ -422,6 +422,12 @@ fun SettingsScreen(vm: MainViewModel) {
                 Text(if (saved) "Gespeichert ✓" else "Speichern")
             }
             saveNote?.let { Text(it, color = warnColor(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                appVersionText(context), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -434,3 +440,12 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }
+
+/** "HealthBuddy 0.3.0 · Build 57 · installiert 19.12. 22:41", damit man sieht, welche APK läuft. */
+internal fun appVersionText(context: android.content.Context): String = runCatching {
+    val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+    val code = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+    val installed = java.time.Instant.ofEpochMilli(pi.lastUpdateTime).atZone(java.time.ZoneId.systemDefault())
+    "HealthBuddy ${pi.versionName} · Build $code · installiert " +
+        java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm").format(installed)
+}.getOrDefault("HealthBuddy")

@@ -14,8 +14,9 @@ android {
         applicationId = "de.healthbuddy.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        // Build-Nummer aus GitHub Actions, damit jede APK eine eigene Nummer hat (in den Einstellungen sichtbar)
+        versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
+        versionName = "0.3.0"
         // Nur Pixel (arm64) – spart ca. 30 MB in der APK
         ndk { abiFilters += "arm64-v8a" }
     }

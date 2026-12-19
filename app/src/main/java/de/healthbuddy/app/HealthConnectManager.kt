@@ -498,6 +498,9 @@ class HealthConnectManager(private val context: Context) {
             ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE,
             ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL,
             ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING,
+            ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE,
+            ExerciseSessionRecord.EXERCISE_TYPE_ROWING,
+            ExerciseSessionRecord.EXERCISE_TYPE_DANCING,
         )
 
         /** Sportarten, die man in der App von Hand auswählen kann. */
@@ -512,16 +515,7 @@ class HealthConnectManager(private val context: Context) {
             ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT,
         )
 
-        fun exerciseName(type: Int): String = when (type) {
-            ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "Gehen"
-            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "Laufen"
-            ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> "Radfahren"
-            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL -> "Schwimmen"
-            ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING -> "Krafttraining"
-            ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "Wandern"
-            ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "Yoga"
-            else -> "Training"
-        }
+        fun exerciseName(type: Int): String = de.healthbuddy.app.sport.SportCatalog.name(type)
 
         fun mealName(type: Int): String = when (type) {
             MealType.MEAL_TYPE_BREAKFAST -> "Frühstück"
