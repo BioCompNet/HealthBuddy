@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "de.healthbuddy.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "de.healthbuddy.app"
