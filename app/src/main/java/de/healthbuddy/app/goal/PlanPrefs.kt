@@ -25,7 +25,6 @@ fun Prefs.planInput(weightKg: Double?): PlanInput = PlanInput(
 /** Speichert Antworten und Ergebnis. */
 fun Prefs.applyPlan(input: PlanInput, plan: EnergyPlan) {
     val oldDirection = direction
-    // Neue Richtung = neuer Start für Meilensteine
     // Erster Plan oder neue Richtung = neuer Start für Meilensteine (nicht das älteste Gewicht der letzten 90 Tage)
     if (!planDone || startWeightKg <= 0f || direction != plan.direction) {
         startWeightKg = input.weightKg.toFloat()
@@ -53,7 +52,10 @@ fun Prefs.applyPlan(input: PlanInput, plan: EnergyPlan) {
     // Gelerntes (Nachjustieren) oder eigenes Ziel nicht wegwerfen, wenn die Richtung gleich bleibt
     val learned = if (planDone && oldDirection == plan.direction && planFormulaKcal > 0) dailyKcalGoal - planFormulaKcal else 0
     val floorNow = if (plan.direction == GoalDirection.LOSE) plan.floorKcal else 1200
-    if (celebratedKg >= de.healthbuddy.app.motivation.GOAL_CELEBRATED) celebratedKg = 0
+    // Ziel war erreicht und gefeiert, jetzt gibt es ein neues: ab den schon geschafften Etappen weiterzählen
+    if (celebratedKg >= de.healthbuddy.app.motivation.GOAL_CELEBRATED) {
+        celebratedKg = de.healthbuddy.app.motivation.reachedMilestone(startWeightKg.toDouble(), input.weightKg, plan.direction)
+    }
     dailyKcalGoal = maxOf(plan.targetKcal + learned, floorNow)
     planFormulaKcal = plan.targetKcal
     planAdjustment = plan.adjustment

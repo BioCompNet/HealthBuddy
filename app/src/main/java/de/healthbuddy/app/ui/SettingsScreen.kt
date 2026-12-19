@@ -141,7 +141,9 @@ fun SettingsScreen(vm: MainViewModel) {
         val t = target.toNumber()
         val nowKg = vm.weights.lastOrNull()?.kg
         val h = p.heightCm.toDouble()
-        val targetProblem = when {
+        // nur prüfen, wenn das Ziel geändert wurde (sonst warnt jedes Speichern, sobald das Ziel erreicht ist)
+        val targetChanged = t == null || kotlin.math.abs(t - p.targetWeightKg) > 0.05
+        val targetProblem = if (!targetChanged) null else when {
             t == null -> if (target.isBlank()) null else "Zielgewicht nicht lesbar."
             t !in 30.0..350.0 -> "Zielgewicht bitte zwischen 30 und 350 kg."
             p.direction == de.healthbuddy.app.goal.GoalDirection.LOSE && nowKg != null && t >= nowKg -> "Beim Abnehmen muss das Ziel unter deinem Gewicht liegen."
@@ -150,7 +152,12 @@ fun SettingsScreen(vm: MainViewModel) {
             else -> null
         }
         if (targetProblem != null) notes += "$targetProblem Nicht gespeichert."
-        else if (t != null) p.targetWeightKg = t.toFloat()
+        else if (t != null && targetChanged) {
+            p.targetWeightKg = t.toFloat()
+            if (p.celebratedKg >= de.healthbuddy.app.motivation.GOAL_CELEBRATED) {
+                p.celebratedKg = de.healthbuddy.app.motivation.reachedMilestone(p.startWeightKg.toDouble(), nowKg, p.direction)
+            }
+        }
         p.userName = name
         stepGoal.trim().toIntOrNull()?.takeIf { it in 1000..50000 }?.let { p.stepGoal = it }
         activeGoal.trim().toIntOrNull()?.takeIf { it in 50..3000 }?.let { p.activeGoalKcal = it }
@@ -160,7 +167,8 @@ fun SettingsScreen(vm: MainViewModel) {
         start.toNumber()?.takeIf { it in 30.0..350.0 }?.let {
             if (kotlin.math.abs(it.toFloat() - p.startWeightKg) > 0.05f) {
                 p.startWeightKg = it.toFloat()
-                p.celebratedKg = 0 // Meilensteine zählen ab dem neuen Start
+                // ab dem neuen Start nur neue Etappen feiern, nicht die schon geschafften noch einmal
+                p.celebratedKg = de.healthbuddy.app.motivation.reachedMilestone(it, vm.weights.lastOrNull()?.kg, p.direction)
             }
         }
         p.listenOnOpen = listen

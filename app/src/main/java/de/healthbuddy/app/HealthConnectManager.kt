@@ -145,7 +145,7 @@ class HealthConnectManager(private val context: Context) {
             val from = date.minusDays(1).atTime(18, 0).atZone(zone).toInstant()
             val until = date.atTime(14, 0).atZone(zone).toInstant()
             sleepMinutesOf(readAll(SleepSessionRecord::class, TimeRangeFilter.between(from, end))
-                .filter { !it.endTime.isBefore(start) && !it.endTime.isAfter(until) })
+                .filter { it.endTime.isAfter(from) && !it.endTime.isAfter(until) })
         } else {
             null
         }

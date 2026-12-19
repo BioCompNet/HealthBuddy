@@ -53,7 +53,7 @@ private class EditableItem(item: FoodItem) {
 
     fun setGramsText(v: String) {
         grams = v
-        val g = v.toNumber() ?: return
+        val g = parseGrams(v)?.takeIf { v.isNotBlank() } ?: return
         if (!kcalTouched && original.grams > 0) kcal = (original.kcal * g / original.grams).roundToInt().toString()
     }
 
@@ -62,9 +62,12 @@ private class EditableItem(item: FoodItem) {
         kcalTouched = true
     }
 
+    /** Beide Zahlen lesbar (sonst Feld rot und Eintragen gesperrt). */
+    val valid: Boolean get() = parseKcal(kcal) != null && parseGrams(grams) != null
+
     fun toItem(): FoodItem {
-        val g = grams.toNumber() ?: original.grams
-        val k = kcal.toNumber() ?: original.kcal
+        val g = parseGrams(grams) ?: original.grams
+        val k = parseKcal(kcal) ?: original.kcal
         // Makros anteilig mitskalieren, wenn die kcal geändert wurden
         val f = if (original.kcal > 0) k / original.kcal else 1.0
         return FoodItem(name.trim(), g, k, original.proteinG * f, original.carbsG * f, original.fatG * f)
@@ -115,7 +118,8 @@ private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?) {
     var meal by mutableStateOf(initialMeal ?: de.healthbuddy.app.HealthConnectManager.guessMealType())
     var yesterday by mutableStateOf(false)
     var time by mutableStateOf(nowHm())
-    val canSave: Boolean get() = items.any { it.name.isNotBlank() } && title.isNotBlank() && parseTime(time) != null
+    val canSave: Boolean get() = items.any { it.name.isNotBlank() } && items.all { it.name.isBlank() || it.valid } &&
+        title.isNotBlank() && parseTime(time) != null
     fun instant(): java.time.Instant {
         return mealInstant(yesterday, parseTime(time) ?: java.time.LocalTime.now())
     }
@@ -153,9 +157,9 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, modifier = Modifier.weight(2.2f))
                 Spacer(Modifier.width(4.dp))
-                OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, isError = parseGrams(it.grams) == null, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(4.dp))
-                OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
+                OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
                 IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
             }
         }

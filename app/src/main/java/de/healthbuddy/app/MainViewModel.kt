@@ -102,6 +102,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private var refreshJob: kotlinx.coroutines.Job? = null
+    private var creditLoadedAt = 0L
+    private var creditDirty = true
+    private var creditPctUsed = -1
 
     fun refresh() {
         refreshCosts()
@@ -114,10 +117,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 hasPermissions = health.hasAllPermissions()
                 if (hasPermissions) {
+                    weights = safely(weights) { health.readWeights() }
+                    weightsLoaded = true
                     summary = health.readDay()
                     summaryLoaded = true
-                    weights = health.readWeights()
-                    weightsLoaded = true
                     // Startgewicht für Meilensteine merken, sobald es den ersten Wert gibt
                     if (prefs.startWeightKg <= 0f) weights.firstOrNull()?.let { prefs.startWeightKg = it.kg.toFloat() }
                     history = health.readDailyTotals(28)
@@ -127,8 +130,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     recentFoods = safely(emptyList()) { de.healthbuddy.app.food.FoodTemplates.recent(health.readRecentFoods(21)) }
                     yesterdayFoods = safely(emptyList()) { health.readFoodsOn(java.time.LocalDate.now().minusDays(1)) }
                     loggedDays = safely(history.filter { it.eatenKcal > 0 }.map { it.date }.toSet()) { health.readLoggedDays(400) }
-                    creditByDay = safely(emptyMap()) { health.workoutKcalByDay(28) }
-                        .mapValues { it.value * prefs.sportCreditPct / 100.0 }
+                    // viele Einzelabfragen: nur neu lesen, wenn Sport geändert wurde oder es älter als 10 min ist
+                    val now = System.currentTimeMillis()
+                    if (creditDirty || now - creditLoadedAt > 10 * 60_000 || creditPctUsed != prefs.sportCreditPct) {
+                        creditByDay = safely(creditByDay) {
+                            health.workoutKcalByDay(28).mapValues { it.value * prefs.sportCreditPct / 100.0 }
+                        }
+                        creditLoadedAt = now
+                        creditDirty = false
+                        creditPctUsed = prefs.sportCreditPct
+                    }
                     kotlinx.coroutines.yield() // abgebrochen? dann hier aufhören
                     maybeRecalcForWeight()
                     maybeAdjustPlan()
@@ -196,6 +207,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addWorkout(type: Int, minutes: Long, kcal: Double?, start: java.time.Instant? = null) = write {
+        creditDirty = true
         if (start != null) health.addWorkout(type, minutes, kcal, start) else health.addWorkout(type, minutes, kcal)
     }
 
@@ -292,6 +304,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun deleteWorkout(w: WorkoutEntry) = write {
+        creditDirty = true
         val ownKcal = health.deleteWorkout(w.id, w.clientRecordId, w.start, w.end)
         val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
         undo = UndoInfo("„${w.title}“ gelöscht") {
@@ -301,6 +314,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun undoLast() {
         val u = undo ?: return
         undo = null
+        creditDirty = true
         write { u.restore() }
     }
     fun dismissUndo() { undo = null }

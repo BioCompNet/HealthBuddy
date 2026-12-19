@@ -86,7 +86,8 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
 
     vm.error?.let { msg -> ErrorDialog(message = msg, onDismiss = { vm.clearError() }) }
 
-    if (vm.planWizardOpen && vm.hasPermissions) {
+    // erst öffnen, wenn das Gewicht aus Health Connect gelesen ist (sonst bleibt das Feld leer)
+    if (vm.planWizardOpen && vm.hasPermissions && vm.weightsLoaded) {
         val latest = vm.weights.lastOrNull()?.kg
         PlanWizard(
             initial = vm.prefs.planInput(latest),

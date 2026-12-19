@@ -99,6 +99,18 @@ data class Milestone(
 /** Wert für "Ziel erreicht wurde schon gefeiert" (größer als jede kg-Etappe). */
 const val GOAL_CELEBRATED = 1000
 
+/**
+ * Schon geschaffte Etappe (in kg) für Start und aktuelles Gewicht. Wird als "gefeiert" gesetzt,
+ * wenn sich Start oder Ziel ändern, damit alte Meilensteine nicht noch einmal aufpoppen.
+ */
+fun reachedMilestone(startKg: Double, currentKg: Double?, direction: GoalDirection): Int {
+    if (currentKg == null || startKg <= 0 || direction == GoalDirection.HOLD) return 0
+    val sign = if (direction == GoalDirection.GAIN) 1.0 else -1.0
+    val done = ((currentKg - startKg) * sign).coerceAtLeast(0.0)
+    val step = milestoneStep(direction)
+    return (floor(done / step) * step).toInt()
+}
+
 /** Kleine, nahe Etappen statt großer Sprünge. */
 fun milestoneStep(direction: GoalDirection) = if (direction == GoalDirection.GAIN) 1 else 2
 

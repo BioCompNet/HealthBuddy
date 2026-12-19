@@ -138,13 +138,13 @@ fun FoodDialog(
                 Row {
                     OutlinedTextField(kcal, { kcal = it }, label = { Text("kcal") }, isError = kcal.isNotBlank() && kcalValue == null, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
-                    OutlinedTextField(protein, { protein = it }, label = { Text("Eiweiß g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(protein, { protein = it }, label = { Text("Eiweiß g") }, isError = parseGrams(protein) == null, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
                 if (more) {
                     Row {
-                        OutlinedTextField(carbs, { carbs = it }, label = { Text("Kohlenh. g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                        OutlinedTextField(carbs, { carbs = it }, label = { Text("Kohlenh. g") }, isError = parseGrams(carbs) == null, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(8.dp))
-                        OutlinedTextField(fat, { fat = it }, label = { Text("Fett g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                        OutlinedTextField(fat, { fat = it }, label = { Text("Fett g") }, isError = parseGrams(fat) == null, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                     }
                 } else {
                     TextButton(onClick = { more = true }) { Text("+ Kohlenhydrate und Fett") }
