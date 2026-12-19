@@ -18,7 +18,11 @@ class FoodAi(context: Context, private val prefs: Prefs) {
         run(
             local = { nano.analyzeText(text) },
             remote = { cloud.analyzeText(text, ignoreLimit) },
-        )
+        ).let { a ->
+            // Gesagtes ist immer Essen; erkennt die KI nichts, bleibt der Text als Eintrag zum Ausfüllen
+            if (a.items.isNotEmpty()) a.copy(isFood = true)
+            else a.copy(isFood = true, title = text, items = listOf(FoodItem(text, 0.0, 0.0)))
+        }
 
     suspend fun analyzePhoto(bitmap: Bitmap, hint: String? = null, ignoreLimit: Boolean = false): FoodAnalysis =
         run(

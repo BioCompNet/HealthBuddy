@@ -151,7 +151,10 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             Spacer(Modifier.height(8.dp))
         }
         if (!a.isFood) {
-            Text("Auf dem Foto sehe ich kein Essen. Du kannst trotzdem etwas eintragen.")
+            Text(if (result.photo != null) "Auf dem Foto sehe ich kein Essen. Du kannst trotzdem etwas eintragen." else "Das konnte ich nicht als Essen erkennen. Du kannst es trotzdem eintragen.")
+            Spacer(Modifier.height(8.dp))
+        } else if (a.items.isNotEmpty() && a.totalKcal <= 0) {
+            Text("Die KI konnte die Kalorien nicht schätzen. Trag sie bitte unten bei kcal ein.", color = warnColor())
             Spacer(Modifier.height(8.dp))
         }
         OutlinedTextField(state.title, { state.title = it }, label = { Text("Mahlzeit") }, modifier = Modifier.fillMaxWidth())

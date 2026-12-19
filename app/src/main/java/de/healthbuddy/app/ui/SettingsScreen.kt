@@ -326,6 +326,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                AiTestRow(vm.aiTest) { vm.testAi() }
                 Spacer(Modifier.height(12.dp))
                 Text("Gemini Cloud", fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
@@ -449,3 +450,16 @@ internal fun appVersionText(context: android.content.Context): String = runCatch
     "HealthBuddy ${pi.versionName} · Build $code · installiert " +
         java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm").format(installed)
 }.getOrDefault("HealthBuddy")
+
+/** Knopf "KI testen" mit gut sichtbarem Ergebnis (grün = läuft, orange = Problem). */
+@Composable
+internal fun AiTestRow(result: String?, onTest: () -> Unit) {
+    OutlinedButton(onClick = onTest, modifier = Modifier.padding(top = 6.dp)) { Text("🧪 KI testen") }
+    result?.let {
+        Text(
+            it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+            color = if (it.startsWith("✓")) Palette.StepsDark else if (it.startsWith("✗")) warnColor() else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}

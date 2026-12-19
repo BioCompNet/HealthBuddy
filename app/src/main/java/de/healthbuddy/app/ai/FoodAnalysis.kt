@@ -32,6 +32,7 @@ data class FoodAnalysis(
     /** Kurzer Satz zum Vorlesen. */
     fun spokenSummary(): String =
         if (!isFood || items.isEmpty()) "Ich habe kein Essen erkannt."
+        else if (totalKcal <= 0) "Ich habe $title verstanden, konnte die Kalorien aber nicht schätzen. Bitte trag sie selbst ein."
         else "$title, etwa ${totalKcal.roundToInt()} Kilokalorien. Soll ich das eintragen?"
 }
 
@@ -53,7 +54,10 @@ ebenfalls als eigenen Eintrag, wenn sie genannt oder zu sehen sind.
 
     fun forText(text: String) = """
 Du bist ein Ernährungsassistent. Zerlege die folgende Beschreibung einer Mahlzeit in einzelne
-Lebensmittel und schätze Menge und Nährwerte.
+Lebensmittel und schätze Menge und Nährwerte. Die Beschreibung kommt oft aus der Spracherkennung
+und kann Hörfehler enthalten: nimm dann das ähnlich klingende Lebensmittel (z. B. "Matt" = Mett,
+"Brezen" = Brezel). Der Nutzer beschreibt immer etwas, das er gegessen oder getrunken hat:
+"is_food" ist also true, und items enthält mindestens einen Eintrag.
 Beschreibung: "$text"
 $JSON_FORMAT
 """.trimIndent()

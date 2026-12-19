@@ -432,6 +432,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Analysis.Failed(e.message ?: e.toString(), false, null)
         }
 
+    /** Ergebnis von "KI testen" in den Einstellungen. */
+    var aiTest by mutableStateOf<String?>(null)
+        private set
+
+    /** Prüft die lokale KI mit einem kleinen Beispiel und zeigt klar, was passiert. */
+    fun testAi() {
+        aiTest = "Ich teste die lokale KI mit „1 Apfel“ …"
+        viewModelScope.launch {
+            val s = ai.nano.state()
+            nanoState = s
+            aiTest = if (s != de.healthbuddy.app.ai.NanoState.AVAILABLE) {
+                "✗ Lokale KI nicht bereit: ${s.label}." + when (s) {
+                    de.healthbuddy.app.ai.NanoState.DOWNLOADABLE -> " Tippe auf „Gemini Nano herunterladen“."
+                    de.healthbuddy.app.ai.NanoState.DOWNLOADING -> " Bitte warten, bis der Download fertig ist (WLAN, Ladekabel hilft)."
+                    else -> " Im Play Store „AICore“ und „Private Compute Services“ aktualisieren und das Handy neu starten."
+                }
+            } else try {
+                val t0 = System.currentTimeMillis()
+                val a = ai.nano.analyzeText("1 Apfel")
+                val sec = (System.currentTimeMillis() - t0) / 1000.0
+                if (a.items.isEmpty()) "✗ Die lokale KI antwortet, hat aber nichts erkannt. Bitte nochmal testen."
+                else "✓ Lokale KI läuft: „${a.title}“ ≈ ${a.totalKcal.toInt()} kcal, in %.1f s.".format(java.util.Locale.GERMANY, sec)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "✗ Fehler der lokalen KI: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+    }
+
     fun downloadNano() {
         viewModelScope.launch {
             try {

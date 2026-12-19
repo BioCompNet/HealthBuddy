@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
                     if (a is Analysis.Result && a.fromVoice && vm.prefs.voiceConfirm && vm.spokenFor !== a) {
                         vm.spokenFor = a
                         speaker.speak(a.analysis.spokenSummary()) {
-                            if (a.analysis.isFood && a.analysis.items.isNotEmpty()) {
+                            if (a.analysis.isFood && a.analysis.items.isNotEmpty() && a.analysis.totalKcal > 0) {
                                 runCatching { confirmLauncher.launch(recognizerIntent("Ja oder Nein?")) }
                             }
                         }

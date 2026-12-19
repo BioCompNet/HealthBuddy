@@ -43,6 +43,7 @@ object Portions {
         listOf("reis", "basmatireis", "jasminreis", "milchreis") to listOf(PortionUnit("Portion", "Portionen", 200.0, "🍚")),
         listOf("kartoffel") to listOf(PortionUnit("Kartoffel", "Kartoffeln", 80.0, "🥔")),
         listOf("pommes") to listOf(PortionUnit("Portion", "Portionen", 150.0, "🍟")),
+        listOf("mett", "hackepeter", "zwiebelmett") to listOf(PortionUnit("Brötchenhälfte", "Brötchenhälften", 30.0, "🥖")),
         listOf("bratwurst") to listOf(PortionUnit("Wurst", "Würste", 120.0, "🌭")),
         listOf("currywurst") to listOf(PortionUnit("Portion", "Portionen", 250.0, "🌭")),
         listOf("schnitzel") to listOf(PortionUnit("Schnitzel", "Schnitzel", 150.0, "🍖")),

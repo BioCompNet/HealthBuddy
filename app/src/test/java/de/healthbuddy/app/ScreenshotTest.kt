@@ -300,6 +300,18 @@ class ScreenshotTest {
         )
     }
 
+    @Test fun ki_test() = sheet {
+        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(18.dp)) {
+                androidx.compose.material3.Text("Gemini Nano (lokal, kostenlos): Bereit", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                de.healthbuddy.app.ui.AiTestRow("✓ Lokale KI läuft: „1 Apfel“ ≈ 97 kcal, in 1,8 s.") {}
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.material3.Text("Gemini Nano (lokal, kostenlos): Kann heruntergeladen werden", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                de.healthbuddy.app.ui.AiTestRow("✗ Lokale KI nicht bereit: Kann heruntergeladen werden. Tippe auf „Gemini Nano herunterladen“.") {}
+            }
+        }
+    }
+
     @Test fun essen_portion() = sheet {
         de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Käse", initialCount = 2.0)
     }

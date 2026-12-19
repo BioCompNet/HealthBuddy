@@ -50,6 +50,7 @@ object NutritionTable {
         listOf("currywurst") to Per100(260.0, 11.0, 8.0, 20.0),
         listOf("schnitzel") to Per100(220.0, 20.0, 10.0, 11.0),
         listOf("hähnchen", "huhn", "hühnchen", "chicken") to Per100(165.0, 31.0, 0.0, 3.6),
+        listOf("mett", "hackepeter", "zwiebelmett") to Per100(250.0, 18.0, 0.5, 20.0),
         listOf("hackfleisch") to Per100(250.0, 18.0, 0.0, 20.0),
         listOf("lachs") to Per100(200.0, 20.0, 0.0, 13.0),
         listOf("thunfisch") to Per100(115.0, 26.0, 0.0, 1.0),
