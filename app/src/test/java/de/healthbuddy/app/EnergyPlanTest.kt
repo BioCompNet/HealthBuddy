@@ -51,8 +51,14 @@ class EnergyPlanTest {
 
     @Test
     fun paceCappedAtOnePercent() {
-        val p = ok(base.copy(weightKg = 60.0, heightCm = 175.0, targetKg = 55.0, paceKgPerWeek = 1.0))
+        val p = ok(base.copy(weightKg = 60.0, heightCm = 170.0, targetKg = 56.0, paceKgPerWeek = 1.0))
         assertTrue(p.paceKgPerWeek <= 0.6 + 1e-9)
+    }
+
+    @Test
+    fun targetBelowHealthyBmiIsBlocked() {
+        val r = EnergyCalc.compute(base.copy(weightKg = 60.0, heightCm = 175.0, targetKg = 55.0))
+        assertTrue(r is PlanResult.Blocked)
     }
 
     @Test
