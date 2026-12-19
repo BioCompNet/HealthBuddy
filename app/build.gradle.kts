@@ -69,3 +69,8 @@ dependencies {
     // Bildschirmfotos der Oberfläche ohne Handy (Paparazzi)
     testImplementation("junit:junit:4.13.2")
 }
+
+// Paparazzi (Vorschaubilder) braucht für die Tests Java 21
+tasks.withType<Test>().configureEach {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+}
