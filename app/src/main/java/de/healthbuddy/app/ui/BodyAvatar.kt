@@ -132,6 +132,26 @@ fun AvatarFigure(
                 )
             }
         }
+        val scales = AvatarWarp.Scales(current)
+        tags.forEach { (part, text) ->
+            val (sx, sy) = AvatarWarp.anchor(part)
+            val px = dx + (AvatarWarp.forward(sx, sy, scales) - AvatarWarp.X0) * AvatarWarp.BS * k
+            val py = dy + (sy - AvatarWarp.Y0) * AvatarWarp.BS * k
+            val layout = measurer.measure(
+                text,
+                androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold),
+            )
+            val padH = 6.dp.toPx()
+            val padV = 2.dp.toPx()
+            val w = layout.size.width + 2 * padH
+            val h = layout.size.height + 2 * padV
+            drawRoundRect(
+                Color(0xFF2E8A5E), topLeft = Offset(px - w / 2, py - h / 2),
+                size = androidx.compose.ui.geometry.Size(w, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2),
+            )
+            drawText(layout, topLeft = Offset(px - w / 2 + padH, py - h / 2 + padV))
+        }
     }
 }
 
