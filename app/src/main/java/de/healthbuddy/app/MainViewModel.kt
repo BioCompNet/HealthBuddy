@@ -151,7 +151,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     kotlinx.coroutines.yield() // abgebrochen? dann hier aufhören
                     maybeRecalcForWeight()
                     // Vorschlag nur mit gelesener Sport-Gutschrift, sonst wäre er zu hoch
-                    if (creditGenLoaded >= 0) maybeAdjustPlan()
+                    if (creditGenLoaded >= 0 && creditPctUsed == prefs.sportCreditPct) maybeAdjustPlan()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -216,8 +216,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addWorkout(type: Int, minutes: Long, kcal: Double?, start: java.time.Instant? = null) = write {
-        if (start != null) health.addWorkout(type, minutes, kcal, start) else health.addWorkout(type, minutes, kcal)
-        creditWrites++
+        try {
+            if (start != null) health.addWorkout(type, minutes, kcal, start) else health.addWorkout(type, minutes, kcal)
+        } finally {
+            creditWrites++
+        }
     }
 
     // ---- Bedarf ----
@@ -313,8 +316,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun deleteWorkout(w: WorkoutEntry) = write {
-        val ownKcal = health.deleteWorkout(w.id, w.clientRecordId, w.start, w.end)
-        creditWrites++
+        val ownKcal = try {
+            health.deleteWorkout(w.id, w.clientRecordId, w.start, w.end)
+        } finally {
+            creditWrites++
+        }
         val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
         undo = UndoInfo("„${w.title}“ gelöscht") {
             health.addWorkout(w.exerciseType, minutes, ownKcal, w.start)
@@ -323,7 +329,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun undoLast() {
         val u = undo ?: return
         undo = null
-        write { u.restore(); creditWrites++ }
+        write { try { u.restore() } finally { creditWrites++ } }
     }
     fun dismissUndo() { undo = null }
     fun clearError() { error = null }

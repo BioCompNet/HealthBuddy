@@ -66,10 +66,14 @@ abstract class BaseHealthBuddyAppFunctionService : AppFunctionService() {
             fatG = analysis.totalFat,
         )
         // Eintrag ist gespeichert; ein Lesefehler im Hintergrund darf nicht zu "nochmal eintragen" führen
-        val remaining = runCatching {
+        val remaining = try {
             val day = health.readDay()
             de.healthbuddy.app.goal.dayBudget(prefs.dailyKcalGoal, day.workoutKcal, prefs.sportCreditPct) - day.eatenKcal
-        }.getOrNull()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
         remaining?.let { de.healthbuddy.app.widget.QuickAddWidget.update(applicationContext, it.roundToInt()) }
         return LoggedMeal(analysis.title, analysis.totalKcal.roundToInt(), remaining?.roundToInt())
     }

@@ -57,7 +57,7 @@ class GeminiNanoAnalyzer {
                 candidateCount = 1
             }
         )
-        return NutritionTable.refine(FoodPrompt.parse(response.candidates.first().text, SOURCE))
+        return NutritionTable.refine(FoodPrompt.parse((response.candidates.firstOrNull()?.text ?: throw AiUnavailableException("Gemini Nano hat keine Antwort geliefert.")), SOURCE))
     }
 
     suspend fun analyzePhoto(bitmap: Bitmap, hint: String?): FoodAnalysis {
@@ -70,7 +70,7 @@ class GeminiNanoAnalyzer {
                 candidateCount = 1
             }
         )
-        return NutritionTable.refine(FoodPrompt.parse(response.candidates.first().text, SOURCE))
+        return NutritionTable.refine(FoodPrompt.parse((response.candidates.firstOrNull()?.text ?: throw AiUnavailableException("Gemini Nano hat keine Antwort geliefert.")), SOURCE))
     }
 
     private suspend fun ensureReady() {

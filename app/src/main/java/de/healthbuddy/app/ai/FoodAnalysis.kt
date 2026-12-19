@@ -128,7 +128,10 @@ $JSON_FORMAT
         val v = o.opt(key) ?: return 0.0
         if (v is Number) return v.toDouble().orZero()
         val m = Regex("""(-?\d+(?:[.,]\d+)?)\s*([a-zäöüß]*)""", RegexOption.IGNORE_CASE).find(v.toString()) ?: return 0.0
-        val x = (m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0).orZero()
+        val raw = m.groupValues[1]
+        // "1.000" mit Tausenderpunkt ist 1000, nicht 1
+        val x = (if (Regex("""^\d{1,3}\.\d{3}$""").matches(raw)) raw.replace(".", "").toDoubleOrNull() ?: 0.0
+            else raw.replace(',', '.').toDoubleOrNull() ?: 0.0).orZero()
         return when (m.groupValues[2].lowercase()) {
             "", "g", "gr", "gramm", "ml", "kcal" -> x
             "l", "liter", "kg" -> x * 1000

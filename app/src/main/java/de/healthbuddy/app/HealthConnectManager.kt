@@ -139,8 +139,14 @@ class HealthConnectManager(private val context: Context) {
             // aktive kcal im Zeitraum des Trainings; aggregate entfernt Doppelte aus mehreren Apps
             .map { w -> w.copy(kcal = activeKcal(w.start, w.end)) }
         // Gutschrift nur für den Teil, der heute liegt
-        val mergedKcal = mergeIntervals(workouts.map { maxOf(it.start, start) to minOf(it.end, end) })
-            .sumOf { activeKcal(it.first, it.second) }
+        val mergedKcal = try {
+            mergeIntervals(workouts.map { maxOf(it.start, start) to minOf(it.end, end) })
+                .sumOf { activeKcalStrict(it.first, it.second) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null // Lesefehler: lieber die Einzelwerte nehmen als 0
+        }
 
         val sleepPerm = HealthPermission.getReadPermission(SleepSessionRecord::class)
         val sleep = if (sleepPerm in client.permissionController.getGrantedPermissions()) {
