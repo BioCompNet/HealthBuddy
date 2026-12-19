@@ -19,28 +19,21 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log
+      - name: List generated AppFunction files
+        if: always()
+        run: |
+          echo "::notice::generated: $(find app/build/generated -path '*ksp*' -type f 2>/dev/null | grep -v '\.class$' | tr '\n' ' ' | head -c 3000)"
+          f=$(find app/build -name '*app_function*.xml' -o -name 'healthbuddy_app_functions*' 2>/dev/null | head -3 | tr '\n' ' ')
+          echo "::notice::xml: $f"
+          for x in $f; do echo "::notice::$(head -c 1500 $x | tr '\n' ' ')"; done
+          m=$(find app/build/intermediates -name AndroidManifest.xml -path '*merged_manifest*debug*' | head -1)
+          [ -n "$m" ] && echo "::notice::merged-af: $(grep -i -A6 'appfunction' $m | tr '\n' ' ' | head -c 3000)"
+          true
       - name: Report build errors
         if: failure()
         run: |
           grep -E "^e: |error:|What went wrong|Could not (find|resolve)|FAILURE" -A2 build.log | head -60 | while IFS= read -r line; do
             echo "::error::${line}"
-          done
-      - name: Discover AppFunctions API (temporary)
-        if: always()
-        run: |
-          mkdir -p /tmp/af && cd /tmp/af
-          for v in 1.0.0; do
-            for a in appfunctions appfunctions-service appfunctions-compiler; do
-              curl -sfL -o $a.aar https://dl.google.com/dl/android/maven2/androidx/appfunctions/$a/$v/$a-$v.aar || curl -sfL -o $a.aar https://dl.google.com/dl/android/maven2/androidx/appfunctions/$a/$v/$a-$v.jar || true
-              if [ -s $a.aar ]; then
-                unzip -o -q $a.aar classes.jar -d $a 2>/dev/null && J=$a/classes.jar || J=$a.aar
-                echo "::notice::$a $v: $(unzip -l $J | grep -oE '[A-Za-z0-9/$]+\.class' | grep -v '\$' | sed 's/\.class//' | tr '\n' ' ')"
-                unzip -p $a.aar AndroidManifest.xml 2>/dev/null | tr '\n' ' ' | sed 's/^/::notice::manifest /' || true
-                curl -sfL https://dl.google.com/dl/android/maven2/androidx/appfunctions/$a/$v/$a-$v.pom | tr '\n' ' ' | grep -oE '<dependency>.{0,300}?</dependency>' | tr '\n' ' ' | sed 's/^/::notice::deps /' || true
-              else
-                echo "::notice::$a $v not found"
-              fi
-            done
           done
       - uses: actions/upload-artifact@v4
         with:

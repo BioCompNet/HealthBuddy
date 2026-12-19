@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -59,4 +60,8 @@ dependencies {
     // KI auf dem Gerät: Gemini Nano (Prompt API) und Bilderkennung für "ist das Essen?"
     implementation("com.google.mlkit:genai-prompt:1.0.0")
     implementation("com.google.mlkit:image-labeling:17.0.9")
+
+    // AppFunctions: damit Gemini direkt "Essen eintragen" aufrufen kann (Android 16+)
+    implementation("androidx.appfunctions:appfunctions:1.0.0")
+    ksp("androidx.appfunctions:appfunctions-compiler:1.0.0")
 }
