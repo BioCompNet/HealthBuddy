@@ -235,20 +235,25 @@ private fun ItemPortion(item: EditableItem) {
     }
 }
 
+/** Gewählte Denk-Animation für gesprochenen oder getippten Text. */
+val TEXT_THINKING_STYLE = ThinkingStyle.WORDS
+
 @Composable
-fun RunningDialog(label: String) {
-    AlertDialog(
-        onDismissRequest = {},
-        title = { Text("Einen Moment …") },
-        text = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(color = Palette.Food)
-                Spacer(Modifier.width(16.dp))
-                Text(label)
+fun RunningDialog(label: String, spoken: String? = null) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
+        androidx.compose.material3.Surface(shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(vertical = 28.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (spoken != null && TEXT_THINKING_STYLE == ThinkingStyle.WORDS) {
+                    ThinkingAnimation(ThinkingStyle.WORDS, spoken, Modifier.fillMaxWidth())
+                } else {
+                    // Fotos haben keinen Text: dann kreisen die Emojis um die Kugel
+                    ThinkingAnimation(if (spoken != null) TEXT_THINKING_STYLE else ThinkingStyle.ORB, spoken.orEmpty(), Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                    Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
             }
-        },
-        confirmButton = {},
-    )
+        }
+    }
 }
 
 @Composable

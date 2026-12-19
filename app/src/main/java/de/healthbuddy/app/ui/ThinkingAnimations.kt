@@ -213,7 +213,8 @@ private fun WordsThinking(spoken: String, t: Float, modifier: Modifier) {
                         .background(Brush.linearGradient(listOf(Color(0xFFFFF0EA), Color(0xFFF1EDFF)))).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(FOODS[i % FOODS.size], fontSize = 18.sp)
+                    val emoji = de.healthbuddy.app.food.Portions.unitsFor(w).firstOrNull { it.singular != "Gramm" && it.emoji.isNotEmpty() }?.emoji ?: "🍽️"
+                    Text(emoji, fontSize = 18.sp)
                     Spacer(Modifier.width(6.dp))
                     Text(w, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF2E2850))
                 }

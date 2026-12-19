@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 /** Was gerade mit der KI-Erkennung passiert. */
 sealed interface Analysis {
     data object Idle : Analysis
-    data class Running(val label: String) : Analysis
+    data class Running(val label: String, val spoken: String? = null) : Analysis
     data class Result(val analysis: FoodAnalysis, val fromVoice: Boolean, val photo: Bitmap?) : Analysis
     data class Failed(val message: String, val limitReached: Boolean, val retry: (() -> Unit)?) : Analysis
 }
@@ -396,7 +396,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             pendingMealType = null
             return
         }
-        analysis = Analysis.Running("Ich schätze „$text“ …")
+        analysis = Analysis.Running("Ich schätze „$text“ …", spoken = text)
         viewModelScope.launch {
             analysis = try {
                 Analysis.Result(ai.analyzeText(text, ignoreLimit), fromVoice, null)

@@ -100,7 +100,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
 
     when (val a = vm.analysis) {
         Analysis.Idle -> Unit
-        is Analysis.Running -> RunningDialog(a.label)
+        is Analysis.Running -> RunningDialog(a.label, a.spoken)
         is Analysis.Result -> AnalysisDialog(
             result = a,
             onSave = { a2, meal, time -> vm.saveAnalysis(a2, meal, time) },
