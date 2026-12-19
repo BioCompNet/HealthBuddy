@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -124,3 +125,8 @@ fun Stat(label: String, value: String, color: Color, modifier: Modifier = Modifi
         Text(label, style = MaterialTheme.typography.bodySmall)
     }
 }
+
+/** Warnfarbe (kein Rot), im Dunkelmodus heller für genug Kontrast. */
+@Composable
+internal fun warnColor(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFFFB74D) else Color(0xFF9A5B00)

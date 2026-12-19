@@ -115,10 +115,9 @@ private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?) {
     var meal by mutableStateOf(initialMeal ?: de.healthbuddy.app.HealthConnectManager.guessMealType())
     var yesterday by mutableStateOf(false)
     var time by mutableStateOf(nowHm())
-    val canSave: Boolean get() = items.isNotEmpty() && title.isNotBlank() && parseTime(time) != null
+    val canSave: Boolean get() = items.any { it.name.isNotBlank() } && title.isNotBlank() && parseTime(time) != null
     fun instant(): java.time.Instant {
-        val day = java.time.LocalDate.now().let { if (yesterday) it.minusDays(1) else it }
-        return day.atTime(parseTime(time) ?: java.time.LocalTime.now()).atZone(java.time.ZoneId.systemDefault()).toInstant()
+        return mealInstant(yesterday, parseTime(time) ?: java.time.LocalTime.now())
     }
     fun toAnalysis() = analysis.copy(
         isFood = true,
@@ -134,7 +133,8 @@ private fun rememberAnalysisState(a: FoodAnalysis, initialMeal: Int? = null) = r
 private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
     val a = result.analysis
     val items = state.items
-    val total = items.sumOf { it.kcal.toNumber() ?: 0.0 }
+    // gleiche Rechnung wie beim Speichern, damit "Gesamt" stimmt
+    val total = items.filter { it.name.isNotBlank() }.sumOf { it.toItem().kcal }
     Column(Modifier.verticalScroll(rememberScrollState())) {
         result.photo?.let { bmp ->
             Image(

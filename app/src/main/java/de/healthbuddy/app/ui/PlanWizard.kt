@@ -91,14 +91,18 @@ internal fun PlanWizardContent(
     var sex by remember { mutableStateOf(initial.sex) }
     var age by remember { mutableStateOf(if (initial.age > 0) initial.age.toString() else "") }
     var height by remember { mutableStateOf(if (initial.heightCm > 0) deNum(initial.heightCm, 0) else "") }
-    var weight by remember { mutableStateOf(deNum(initial.weightKg)) }
+    var weight by remember { mutableStateOf(if (initial.weightKg > 0) deNum(initial.weightKg) else "") }
     var fat by remember { mutableStateOf(initial.bodyFatPct?.let { deNum(it) } ?: "") }
     var activity by remember { mutableStateOf(initial.activity) }
     var sessions by remember { mutableStateOf(initial.sportSessionsPerWeek.toString()) }
     var minutes by remember { mutableStateOf(initial.sportMinutes.toString()) }
     var direction by remember { mutableStateOf(initial.direction) }
-    var target by remember { mutableStateOf(deNum(initial.targetKg)) }
-    var pace by remember { mutableStateOf(initial.paceKgPerWeek) }
+    var target by remember { mutableStateOf(if (initial.targetKg > 0) deNum(initial.targetKg) else "") }
+    // gespeichertes (evtl. gedeckeltes) Tempo auf den nächsten Knopf runden
+    var pace by remember {
+        val list = if (initial.direction == GoalDirection.GAIN) EnergyCalc.GAIN_PACES else EnergyCalc.LOSE_PACES
+        mutableStateOf(list.minByOrNull { kotlin.math.abs(it - initial.paceKgPerWeek) } ?: initial.paceKgPerWeek)
+    }
     var caution by remember { mutableStateOf(initial.medicalCaution) }
     var glp1 by remember { mutableStateOf(initial.glp1) }
     var ed by remember { mutableStateOf(initial.eatingDisorder) }
@@ -131,6 +135,15 @@ internal fun PlanWizardContent(
         else -> null
     }
     val result = EnergyCalc.compute(input)
+    // Schritt 1 prüfen, damit man nicht erst am Ende ohne Erklärung hängen bleibt
+    val aboutError = when {
+        input.age <= 0 || input.heightCm <= 0 || input.weightKg <= 0 -> "Bitte Alter, Größe und Gewicht eintragen."
+        input.age < 18 -> "Die Formeln gelten erst ab 18 Jahren."
+        input.age > 110 -> "Bitte prüf dein Alter."
+        input.heightCm !in 120.0..230.0 -> "Größe bitte in Zentimetern, z. B. 180."
+        input.weightKg !in 30.0..350.0 -> "Bitte prüf dein Gewicht."
+        else -> null
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -167,6 +180,9 @@ internal fun PlanWizardContent(
                             "Gewicht (kg)", weight, Modifier.fillMaxWidth(),
                             hint = if (weightFromHealth) "✓ aus Health Connect" else null,
                         ) { weight = it }
+                        aboutError?.takeIf { age.isNotBlank() && height.isNotBlank() && weight.isNotBlank() }?.let {
+                            Text(it, color = warnColor(), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        }
                     }
                     WCard {
                         Label("Körperfett in % (freiwillig)")
@@ -227,7 +243,9 @@ internal fun PlanWizardContent(
                                 Box(Modifier.weight(1f)) { ReadOnlyTile("Jetzt", (weight.toNumber()?.let { deNum(it) } ?: "–") + " kg") }
                                 NumField("Ziel (kg)", target, Modifier.weight(1f)) { target = it }
                             }
-                            targetError?.let { Text(it, color = Color(0xFF9A5B00), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+                            (targetError ?: (result as? PlanResult.Blocked)?.reason)?.let {
+                                Text(it, color = warnColor(), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                            }
                         }
                     }
                     if (direction != GoalDirection.HOLD) {
@@ -274,7 +292,7 @@ internal fun PlanWizardContent(
         ) {
             TextButton(onClick = { if (step == 0) onCancel() else step-- }) { Text(if (step == 0) "Später" else "Zurück") }
             val canNext = when (step) {
-                0 -> input.age > 0 && input.heightCm > 0 && input.weightKg > 0
+                0 -> aboutError == null
                 2, 3 -> result is PlanResult.Ok && (direction == GoalDirection.HOLD || targetError == null)
                 else -> true
             }

@@ -372,7 +372,7 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
         if (m != null && m.goalReached) {
             Box(Modifier.align(Alignment.TopEnd)) { Chip("🎯 Ziel", "erreicht ✓", good = true) }
         } else if (m != null) {
-            Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 ${m.sign}${m.nextKg} kg", "${(m.progress * 100).roundToInt()} %", good = false) }
+            Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 ${m.sign}${m.nextText} kg", "${(m.progress * 100).roundToInt()} %", good = false) }
         }
     }
 }
@@ -397,7 +397,7 @@ internal fun RingLegend(rings: List<DayRing>) {
                         }
                         Spacer(Modifier.width(8.dp))
                         Column {
-                            Text(r.value, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                            Text(r.value, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             Text(r.label, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -448,10 +448,10 @@ internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
     Surface(shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("🏅", fontSize = 44.sp)
-            Text("Meilenstein geschafft!", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+            Text(if (m.goalReached) "Ziel erreicht!" else "Meilenstein geschafft!", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
             Text(
                 (if (m.direction == GoalDirection.GAIN) "Plus" else "Minus") +
-                    " ${m.reachedKg} kg seit dem Start. Das hast du mit vielen kleinen Schritten geschafft, nicht mit einem großen.",
+                    " ${if (m.goalReached) de("%.1f", m.doneKg) else m.reachedKg.toString()} kg seit dem Start. Das hast du mit vielen kleinen Schritten geschafft, nicht mit einem großen.",
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
             )
             if (home.firstGirths != null && home.girths != null && home.firstGirths != home.girths) {
@@ -482,8 +482,8 @@ internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
             Text(
                 when {
                     m.goalReached -> "Zielgewicht erreicht! Ab jetzt geht es ums Halten, stell im Fragebogen auf „Halten“ um. ✨"
-                    m.direction == GoalDirection.GAIN -> "Nächstes Ziel: ${m.sign}${m.nextKg} kg. Feier das mit deinem Lieblingsessen oder einem neuen Trainingsrekord. ✨"
-                    else -> "Nächstes Ziel: ${m.sign}${m.nextKg} kg. Gönn dir heute etwas, das nicht ums Essen geht. ✨"
+                    m.direction == GoalDirection.GAIN -> "Nächstes Ziel: ${m.sign}${m.nextText} kg. Feier das mit deinem Lieblingsessen oder einem neuen Trainingsrekord. ✨"
+                    else -> "Nächstes Ziel: ${m.sign}${m.nextText} kg. Gönn dir heute etwas, das nicht ums Essen geht. ✨"
                 },
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
             )

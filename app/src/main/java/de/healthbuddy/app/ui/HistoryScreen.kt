@@ -74,7 +74,8 @@ internal fun HistoryContent(
 ) {
     // eine Quelle für Balken und Text: die letzten 14 Tage
     val days = allDays.takeLast(14)
-    val logged = days.filter { it.eatenKcal > 0 }
+    // heute ist noch nicht fertig und würde die Schnitte nach unten ziehen
+    val logged = days.filter { it.eatenKcal > 0 && it.date != LocalDate.now() }
     val trend = weightTrendPerWeek(weights)
     val gain = direction == GoalDirection.GAIN
 
@@ -98,12 +99,12 @@ internal fun HistoryContent(
                     // Vergleich mit dem Tagesbudget inkl. Sport-Gutschrift
                     val avgBudget = logged.map { goal + (credit[it.date] ?: 0.0) }.average()
                     val diff = avg - avgBudget
-                    Text(String.format(Locale.GERMANY, "Ø %,.0f kcal an %d von %d Tagen mit Einträgen", avg, logged.size, days.size))
+                    Text(String.format(Locale.GERMANY, "Ø %,.0f kcal an %d abgeschlossenen Tagen mit Einträgen", avg, logged.size))
                     Text(
                         when {
-                            kotlin.math.abs(diff) < 50 -> "Im Schnitt genau auf deinem Tagesziel (%s kcal). 👍".format(String.format(Locale.GERMANY, "%,d", goal))
-                            diff < 0 -> String.format(Locale.GERMANY, "Im Schnitt %,.0f kcal unter deinem Tagesziel (%,d).", -diff, goal)
-                            else -> String.format(Locale.GERMANY, "Im Schnitt %,.0f kcal über deinem Tagesziel (%,d).", diff, goal)
+                            kotlin.math.abs(diff) < 50 -> String.format(Locale.GERMANY, "Im Schnitt genau auf deinem Tagesbudget (Ø %,.0f kcal inkl. Sport). 👍", avgBudget)
+                            diff < 0 -> String.format(Locale.GERMANY, "Im Schnitt %,.0f kcal unter deinem Tagesbudget (Ø %,.0f kcal inkl. Sport).", -diff, avgBudget)
+                            else -> String.format(Locale.GERMANY, "Im Schnitt %,.0f kcal über deinem Tagesbudget (Ø %,.0f kcal inkl. Sport).", diff, avgBudget)
                         },
                     )
                     if (logged.any { (credit[it.date] ?: 0.0) >= 1 }) {
@@ -135,7 +136,8 @@ internal fun HistoryContent(
                     if (gain) latest >= target else latest <= target ->
                         Text(String.format(Locale.GERMANY, "🎉 Ziel erreicht! Du bist bei %.1f kg.", latest))
                     trend == null -> Text("Noch zu wenige Gewichtswerte über mindestens eine Woche für eine Prognose.")
-                    (if (gain) trend <= 0 else trend >= 0) -> Text(
+                    // fast kein Tempo: sonst kämen Prognosen wie "im Jahr 2036"
+                    (if (gain) trend < 0.05 else trend > -0.05) -> Text(
                         String.format(
                             Locale.GERMANY,
                             "Im Moment bewegt sich das Gewicht nicht in Richtung Ziel (%+.2f kg pro Woche). Das ist normal, Wasser schwankt. Gib es 2 Wochen, dann passe ich dein Ziel an.",
@@ -145,7 +147,7 @@ internal fun HistoryContent(
                     else -> {
                         val weeks = kotlin.math.abs(latest - target) / kotlin.math.abs(trend)
                         val date = LocalDate.now().plusDays((weeks * 7).roundToInt().toLong())
-                        Text("Bei deinem Tempo erreichst du %.1f kg etwa am".format(target))
+                        Text(String.format(Locale.GERMANY, "Bei deinem Tempo erreichst du %.1f kg etwa am", target))
                         Text(date.format(dateFmt), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(String.format(Locale.GERMANY, "Noch %.1f kg, rund %.0f Wochen.", kotlin.math.abs(latest - target), weeks))
                     }
@@ -198,7 +200,7 @@ private fun KcalBars(days: List<DayTotals>, goal: Int, gain: Boolean = false, cr
 @Composable
 private fun WeightChart(points: List<WeightPoint>, target: Double?) {
     val lo = minOf(points.minOf { it.kg }, target ?: Double.MAX_VALUE) - 1
-    val hi = points.maxOf { it.kg } + 1
+    val hi = maxOf(points.maxOf { it.kg }, target ?: -Double.MAX_VALUE) + 1
     val t0 = points.first().time.epochSecond.toDouble()
     val t1 = points.last().time.epochSecond.toDouble().coerceAtLeast(t0 + 1)
     val dashColor = Palette.Steps
@@ -228,7 +230,9 @@ private fun WeekSummary(
 ) {
     val monday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
     val week = days.filter { !it.date.isBefore(monday) }
-    val logged = week.filter { it.eatenKcal > 0 }
+    // Schnitte nur über abgeschlossene Tage (montags früh sonst nur das Frühstück); heute ist trotzdem "eingetragen"
+    val logged = week.filter { it.eatenKcal > 0 && it.date != LocalDate.now() }
+    val loggedCount = week.count { it.eatenKcal > 0 }
     SectionCard("Diese Woche", Icons.Default.Insights, Palette.Voice) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Stat("Ø kcal", if (logged.isEmpty()) "–" else String.format(Locale.GERMANY, "%,.0f", logged.map { it.eatenKcal }.average()), Palette.FoodDark)
@@ -236,7 +240,7 @@ private fun WeekSummary(
             Stat("Ø Schritte", if (week.isEmpty()) "–" else String.format(Locale.GERMANY, "%,.0f", week.map { it.steps.toDouble() }.average()), Palette.StepsDark)
         }
         Spacer(Modifier.height(6.dp))
-        Text(String.format(Locale.GERMANY, "Eingetragen an %d von %d Tagen · 🏋️ %d× Kraft · 🏃 %d min Ausdauer", logged.size, week.size, strength, endurance), style = MaterialTheme.typography.bodySmall)
+        Text(String.format(Locale.GERMANY, "Eingetragen an %d von %d Tagen · 🏋️ %d× Kraft · 🏃 %d min Ausdauer", loggedCount, week.size, strength, endurance), style = MaterialTheme.typography.bodySmall)
         if (logged.isNotEmpty()) {
             val p = logged.map { it.proteinG }.average()
             Text(

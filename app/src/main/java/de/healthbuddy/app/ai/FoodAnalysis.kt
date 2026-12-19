@@ -103,11 +103,11 @@ $JSON_FORMAT
             val name = o.optString("name").ifBlank { return@mapNotNull null }
             FoodItem(
                 name = name,
-                grams = o.optDouble("grams", 0.0).orZero(),
-                kcal = o.optDouble("kcal", 0.0).orZero(),
-                proteinG = o.optDouble("protein_g", 0.0).orZero(),
-                carbsG = o.optDouble("carbs_g", 0.0).orZero(),
-                fatG = o.optDouble("fat_g", 0.0).orZero(),
+                grams = num(o, "grams"),
+                kcal = num(o, "kcal"),
+                proteinG = num(o, "protein_g"),
+                carbsG = num(o, "carbs_g"),
+                fatG = num(o, "fat_g"),
             )
         }
         return FoodAnalysis(
@@ -117,6 +117,14 @@ $JSON_FORMAT
             source = source,
             costUsd = costUsd,
         )
+    }
+
+    /** Zahl auch aus Texten wie "150 g", "12,5" oder "ca. 300" lesen. */
+    private fun num(o: JSONObject, key: String): Double {
+        val v = o.opt(key) ?: return 0.0
+        if (v is Number) return v.toDouble().orZero()
+        val m = Regex("""-?\d+(?:[.,]\d+)?""").find(v.toString()) ?: return 0.0
+        return (m.value.replace(',', '.').toDoubleOrNull() ?: 0.0).orZero()
     }
 
     private fun Double.orZero() = if (isNaN() || this < 0) 0.0 else this

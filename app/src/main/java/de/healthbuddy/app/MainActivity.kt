@@ -77,16 +77,16 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.StartActivityForResult()
                 ) { result ->
                     val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-                    if (!text.isNullOrBlank()) vm.analyzeText(text, fromVoice = true)
+                    if (!text.isNullOrBlank()) vm.analyzeText(text, fromVoice = true) else vm.pendingMealType = null
                 }
 
                 val cameraLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.TakePicturePreview()
-                ) { bmp -> if (bmp != null) vm.analyzePhoto(bmp) }
+                ) { bmp -> if (bmp != null) vm.analyzePhoto(bmp) else vm.pendingMealType = null }
 
                 val galleryLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.PickVisualMedia()
-                ) { uri -> if (uri != null) vm.analyzePhoto(uri) }
+                ) { uri -> if (uri != null) vm.analyzePhoto(uri) else vm.pendingMealType = null }
 
                 fun recognizerIntent(prompt: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -114,7 +114,9 @@ class MainActivity : ComponentActivity() {
                 // Bei Spracheingabe: Ergebnis vorlesen und per Sprache bestätigen lassen
                 LaunchedEffect(vm.analysis) {
                     val a = vm.analysis
-                    if (a is Analysis.Result && a.fromVoice && vm.prefs.voiceConfirm) {
+                    // nach dem Drehen nicht noch einmal vorlesen
+                    if (a is Analysis.Result && a.fromVoice && vm.prefs.voiceConfirm && vm.spokenFor !== a) {
+                        vm.spokenFor = a
                         speaker.speak(a.analysis.spokenSummary()) {
                             if (a.analysis.isFood && a.analysis.items.isNotEmpty()) {
                                 runCatching { confirmLauncher.launch(recognizerIntent("Ja oder Nein?")) }
@@ -125,6 +127,8 @@ class MainActivity : ComponentActivity() {
 
                 // Widget aktuell halten
                 LaunchedEffect(vm.summary, vm.settingsVersion) {
+                    // erst nach dem ersten echten Lesen (sonst stünde kurz das volle Budget im Widget)
+                    if (!vm.summaryLoaded) return@LaunchedEffect
                     val s = vm.summary
                     val remaining = de.healthbuddy.app.goal.dayBudget(vm.prefs.dailyKcalGoal, s.workoutKcal, vm.prefs.sportCreditPct) - s.eatenKcal
                     de.healthbuddy.app.widget.QuickAddWidget.update(this@MainActivity, remaining.toInt())

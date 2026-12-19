@@ -91,6 +91,14 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
         )
         else -> {
             val home = buildHome(vm)
+            // Leiste und Galerie gehören zu keiner bestimmten Mahlzeit: alte Auswahl vergessen
+            val dayActions = ScreenActions(
+                requestHealthPermissions = actions.requestHealthPermissions,
+                installHealthConnect = actions.installHealthConnect,
+                speak = { vm.pendingMealType = null; actions.speak() },
+                camera = { vm.pendingMealType = null; actions.camera() },
+                gallery = { vm.pendingMealType = null; actions.gallery() },
+            )
             DayContent(
                 home = home,
                 summary = vm.summary,
@@ -100,7 +108,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 sleepGoalH = vm.prefs.sleepGoalHours,
                 proteinGoal = vm.prefs.effectiveProteinG,
                 sportCreditPct = vm.prefs.sportCreditPct,
-                actions = actions,
+                actions = dayActions,
                 onManual = { manualMeal = null; manual = it },
                 onDeleteFood = { vm.deleteFood(it) },
                 onAcceptAdjust = vm::acceptAdjust,
@@ -113,8 +121,10 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onCloseAdjust = vm::adjustSeen,
             )
             val m = home.milestone
-            if (m != null && m.reachedKg > vm.prefs.celebratedKg) {
-                MilestoneDialog(home) { vm.celebrated(m.reachedKg) }
+            val due = m != null && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
+                else m.reachedKg > vm.prefs.celebratedKg
+            if (m != null && due) {
+                MilestoneDialog(home) { vm.celebrated(if (m.goalReached) de.healthbuddy.app.motivation.GOAL_CELEBRATED else m.reachedKg) }
             }
         }
     }
@@ -124,7 +134,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             mealLabel = HealthConnectManager.mealName(meal),
             favorites = vm.favorites,
             recent = vm.recentFoods,
-            yesterday = vm.yesterdayFoods.filter { it.mealType == meal },
+            yesterday = vm.yesterdayFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) },
             onTemplate = { vm.addTemplate(it, meal); quickMeal = null },
             onToggleFavorite = { vm.toggleFavorite(it) },
             onCopyYesterday = { vm.copyYesterday(meal); quickMeal = null },
@@ -169,7 +179,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
 private fun buildHome(vm: MainViewModel): HomeData {
     @Suppress("UNUSED_VARIABLE") val v = vm.settingsVersion  // neu lesen, wenn sich Einstellungen ändern
     val today = LocalDate.now()
-    val logged = vm.history.filter { it.eatenKcal > 0 }.map { it.date }.toMutableSet()
+    val logged = (vm.loggedDays + vm.history.filter { it.eatenKcal > 0 }.map { it.date }).toMutableSet()
     if (vm.summary.eatenKcal > 0) logged += today
     val body = vm.body
     val latestKg = vm.weights.lastOrNull()?.kg
@@ -395,9 +405,9 @@ private fun MealsCard(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onManual) { Text("✍️ Von Hand") }
-            TextButton(onClick = onGallery) { Text("🖼️ Galerie") }
-            TextButton(onClick = onWeight) { Text("⚖️ Gewicht") }
+            TextButton(onClick = onManual, modifier = Modifier.weight(1f)) { Text("✍️ Von Hand", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            TextButton(onClick = onGallery, modifier = Modifier.weight(1f)) { Text("🖼️ Galerie", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            TextButton(onClick = onWeight, modifier = Modifier.weight(1f)) { Text("⚖️ Gewicht", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
     }
 }

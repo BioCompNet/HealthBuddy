@@ -34,11 +34,34 @@ internal val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decima
 
 private val hm = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
+/** kcal lesen, auch mit Tausenderpunkt ("1.500") und Komma; nur 0..10.000 und endliche Werte. */
+internal fun parseKcal(t: String): Double? {
+    val s = t.trim().removeSuffix("kcal").trim()
+    val v = if (Regex("""^\d{1,3}(\.\d{3})+$""").matches(s)) s.replace(".", "").toDoubleOrNull() else s.toNumber()
+    return v?.takeIf { it.isFinite() && it in 0.0..10000.0 }
+}
+
+/** Gramm (Eiweiß, Fett, KH) lesen: leer = 0, sonst 0..1000. */
+internal fun parseGrams(t: String): Double? =
+    if (t.isBlank()) 0.0 else t.toNumber()?.takeIf { it.isFinite() && it in 0.0..1000.0 }
+
+/**
+ * Zeitpunkt aus Heute/Gestern und Uhrzeit. Eine Uhrzeit "später als jetzt" bei Heute meint gestern
+ * (z. B. um 0:20 den Snack von 23:45 nachtragen), genau wie beim Sport.
+ */
+internal fun mealInstant(yesterday: Boolean, time: java.time.LocalTime, today: java.time.LocalDate = java.time.LocalDate.now()): java.time.Instant {
+    val zone = java.time.ZoneId.systemDefault()
+    val t = (if (yesterday) today.minusDays(1) else today).atTime(time).atZone(zone).toInstant()
+    return if (!yesterday && t.isAfter(java.time.Instant.now().plusSeconds(300))) t.minus(java.time.Duration.ofDays(1)) else t
+}
+
 /** Liest "7", "7:30" oder "07.30" als Uhrzeit. */
 internal fun parseTime(t: String): java.time.LocalTime? {
-    val parts = t.trim().replace('.', ':').split(':')
+    val parts = t.trim().replace('.', ':').split(':').map { it.trim() }
+    if (parts.size > 2) return null
     val h = parts.getOrNull(0)?.toIntOrNull() ?: return null
-    val m = parts.getOrNull(1)?.takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+    // unlesbare Minuten ("7:3o") sind ein Fehler, nicht still ":00"
+    val m = parts.getOrNull(1)?.let { if (it.isEmpty()) 0 else it.toIntOrNull() ?: return null } ?: 0
     return if (h in 0..23 && m in 0..59) java.time.LocalTime.of(h, m) else null
 }
 
@@ -87,7 +110,7 @@ fun FoodDialog(
 ) {
     val zone = java.time.ZoneId.systemDefault()
     val startTime = initial?.time?.atZone(zone)
-    val today = java.time.LocalDate.now()
+    val today = remember { java.time.LocalDate.now() }
     var name by remember { mutableStateOf(initial?.name ?: initialName) }
     var kcal by remember { mutableStateOf(initial?.kcal?.let { "%.0f".format(it) } ?: "") }
     var protein by remember { mutableStateOf(initial?.proteinG?.takeIf { it > 0 }?.let { "%.0f".format(it) } ?: "") }
@@ -102,7 +125,8 @@ fun FoodDialog(
     var yesterday by remember { mutableStateOf(startTime?.toLocalDate()?.isBefore(today) == true) }
     var time by remember { mutableStateOf((startTime?.toLocalTime() ?: java.time.LocalTime.now()).format(hm)) }
     var more by remember { mutableStateOf(carbs.isNotEmpty() || fat.isNotEmpty()) }
-    val kcalValue = kcal.toNumber()
+    val kcalValue = parseKcal(kcal)
+    val gramsOk = parseGrams(protein) != null && parseGrams(carbs) != null && parseGrams(fat) != null
     val parsedTime = parseTime(time)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -112,7 +136,7 @@ fun FoodDialog(
                 OutlinedTextField(name, { name = it }, label = { Text("Was hast du gegessen?") }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 Row {
-                    OutlinedTextField(kcal, { kcal = it }, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(kcal, { kcal = it }, label = { Text("kcal") }, isError = kcal.isNotBlank() && kcalValue == null, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(protein, { protein = it }, label = { Text("Eiweiß g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
@@ -130,20 +154,23 @@ fun FoodDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank() && kcalValue != null && parsedTime != null,
+                enabled = name.isNotBlank() && kcalValue != null && gramsOk && parsedTime != null,
                 onClick = {
-                    val day = if (yesterday) today.minusDays(1) else today
+                    // Bearbeiten: ursprünglicher Tag bleibt, solange Heute/Gestern nicht umgestellt wurde
+                    val keepDay = startTime != null && yesterday == (startTime.toLocalDate().isBefore(today))
+                    val at = if (keepDay) startTime!!.toLocalDate().atTime(parsedTime ?: java.time.LocalTime.now()).atZone(zone).toInstant()
+                    else mealInstant(yesterday, parsedTime ?: java.time.LocalTime.now(), today)
                     onSave(
                         de.healthbuddy.app.FoodEntry(
                             id = initial?.id ?: "",
                             name = name.trim(),
                             kcal = kcalValue ?: 0.0,
-                            time = day.atTime(parsedTime ?: java.time.LocalTime.now()).atZone(zone).toInstant(),
+                            time = at,
                             mealType = meal,
                             ownEntry = true,
-                            proteinG = protein.toNumber() ?: 0.0,
-                            carbsG = carbs.toNumber() ?: 0.0,
-                            fatG = fat.toNumber() ?: 0.0,
+                            proteinG = parseGrams(protein) ?: 0.0,
+                            carbsG = parseGrams(carbs) ?: 0.0,
+                            fatG = parseGrams(fat) ?: 0.0,
                         ),
                     )
                 },
@@ -162,8 +189,10 @@ fun WorkoutDialog(
     var type by remember { mutableIntStateOf(HealthConnectManager.WORKOUT_TYPES.first()) }
     var minutes by remember { mutableStateOf("30") }
     var kcal by remember { mutableStateOf("") }
-    val minutesValue = minutes.trim().toLongOrNull()
+    val minutesValue = minutes.trim().toLongOrNull()?.takeIf { it in 1..600 }
     var startText by remember { mutableStateOf(java.time.LocalTime.now().minusMinutes(30).format(hm)) }
+    // Beginn folgt der Dauer ("gerade fertig"), bis man ihn selbst ändert
+    var startEdited by remember { mutableStateOf(false) }
     val zone = java.time.ZoneId.systemDefault()
     val startInstant = parseTime(startText)?.let {
         val t = java.time.LocalDate.now().atTime(it).atZone(zone).toInstant()
@@ -171,6 +200,9 @@ fun WorkoutDialog(
         if (t.isAfter(java.time.Instant.now())) t.minus(java.time.Duration.ofDays(1)) else t
     }
     val endInstant = startInstant?.plusSeconds((minutesValue ?: 0) * 60)
+    val endsInFuture = endInstant != null && endInstant.isAfter(java.time.Instant.now().plusSeconds(60))
+    val movedToYesterday = startInstant != null && startInstant.atZone(zone).toLocalDate().isBefore(java.time.LocalDate.now())
+    val kcalValue = if (kcal.isBlank()) null else parseKcal(kcal)
     // Training, das die Uhr zur selben Zeit schon aufgezeichnet hat
     val overlap = if (startInstant != null && endInstant != null) existing.firstOrNull {
         !it.ownEntry && it.start.isBefore(endInstant) && it.end.isAfter(startInstant)
@@ -195,8 +227,8 @@ fun WorkoutDialog(
                 Row {
                     OutlinedTextField(
                         value = startText,
-                        onValueChange = { startText = it },
-                        label = { Text("Beginn") },
+                        onValueChange = { startText = it; startEdited = true },
+                        label = { Text(if (movedToYesterday) "Beginn (gestern)" else "Beginn") },
                         isError = startInstant == null,
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -204,16 +236,28 @@ fun WorkoutDialog(
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(
                         value = minutes,
-                        onValueChange = { minutes = it },
+                        onValueChange = {
+                            minutes = it
+                            val m = it.trim().toLongOrNull()
+                            if (!startEdited && m != null && m in 1..600) startText = java.time.LocalTime.now().minusMinutes(m).format(hm)
+                        },
                         label = { Text("Minuten") },
+                        isError = minutes.isNotBlank() && minutesValue == null,
                         keyboardOptions = numberKeyboard,
                         modifier = Modifier.weight(1f),
+                    )
+                }
+                if (endsInFuture) {
+                    Text(
+                        "Das Training würde in der Zukunft enden. Bitte Beginn oder Dauer anpassen.",
+                        color = warnColor(),
+                        modifier = Modifier.padding(top = 6.dp),
                     )
                 }
                 if (overlap != null) {
                     Text(
                         "⚠️ Deine Uhr hat um diese Zeit schon „${overlap.title}“ aufgezeichnet. Doppelt eintragen zählt die Kalorien doppelt.",
-                        color = androidx.compose.ui.graphics.Color(0xFF9A5B00),
+                        color = warnColor(),
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
@@ -222,6 +266,7 @@ fun WorkoutDialog(
                     value = kcal,
                     onValueChange = { kcal = it },
                     label = { Text("Verbrannte kcal (optional)") },
+                    isError = kcal.isNotBlank() && kcalValue == null,
                     keyboardOptions = numberKeyboard,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -231,8 +276,8 @@ fun WorkoutDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = minutesValue != null && minutesValue > 0 && startInstant != null,
-                onClick = { onSave(type, minutesValue ?: 0, kcal.toNumber(), startInstant ?: java.time.Instant.now()) },
+                enabled = minutesValue != null && startInstant != null && !endsInFuture && (kcal.isBlank() || kcalValue != null),
+                onClick = { onSave(type, minutesValue ?: 0, kcalValue, startInstant ?: java.time.Instant.now()) },
             ) { Text("Eintragen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },

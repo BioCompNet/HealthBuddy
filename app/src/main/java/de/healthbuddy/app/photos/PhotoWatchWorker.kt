@@ -40,20 +40,35 @@ class PhotoWatchWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     override suspend fun doWork(): Result {
         val prefs = Prefs(applicationContext)
-        if (!prefs.watchPhotos || !hasReadPermission(applicationContext)) return Result.success()
+        if (!prefs.watchPhotos) return Result.success()
+        if (!hasReadPermission(applicationContext)) {
+            // Zugriff entzogen (oder nur "Fotos auswählen"): Schalter nicht weiter "an" zeigen
+            prefs.watchPhotos = false
+            return Result.success()
+        }
         try {
             val since = prefs.lastPhotoCheckMs.takeIf { it > 0 } ?: (System.currentTimeMillis() - 60_000)
-            val photos = newCameraPhotos(since)
+            val lastId = prefs.lastPhotoId
+            val photos = newCameraPhotos(since).filter { it.first > lastId }
             var newest = since
+            var newestId = lastId
             for ((id, addedMs) in photos) {
                 newest = maxOf(newest, addedMs)
+                newestId = maxOf(newestId, id)
                 val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
                 val thumb = runCatching {
                     applicationContext.contentResolver.loadThumbnail(uri, Size(512, 512), null)
                 }.getOrNull() ?: continue
                 if (looksLikeFood(thumb)) notifyFood(uri, thumb, id.toInt())
             }
-            prefs.lastPhotoCheckMs = maxOf(newest, System.currentTimeMillis() - 5_000)
+            // nur bis zum neuesten geprüften Foto vorrücken, nie auf "jetzt" (sonst gehen Fotos verloren,
+            // die während der Prüfung oder als "pending" eingetroffen sind)
+            prefs.lastPhotoCheckMs = newest
+            prefs.lastPhotoId = newestId
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // ein Fehler darf die Kette nicht beenden (sonst kommt nie wieder eine Nachfrage)
         } finally {
             // Content-URI-Trigger gelten nur einmal: für das nächste Foto neu einplanen
             schedule(applicationContext, fromWorker = true)
@@ -63,8 +78,10 @@ class PhotoWatchWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     private fun newCameraPhotos(sinceMs: Long): List<Pair<Long, Long>> {
         val projection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED)
-        val selection = "${MediaStore.Images.Media.DATE_ADDED} > ? AND ${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?"
-        val args = arrayOf((sinceMs / 1000).toString(), "DCIM/%")
+        // >= statt >: Fotos aus derselben Sekunde; doppelte filtert die ID. RELATIVE_PATH gibt es erst ab Android 10.
+        val selection = if (Build.VERSION.SDK_INT >= 29) "${MediaStore.Images.Media.DATE_ADDED} >= ? AND ${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?"
+        else "${MediaStore.Images.Media.DATE_ADDED} >= ? AND ${MediaStore.Images.Media.DATA} LIKE ?"
+        val args = arrayOf((sinceMs / 1000).toString(), if (Build.VERSION.SDK_INT >= 29) "DCIM/%" else "%/DCIM/%")
         val out = mutableListOf<Pair<Long, Long>>()
         applicationContext.contentResolver.query(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection, selection, args,

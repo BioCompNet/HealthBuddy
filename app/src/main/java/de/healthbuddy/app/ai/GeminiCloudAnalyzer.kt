@@ -79,7 +79,7 @@ class GeminiCloudAnalyzer(
         if (!isConfigured) throw AiUnavailableException("Kein Gemini-API-Schlüssel eingetragen (Einstellungen).")
         val limit = prefs.monthlyLimitUsd.toDouble()
         val spent = costs.monthUsd()
-        if (!ignoreLimit && limit > 0 && spent >= limit) throw CostLimitException(spent, limit)
+        if (!ignoreLimit && limit >= 0 && spent >= limit) throw CostLimitException(spent, limit)
 
         val request = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))

@@ -64,14 +64,16 @@ fun SettingsScreen(vm: MainViewModel) {
     val scope = rememberCoroutineScope()
 
     var name by remember { mutableStateOf(p.userName) }
-    var start by remember { mutableStateOf(if (p.startWeightKg > 0) p.startWeightKg.show() else "") }
-    var goal by remember { mutableStateOf(p.dailyKcalGoal.toString()) }
+    // Plan-Felder neu laden, wenn Fragebogen oder Vorschlag sie geändert haben (sonst überschreibt "Speichern" den Plan)
+    val pv = vm.planVersion
+    var start by remember(pv) { mutableStateOf(if (p.startWeightKg > 0) p.startWeightKg.show() else "") }
+    var goal by remember(pv) { mutableStateOf(p.dailyKcalGoal.toString()) }
     var stepGoal by remember { mutableStateOf(p.stepGoal.toString()) }
     var activeGoal by remember { mutableStateOf(p.activeGoalKcal.toString()) }
     var sleepGoal by remember { mutableStateOf(p.sleepGoalHours.show()) }
-    var proteinGoal by remember { mutableStateOf(if (p.proteinGoalG > 0) p.proteinGoalG.toString() else "") }
-    var strengthGoal by remember { mutableStateOf(p.strengthPerWeek.toString()) }
-    var target by remember { mutableStateOf(if (p.targetWeightKg > 0) p.targetWeightKg.show() else "") }
+    var proteinGoal by remember(pv) { mutableStateOf(if (p.proteinGoalG > 0) p.proteinGoalG.toString() else "") }
+    var strengthGoal by remember(pv) { mutableStateOf(p.strengthPerWeek.toString()) }
+    var target by remember(pv) { mutableStateOf(if (p.targetWeightKg > 0) p.targetWeightKg.show() else "") }
     var listen by remember { mutableStateOf(p.listenOnOpen) }
     var confirm by remember { mutableStateOf(p.voiceConfirm) }
     var watch by remember { mutableStateOf(p.watchPhotos) }
@@ -92,9 +94,18 @@ fun SettingsScreen(vm: MainViewModel) {
     var models by remember { mutableStateOf<List<String>>(emptyList()) }
     var modelInfo by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
+    var saveNote by remember { mutableStateOf<String?>(null) }
+    var photoNote by remember { mutableStateOf<String?>(null) }
 
     val photoPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         val ok = PhotoWatchWorker.hasReadPermission(context)
+        val notify = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+        photoNote = when {
+            !ok && Build.VERSION.SDK_INT >= 34 -> "Für die automatische Prüfung bitte „Alle Fotos erlauben“ wählen, „Fotos auswählen“ reicht dafür nicht."
+            !ok -> "Ohne Zugriff auf Fotos kann ich neue Essensfotos nicht erkennen."
+            !notify -> "Benachrichtigungen sind aus: Ich erkenne Essensfotos, kann aber nicht nachfragen. Bitte in den App-Einstellungen erlauben."
+            else -> null
+        }
         watch = ok
         p.watchPhotos = ok
         if (ok) {
@@ -104,21 +115,54 @@ fun SettingsScreen(vm: MainViewModel) {
     }
 
     fun save() {
+        val notes = mutableListOf<String>()
         // nie unter die Untergrenze (Grundumsatz, mind. 1.200 kcal)
-        goal.trim().toIntOrNull()?.takeIf { it in 1200..6000 }?.let { p.dailyKcalGoal = maxOf(it, if (p.direction == de.healthbuddy.app.goal.GoalDirection.LOSE) p.planFloorKcal else 1200) }
+        val floor = if (p.planDone && p.direction == de.healthbuddy.app.goal.GoalDirection.LOSE) p.planFloorKcal else 1200
+        val g = goal.trim().replace(".", "").toIntOrNull()
+        when {
+            g == null || g !in 1000..6000 -> notes += "Tagesziel nicht gespeichert: bitte zwischen 1.200 und 6.000 kcal."
+            else -> {
+                val newGoal = maxOf(g, floor)
+                if (newGoal != g) notes += "Tagesziel auf deine Untergrenze von $floor kcal angehoben."
+                if (newGoal != p.dailyKcalGoal) {
+                    p.dailyKcalGoal = newGoal
+                    // eigenes Ziel gewählt: offener Vorschlag passt nicht mehr
+                    p.pendingAdjustKcal = 0
+                    p.adjustSeen = true
+                }
+                goal = newGoal.toString()
+            }
+        }
         p.sportCreditPct = credit
         p.simpleMode = simple
         p.showPreviousOutline = showPrev
         p.stepGoalAuto = stepAuto
         endurance.trim().toIntOrNull()?.takeIf { it in 0..1500 }?.let { p.enduranceMinutesGoal = it }
-        p.targetWeightKg = target.toNumber()?.toFloat() ?: 0f
+        val t = target.toNumber()
+        val nowKg = vm.weights.lastOrNull()?.kg
+        val h = p.heightCm.toDouble()
+        val targetProblem = when {
+            t == null -> if (target.isBlank()) null else "Zielgewicht nicht lesbar."
+            t !in 30.0..350.0 -> "Zielgewicht bitte zwischen 30 und 350 kg."
+            p.direction == de.healthbuddy.app.goal.GoalDirection.LOSE && nowKg != null && t >= nowKg -> "Beim Abnehmen muss das Ziel unter deinem Gewicht liegen."
+            p.direction == de.healthbuddy.app.goal.GoalDirection.LOSE && h > 0 && t / ((h / 100) * (h / 100)) < 18.5 -> "Dieses Ziel läge unter BMI 18,5."
+            p.direction == de.healthbuddy.app.goal.GoalDirection.GAIN && nowKg != null && t <= nowKg -> "Beim Zunehmen muss das Ziel über deinem Gewicht liegen."
+            else -> null
+        }
+        if (targetProblem != null) notes += "$targetProblem Nicht gespeichert."
+        else if (t != null) p.targetWeightKg = t.toFloat()
         p.userName = name
         stepGoal.trim().toIntOrNull()?.takeIf { it in 1000..50000 }?.let { p.stepGoal = it }
         activeGoal.trim().toIntOrNull()?.takeIf { it in 50..3000 }?.let { p.activeGoalKcal = it }
         p.proteinGoalG = proteinGoal.trim().toIntOrNull()?.takeIf { it in 30..400 } ?: 0
         strengthGoal.trim().toIntOrNull()?.takeIf { it in 0..7 }?.let { p.strengthPerWeek = it }
         sleepGoal.toNumber()?.takeIf { it in 4.0..12.0 }?.let { p.sleepGoalHours = it.toFloat() }
-        start.toNumber()?.takeIf { it in 30.0..300.0 }?.let { p.startWeightKg = it.toFloat() }
+        start.toNumber()?.takeIf { it in 30.0..350.0 }?.let {
+            if (kotlin.math.abs(it.toFloat() - p.startWeightKg) > 0.05f) {
+                p.startWeightKg = it.toFloat()
+                p.celebratedKg = 0 // Meilensteine zählen ab dem neuen Start
+            }
+        }
         p.listenOnOpen = listen
         p.voiceConfirm = confirm
         p.aiProvider = provider
@@ -131,6 +175,7 @@ fun SettingsScreen(vm: MainViewModel) {
         fIn.toNumber()?.let { p.photoPriceIn = it.toFloat() }
         fOut.toNumber()?.let { p.photoPriceOut = it.toFloat() }
         vm.settingsChanged()
+        saveNote = notes.joinToString(" ").ifBlank { null }
         saved = true
     }
 
@@ -243,6 +288,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         "Ältere Bilder: in Google Fotos auf „Teilen → HealthBuddy“.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                photoNote?.let { Text(it, color = warnColor(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
             }
         }
 
@@ -325,7 +371,7 @@ fun SettingsScreen(vm: MainViewModel) {
                     Text("⚠️ Über 80 % des Limits verbraucht.", color = Palette.Over)
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(limit, { limit = it; saved = false }, label = { Text("Monatslimit in US-Dollar") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(limit, { limit = it; saved = false }, label = { Text("Monatslimit in US-Dollar (0 = keine Cloud)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 Text("Preise je 1 Mio. Tokens in $ (bei Google prüfen, Stand Dez. 2026):", style = MaterialTheme.typography.bodySmall)
                 Row {
@@ -361,6 +407,7 @@ fun SettingsScreen(vm: MainViewModel) {
             Button(onClick = { save() }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (saved) "Gespeichert ✓" else "Speichern")
             }
+            saveNote?.let { Text(it, color = warnColor(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
             Spacer(Modifier.height(24.dp))
         }
     }

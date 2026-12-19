@@ -7,13 +7,14 @@ fun Prefs.planInput(weightKg: Double?): PlanInput = PlanInput(
     sex = sex,
     age = age,
     heightCm = heightCm.toDouble(),
-    weightKg = weightKg ?: startWeightKg.takeIf { it > 0 }?.toDouble() ?: 80.0,
+    // unbekannt = 0, dann bleibt das Feld im Fragebogen leer (kein erfundenes Gewicht)
+    weightKg = weightKg ?: startWeightKg.takeIf { it > 0 }?.toDouble() ?: 0.0,
     bodyFatPct = bodyFatPct.takeIf { it > 0 }?.toDouble(),
     activity = dailyActivity,
     sportSessionsPerWeek = sportSessions,
     sportMinutes = sportMinutes,
     direction = direction,
-    targetKg = targetWeightKg.takeIf { it > 0 }?.toDouble() ?: (weightKg ?: 80.0),
+    targetKg = targetWeightKg.takeIf { it > 0 }?.toDouble() ?: (weightKg ?: 0.0),
     paceKgPerWeek = paceKgPerWeek.toDouble(),
     medicalCaution = medicalCaution,
     glp1 = glp1,
@@ -23,8 +24,10 @@ fun Prefs.planInput(weightKg: Double?): PlanInput = PlanInput(
 
 /** Speichert Antworten und Ergebnis. */
 fun Prefs.applyPlan(input: PlanInput, plan: EnergyPlan) {
+    val oldDirection = direction
     // Neue Richtung = neuer Start für Meilensteine
-    if (startWeightKg <= 0f || (planDone && direction != plan.direction)) {
+    // Erster Plan oder neue Richtung = neuer Start für Meilensteine (nicht das älteste Gewicht der letzten 90 Tage)
+    if (!planDone || startWeightKg <= 0f || direction != plan.direction) {
         startWeightKg = input.weightKg.toFloat()
         celebratedKg = 0
     }
@@ -45,7 +48,14 @@ fun Prefs.applyPlan(input: PlanInput, plan: EnergyPlan) {
     strengthPerWeek = input.strengthPerWeek
     planWeightKg = input.weightKg.toFloat()
     pendingAdjustKcal = 0
-    dailyKcalGoal = plan.targetKcal
+    adjustSeen = true
+    lastAdjustText = ""
+    // Gelerntes (Nachjustieren) oder eigenes Ziel nicht wegwerfen, wenn die Richtung gleich bleibt
+    val learned = if (planDone && oldDirection == plan.direction && planFormulaKcal > 0) dailyKcalGoal - planFormulaKcal else 0
+    val floorNow = if (plan.direction == GoalDirection.LOSE) plan.floorKcal else 1200
+    if (celebratedKg >= de.healthbuddy.app.motivation.GOAL_CELEBRATED) celebratedKg = 0
+    dailyKcalGoal = maxOf(plan.targetKcal + learned, floorNow)
+    planFormulaKcal = plan.targetKcal
     planAdjustment = plan.adjustment
     planFloorKcal = plan.floorKcal
     planProteinG = plan.proteinG

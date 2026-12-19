@@ -42,6 +42,10 @@ class Prefs(context: Context) {
     var lastPhotoCheckMs: Long
         get() = sp.getLong("last_photo_check", 0L)
         set(value) = sp.edit().putLong("last_photo_check", value).apply()
+    /** Größte schon geprüfte Foto-ID (damit Fotos derselben Sekunde nicht verloren gehen). */
+    var lastPhotoId: Long
+        get() = sp.getLong("last_photo_id", 0L)
+        set(value) = sp.edit().putLong("last_photo_id", value).apply()
 
     var aiProvider: AiProvider
         get() = runCatching { AiProvider.valueOf(sp.getString("ai_provider", null) ?: "") }
@@ -200,6 +204,14 @@ class Prefs(context: Context) {
     var lastAdjustText: String
         get() = sp.getString("last_adjust_text", "") ?: ""
         set(value) = sp.edit().putString("last_adjust_text", value).apply()
+    /** Tagesziel laut Formel beim letzten Fragebogen (um Gelerntes beim Neu-Ausfüllen zu behalten). */
+    var planFormulaKcal: Int
+        get() = sp.getInt("plan_formula_kcal", 0)
+        set(value) = sp.edit().putInt("plan_formula_kcal", value).apply()
+    /** Tagesziel, gegen das der offene Vorschlag gerechnet wurde. */
+    var pendingAdjustBase: Int
+        get() = sp.getInt("pending_adjust_base", 0)
+        set(value) = sp.edit().putInt("pending_adjust_base", value).apply()
     /** Vorgeschlagenes neues Tagesziel (0 = kein offener Vorschlag). */
     var pendingAdjustKcal: Int
         get() = sp.getInt("pending_adjust", 0)

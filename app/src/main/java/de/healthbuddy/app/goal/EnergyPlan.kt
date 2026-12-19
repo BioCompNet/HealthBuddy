@@ -144,16 +144,24 @@ object EnergyCalc {
             GoalDirection.HOLD -> 0.0
         }
         val floor = maxOf(bmr, minimumKcal(i.sex).toDouble())
+        if (direction == GoalDirection.LOSE && daily <= floor + 50) {
+            // Bedarf liegt schon an der Untergrenze: kein sicheres Defizit möglich
+            direction = GoalDirection.HOLD
+            pace = 0.0
+            adjustment = 0.0
+            notes += "Dein Bedarf liegt schon nahe an der Untergrenze (${floor.roundToInt()} kcal). Ein Defizit über das Essen wäre nicht gesund; mehr Bewegung ist hier der bessere Weg."
+        }
         var target = daily + adjustment
         if (direction == GoalDirection.LOSE && target < floor) {
             target = floor
             adjustment = target - daily
-            pace = -adjustment * 7 / KCAL_PER_KG
+            pace = (-adjustment * 7 / KCAL_PER_KG).coerceAtLeast(0.0)
             notes += "Dein Tagesziel geht nicht unter ${floor.roundToInt()} kcal. Dafür dauert es etwas länger."
         }
         val proteinBase = when (direction) {
             // bei Übergewicht auf das Zielgewicht beziehen, sonst überschätzt
-            GoalDirection.LOSE -> if (i.targetKg in 35.0..i.weightKg) i.targetKg else i.weightKg
+            // bei starkem Übergewicht höchstens das Gewicht bei BMI 25 (sonst überschätzt)
+            GoalDirection.LOSE -> minOf(if (i.targetKg in 35.0..i.weightKg) i.targetKg else i.weightKg, referenceWeight(i.heightCm))
             // Halten: bei Übergewicht auf ein Referenzgewicht (BMI 25) beziehen
             GoalDirection.HOLD -> minOf(i.weightKg, referenceWeight(i.heightCm))
             GoalDirection.GAIN -> i.weightKg
@@ -233,6 +241,19 @@ fun trendPerWeek(points: List<Pair<java.time.LocalDate, Double>>, days: Long = 2
     return (window.last().second - window.first().second) / span * 7
 }
 
+/** Steigung (kg pro Tag) der Ausgleichsgeraden durch die Punkte, null bei zu wenig Spannweite. */
+fun slopePerDay(points: List<Pair<java.time.LocalDate, Double>>): Double? {
+    if (points.size < 2) return null
+    val x0 = points.minOf { it.first }
+    val xs = points.map { java.time.temporal.ChronoUnit.DAYS.between(x0, it.first).toDouble() }
+    val ys = points.map { it.second }
+    val mx = xs.average()
+    val my = ys.average()
+    val sxx = xs.sumOf { (it - mx) * (it - mx) }
+    if (sxx < 1e-9 || xs.max() - xs.min() < 7) return null
+    return xs.indices.sumOf { (xs[it] - mx) * (ys[it] - my) } / sxx
+}
+
 data class Adjustment(val oldKcal: Int, val newKcal: Int, val observedTdee: Int, val reason: String)
 
 /**
@@ -272,10 +293,10 @@ object AdaptiveTdee {
         val w = weights.filter { !it.first.isBefore(from.minusDays(28)) }
             .groupBy { it.first }.map { (d, l) -> d to l.map { it.second }.average() }
         if (w.count { !it.first.isBefore(from) } < MIN_WEIGHINGS) return null
-        val trend = ewmaTrend(w).filter { !it.first.isBefore(from) }
-        if (trend.size < 2) return null
-        val span = java.time.temporal.ChronoUnit.DAYS.between(trend.first().first, trend.last().first).coerceAtLeast(1)
-        val changePerDay = (trend.last().second - trend.first().second) / span
+        // Steigung per Ausgleichsgerade über die Tageswerte im Fenster: ohne die Verzögerung eines
+        // geglätteten Trends (der sonst bei wenig Vorlauf das Tempo unterschätzt)
+        val inWindow = w.filter { !it.first.isBefore(from) }
+        val changePerDay = slopePerDay(inWindow) ?: return null
         val avgIntake = logged.average()
         val tdee = avgIntake - changePerDay * EnergyCalc.KCAL_PER_KG
         val ideal = tdee - avgCredit + plannedAdjustment

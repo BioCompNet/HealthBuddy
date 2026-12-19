@@ -37,7 +37,7 @@ class EnergyPlanTest {
         assertEquals(-550, p.adjustment)
         assertEquals(2200, p.targetKcal)
         assertEquals(26, p.weeksToGoal)
-        assertEquals(153, p.proteinG) // 1,8 g je kg Zielgewicht
+        assertEquals(149, p.proteinG) // 1,8 g je kg, Basis höchstens Gewicht bei BMI 25 (82,8 kg)
     }
 
     @Test
@@ -91,6 +91,23 @@ class EnergyPlanTest {
         val adj = AdaptiveTdee.evaluate(intake, weights, 2200, -550, 1900, today)
         assertNotNull(adj)
         assertEquals(2050, adj!!.newKcal) // höchstens -150 je Schritt
+    }
+
+    @Test
+    fun adaptiveLeavesOnPlanUserAlone() {
+        val today = LocalDate.of(2026, 12, 19)
+        // isst genau das Ziel und nimmt genau 0,5 kg/Woche ab, gewogen erst ab Fensterbeginn
+        val intake = (1..21).associate { today.minusDays(it.toLong()) to 2200.0 }
+        val weights = (0..21).map { i -> today.minusDays((21 - i).toLong()) to 98.0 - i * 0.5 / 7 }
+        assertNull(AdaptiveTdee.evaluate(intake, weights, 2200, -550, 1900, today))
+    }
+
+    @Test
+    fun noDeficitWhenNeedIsAtFloor() {
+        val p = ok(base.copy(sex = Sex.FEMALE, age = 80, heightCm = 150.0, weightKg = 50.0, targetKg = 46.0, activity = DailyActivity.LOW))
+        assertEquals(GoalDirection.HOLD, p.direction)
+        assertEquals(0, p.adjustment)
+        assertTrue(p.paceKgPerWeek >= 0.0)
     }
 
     @Test

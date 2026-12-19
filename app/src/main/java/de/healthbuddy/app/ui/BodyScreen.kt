@@ -78,9 +78,10 @@ private fun pickReference(list: List<BodyMeasurement>, mode: CompareWith): BodyM
     return when (mode) {
         CompareWith.FIRST -> earlier.first()
         CompareWith.PREVIOUS -> earlier.last()
-        CompareWith.MONTH -> earlier.minByOrNull {
+        // nur Messungen mit echtem Abstand (sonst "vor 30 Tagen" = vorgestern)
+        CompareWith.MONTH -> earlier.filter { ChronoUnit.DAYS.between(it.date, current.date) >= 21 }.minByOrNull {
             kotlin.math.abs(ChronoUnit.DAYS.between(it.date, current.date) - 30)
-        }
+        } ?: earlier.first()
     }
 }
 
@@ -179,7 +180,7 @@ internal fun BodyContent(
 private fun MeasureDialog(last: BodyMeasurement?, onDismiss: () -> Unit, onSave: (Map<BodyPart, Double>) -> Unit) {
     val fields = remember {
         mutableStateMapOf<BodyPart, String>().apply {
-            BodyPart.entries.forEach { p -> put(p, last?.values?.get(p)?.let { "%.1f".format(it) } ?: "") }
+            BodyPart.entries.forEach { p -> put(p, last?.values?.get(p)?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "") }
         }
     }
     val parsed = fields.mapNotNull { (p, v) -> v.toNumber()?.takeIf { it in 10.0..250.0 }?.let { p to it } }.toMap()

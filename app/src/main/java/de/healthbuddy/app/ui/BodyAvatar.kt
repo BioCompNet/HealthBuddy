@@ -78,13 +78,17 @@ fun BodyAvatar(
  */
 @Composable
 fun AvatarFigure(
-    current: Girths,
-    previous: Girths?,
+    currentRaw: Girths,
+    previousRaw: Girths?,
     modifier: Modifier = Modifier,
     shadow: Boolean = true,
     /** Kleine Schildchen direkt am Körper, z. B. "Bauch −10". */
     tags: List<Pair<BodyPart, String>> = emptyList(),
 ) {
+    // fehlt eine Stelle in einer der beiden Messungen, den bekannten Wert der anderen nehmen,
+    // sonst zeigt der Avatar eine Veränderung, die es nicht gab
+    val current = if (previousRaw != null) previousRaw + currentRaw else currentRaw
+    val previous = previousRaw?.let { currentRaw + it }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val image = ImageBitmap.imageResource(R.drawable.avatar_lowpoly)
     val dashColor = MaterialTheme.colorScheme.onSurfaceVariant

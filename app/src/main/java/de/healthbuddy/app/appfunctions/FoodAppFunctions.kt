@@ -25,8 +25,8 @@ data class LoggedMeal(
     val title: String,
     /** Geschätzte Kalorien in kcal. */
     val kcal: Int,
-    /** Noch übrige Kalorien für heute in kcal. */
-    val remainingKcalToday: Int,
+    /** Noch übrige Kalorien für heute in kcal (fehlt, wenn Health Connect im Hintergrund nicht lesbar ist). */
+    val remainingKcalToday: Int?,
 )
 
 /**
@@ -65,8 +65,12 @@ abstract class BaseHealthBuddyAppFunctionService : AppFunctionService() {
             carbsG = analysis.totalCarbs,
             fatG = analysis.totalFat,
         )
-        val day = health.readDay()
-        val remaining = de.healthbuddy.app.goal.dayBudget(prefs.dailyKcalGoal, day.workoutKcal, prefs.sportCreditPct) - day.eatenKcal
-        return LoggedMeal(analysis.title, analysis.totalKcal.roundToInt(), remaining.roundToInt())
+        // Eintrag ist gespeichert; ein Lesefehler im Hintergrund darf nicht zu "nochmal eintragen" führen
+        val remaining = runCatching {
+            val day = health.readDay()
+            de.healthbuddy.app.goal.dayBudget(prefs.dailyKcalGoal, day.workoutKcal, prefs.sportCreditPct) - day.eatenKcal
+        }.getOrNull()
+        remaining?.let { de.healthbuddy.app.widget.QuickAddWidget.update(applicationContext, it.roundToInt()) }
+        return LoggedMeal(analysis.title, analysis.totalKcal.roundToInt(), remaining?.roundToInt())
     }
 }

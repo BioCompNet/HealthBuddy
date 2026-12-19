@@ -44,6 +44,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var summary by mutableStateOf(DaySummary())
         private set
+    /** true, sobald der heutige Tag einmal aus Health Connect gelesen wurde. */
+    var summaryLoaded by mutableStateOf(false)
+        private set
+    /** Zuletzt vorgelesenes Ergebnis (gegen doppeltes Vorlesen nach dem Drehen). */
+    var spokenFor: Any? = null
+    /** Gewichte wurden mindestens einmal gelesen (für den Fragebogen beim ersten Start). */
+    var weightsLoaded by mutableStateOf(false)
+        private set
     var weights by mutableStateOf<List<WeightPoint>>(emptyList())
         private set
     var history by mutableStateOf<List<DayTotals>>(emptyList())
@@ -81,10 +89,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var undo by mutableStateOf<UndoInfo?>(null)
         private set
     /** Sport-Gutschrift je Tag (kcal), für Verlauf und Nachjustieren. */
+    /** Tage mit Essens-Einträgen im letzten Jahr (Serie, Wiedereinstieg). */
+    var loggedDays by mutableStateOf<Set<java.time.LocalDate>>(emptySet())
+        private set
     var creditByDay by mutableStateOf<Map<java.time.LocalDate, Double>>(emptyMap())
         private set
     /** Wird erhöht, wenn Einstellungen geändert wurden, damit die Oberfläche neu liest. */
     var settingsVersion by mutableStateOf(0)
+        private set
+    /** Wird erhöht, wenn der Plan (Fragebogen, Vorschlag, Gewichts-Neuberechnung) Ziele ändert. */
+    var planVersion by mutableStateOf(0)
         private set
 
     private var refreshJob: kotlinx.coroutines.Job? = null
@@ -101,17 +115,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 hasPermissions = health.hasAllPermissions()
                 if (hasPermissions) {
                     summary = health.readDay()
+                    summaryLoaded = true
                     weights = health.readWeights()
+                    weightsLoaded = true
                     // Startgewicht für Meilensteine merken, sobald es den ersten Wert gibt
                     if (prefs.startWeightKg <= 0f) weights.firstOrNull()?.let { prefs.startWeightKg = it.kg.toFloat() }
                     history = health.readDailyTotals(28)
-                    strengthWeek = runCatching { health.countStrengthThisWeek() }.getOrDefault(0)
-                    enduranceWeek = runCatching { health.enduranceMinutesThisWeek() }.getOrDefault(0)
-                    sleepNights = runCatching { health.readSleepNights(3) }.getOrDefault(emptyList())
-                    recentFoods = runCatching { de.healthbuddy.app.food.FoodTemplates.recent(health.readRecentFoods(21)) }.getOrDefault(emptyList())
-                    yesterdayFoods = runCatching { health.readFoodsOn(java.time.LocalDate.now().minusDays(1)) }.getOrDefault(emptyList())
-                    creditByDay = runCatching { health.workoutKcalByDay(28) }.getOrDefault(emptyMap())
+                    strengthWeek = safely(0) { health.countStrengthThisWeek() }
+                    enduranceWeek = safely(0) { health.enduranceMinutesThisWeek() }
+                    sleepNights = safely(emptyList()) { health.readSleepNights(3) }
+                    recentFoods = safely(emptyList()) { de.healthbuddy.app.food.FoodTemplates.recent(health.readRecentFoods(21)) }
+                    yesterdayFoods = safely(emptyList()) { health.readFoodsOn(java.time.LocalDate.now().minusDays(1)) }
+                    loggedDays = safely(history.filter { it.eatenKcal > 0 }.map { it.date }.toSet()) { health.readLoggedDays(400) }
+                    creditByDay = safely(emptyMap()) { health.workoutKcalByDay(28) }
                         .mapValues { it.value * prefs.sportCreditPct / 100.0 }
+                    kotlinx.coroutines.yield() // abgebrochen? dann hier aufhören
                     maybeRecalcForWeight()
                     maybeAdjustPlan()
                 }
@@ -124,6 +142,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** Wie runCatching, lässt aber das Abbrechen (CancellationException) durch. */
+    private inline fun <T> safely(default: T, block: () -> T): T =
+        try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { default }
 
     fun refreshCosts() {
         costs = ai.costs.summary(prefs.monthlyLimitUsd.toDouble())
@@ -161,7 +183,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Die Mahlzeit von gestern noch einmal eintragen. */
     fun copyYesterday(mealType: Int) = write {
-        yesterdayFoods.filter { it.mealType == mealType }.forEach {
+        val snack = androidx.health.connect.client.records.MealType.MEAL_TYPE_SNACK
+        val unknown = androidx.health.connect.client.records.MealType.MEAL_TYPE_UNKNOWN
+        yesterdayFoods.filter { it.mealType == mealType || (mealType == snack && it.mealType == unknown) }.forEach {
             health.addFood(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, mealType)
         }
     }
@@ -179,6 +203,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun savePlan(input: de.healthbuddy.app.goal.PlanInput, plan: de.healthbuddy.app.goal.EnergyPlan) {
         prefs.applyPlan(input, plan)
         planWizardOpen = false
+        planVersion++
         settingsChanged()
     }
 
@@ -186,8 +211,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Vorgeschlagenes Tagesziel übernehmen. */
     fun acceptAdjust() {
-        if (prefs.pendingAdjustKcal > 0) prefs.dailyKcalGoal = prefs.pendingAdjustKcal
+        // nur übernehmen, wenn das Ziel seitdem nicht von Hand geändert wurde; nie unter die Untergrenze
+        val p = prefs.pendingAdjustKcal
+        if (p > 0 && (prefs.pendingAdjustBase == 0 || prefs.pendingAdjustBase == prefs.dailyKcalGoal)) {
+            prefs.dailyKcalGoal = maxOf(p, prefs.planFloorKcal)
+        }
         prefs.pendingAdjustKcal = 0
+        planVersion++
         prefs.adjustSeen = true
         settingsVersion++
     }
@@ -211,6 +241,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             prefs.planProteinG = r.plan.proteinG
             prefs.planFloorKcal = r.plan.floorKcal
             if (prefs.dailyKcalGoal < r.plan.floorKcal) prefs.dailyKcalGoal = r.plan.floorKcal
+            planVersion++
         }
         prefs.planWeightKg = kg.toFloat()
         settingsVersion++
@@ -224,11 +255,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (last != null && last.plusDays(14).isAfter(today)) return
         val intake = history.associate { it.date to it.eatenKcal }
         val w = weights.map { it.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.kg }
-        val adj = de.healthbuddy.app.goal.AdaptiveTdee.evaluate(intake, w, prefs.dailyKcalGoal, prefs.planAdjustment, prefs.planFloorKcal, today, creditByDay)
+        // Ziel erreicht: kein Defizit/Überschuss mehr einplanen, nur noch halten
+        val latest = weights.lastOrNull()?.kg
+        val target = prefs.targetWeightKg.toDouble()
+        val reached = latest != null && target > 0 && when (prefs.direction) {
+            de.healthbuddy.app.goal.GoalDirection.LOSE -> latest <= target
+            de.healthbuddy.app.goal.GoalDirection.GAIN -> latest >= target
+            de.healthbuddy.app.goal.GoalDirection.HOLD -> false
+        }
+        val planned = if (reached) 0 else prefs.planAdjustment
+        val adj = de.healthbuddy.app.goal.AdaptiveTdee.evaluate(intake, w, prefs.dailyKcalGoal, planned, prefs.planFloorKcal, today, creditByDay)
             ?: return
         prefs.lastAdjustDate = today.toString()
         prefs.lastAdjustText = adj.reason
         prefs.pendingAdjustKcal = adj.newKcal
+        prefs.pendingAdjustBase = prefs.dailyKcalGoal
         prefs.adjustSeen = false
         settingsVersion++
     }
@@ -276,8 +317,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteBody(id: Long) {
+        val m = body.firstOrNull { it.id == id }
         bodyStore.delete(id)
         body = bodyStore.all()
+        if (m != null) undo = UndoInfo("Messung vom ${m.date.dayOfMonth}.${m.date.monthValue}. gelöscht") {
+            bodyStore.restore(m)
+            body = bodyStore.all()
+        }
     }
 
     /** Speichert eine (ggf. bearbeitete) KI-Erkennung als eine Mahlzeit. */

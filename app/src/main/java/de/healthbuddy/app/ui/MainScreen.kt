@@ -2,6 +2,7 @@ package de.healthbuddy.app.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Insights
@@ -58,7 +59,8 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     }
 
     Scaffold(
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
+        // über der Foto/Sagen/Sport-Leiste, damit sie nicht verdeckt wird
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar, Modifier.padding(bottom = 64.dp)) },
         bottomBar = {
             NavigationBar {
                 tabs.forEachIndexed { i, t ->

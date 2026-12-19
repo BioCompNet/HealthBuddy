@@ -84,10 +84,20 @@ data class Milestone(
     val direction: GoalDirection = GoalDirection.LOSE,
     /** Zielgewicht erreicht: keine weiteren Etappen, ab jetzt halten. */
     val goalReached: Boolean = false,
+    /** Genauer nächster Meilenstein, wenn er am Zielgewicht endet (z. B. 4,3 kg). */
+    val nextExactKg: Double? = null,
 ) {
+    /** Nächster Meilenstein zum Anzeigen ("10" oder "4,3"). */
+    val nextText: String
+        get() = nextExactKg?.takeIf { kotlin.math.abs(it - kotlin.math.round(it)) > 0.05 }
+            ?.let { String.format(java.util.Locale.GERMANY, "%.1f", it) } ?: nextKg.toString()
+
     /** "−" beim Abnehmen, "+" beim Zunehmen. */
     val sign: String get() = if (direction == GoalDirection.GAIN) "+" else "−"
 }
+
+/** Wert für "Ziel erreicht wurde schon gefeiert" (größer als jede kg-Etappe). */
+const val GOAL_CELEBRATED = 1000
 
 /** Kleine, nahe Etappen statt großer Sprünge. */
 fun milestoneStep(direction: GoalDirection) = if (direction == GoalDirection.GAIN) 1 else 2
@@ -111,14 +121,17 @@ fun computeMilestone(
         return Milestone(startKg, current, done, r, r, 1f, 0.0, null, direction, goalReached = true)
     }
     val reached = (floor(done / stepKg) * stepKg).toInt()
-    val next = total?.let { minOf(reached + stepKg, kotlin.math.ceil(it).toInt()) } ?: (reached + stepKg)
-    val remaining = next - done
+    // Etappe endet höchstens am Ziel (z. B. 4,3 kg statt 6)
+    val nextExact = total?.let { minOf((reached + stepKg).toDouble(), it) } ?: (reached + stepKg).toDouble()
+    val next = kotlin.math.ceil(nextExact - 1e-9).toInt()
+    val remaining = nextExact - done
     val perDay = trendPerWeek?.let { it * sign / 7.0 }
     val eta = if (perDay != null && perDay > 0.005) kotlin.math.ceil(remaining / perDay).toInt() else null
     return Milestone(
         startKg = startKg, currentKg = current, doneKg = done, nextKg = next, reachedKg = reached,
-        progress = ((done - reached) / stepKg).toFloat().coerceIn(0f, 1f),
+        progress = ((done - reached) / (nextExact - reached).coerceAtLeast(0.01)).toFloat().coerceIn(0f, 1f),
         remainingKg = remaining, etaDays = eta, direction = direction,
+        nextExactKg = nextExact.takeIf { total != null && it < reached + stepKg },
     )
 }
 

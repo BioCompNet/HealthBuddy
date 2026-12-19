@@ -28,7 +28,9 @@ class QuickAddWidget : AppWidgetProvider() {
 
         private fun views(context: Context): RemoteViews {
             val sp = context.getSharedPreferences("healthbuddy", Context.MODE_PRIVATE)
-            val remaining = sp.getInt("widget_remaining", Int.MIN_VALUE)
+            // Wert von gestern nicht als heute zeigen
+            val fresh = sp.getString("widget_date", "") == java.time.LocalDate.now().toString()
+            val remaining = if (fresh) sp.getInt("widget_remaining", Int.MIN_VALUE) else Int.MIN_VALUE
             val gain = sp.getString("direction", "") == "GAIN"
             return RemoteViews(context.packageName, R.layout.widget_quick).apply {
                 setTextViewText(
@@ -50,7 +52,8 @@ class QuickAddWidget : AppWidgetProvider() {
         /** Von der App aufgerufen, wenn sich die Tagesbilanz geändert hat. */
         fun update(context: Context, remainingKcal: Int) {
             context.getSharedPreferences("healthbuddy", Context.MODE_PRIVATE)
-                .edit().putInt("widget_remaining", remainingKcal).apply()
+                .edit().putInt("widget_remaining", remainingKcal)
+                .putString("widget_date", java.time.LocalDate.now().toString()).apply()
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, QuickAddWidget::class.java))
             ids.forEach { manager.updateAppWidget(it, views(context)) }

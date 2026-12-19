@@ -73,15 +73,22 @@ object NutritionTable {
     /** Zubereitung, die die Tabellenwerte (roh/einfach) unbrauchbar macht. */
     private val PREPARED = listOf("gebraten", "frittiert", "paniert", "überbacken", "sahne", "soße", "sauce", "mit öl", "in öl", "gratin")
 
+    /** Gerichte aus mehreren Teilen oder Light-Varianten: ein Tabellenwert passt dann nicht für alles. */
+    private val MIXED = listOf(" mit ", " und ", "&", "+", "zero", "light", "diät", "ohne zucker", "zuckerfrei", "fettarm")
+
+    /** Grundwörter, deren Zusammensetzungen sehr unterschiedlich sind ("Fleischsalat" ≠ Blattsalat). */
+    private val NO_COMPOUND = setOf("salat")
+
     internal fun lookup(name: String): Per100? {
         val n = name.lowercase()
+        if (MIXED.any { n.contains(it) }) return null
         val words = n.split(' ', '-', ',', '/', '(', ')').filter { it.isNotBlank() }
         val all = table.flatMap { (keys, per) -> keys.map { it to per } }
         // 1. ganzes Wort (damit "ei" nicht in "Reis" passt)
         all.firstOrNull { (k, _) -> words.any { it == k } }?.let { return it.second }
-        // 2. zusammengesetzte Wörter: der längste passende Begriff gewinnt
-        //    ("Frischkäse" vor "Käse", "Nudelsalat" vor "Salat")
-        return all.filter { (k, _) -> k.length >= 4 && words.any { it.contains(k) } }
+        // 2. zusammengesetzte Wörter: im Deutschen bestimmt das Grundwort am Ende, was es ist
+        //    ("Kartoffelchips" = Chips, nicht Kartoffel); der längste passende Begriff gewinnt
+        return all.filter { (k, _) -> k.length >= 4 && k !in NO_COMPOUND && words.any { it.endsWith(k) } }
             .maxByOrNull { it.first.length }?.second
     }
 
