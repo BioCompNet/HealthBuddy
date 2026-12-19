@@ -184,6 +184,8 @@ private fun MeasureDialog(last: BodyMeasurement?, onDismiss: () -> Unit, onSave:
         }
     }
     val parsed = fields.mapNotNull { (p, v) -> v.toNumber()?.takeIf { it in 10.0..250.0 }?.let { p to it } }.toMap()
+    // Tippfehler nicht still überspringen: Feld rot und Speichern aus
+    val bad = fields.filter { (p, v) -> v.isNotBlank() && p !in parsed }.keys
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Umfänge messen (cm)") },
@@ -195,7 +197,8 @@ private fun MeasureDialog(last: BodyMeasurement?, onDismiss: () -> Unit, onSave:
                         value = fields[p] ?: "",
                         onValueChange = { fields[p] = it },
                         label = { Text(p.label) },
-                        supportingText = { Text(p.hint) },
+                        isError = p in bad,
+                        supportingText = { Text(if (p in bad) "Bitte 10 bis 250 cm" else p.hint) },
                         keyboardOptions = numberKeyboard,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -203,7 +206,7 @@ private fun MeasureDialog(last: BodyMeasurement?, onDismiss: () -> Unit, onSave:
                 }
             }
         },
-        confirmButton = { TextButton(enabled = parsed.isNotEmpty(), onClick = { onSave(parsed) }) { Text("Speichern") } },
+        confirmButton = { TextButton(enabled = parsed.isNotEmpty() && bad.isEmpty(), onClick = { onSave(parsed) }) { Text("Speichern") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }

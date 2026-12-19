@@ -150,7 +150,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     kotlinx.coroutines.yield() // abgebrochen? dann hier aufhören
                     maybeRecalcForWeight()
-                    maybeAdjustPlan()
+                    // Vorschlag nur mit gelesener Sport-Gutschrift, sonst wäre er zu hoch
+                    if (creditGenLoaded >= 0) maybeAdjustPlan()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

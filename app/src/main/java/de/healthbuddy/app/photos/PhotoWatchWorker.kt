@@ -57,7 +57,18 @@ class PhotoWatchWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 newestId = maxOf(newestId, id)
                 val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
                 val thumb = runCatching {
-                    applicationContext.contentResolver.loadThumbnail(uri, Size(512, 512), null)
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        applicationContext.contentResolver.loadThumbnail(uri, Size(512, 512), null)
+                    } else {
+                        // Android 9 kennt loadThumbnail nicht: verkleinert dekodieren
+                        android.graphics.ImageDecoder.decodeBitmap(
+                            android.graphics.ImageDecoder.createSource(applicationContext.contentResolver, uri),
+                        ) { decoder, info, _ ->
+                            val s = 512.0 / maxOf(info.size.width, info.size.height)
+                            if (s < 1) decoder.setTargetSize((info.size.width * s).toInt().coerceAtLeast(1), (info.size.height * s).toInt().coerceAtLeast(1))
+                            decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                        }
+                    }
                 }.getOrNull() ?: continue
                 if (looksLikeFood(thumb)) notifyFood(uri, thumb, id.toInt())
             }

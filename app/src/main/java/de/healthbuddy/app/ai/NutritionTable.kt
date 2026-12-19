@@ -23,7 +23,7 @@ object NutritionTable {
         listOf("gouda", "käse", "emmentaler") to Per100(360.0, 25.0, 0.0, 29.0),
         listOf("erdnussbutter", "nussbutter", "mandelmus", "nussmus") to Per100(600.0, 25.0, 12.0, 50.0),
         listOf("kokosmilch") to Per100(180.0, 2.0, 3.0, 18.0),
-        listOf("leberkäse") to Per100(290.0, 12.0, 1.0, 27.0),
+        listOf("leberkäse", "fleischkäse") to Per100(290.0, 12.0, 1.0, 27.0),
         listOf("hüttenkäse", "körniger frischkäse", "cottage cheese") to Per100(100.0, 12.0, 3.0, 4.5),
         listOf("frischkäse") to Per100(250.0, 6.0, 3.0, 24.0),
         listOf("butter") to Per100(740.0, 0.7, 0.6, 83.0),
@@ -64,6 +64,7 @@ object NutritionTable {
         listOf("salat", "blattsalat") to Per100(20.0, 1.3, 2.5, 0.2),
         listOf("tomate") to Per100(18.0, 0.9, 3.0, 0.2),
         listOf("gurke") to Per100(15.0, 0.6, 2.0, 0.1),
+        listOf("heiße schokolade", "heisse schokolade", "trinkschokolade", "kakao") to Per100(85.0, 3.5, 11.0, 3.0),
         listOf("schokolade") to Per100(540.0, 7.0, 55.0, 32.0),
         listOf("pfannkuchen", "eierkuchen", "crêpe", "crepe") to Per100(220.0, 7.0, 28.0, 9.0),
         listOf("reibekuchen", "kartoffelpuffer") to Per100(230.0, 3.0, 25.0, 13.0),
@@ -86,7 +87,7 @@ object NutritionTable {
     private val MIXED = listOf(" mit ", " und ", "&", "+", "zero", "light", "diät", "ohne zucker", "zuckerfrei", "fettarm")
 
     /** Grundwörter, deren Zusammensetzungen sehr unterschiedlich sind ("Fleischsalat" ≠ Blattsalat). */
-    private val NO_COMPOUND = setOf("salat", "milch", "reis", "kuchen")
+    private val NO_COMPOUND = setOf("salat", "milch", "reis", "kuchen", "latte", "wein", "bier", "saft", "cola", "tee", "kaffee", "wasser")
 
     internal fun lookup(name: String): Per100? {
         val n = name.lowercase()

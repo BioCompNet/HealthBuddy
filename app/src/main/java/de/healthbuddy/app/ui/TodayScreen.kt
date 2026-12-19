@@ -119,6 +119,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onQuickAdd = { quickMeal = it },
                 onEditFood = { editFood = it },
                 onCloseAdjust = vm::adjustSeen,
+                yesterdayFoods = vm.yesterdayFoods,
             )
             val m = home.milestone
             val due = m != null && vm.prefs.planDone && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
@@ -248,6 +249,7 @@ internal fun DayContent(
     onCloseAdjust: () -> Unit = {},
     onAcceptAdjust: () -> Unit = {},
     onKeepGoal: () -> Unit = {},
+    yesterdayFoods: List<de.healthbuddy.app.FoodEntry> = emptyList(),
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -304,6 +306,7 @@ internal fun DayContent(
                     onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
                 )
             }
+            if (yesterdayFoods.isNotEmpty()) item { YesterdayCard(yesterdayFoods, onDeleteFood, onEditFood) }
             if (!home.simple && s.workouts.isNotEmpty()) item {
                 SoftCard {
                     Text("Training heute", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -408,6 +411,48 @@ private fun MealsCard(
             TextButton(onClick = onManual, modifier = Modifier.weight(1f)) { Text("✍️ Von Hand", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             TextButton(onClick = onGallery, modifier = Modifier.weight(1f)) { Text("🖼️ Galerie", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             TextButton(onClick = onWeight, modifier = Modifier.weight(1f)) { Text("⚖️ Gewicht", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+        }
+    }
+}
+
+/** Einträge von gestern: zum Korrigieren nachträglicher Einträge (z. B. Snack von 23:45). */
+@Composable
+internal fun YesterdayCard(
+    foods: List<de.healthbuddy.app.FoodEntry>,
+    onDelete: (de.healthbuddy.app.FoodEntry) -> Unit, onEdit: (de.healthbuddy.app.FoodEntry) -> Unit,
+    initiallyOpen: Boolean = false,
+) {
+    var open by remember { mutableStateOf(initiallyOpen) }
+    SoftCard {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (open) "Gestern zuklappen" else "Gestern anzeigen") { open = !open },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Gestern", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(
+                String.format(Locale.GERMANY, "  · %d Einträge · %,.0f kcal", foods.size, foods.sumOf { it.kcal }),
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Text(if (open) "Zuklappen" else "Anzeigen", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        }
+        if (open) foods.forEach { f ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().then(if (f.ownEntry) Modifier.clickable { onEdit(f) } else Modifier),
+            ) {
+                Text(
+                    "${f.name} · ${timeFmt.format(f.time)}", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+                )
+                Text("${f.kcal.roundToInt()}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (f.ownEntry) {
+                    Box(
+                        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "${f.name} löschen") { onDelete(f) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("✕", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else Spacer(Modifier.width(12.dp))
+            }
         }
     }
 }

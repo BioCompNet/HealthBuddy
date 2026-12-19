@@ -142,5 +142,7 @@ class EnergyPlanTest {
         assertTrue(NutritionTable.lookup("Erdbeereis") != NutritionTable.lookup("Reis"))
         assertTrue(NutritionTable.lookup("Pfannkuchen") != NutritionTable.lookup("Kuchen"))
         assertEquals(NutritionTable.lookup("Reis"), NutritionTable.lookup("Basmatireis"))
+        assertTrue(NutritionTable.lookup("Heiße Schokolade")!!.kcal < 150)
+        assertNull(NutritionTable.lookup("Grillplatte"))
     }
 }

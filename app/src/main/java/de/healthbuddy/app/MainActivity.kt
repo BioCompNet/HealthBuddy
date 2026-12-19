@@ -100,9 +100,11 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { vm.refresh() }
 
                 // Start-Aktion (Sprachbefehl, Widget, Benachrichtigung, Teilen) ausführen
-                LaunchedEffect(startAction, vm.hasPermissions) {
+                LaunchedEffect(startAction, vm.hasPermissions, vm.planWizardOpen) {
                     val action = startAction ?: return@LaunchedEffect
                     if (!vm.hasPermissions) return@LaunchedEffect
+                    // erst den Fragebogen fertig machen oder wegtippen lassen (Widget/Kachel beim ersten Start)
+                    if (vm.planWizardOpen) return@LaunchedEffect
                     startAction = null
                     when (action) {
                         StartAction.Listen -> listen()

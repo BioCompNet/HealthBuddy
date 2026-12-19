@@ -53,7 +53,7 @@ private class EditableItem(item: FoodItem) {
 
     fun setGramsText(v: String) {
         grams = v
-        val g = parseGrams(v)?.takeIf { v.isNotBlank() } ?: return
+        val g = parsePortionGrams(v)?.takeIf { v.isNotBlank() } ?: return
         if (!kcalTouched && original.grams > 0) kcal = (original.kcal * g / original.grams).roundToInt().toString()
     }
 
@@ -63,10 +63,10 @@ private class EditableItem(item: FoodItem) {
     }
 
     /** Beide Zahlen lesbar (sonst Feld rot und Eintragen gesperrt). */
-    val valid: Boolean get() = parseKcal(kcal) != null && parseGrams(grams) != null
+    val valid: Boolean get() = parseKcal(kcal) != null && parsePortionGrams(grams) != null
 
     fun toItem(): FoodItem {
-        val g = parseGrams(grams) ?: original.grams
+        val g = parsePortionGrams(grams) ?: original.grams
         val k = parseKcal(kcal) ?: original.kcal
         // Makros anteilig mitskalieren, wenn die kcal geändert wurden
         val f = if (original.kcal > 0) k / original.kcal else 1.0
@@ -157,7 +157,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, modifier = Modifier.weight(2.2f))
                 Spacer(Modifier.width(4.dp))
-                OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, isError = parseGrams(it.grams) == null, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, isError = parsePortionGrams(it.grams) == null, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(4.dp))
                 OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
                 IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }

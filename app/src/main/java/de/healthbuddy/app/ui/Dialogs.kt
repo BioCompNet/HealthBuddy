@@ -41,16 +41,20 @@ internal fun parseKcal(t: String): Double? {
     return v?.takeIf { it.isFinite() && it in 0.0..10000.0 }
 }
 
+/** Portionsgewicht lesen (auch 1,5-l-Flasche oder Familienpizza): leer = 0, sonst 0..5000. */
+internal fun parsePortionGrams(t: String): Double? =
+    if (t.isBlank()) 0.0 else t.toNumber()?.takeIf { it.isFinite() && it in 0.0..5000.0 }
+
 /** Gramm (Eiweiß, Fett, KH) lesen: leer = 0, sonst 0..1000. */
 internal fun parseGrams(t: String): Double? =
     if (t.isBlank()) 0.0 else t.toNumber()?.takeIf { it.isFinite() && it in 0.0..1000.0 }
 
 /**
- * Bei "Heute" eine Uhrzeit, die viel später als jetzt ist, meint gestern: z. B. um 0:20 den Snack
- * von 23:45 nachtragen. Eine nur etwas spätere Zeit (um 18:30 das Abendessen für 19:00) bleibt heute.
+ * Bei "Heute" meint eine spätere Uhrzeit nur kurz nach Mitternacht den Vorabend: z. B. um 0:20 den
+ * Snack von 23:45 nachtragen. Tagsüber bleibt eine spätere Zeit heute (um 12:00 das Abendessen für 19:00).
  */
 internal fun mealMeansYesterday(time: java.time.LocalTime, now: java.time.LocalTime = java.time.LocalTime.now()): Boolean =
-    java.time.Duration.between(now, time).toMinutes() > 6 * 60
+    now.hour < 5 && java.time.Duration.between(now, time).toMinutes() > 6 * 60
 
 /** Zeitpunkt aus Heute/Gestern und Uhrzeit (siehe [mealMeansYesterday]). */
 internal fun mealInstant(yesterday: Boolean, time: java.time.LocalTime, today: java.time.LocalDate = java.time.LocalDate.now()): java.time.Instant {
@@ -163,7 +167,8 @@ fun FoodDialog(
                 enabled = name.isNotBlank() && kcalValue != null && gramsOk && parsedTime != null,
                 onClick = {
                     // Bearbeiten: ursprünglicher Tag bleibt, solange Heute/Gestern nicht umgestellt wurde
-                    val keepDay = startTime != null && yesterday == (startTime.toLocalDate().isBefore(today))
+                    // (nur bei Einträgen von gestern; bei heutigen gilt dieselbe Regel wie beim Neu-Eintragen)
+                    val keepDay = startTime != null && startTime.toLocalDate() != today && yesterday == (startTime.toLocalDate().isBefore(today))
                     val at = if (keepDay) startTime!!.toLocalDate().atTime(parsedTime ?: java.time.LocalTime.now()).atZone(zone).toInstant()
                     else mealInstant(yesterday, parsedTime ?: java.time.LocalTime.now(), today)
                     onSave(

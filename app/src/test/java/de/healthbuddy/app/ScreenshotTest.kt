@@ -2,6 +2,11 @@ package de.healthbuddy.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Insights
@@ -265,6 +270,24 @@ class ScreenshotTest {
                 step = de.healthbuddy.app.motivation.GAIN_STEPS[1],
             )
             Frame(0) { DayContent(gainHome, summary, 2900, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 120) }
+        }
+    }
+
+    @Test
+    fun gestern_karte() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            val y = LocalDate.now().minusDays(1)
+            fun at(h: Int, m: Int) = y.atTime(h, m).atZone(java.time.ZoneId.systemDefault()).toInstant()
+            val foods = listOf(
+                FoodEntry("y1", "Müsli mit Milch", 420.0, at(7, 30), MealType.MEAL_TYPE_BREAKFAST, true),
+                FoodEntry("y2", "Linsensuppe", 560.0, at(12, 45), MealType.MEAL_TYPE_LUNCH, true),
+                FoodEntry("y3", "Chips", 290.0, at(23, 45), MealType.MEAL_TYPE_SNACK, true),
+            )
+            Column(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+                YesterdayCard(foods, {}, {})
+                Spacer(Modifier.height(12.dp))
+                YesterdayCard(foods, {}, {}, initiallyOpen = true)
+            }
         }
     }
 

@@ -182,12 +182,16 @@ class HealthConnectManager(private val context: Context) {
     }
 
     /** Aktive kcal in einem Zeitfenster, über alle Apps ohne Doppelte (Health-Connect-Priorität). */
+    private suspend fun activeKcalStrict(from: Instant, to: Instant): Double =
+        if (!to.isAfter(from)) 0.0
+        else client.aggregate(
+            AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(from, to)),
+        )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0
+
+    /** Wie [activeKcalStrict], aber ein Lesefehler zählt als 0 (nur für die Anzeige). */
     private suspend fun activeKcal(from: Instant, to: Instant): Double =
         try {
-            if (!to.isAfter(from)) 0.0
-            else client.aggregate(
-                AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(from, to)),
-            )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0
+            activeKcalStrict(from, to)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e // abgebrochen: nicht als 0 kcal werten
         } catch (e: Exception) {
@@ -237,7 +241,8 @@ class HealthConnectManager(private val context: Context) {
             parts
         }
         return merged.groupBy { it.first.atZone(zone).toLocalDate() }
-            .mapValues { (_, w) -> w.sumOf { activeKcal(it.first, it.second) } }
+            // Fehler nicht als 0 kcal werten: lieber gar nicht laden (der Aufrufer behält den alten Stand)
+            .mapValues { (_, w) -> w.sumOf { activeKcalStrict(it.first, it.second) } }
     }
 
     /** Alle Mahlzeiten eines Tages. */
