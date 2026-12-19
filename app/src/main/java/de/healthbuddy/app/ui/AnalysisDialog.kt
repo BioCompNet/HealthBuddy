@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -85,30 +88,48 @@ fun AnalysisDialog(
     initialMeal: Int? = null,
 ) {
     val state = rememberAnalysisState(result.analysis, initialMeal)
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(dialogTitle(result.analysis)) },
-        text = { AnalysisBody(result, state) },
-        confirmButton = {
-            TextButton(enabled = state.canSave, onClick = { onSave(state.toAnalysis(), state.meal, state.instant()) }) { Text("Eintragen") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Verwerfen") } },
-    )
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        AnalysisSheet(result, state, { onSave(state.toAnalysis(), state.meal, state.instant()) }, onDismiss, Modifier.padding(horizontal = 12.dp))
+    }
 }
 
-/** Gleicher Inhalt wie der Dialog, aber als Karte (für Vorschaubilder). */
+/** Gleicher Inhalt wie der Dialog (für Vorschaubilder). */
 @Composable
 internal fun AnalysisCard(result: Analysis.Result, initialMeal: Int? = null) {
     val state = rememberAnalysisState(result.analysis, initialMeal)
-    androidx.compose.material3.Card(Modifier.padding(16.dp)) {
-        Column(Modifier.padding(20.dp)) {
-            Text(dialogTitle(result.analysis), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(12.dp))
-            AnalysisBody(result, state)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-                TextButton(onClick = {}) { Text("Verwerfen") }
-                TextButton(onClick = {}) { Text("Eintragen") }
+    AnalysisSheet(result, state, {}, {}, Modifier.padding(horizontal = 12.dp))
+}
+
+/** Breite, luftige Karte statt des schmalen Standard-Dialogs. */
+@Composable
+private fun AnalysisSheet(result: Analysis.Result, state: AnalysisState, onSave: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
+    androidx.compose.material3.Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp).heightIn(max = 760.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Palette.Food, Color(0xFFFFB38A)))),
+                    contentAlignment = Alignment.Center,
+                ) { Text(if (result.photo != null) "📷" else "🎙️", fontSize = 21.sp) }
+                Spacer(Modifier.width(12.dp))
+                Text(dialogTitle(result.analysis), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
             }
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.weight(1f, fill = false)) { AnalysisBody(result, state) }
+            val total = state.items.filter { it.name.isNotBlank() }.sumOf { it.toItem().kcal }
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 54.dp).clip(RoundedCornerShape(18.dp))
+                    .background(
+                        if (state.canSave) androidx.compose.ui.graphics.Brush.linearGradient(listOf(Palette.Food, Color(0xFFFFB38A)))
+                        else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFC9CDD6), Color(0xFFC9CDD6))),
+                    )
+                    .clickable(enabled = state.canSave, onClick = onSave),
+                contentAlignment = Alignment.Center,
+            ) { Text("Eintragen · ${total.roundToInt()} kcal", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp) }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Verwerfen") }
         }
     }
 }
@@ -157,18 +178,25 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             Text("Die KI konnte die Kalorien nicht schätzen. Trag sie bitte unten bei kcal ein.", color = warnColor())
             Spacer(Modifier.height(8.dp))
         }
-        OutlinedTextField(state.title, { state.title = it }, label = { Text("Mahlzeit") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(state.title, { state.title = it }, label = { Text("Mahlzeit") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         items.forEachIndexed { i, it ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, modifier = Modifier.weight(2.2f))
-                Spacer(Modifier.width(4.dp))
-                OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, isError = parsePortionGrams(it.grams) == null, label = { Text("g") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(4.dp))
-                OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1.1f))
-                IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
+            // ein Lebensmittel = eine Karte: Name über die ganze Breite, darunter Gramm und kcal
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)).padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, singleLine = true, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
+                }
+                Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, isError = parsePortionGrams(it.grams) == null, label = { Text("Gramm") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                }
+                ItemPortion(it)
             }
-            ItemPortion(it)
         }
         TextButton(onClick = { items.add(EditableItem(FoodItem("", 0.0, 0.0))) }) {
             Icon(Icons.Default.Add, contentDescription = null)
@@ -198,7 +226,7 @@ private fun ItemPortion(item: EditableItem) {
     val count = de.healthbuddy.app.food.Portions.countFor(g, unit)
     val step = if (count < 1.0 || unit.grams >= 100) 0.5 else 1.0
     Row(
-        Modifier.padding(start = 4.dp, bottom = 4.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFF1E8)).padding(horizontal = 6.dp),
+        Modifier.padding(top = 6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFF1E8)).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("${unit.emoji} ≈ ${de.healthbuddy.app.food.Portions.formatCount(count)} ${unit.label(count)}", fontSize = 13.sp, color = Color(0xFF6B3A1E), modifier = Modifier.padding(horizontal = 6.dp))

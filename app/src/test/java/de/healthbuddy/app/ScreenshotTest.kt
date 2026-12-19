@@ -195,16 +195,16 @@ class ScreenshotTest {
     fun bestaetigung() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
             androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
-                Box(Modifier.padding(top = 120.dp)) {
+                Box(Modifier.padding(top = 24.dp)) {
                     AnalysisCard(
                         Analysis.Result(
                             FoodAnalysis(
                                 isFood = true,
-                                title = "2 Brötchen mit Salami",
+                                title = "McDonald's Cheeseburger, Milchshake & Kaffee",
                                 items = listOf(
-                                    FoodItem("Brötchen", 120.0, 324.0, 10.8, 63.6, 1.8),
-                                    FoodItem("Salami", 40.0, 152.0, 8.4, 0.4, 13.2),
-                                    FoodItem("Butter", 10.0, 74.0, 0.1, 0.1, 8.3),
+                                    FoodItem("Cheeseburger", 200.0, 500.0, 25.0, 40.0, 25.0),
+                                    FoodItem("Milchshake Vanille", 300.0, 300.0, 9.0, 50.0, 8.0),
+                                    FoodItem("Kaffee", 200.0, 2.0, 0.2, 0.0, 0.0),
                                 ),
                                 source = "Gemini Nano (lokal)",
                             ),
