@@ -87,6 +87,12 @@ object NutritionTable {
     private val MIXED = listOf(" mit ", " und ", "&", "+", "zero", "light", "diät", "ohne zucker", "zuckerfrei", "fettarm")
 
     /** Grundwörter, deren Zusammensetzungen sehr unterschiedlich sind ("Fleischsalat" ≠ Blattsalat). */
+    private val HARMLESS = setOf(
+        "natur", "frisch", "frische", "frischer", "frisches", "gekocht", "gekochte", "gekochter", "gekochtes", "roh", "rohe",
+        "klein", "kleine", "kleiner", "kleines", "groß", "große", "großer", "großes", "ein", "eine", "einen", "stück", "stk",
+        "scheibe", "scheiben", "portion", "portionen", "g", "ml", "gramm", "becher", "glas", "tasse", "halbe", "halber", "halbes",
+    )
+
     private val NO_COMPOUND = setOf("salat", "milch", "reis", "kuchen", "latte", "wein", "bier", "saft", "cola", "tee", "kaffee", "wasser")
 
     internal fun lookup(name: String): Per100? {
@@ -100,6 +106,10 @@ object NutritionTable {
         //    ("Pizza Salami"), ist es ein Gericht: dann bleibt die Schätzung des Modells
         val hits = all.filter { (k, _) -> words.any { it == k } }.map { it.second }.distinct()
         if (hits.size > 1) return null
+        // weitere Wörter, die das Lebensmittel ändern ("Chicken Nuggets", "Griechischer Joghurt"):
+        // dann bleibt die Schätzung des Modells; harmlose Zusätze ("frisch", "2 Stück") sind okay
+        val keys = all.map { it.first }.toSet()
+        if (hits.size == 1 && words.any { w -> w !in keys && w !in HARMLESS && w.any { it.isLetter() } }) return null
         hits.firstOrNull()?.let { return it }
         // 2. zusammengesetzte Wörter: im Deutschen bestimmt das Grundwort am Ende, was es ist
         //    ("Kartoffelchips" = Chips, nicht Kartoffel); der längste passende Begriff gewinnt

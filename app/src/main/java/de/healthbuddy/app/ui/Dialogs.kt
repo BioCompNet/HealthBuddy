@@ -42,8 +42,13 @@ internal fun parseKcal(t: String): Double? {
 }
 
 /** Portionsgewicht lesen (auch 1,5-l-Flasche oder Familienpizza): leer = 0, sonst 0..5000. */
-internal fun parsePortionGrams(t: String): Double? =
-    if (t.isBlank()) 0.0 else t.toNumber()?.takeIf { it.isFinite() && it in 0.0..5000.0 }
+internal fun parsePortionGrams(t: String): Double? {
+    val s = t.trim()
+    if (s.isEmpty()) return 0.0
+    // "1.500" ist im Deutschen 1500 g, nicht 1,5 g
+    val v = if (Regex("""^\d{1,3}(\.\d{3})+$""").matches(s)) s.replace(".", "").toDoubleOrNull() else s.toNumber()
+    return v?.takeIf { it.isFinite() && it in 0.0..5000.0 }
+}
 
 /** Gramm (Eiweiß, Fett, KH) lesen: leer = 0, sonst 0..1000. */
 internal fun parseGrams(t: String): Double? =
@@ -54,7 +59,7 @@ internal fun parseGrams(t: String): Double? =
  * Snack von 23:45 nachtragen. Tagsüber bleibt eine spätere Zeit heute (um 12:00 das Abendessen für 19:00).
  */
 internal fun mealMeansYesterday(time: java.time.LocalTime, now: java.time.LocalTime = java.time.LocalTime.now()): Boolean =
-    now.hour < 5 && java.time.Duration.between(now, time).toMinutes() > 6 * 60
+    now.hour < 5 && time.hour >= 18
 
 /** Zeitpunkt aus Heute/Gestern und Uhrzeit (siehe [mealMeansYesterday]). */
 internal fun mealInstant(yesterday: Boolean, time: java.time.LocalTime, today: java.time.LocalDate = java.time.LocalDate.now()): java.time.Instant {
