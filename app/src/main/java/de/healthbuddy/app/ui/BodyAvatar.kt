@@ -8,9 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -37,24 +37,45 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
     val dashColor = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(modifier.fillMaxWidth().aspectRatio(0.78f)) {
         // Figur links (Mitte bei 32 % der Breite), Werte rechts
-        val unit = size.height / 104f
+        val unit = size.height / 106f
         val cx = size.width * 0.27f
-        fun P(x: Float, y: Float) = Offset(cx + x * unit, (y + 2f) * unit)
+        fun P(x: Float, y: Float) = Offset(cx + x * unit, (y + 3f) * unit)
 
-        previous?.let { prev ->
-            val dash = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
-            bodyPaths(prev, ::P).forEach { drawPath(it, dashColor, style = Stroke(3.5f, pathEffect = dash)) }
+        // Schatten am Boden
+        drawOval(
+            Color.Black.copy(alpha = 0.08f),
+            topLeft = P(-13f, 99.2f), size = androidx.compose.ui.geometry.Size(26f * unit, 2.6f * unit),
+        )
+        val fill = Brush.verticalGradient(listOf(Palette.Voice, Color(0xFF5C6BC0), Color(0xFF7E57C2)), startY = P(0f, 0f).y, endY = P(0f, 100f).y)
+        val shine = Brush.radialGradient(
+            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0f)),
+            center = P(-6f, 22f), radius = 40f * unit,
+        )
+        val shapes = bodyPaths(current, ::P)
+        shapes.forEach {
+            drawPath(it, fill)
+            drawPath(it, shine)
         }
-        val fill = Brush.verticalGradient(listOf(Palette.Voice, Palette.Weight))
-        bodyPaths(current, ::P).forEach {
-            drawPath(it, fill, alpha = 0.85f)
-            drawPath(it, Palette.VoiceDark, style = Stroke(3f))
+        // dezente Messlinien auf dem Körper (Brust, Bauch, Hüfte)
+        val sCur = Shape(current)
+        listOf(26f to sCur.chest, 39.5f to sCur.waist, 50f to sCur.hips).forEach { (y, w) ->
+            val path = Path().apply {
+                moveTo(P(-w * 0.97f, y).x, P(0f, y).y)
+                quadraticTo(P(0f, 0f).x, P(0f, y + 1.6f).y, P(w * 0.97f, y).x, P(0f, y).y)
+            }
+            drawPath(path, Color.White.copy(alpha = 0.55f), style = Stroke(2f))
+        }
+        previous?.let { prev ->
+            val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+            bodyPaths(prev, ::P).take(1).forEach {
+                drawPath(it, dashColor.copy(alpha = 0.85f), style = Stroke(2.5f, pathEffect = dash, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
         }
 
         // Werte mit Differenz: gleichmäßig untereinander rechts, mit Linie zur Messstelle
         val labels = listOf(
-            BodyPart.NECK to 14f, BodyPart.CHEST to 24f, BodyPart.UPPER_ARM to 30f, BodyPart.WAIST to 40f,
-            BodyPart.HIPS to 50f, BodyPart.THIGH to 60f, BodyPart.CALF to 82f,
+            BodyPart.NECK to 14f, BodyPart.CHEST to 26f, BodyPart.UPPER_ARM to 28f, BodyPart.WAIST to 40f,
+            BodyPart.HIPS to 50f, BodyPart.THIGH to 58f, BodyPart.CALF to 82f,
         )
         val lx = size.width * 0.58f
         val top = 10f * unit
@@ -102,75 +123,118 @@ private fun halfWidthAt(g: Girths, part: BodyPart): Float {
     return when (part) {
         BodyPart.NECK -> s.neck
         BodyPart.CHEST -> s.chest
-        BodyPart.UPPER_ARM -> s.armX + s.arm
+        BodyPart.UPPER_ARM -> s.armOuterAt(0.25f)
         BodyPart.WAIST -> s.waist
         BodyPart.HIPS -> s.hips
-        BodyPart.THIGH -> s.legX + s.thigh
+        BodyPart.THIGH -> s.legX + s.thigh * 0.95f
         BodyPart.CALF -> s.legX + s.calf
     }
 }
 
-/** Halbe Breiten in Zeichen-Einheiten (1 Einheit ≈ 1,75 cm Körpergröße). */
+/**
+ * Proportionen der Figur. 100 Einheiten = Körpergröße (1 Einheit ≈ 1,75 cm).
+ * Breiten von vorne werden aus den Umfängen abgeleitet.
+ */
 private class Shape(g: Girths) {
-    // Umfang -> Breite von vorne: Durchmesser × 1,2 (Körper ist breiter als tief)
-    private fun half(cm: Double, factor: Double = 1.2) = (cm / PI * factor / 2 / 1.75).toFloat()
-    val neck = half(g.cm(BodyPart.NECK))
-    val chest = half(g.cm(BodyPart.CHEST), 1.25)
-    val shoulder = chest * 1.12f
-    val waist = half(g.cm(BodyPart.WAIST), 1.25)
-    val hips = half(g.cm(BodyPart.HIPS), 1.2)
-    val arm = half(g.cm(BodyPart.UPPER_ARM), 1.0)
-    val thigh = half(g.cm(BodyPart.THIGH), 1.0)
-    val calf = half(g.cm(BodyPart.CALF), 1.0)
-    val legX = (hips - thigh).coerceAtLeast(thigh * 0.55f)
-    val armX = shoulder + arm * 0.35f
-}
+    private fun half(cm: Double, f: Double) = (cm / PI * f / 2 / 1.75).toFloat()
+    val neck = half(g.cm(BodyPart.NECK), 0.92)
+    val chest = half(g.cm(BodyPart.CHEST), 1.12)
+    val waist = half(g.cm(BodyPart.WAIST), 1.12)
+    val hips = half(g.cm(BodyPart.HIPS), 1.15)
+    val arm = half(g.cm(BodyPart.UPPER_ARM), 0.95)
+    val thigh = half(g.cm(BodyPart.THIGH), 1.16)
+    val calf = half(g.cm(BodyPart.CALF), 1.1)
+    val shoulder = chest * 1.08f + 1.2f
+    val legX = maxOf(hips - thigh * 0.92f, thigh * 0.70f)
 
-/** Baut Rumpf+Beine, beide Arme und Kopf als Pfade. */
-private fun DrawScope.bodyPaths(g: Girths, p: (Float, Float) -> Offset): List<Path> {
-    val s = Shape(g)
-    // rechte Außenkontur von oben (Hals) nach unten und innen wieder hoch (Schritt)
-    val right = listOf(
-        s.neck to 12.5f, s.neck to 15f, s.shoulder * 0.8f to 16.5f, s.shoulder to 18.5f,
-        s.chest to 25f, (s.chest + s.waist) / 2 to 33f, s.waist to 40f, s.hips to 49f,
-        s.legX + s.thigh to 58f, s.legX + s.thigh * 0.62f to 73f, s.legX + s.calf to 82f,
-        s.legX + s.calf * 0.5f to 96f, s.legX + s.calf * 0.5f to 99f,
-        s.legX - s.calf * 0.5f to 99f, s.legX - s.calf * 0.5f to 96f, s.legX - s.calf * 0.8f to 82f,
-        s.legX - s.thigh * 0.55f to 73f, (s.legX - s.thigh).coerceAtLeast(0.6f) to 58f, 0.6f to 54f,
+    // Arm in leichter A-Haltung
+    private val ang = Math.toRadians(15.0)
+    private val ux = kotlin.math.sin(ang).toFloat()
+    private val uy = kotlin.math.cos(ang).toFloat()
+    private val jx = shoulder + arm * 0.30f
+    private val jy = 20.3f
+    private val armLen = 31f
+    private val profile = listOf(
+        0f to 1.0f, 0.10f to 1.10f, 0.28f to 1.0f, 0.46f to 0.78f, 0.56f to 0.84f,
+        0.76f to 0.66f, 0.90f to 0.50f, 0.97f to 0.60f,
     )
-    val outline = right + right.reversed().map { (x, y) -> -x to y }
-    val body = smoothPath(outline.map { (x, y) -> p(x, y) }, closed = true)
 
-    fun arm(sign: Float): Path {
-        val x = s.armX * sign
-        val pts = listOf(
-            (x - s.arm * sign * 0.2f) to 17.5f, (x + s.arm * sign) to 23f, (x + s.arm * sign * 0.95f) to 31f,
-            (x + s.arm * sign * 0.75f) to 42f, (x + s.arm * sign * 0.55f) to 52f, (x + s.arm * sign * 0.2f) to 55f,
-            (x - s.arm * sign * 0.45f) to 52f, (x - s.arm * sign * 0.6f) to 42f, (x - s.arm * sign * 0.8f) to 31f,
-            (x - s.arm * sign * 0.9f) to 23f,
-        )
-        return smoothPath(pts.map { (px, py) -> p(px, py) }, closed = true)
-    }
+    fun armOuterAt(t: Float) = jx + ux * armLen * t + uy * arm
 
-    val head = Path().apply {
-        val c = p(0f, 6.5f)
-        val r = 6f * (p(1f, 0f).x - p(0f, 0f).x)
-        addOval(androidx.compose.ui.geometry.Rect(c.x - r * 0.85f, c.y - r, c.x + r * 0.85f, c.y + r))
+    /** Rechte Hälfte der Kontur vom Hals über Arm, Rumpf und Bein bis zum Schritt. */
+    fun rightOutline(): List<Pair<Float, Float>> {
+        val pts = mutableListOf<Pair<Float, Float>>()
+        pts += neck * 0.95f to 11.2f
+        pts += neck to 14.2f
+        pts += neck + (shoulder - neck) * 0.45f to 16.3f
+        pts += shoulder - arm * 0.3f to 17.4f
+        pts += shoulder + arm * 0.55f to 18.6f
+        val outer = profile.map { (t, w) ->
+            val cx = jx + ux * armLen * t
+            val cy = jy + uy * armLen * t
+            (cx + uy * arm * w) to (cy - ux * arm * w)
+        }
+        val inner = profile.map { (t, w) ->
+            val cx = jx + ux * armLen * t
+            val cy = jy + uy * armLen * t
+            (cx - uy * arm * w) to (cy + ux * arm * w)
+        }
+        pts += outer
+        pts += (jx + ux * (armLen + 2.2f)) to (jy + uy * (armLen + 2.2f))
+        pts += inner.reversed().filter { it.second > 26.5f }
+        pts += chest * 0.90f to 24.8f
+        pts += chest to 26f
+        pts += (chest + waist) / 2 * 0.99f to 33f
+        pts += waist to 39.5f
+        pts += (waist + hips) / 2 to 45f
+        pts += hips to 50f
+        val l = legX
+        pts += l + thigh * 0.98f to 56f
+        pts += l + thigh * 0.80f to 64f
+        pts += l + thigh * 0.60f to 72.5f
+        pts += l + calf * 0.70f to 76f
+        pts += l + calf to 82f
+        pts += l + calf * 0.70f to 90f
+        pts += l + calf * 0.42f to 96f
+        pts += l + calf * 0.55f to 98.6f
+        pts += l + calf * 0.15f to 99.4f
+        pts += l - calf * 0.45f to 99.4f
+        pts += l - calf * 0.55f to 97.5f
+        pts += l - calf * 0.40f to 92f
+        pts += l - calf * 0.55f to 84f
+        pts += l - calf * 0.45f to 76.5f
+        pts += l - thigh * 0.45f to 72f
+        pts += l - thigh * 0.62f to 64f
+        pts += maxOf(l - thigh * 0.85f, 0.5f) to 57f
+        pts += 0.45f to 53.5f
+        return pts
     }
-    return listOf(arm(1f), arm(-1f), body, head)
 }
 
-/** Weiche Kurve durch Punkte (Mittelpunkte als Ankerpunkte, Punkte als Kontrollpunkte). */
-private fun smoothPath(pts: List<Offset>, closed: Boolean): Path = Path().apply {
-    if (pts.size < 3) return@apply
-    fun mid(a: Offset, b: Offset) = Offset((a.x + b.x) / 2, (a.y + b.y) / 2)
+/** Körper (eine durchgehende Kontur) und Kopf als Pfade. */
+private fun bodyPaths(g: Girths, p: (Float, Float) -> Offset): List<Path> {
+    val right = Shape(g).rightOutline()
+    val all = right + right.reversed().map { (x, y) -> -x to y }
+    val body = smoothPath(all.map { (x, y) -> p(x, y) })
+    val headPts = listOf(0f to -0.6f, 3.9f to 0.3f, 5.3f to 3.6f, 5.1f to 7.2f, 4.1f to 10f, 2.3f to 11.8f, 0f to 12.4f)
+    val headAll = headPts + headPts.subList(1, headPts.size - 1).reversed().map { (x, y) -> -x to y }
+    val head = smoothPath(headAll.map { (x, y) -> p(x, y) })
+    return listOf(body, head)
+}
+
+/** Weiche geschlossene Kurve durch alle Punkte (Catmull-Rom als kubische Bézierkurven). */
+private fun smoothPath(pts: List<Offset>): Path = Path().apply {
     val n = pts.size
-    moveTo(mid(pts[n - 1], pts[0]).x, mid(pts[n - 1], pts[0]).y)
+    if (n < 3) return@apply
+    fun at(i: Int) = pts[((i % n) + n) % n]
+    moveTo(at(0).x, at(0).y)
     for (i in 0 until n) {
-        val cur = pts[i]
-        val next = pts[(i + 1) % n]
-        val m = mid(cur, next)
-        quadraticTo(cur.x, cur.y, m.x, m.y)
+        val p0 = at(i - 1); val p1 = at(i); val p2 = at(i + 1); val p3 = at(i + 2)
+        cubicTo(
+            p1.x + (p2.x - p0.x) / 6f, p1.y + (p2.y - p0.y) / 6f,
+            p2.x - (p3.x - p1.x) / 6f, p2.y - (p3.y - p1.y) / 6f,
+            p2.x, p2.y,
+        )
     }
-    if (closed) close()
+    close()
 }
