@@ -360,11 +360,25 @@ class HealthConnectManager(private val context: Context) {
         client.deleteRecords(NutritionRecord::class, listOf(id), emptyList())
     }
 
-    suspend fun deleteWorkout(id: String, clientRecordId: String?) {
+    /**
+     * Löscht ein eigenes Training samt eigenen kcal und gibt diese kcal zurück (null = keine eingetragen),
+     * damit „Rückgängig“ nicht die kcal der Uhr als eigene Werte doppelt speichert.
+     */
+    suspend fun deleteWorkout(id: String, clientRecordId: String?, start: Instant, end: Instant): Double? {
+        var own: Double? = null
+        if (clientRecordId != null) {
+            own = runCatching {
+                client.readRecords(
+                    ReadRecordsRequest(ActiveCaloriesBurnedRecord::class, TimeRangeFilter.between(start, end)),
+                ).records.filter { it.metadata.clientRecordId == "$clientRecordId-kcal" }
+                    .sumOf { it.energy.inKilocalories }.takeIf { it > 0 }
+            }.getOrNull()
+        }
         client.deleteRecords(ExerciseSessionRecord::class, listOf(id), emptyList())
         if (clientRecordId != null) {
             client.deleteRecords(ActiveCaloriesBurnedRecord::class, emptyList(), listOf("$clientRecordId-kcal"))
         }
+        return own
     }
 
     /** Anteil der aktiven kcal-Einträge, der in [from, to) fällt. */

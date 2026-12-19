@@ -251,10 +251,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun deleteWorkout(w: WorkoutEntry) = write {
-        health.deleteWorkout(w.id, w.clientRecordId)
+        val ownKcal = health.deleteWorkout(w.id, w.clientRecordId, w.start, w.end)
         val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
         undo = UndoInfo("„${w.title}“ gelöscht") {
-            health.addWorkout(w.exerciseType, minutes, w.kcal.takeIf { it >= 1 }, w.start)
+            health.addWorkout(w.exerciseType, minutes, ownKcal, w.start)
         }
     }
     fun undoLast() {
