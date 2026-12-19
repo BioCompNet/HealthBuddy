@@ -64,15 +64,15 @@ fun BodyAvatar(current: Girths, previous: Girths?, modifier: Modifier = Modifier
             val before = previous?.get(part)
             val diff = if (now != null && before != null) now - before else null
             val rowY = top + i * step
+            val labelLayout = measurer.measure(part.label, TextStyle(color = dashColor, fontSize = 12.sp))
+            drawText(labelLayout, topLeft = Offset(lx, rowY - 8f))
+            val valueY = rowY - 8f + labelLayout.size.height
             drawLine(
                 dashColor.copy(alpha = 0.45f),
                 P(halfWidthAt(current, part) + 0.8f, y),
                 Offset(lx - 10f, valueY + 4f),
                 2.5f,
             )
-            val labelLayout = measurer.measure(part.label, TextStyle(color = dashColor, fontSize = 12.sp))
-            drawText(labelLayout, topLeft = Offset(lx, rowY - 8f))
-            val valueY = rowY - 8f + labelLayout.size.height
             val valueLayout = measurer.measure(
                 now?.let { de("%.1f cm", it) } ?: "–",
                 TextStyle(color = textColor, fontSize = 16.sp, fontWeight = FontWeight.Bold),
