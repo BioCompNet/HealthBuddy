@@ -69,8 +69,19 @@ class EnergyPlanTest {
     }
 
     @Test
+    fun teenager() {
+        // 13-jähriger Junge, 160 cm, 50 kg, wenig aktiv: NASEM 2023 ≈ 2480 kcal
+        val boy = ok(base.copy(sex = Sex.MALE, age = 13, heightCm = 160.0, weightKg = 50.0, direction = GoalDirection.LOSE, targetKg = 45.0, activity = DailyActivity.SITTING))
+        assertEquals(2490, boy.targetKcal)
+        assertEquals(GoalDirection.HOLD, boy.direction)  // kein Defizit im Wachstum
+        val girl = ok(base.copy(sex = Sex.FEMALE, age = 13, heightCm = 158.0, weightKg = 48.0, direction = GoalDirection.GAIN, targetKg = 52.0, activity = DailyActivity.SITTING))
+        assertTrue(girl.dailyNoSport in 2150..2190)
+        assertTrue(girl.adjustment in 200..250)
+    }
+
+    @Test
     fun safetyBlocks() {
-        assertTrue(EnergyCalc.compute(base.copy(age = 16)) is PlanResult.Blocked)
+        assertTrue(EnergyCalc.compute(base.copy(age = 8)) is PlanResult.Blocked)
         assertTrue(EnergyCalc.compute(base.copy(weightKg = 55.0, heightCm = 180.0, targetKg = 50.0)) is PlanResult.Blocked)
         assertEquals(GoalDirection.HOLD, ok(base.copy(medicalCaution = true)).direction)
     }

@@ -138,7 +138,7 @@ internal fun PlanWizardContent(
     // Schritt 1 prüfen, damit man nicht erst am Ende ohne Erklärung hängen bleibt
     val aboutError = when {
         input.age <= 0 || input.heightCm <= 0 || input.weightKg <= 0 -> "Bitte Alter, Größe und Gewicht eintragen."
-        input.age < 18 -> "Die Formeln gelten erst ab 18 Jahren."
+        input.age < 10 -> "Für Kinder unter 10 Jahren rechnet die App keinen Bedarf."
         input.age > 110 -> "Bitte prüf dein Alter."
         input.heightCm !in 120.0..230.0 -> "Größe bitte in Zentimetern, z. B. 180."
         input.weightKg !in 30.0..350.0 -> "Bitte prüf dein Gewicht."

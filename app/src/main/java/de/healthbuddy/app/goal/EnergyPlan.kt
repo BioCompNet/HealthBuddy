@@ -100,10 +100,75 @@ object EnergyCalc {
     /** Höchstes erlaubtes Abnehm-Tempo: 1 % des Körpergewichts pro Woche. */
     fun maxLosePace(weightKg: Double) = weightKg * 0.01
 
-    fun compute(i: PlanInput): PlanResult {
-        if (i.age < 18) return PlanResult.Blocked(
-            "Die Formeln gelten erst ab 18 Jahren. Bitte lass dich von einer Ärztin oder einem Arzt beraten.",
+    /**
+     * Energiebedarf für 3- bis 18-Jährige nach den Dietary Reference Intakes for Energy der
+     * National Academies (NASEM 2023), inklusive Energie für das Wachstum. Aktivitätsstufen:
+     * inaktiv, wenig aktiv, aktiv, sehr aktiv.
+     */
+    fun eerYouth(sex: Sex, age: Int, heightCm: Double, weightKg: Double, activity: DailyActivity): Double {
+        val male = sex == Sex.MALE
+        val c = if (male) when (age) { in 0..3 -> 20; in 4..8 -> 15; in 9..13 -> 25; else -> 20 }
+        else when (age) { in 0..8 -> 15; in 9..13 -> 30; else -> 20 }
+        return if (male) when (activity) {
+            DailyActivity.LOW -> -447.51 + 3.68 * age + 13.01 * heightCm + 13.15 * weightKg
+            DailyActivity.SITTING -> 19.12 + 3.68 * age + 8.62 * heightCm + 20.28 * weightKg
+            DailyActivity.MIXED -> -388.19 + 3.68 * age + 12.66 * heightCm + 20.46 * weightKg
+            DailyActivity.HEAVY -> -671.75 + 3.68 * age + 15.38 * heightCm + 23.25 * weightKg
+        } + c else when (activity) {
+            DailyActivity.LOW -> 55.59 - 22.25 * age + 8.43 * heightCm + 17.07 * weightKg
+            DailyActivity.SITTING -> -297.54 - 22.25 * age + 12.77 * heightCm + 14.73 * weightKg
+            DailyActivity.MIXED -> -189.55 - 22.25 * age + 11.74 * heightCm + 18.34 * weightKg
+            DailyActivity.HEAVY -> -709.59 - 22.25 * age + 18.22 * heightCm + 14.25 * weightKg
+        } + c
+    }
+
+    /** Grundumsatz 10–17 Jahre nach Schofield (1985), nur zur Info. */
+    fun schofieldYouth(sex: Sex, weightKg: Double) = if (sex == Sex.MALE) 17.686 * weightKg + 658.2 else 13.384 * weightKg + 692.6
+
+    /**
+     * Jugendliche (10–17): Sie wachsen noch. Leitlinien (AWMF S3 Adipositas im Kindes- und
+     * Jugendalter, AAP 2023) raten von Diäten mit Kaloriendefizit ohne ärztliche Begleitung ab;
+     * Ziel ist, das Gewicht zu halten, während man in die Länge wächst. Deshalb kein Defizit,
+     * beim Zunehmen nur ein kleiner Zuschlag.
+     */
+    private fun computeYouth(i: PlanInput): PlanResult {
+        if (i.heightCm !in 120.0..210.0 || i.weightKg !in 25.0..200.0) return PlanResult.Blocked("Bitte prüf Größe und Gewicht.")
+        val notes = mutableListOf<String>()
+        val daily = eerYouth(i.sex, i.age, i.heightCm, i.weightKg, i.activity)
+        var direction = i.direction
+        if (direction == GoalDirection.LOSE) {
+            direction = GoalDirection.HOLD
+            notes += "Du wächst noch. Statt abzunehmen ist das Ziel, dein Gewicht zu halten, während du größer wirst. So wird dein Körper ganz von allein schlanker. Abnehmen bitte nur mit Kinderarzt oder Kinderärztin."
+        }
+        val adjustment = if (direction == GoalDirection.GAIN) (daily * 0.1).coerceAtMost(250.0) else 0.0
+        if (direction == GoalDirection.GAIN) notes += "Zunehmen am besten mit regelmäßigen Mahlzeiten, Snacks dazwischen und Sport. Sprich bei Untergewicht bitte mit deinem Kinderarzt oder deiner Kinderärztin."
+        if (i.eatingDisorder || i.medicalCaution) notes += "Bitte nutze die App nur zusammen mit deiner Ärztin, deinem Arzt oder einer Beratungsstelle."
+        notes += "Tipp: Im Modus „Ohne Zahlen“ siehst du nur grün, orange oder rot statt Kalorien."
+        val withSport = daily + sportPerDay(i.weightKg, i.sportSessionsPerWeek, i.sportMinutes)
+        return PlanResult.Ok(
+            EnergyPlan(
+                bmr = schofieldYouth(i.sex, i.weightKg).roundToInt(),
+                dailyNoSport = round10(daily),
+                averageWithSport = round10(withSport),
+                adjustment = round10(adjustment),
+                targetKcal = round10(daily + adjustment),
+                floorKcal = round10(daily),
+                // DGE: Jugendliche ca. 0,9 g pro kg; mit Sport etwas mehr
+                proteinG = (i.weightKg * if (i.sportSessionsPerWeek > 0) 1.2 else 1.0).roundToInt(),
+                direction = direction,
+                paceKgPerWeek = 0.0,
+                weeksToGoal = null,
+                usedKatch = false,
+                notes = notes,
+            ),
         )
+    }
+
+    fun compute(i: PlanInput): PlanResult {
+        if (i.age < 10) return PlanResult.Blocked(
+            "Für Kinder unter 10 Jahren rechnet die App keinen Bedarf. Bitte frag deinen Kinderarzt oder deine Kinderärztin.",
+        )
+        if (i.age < 18) return computeYouth(i)
         if (i.heightCm !in 120.0..230.0 || i.weightKg !in 30.0..350.0 || i.age > 110) return PlanResult.Blocked(
             "Bitte prüf Alter, Größe und Gewicht.",
         )
