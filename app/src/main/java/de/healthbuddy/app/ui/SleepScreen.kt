@@ -61,7 +61,7 @@ private val HM = DateTimeFormatter.ofPattern("HH:mm")
 
 /** Ganze Schlafseite: Kopf mit Schlafwert, Hypnogramm, Phasen, Kennzahlen, Erholung, Rhythmus, Trend, Tipps. */
 @Composable
-fun SleepContent(r: SleepReport, onBack: () -> Unit = {}, part: Int = 0) {
+fun SleepContent(r: SleepReport, onBack: () -> Unit = {}, part: Int = 0, hunger: de.healthbuddy.app.analysis.SleepHungerReport? = null) {
     // part 1–4 nur für Vorschaubilder (lange Seite in Stücken), 0 = alles
     fun show(p: Int) = part == 0 || part == p
     Column(Modifier.fillMaxWidth().background(SleepColors.Page)) {
@@ -69,9 +69,40 @@ fun SleepContent(r: SleepReport, onBack: () -> Unit = {}, part: Int = 0) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (show(1)) HypnogramCard(r)
             if (show(2)) { PhasesCard(r); SleepMetricsGrid(r) }
-            if (show(3)) { RecoveryCard(r); RhythmCard(r) }
+            if (show(3)) { RecoveryCard(r); hunger?.let { SleepHungerCard(it) }; RhythmCard(r) }
             if (show(4)) { TrendCard(r); TipsCard(r); MethodCard() }
         }
+    }
+}
+
+/** Schlaf & Hunger: kcal am Tag nach kurzen und nach langen Nächten. */
+@Composable
+private fun SleepHungerCard(h: de.healthbuddy.app.analysis.SleepHungerReport) {
+    SleepCard("Schlaf & Hunger", "Was du am Tag danach isst (letzte 30 Tage)") {
+        val max = listOfNotNull(h.kcalAfterShort, h.kcalAfterLong, 1.0).max()
+        @Composable
+        fun bar(label: String, v: Double?, n: Int, c: Color) {
+            Column(Modifier.padding(bottom = 8.dp)) {
+                Row {
+                    Text(label, fontSize = sp(13f), color = SleepColors.Soft, modifier = Modifier.weight(1f))
+                    Text(v?.let { "${it.toInt()} kcal" } ?: "–", fontSize = sp(14f), fontWeight = FontWeight.Bold, color = SleepColors.Ink)
+                }
+                Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFEFEDF7))) {
+                    if (v != null) Box(Modifier.fillMaxWidth((v / max).toFloat()).height(14.dp).clip(RoundedCornerShape(7.dp)).background(c))
+                }
+                Text("$n Tage", fontSize = sp(11f), color = SleepColors.Soft)
+            }
+        }
+        bar("😪 nach kurzen Nächten (unter 6,5 h)", h.kcalAfterShort, h.shortNights, SleepColors.Awake)
+        bar("😴 nach langen Nächten (ab 7 h)", h.kcalAfterLong, h.longNights, SleepColors.Light)
+        h.extraKcal?.let { e ->
+            Text(
+                (if (e >= 0) "+" else "−") + "${kotlin.math.abs(e).toInt()} kcal",
+                fontSize = sp(26f), fontWeight = FontWeight.ExtraBold, color = if (e >= 150) SleepColors.Awake else SleepColors.Good,
+            )
+        }
+        Text(h.text, fontSize = sp(13f), color = SleepColors.Ink, lineHeight = sp(18f))
+        Text("Studien: im Schnitt rund +250 kcal nach zu wenig Schlaf (Al Khatib 2017).", fontSize = sp(11f), color = SleepColors.Soft, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

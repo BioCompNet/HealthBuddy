@@ -75,6 +75,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var readiness by mutableStateOf<de.healthbuddy.app.analysis.Readiness?>(null)
         private set
     private var readinessAt = 0L
+    /** Schlaf & Hunger (null = zu wenig Daten). */
+    var sleepHunger by mutableStateOf<de.healthbuddy.app.analysis.SleepHungerReport?>(null)
+        private set
     /** Fett oder Muskeln? (null = keine Körperfett-Messungen) */
     var composition by mutableStateOf<de.healthbuddy.app.analysis.CompositionReport?>(null)
         private set
@@ -88,6 +91,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val load = safely(emptyMap()) { health.workoutKcalByDay(30) }
         readiness = de.healthbuddy.app.analysis.ReadinessAnalysis.compute(
             nights, rest, load, prefs.sleepGoalHours.toDouble(), java.time.LocalDate.now(),
+        )
+        sleepHunger = de.healthbuddy.app.analysis.SleepHungerAnalysis.analyze(
+            nights, safely(history) { health.readDailyTotals(31) }.associate { it.date to it.eatenKcal },
         )
         composition = de.healthbuddy.app.analysis.CompositionAnalysis.analyze(
             safely(emptyList()) { health.readComposition(120) },

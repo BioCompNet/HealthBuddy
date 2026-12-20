@@ -82,6 +82,8 @@ data class HomeData(
     val showPrevious: Boolean = true,
     /** Hinweis bei mehreren kurzen Nächten. */
     val sleepHint: String? = null,
+    /** Kurze Nacht: Titel und Text (Schlaf & Hunger). */
+    val hungerHint: Pair<String, String>? = null,
     /** Hinweis nach dem automatischen Nachjustieren. */
     val adjustNote: String? = null,
     /** Vorgeschlagenes neues Tagesziel (0 = keins) und das bisherige. */

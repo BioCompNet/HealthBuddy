@@ -360,7 +360,21 @@ class ScreenshotTest {
     private fun page(content: @Composable () -> Unit) = paparazzi.snapshot { HealthBuddyTheme(dark = false, dynamic = false) { content() } }
     @Test fun schlaf_1() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 1) }
     @Test fun schlaf_2() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 2) }
-    @Test fun schlaf_3() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 3) }
+    @Test fun schlaf_3() = page {
+        val today = LocalDate.now()
+        val ns = (1..24).map { b ->
+            val d = today.minusDays(b.toLong()); val h = listOf(5.6, 7.4, 6.1, 7.8, 7.1, 5.9)[b % 6]; val wake = d.atTime(6, 45)
+            de.healthbuddy.app.analysis.SleepNight(d, wake.minusMinutes((h * 60).toLong()), wake)
+        }
+        val eaten = ns.associate { it.date to (if (it.asleepMin < 390) 2350.0 + it.date.dayOfMonth % 3 * 40 else 2060.0 + it.date.dayOfMonth % 4 * 30) }
+        de.healthbuddy.app.ui.SleepContent(sleepReport, part = 3, hunger = de.healthbuddy.app.analysis.SleepHungerAnalysis.analyze(ns, eaten, today))
+    }
+    @Test fun kurze_nacht_hinweis() = sheet {
+        val (t, txt) = de.healthbuddy.app.analysis.SleepHungerAnalysis.todayHint(
+            5 * 60L + 20, null, true,
+        )!!
+        de.healthbuddy.app.ui.InfoCard("🥱", t, txt, androidx.compose.ui.graphics.Color(0xFFFFF1E0))
+    }
     @Test fun schlaf_4() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 4) }
     @Test fun sport_1() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 1) }
     @Test fun sport_2() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 2) }

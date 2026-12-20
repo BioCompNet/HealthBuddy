@@ -249,6 +249,9 @@ private fun buildHome(vm: MainViewModel): HomeData {
                 "Drei Nächte unter 7 Stunden. Wenig Schlaf kostet im Defizit Muskeln und macht hungrig. Heute lieber früher ins Bett, ein kleineres Defizit ist heute völlig okay."
             else "Drei Nächte unter 7 Stunden. Im Schlaf bauen sich Muskeln auf. Heute lieber früher ins Bett."
         } else null,
+        hungerHint = de.healthbuddy.app.analysis.SleepHungerAnalysis.todayHint(
+            nights.firstOrNull(), vm.sleepHunger, direction != de.healthbuddy.app.goal.GoalDirection.GAIN,
+        ),
         adjustNote = vm.prefs.lastAdjustText.takeIf { !vm.prefs.adjustSeen && it.isNotBlank() },
         adjustOfferKcal = vm.prefs.pendingAdjustKcal,
         adjustOldKcal = vm.prefs.dailyKcalGoal,
@@ -351,7 +354,8 @@ internal fun DayContent(
                     else InfoCard("🔄", "Dein Tagesziel wurde angepasst", note, Color(0xFFF3EEFF), onCloseAdjust)
                 }
             }
-            home.sleepHint?.let { hint -> item { InfoCard("🌙", "Mehr Schlaf hilft", hint, Color(0xFFF1EBFD)) } }
+            home.hungerHint?.let { (t, txt) -> item { InfoCard("🥱", t, txt, Color(0xFFFFF1E0)) } }
+            if (home.hungerHint == null) home.sleepHint?.let { hint -> item { InfoCard("🌙", "Mehr Schlaf hilft", hint, Color(0xFFF1EBFD)) } }
             if (!home.simple) item { RingLegend(rings) }
             item {
                 MealsCard(

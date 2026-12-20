@@ -45,7 +45,7 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit)
         val tr = vm.sportReport
         when {
             sleep && sr != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                SleepContent(sr, onBack = close)
+                SleepContent(sr, onBack = close, hunger = vm.sleepHunger)
                 if (vm.analysisMissingPermissions) PermissionHint(requestPermissions)
                 Spacer(Modifier.height(24.dp))
             }
