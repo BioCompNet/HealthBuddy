@@ -285,10 +285,17 @@ fun FeelMealList(meals: List<FeelMeal>, modifier: Modifier = Modifier, direction
                         fontSize = 12.sp, color = Muted, maxLines = 1,
                     )
                 }
-                if (direction != null && !(m.optional && m.pace == null)) {
-                    MiniGauge(m.pace, direction, Modifier.padding(end = 8.dp))
+                // feste Spalten: Tacho und Wort stehen immer genau untereinander
+                if (direction != null) {
+                    Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+                        if (!(m.optional && m.pace == null)) MiniGauge(m.pace, direction)
+                    }
+                    Spacer(Modifier.width(6.dp))
                 }
-                Box(Modifier.clip(RoundedCornerShape(12.dp)).background(m.zone?.soft ?: Color(0xFFF1EEF9)).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                Box(
+                    Modifier.width(96.dp).clip(RoundedCornerShape(12.dp)).background(m.zone?.soft ?: Color(0xFFF1EEF9)).padding(vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(9.dp).clip(CircleShape).background(m.zone?.color ?: Color(0xFFC9C3DD)))
                         Text("  ${m.word}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = m.zone?.color ?: Muted)
