@@ -136,6 +136,11 @@ class MainActivity : ComponentActivity() {
                     de.healthbuddy.app.widget.QuickAddWidget.update(this@MainActivity, remaining.toInt())
                 }
 
+                // Avatar: Geschlecht und BMI aus dem Profil
+                val kg = vm.weights.lastOrNull()?.kg ?: vm.prefs.startWeightKg.toDouble().takeIf { it > 0 }
+                val hm = vm.prefs.heightCm / 100.0
+                val avatar = de.healthbuddy.app.ui.AvatarProfile(vm.prefs.sex, kg?.takeIf { hm > 1.0 }?.let { it / (hm * hm) })
+                androidx.compose.runtime.CompositionLocalProvider(de.healthbuddy.app.ui.LocalAvatarProfile provides avatar) {
                 MainScreen(
                     vm = vm,
                     actions = ScreenActions(
@@ -148,6 +153,7 @@ class MainActivity : ComponentActivity() {
                         },
                     ),
                 )
+                }
             }
         }
     }

@@ -44,7 +44,6 @@ import kotlin.math.min
 /** Umfänge in cm je Körperstelle (fehlende Werte = typischer Wert). */
 typealias Girths = Map<BodyPart, Double>
 
-private fun Girths.cm(p: BodyPart) = this[p] ?: p.typicalCm
 
 /**
  * Low-Poly-Figur (mit Meshy AI gestaltet), die je Körperstelle passend zu den
@@ -72,9 +71,16 @@ fun BodyAvatar(
     }
 }
 
+/** Wer abgebildet wird: Geschlecht aus dem Profil und BMI (wenn keine Umfänge gemessen sind). */
+data class AvatarProfile(val sex: de.healthbuddy.app.goal.Sex = de.healthbuddy.app.goal.Sex.MALE, val bmi: Double? = null)
+
+val LocalAvatarProfile = androidx.compose.runtime.compositionLocalOf { AvatarProfile() }
+
 /**
- * Nur die verformte Figur, eingepasst in [modifier]. [previous] erscheint als
- * gestrichelter Umriss dort, wo die Figur früher breiter war.
+ * Nur die Figur, eingepasst in [modifier]. Es gibt sechs Grundfiguren je Geschlecht (mit Meshy AI
+ * gestaltet, von sehr dünn bis kräftig, dazu muskulös); die passendste wird gewählt und je
+ * Körperhöhe leicht an die gemessenen Umfänge angepasst. [previous] erscheint als gestrichelter
+ * Umriss dort, wo die Figur früher anders war.
  */
 @Composable
 fun AvatarFigure(
@@ -85,21 +91,28 @@ fun AvatarFigure(
     /** Kleine Schildchen direkt am Körper, z. B. "Bauch −10". */
     tags: List<Pair<BodyPart, String>> = emptyList(),
 ) {
+    val profile = LocalAvatarProfile.current
     // fehlt eine Stelle in einer der beiden Messungen, den bekannten Wert der anderen nehmen,
     // sonst zeigt der Avatar eine Veränderung, die es nicht gab
     val current = if (previousRaw != null) previousRaw + currentRaw else currentRaw
     val previous = previousRaw?.let { currentRaw + it }
+    val baseNow = remember(current, profile) { AvatarBases.pick(profile.sex, current, profile.bmi) }
+    val basePrev = remember(previous, profile) { previous?.let { AvatarBases.pick(profile.sex, it, profile.bmi) } }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val image = ImageBitmap.imageResource(R.drawable.avatar_lowpoly)
+    val image = ImageBitmap.imageResource(baseNow.res)
+    val prevImage = basePrev?.let { ImageBitmap.imageResource(it.res) }
     val dashColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val mesh = remember(current) { AvatarWarp.mesh(AvatarWarp.Scales(current)) }
-    val outline = remember(current, previous) {
-        previous?.let { AvatarWarp.outline(AvatarWarp.Scales(it)) to AvatarWarp.outline(AvatarWarp.Scales(current)) }
+    val edgesNow = remember(baseNow) { AvatarWarp.edges(image) }
+    val edgesPrev = remember(basePrev) { prevImage?.let { AvatarWarp.edges(it) } }
+    val scalesNow = remember(current, baseNow) { AvatarWarp.Scales(current, baseNow.girths) }
+    val mesh = remember(scalesNow) { AvatarWarp.mesh(scalesNow) }
+    val outline = remember(scalesNow, edgesPrev, previous) {
+        if (previous == null || edgesPrev == null || basePrev == null) null
+        else AvatarWarp.outline(edgesPrev, AvatarWarp.Scales(previous, basePrev.girths)) to AvatarWarp.outline(edgesNow, scalesNow)
     }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     Canvas(modifier) {
-        // Bildbereich etwas breiter als die Vorlage, damit eine kräftigere Figur Platz hat
-        val boxW = AvatarWarp.BMP_W * 1.12f
+        val boxW = AvatarWarp.BMP_W
         val k = min(size.width / boxW, size.height / AvatarWarp.BMP_H)
         val dx = (size.width - AvatarWarp.BMP_W * k) / 2
         val dy = (size.height - AvatarWarp.BMP_H * k) / 2
@@ -110,17 +123,17 @@ fun AvatarFigure(
             if (shadow) {
                 drawOval(
                     Color.Black.copy(alpha = 0.07f),
-                    topLeft = Offset(AvatarWarp.BMP_W * 0.2f, AvatarWarp.BMP_H - 14f),
-                    size = androidx.compose.ui.geometry.Size(AvatarWarp.BMP_W * 0.6f, 18f),
+                    topLeft = Offset(AvatarWarp.BMP_W * 0.25f, AvatarWarp.BMP_H - 16f),
+                    size = androidx.compose.ui.geometry.Size(AvatarWarp.BMP_W * 0.5f, 16f),
                 )
             }
             outline?.let { (pts, now) ->
-                // nur dort stricheln, wo sich der Umriss wirklich verändert hat
+                // nur stricheln, wo sich der Umriss wirklich verändert hat
                 val path = Path().apply {
                     var drawing = false
                     var i = 0
                     while (i < pts.size) {
-                        val changed = abs(pts[i] - now[i]) > 1.5f
+                        val changed = abs(pts[i] - now[i]) > 2.5f
                         if (changed && drawing) lineTo(pts[i], pts[i + 1])
                         else if (changed) moveTo(pts[i], pts[i + 1])
                         drawing = changed
@@ -142,11 +155,10 @@ fun AvatarFigure(
                 )
             }
         }
-        val scales = AvatarWarp.Scales(current)
         tags.forEach { (part, text) ->
-            val (sx, sy) = AvatarWarp.anchor(part)
-            val px = dx + (AvatarWarp.forward(sx, sy, scales) - AvatarWarp.X0) * AvatarWarp.BS * k
-            val py = dy + (sy - AvatarWarp.Y0) * AvatarWarp.BS * k
+            val (sx, sy) = AvatarWarp.anchor(part, edgesNow)
+            val px = dx + AvatarWarp.warpX(sx, sy, scalesNow) * k
+            val py = dy + sy * k
             val layout = measurer.measure(
                 text,
                 androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold),
@@ -208,51 +220,98 @@ private fun partColor(p: BodyPart) = when (p) {
 
 private fun de(fmt: String, v: Double) = String.format(java.util.Locale.GERMANY, fmt, v)
 
-/**
- * Verformung der Vorlage. Koordinaten in Pixeln des 1024x1024-Originalbilds; die
- * Vorlage im App-Paket ist der Ausschnitt ab ([X0], [Y0]) verkleinert um [BS].
- * Verschoben wird nur waagerecht: der Rumpf je Höhe um die Mitte, Arme und Beine
- * um ihre eigene Achse. Hüfte und Beine hängen zusammen, damit nichts ausfranst.
- */
-internal object AvatarWarp {
-    private const val CX = 512f
-    const val X0 = 152f
-    const val Y0 = 40f
-    const val BS = 0.75f
+/** Eine Grundfigur und die Umfänge (cm), die sie ungefähr zeigt. */
+internal data class AvatarBase(val res: Int, val name: String, val girths: Map<BodyPart, Double>)
 
-    /** Stelle im Originalbild, an der ein Schildchen für die Körperstelle sitzt. */
-    fun anchor(p: BodyPart): Pair<Float, Float> = when (p) {
-        BodyPart.NECK -> CX to 268f
-        BodyPart.CHEST -> CX to 372f
-        BodyPart.UPPER_ARM -> (CX + 225f) to 470f
-        BodyPart.WAIST -> CX to 515f
-        BodyPart.HIPS -> CX to 640f
-        BodyPart.THIGH -> (CX + 75f) to 745f
-        BodyPart.CALF -> (CX + 74f) to 880f
-    }
-    const val BMP_W = 540f
-    const val BMP_H = 727f
-    const val MESH_W = 40
-    const val MESH_H = 72
-
-    /** Umfänge der Figur auf dem Bild (eher kräftig). */
-    private val REF = mapOf(
-        BodyPart.NECK to 43.0, BodyPart.CHEST to 114.0, BodyPart.UPPER_ARM to 36.0, BodyPart.WAIST to 114.0,
-        BodyPart.HIPS to 112.0, BodyPart.THIGH to 64.0, BodyPart.CALF to 41.0,
+internal object AvatarBases {
+    private fun g(neck: Double, chest: Double, arm: Double, waist: Double, hips: Double, thigh: Double, calf: Double) = mapOf(
+        BodyPart.NECK to neck, BodyPart.CHEST to chest, BodyPart.UPPER_ARM to arm, BodyPart.WAIST to waist,
+        BodyPart.HIPS to hips, BodyPart.THIGH to thigh, BodyPart.CALF to calf,
     )
 
-    /** Unterschiede werden etwas verstärkt, damit auch 2 cm sichtbar sind. */
-    private const val EX = 1.5f
+    val MEN = listOf(
+        AvatarBase(R.drawable.avatar_m1, "sehr dünn", g(35.0, 88.0, 26.0, 72.0, 86.0, 46.0, 33.0)),
+        AvatarBase(R.drawable.avatar_m2, "schlank", g(38.0, 98.0, 31.0, 84.0, 96.0, 54.0, 37.0)),
+        AvatarBase(R.drawable.avatar_m3, "muskulös", g(42.0, 112.0, 40.0, 84.0, 100.0, 60.0, 40.0)),
+        AvatarBase(R.drawable.avatar_m4, "etwas mehr", g(41.0, 108.0, 34.0, 100.0, 104.0, 60.0, 39.0)),
+        AvatarBase(R.drawable.avatar_m5, "kräftig", g(43.0, 116.0, 36.0, 112.0, 112.0, 64.0, 41.0)),
+        AvatarBase(R.drawable.avatar_m6, "sehr kräftig", g(46.0, 126.0, 39.0, 126.0, 122.0, 70.0, 44.0)),
+    )
+    val WOMEN = listOf(
+        AvatarBase(R.drawable.avatar_w1, "sehr dünn", g(30.0, 78.0, 23.0, 62.0, 84.0, 46.0, 31.0)),
+        AvatarBase(R.drawable.avatar_w2, "schlank", g(32.0, 88.0, 26.0, 70.0, 94.0, 54.0, 34.0)),
+        AvatarBase(R.drawable.avatar_w3, "sportlich", g(33.0, 92.0, 30.0, 70.0, 96.0, 58.0, 36.0)),
+        AvatarBase(R.drawable.avatar_w4, "etwas mehr", g(35.0, 104.0, 32.0, 90.0, 110.0, 64.0, 38.0)),
+        AvatarBase(R.drawable.avatar_w5, "kräftig", g(37.0, 112.0, 35.0, 100.0, 118.0, 70.0, 41.0)),
+        AvatarBase(R.drawable.avatar_w6, "sehr kräftig", g(39.0, 124.0, 39.0, 115.0, 128.0, 76.0, 44.0)),
+    )
 
-    class Scales(private val g: Girths) {
-        private fun s(p: BodyPart) = (1 + (g.cm(p) / REF.getValue(p) - 1) * EX).toFloat().coerceIn(0.6f, 1.6f)
-        val neck = s(BodyPart.NECK)
-        val chest = s(BodyPart.CHEST)
-        val arm = s(BodyPart.UPPER_ARM)
-        val waist = s(BodyPart.WAIST)
-        val hips = s(BodyPart.HIPS)
-        val thigh = s(BodyPart.THIGH)
-        val calf = s(BodyPart.CALF)
+    /** Wie stark eine Stelle bei der Wahl zählt: der Bauch am meisten, Muskeln am Oberarm deutlich. */
+    private val WEIGHT = mapOf(
+        BodyPart.WAIST to 3.0, BodyPart.HIPS to 1.5, BodyPart.UPPER_ARM to 2.0, BodyPart.CHEST to 1.0,
+        BodyPart.THIGH to 1.0, BodyPart.NECK to 0.5, BodyPart.CALF to 0.5,
+    )
+
+    /**
+     * Passendste Grundfigur: nach den gemessenen Umfängen (relativ), sonst nach dem BMI,
+     * sonst die mittlere Figur.
+     */
+    fun pick(sex: de.healthbuddy.app.goal.Sex, g: Girths, bmi: Double?): AvatarBase {
+        val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) WOMEN else MEN
+        if (g.isNotEmpty()) {
+            return list.minBy { b ->
+                g.entries.sumOf { (p, cm) ->
+                    val d = (cm - b.girths.getValue(p)) / b.girths.getValue(p)
+                    WEIGHT.getValue(p) * d * d
+                }
+            }
+        }
+        val i = when {
+            bmi == null -> 3
+            bmi < 18.5 -> 0
+            bmi < 23.5 -> 1
+            bmi < 28.0 -> 3
+            bmi < 33.0 -> 4
+            else -> 5
+        }
+        return list[i]
+    }
+}
+
+/**
+ * Feinanpassung der Grundfigur an die genauen Umfänge: je Körperhöhe waagerecht um die
+ * Körpermitte gestaucht oder gestreckt (nur wenige Prozent, die Grundfigur passt schon grob).
+ * Alle Grundfiguren sind gleich groß ausgerichtet (Kopf oben, Füße unten).
+ */
+internal object AvatarWarp {
+    const val BMP_W = 600f
+    const val BMP_H = 727f
+    private const val CX = BMP_W / 2
+    private const val TOP = 19f
+    private const val FIG_H = 700f
+    const val MESH_W = 30
+    const val MESH_H = 72
+
+    /** Höhe der Messstellen als Anteil der Figurhöhe (0 = Scheitel, 1 = Sohle). */
+    private fun frac(p: BodyPart) = when (p) {
+        BodyPart.NECK -> 0.17f
+        BodyPart.CHEST -> 0.27f
+        BodyPart.UPPER_ARM -> 0.31f
+        BodyPart.WAIST -> 0.41f
+        BodyPart.HIPS -> 0.52f
+        BodyPart.THIGH -> 0.62f
+        BodyPart.CALF -> 0.81f
+    }
+
+    private fun yOf(f: Float) = TOP + f * FIG_H
+
+    /** Kleine Unterschiede etwas verstärkt, große begrenzt (die Grundfigur ist schon nah dran). */
+    class Scales(g: Girths, ref: Map<BodyPart, Double>) {
+        private val s = BodyPart.entries.associateWith { p ->
+            val cm = g[p] ?: return@associateWith 1f
+            (1 + (cm / ref.getValue(p) - 1) * 1.3).toFloat().coerceIn(0.86f, 1.16f)
+        }
+        operator fun get(p: BodyPart) = s.getValue(p)
     }
 
     private fun interp(y: Float, ys: FloatArray, vs: FloatArray): Float {
@@ -266,91 +325,82 @@ internal object AvatarWarp {
         return vs.last()
     }
 
-    private fun smooth(t: Float): Float {
-        val c = t.coerceIn(0f, 1f); return c * c * (3 - 2 * c)
-    }
+    private val BANDS = floatArrayOf(0f, 0.13f, 0.17f, 0.24f, 0.33f, 0.41f, 0.47f, 0.53f, 0.62f, 0.72f, 0.81f, 0.92f, 1f)
 
-    private fun softClamp(u: Float, h: Float, band: Float = 25f): Float {
-        val a = abs(u)
-        val inner = min(a, h)
-        val extra = (a - h).coerceIn(0f, band)
-        val eased = extra - extra * extra / (2 * band)
-        return Math.signum(u) * (inner + eased)
-    }
-
-    private val TORSO_Y = floatArrayOf(230f, 262f, 300f, 365f, 440f, 510f, 600f, 650f, 1024f)
-    private val HT_Y = floatArrayOf(230f, 262f, 300f, 360f, 460f, 520f, 600f, 660f, 720f, 1024f)
-    private val HT_V = floatArrayOf(50f, 55f, 150f, 152f, 140f, 148f, 146f, 150f, 240f, 240f)
-    private val ARM_Y = floatArrayOf(400f, 560f, 640f, 700f)
-    private val HA_Y = floatArrayOf(440f, 560f, 660f)
-    private val HA_V = floatArrayOf(55f, 38f, 25f)
-    private val LEG_Y = floatArrayOf(640f, 740f, 830f, 900f, 960f, 1000f)
-    private val LC_Y = floatArrayOf(700f, 860f, 980f)
-    private val LC_V = floatArrayOf(75f, 73f, 84f)
-    private val HL_V = floatArrayOf(68f, 40f, 38f)
-
-    /** Neue x-Position eines Bildpunkts (x, y) im Originalbild. */
-    fun forward(x: Float, y: Float, s: Scales): Float {
-        val st = interp(
-            y, TORSO_Y,
-            floatArrayOf(1f, s.neck, s.neck * 0.4f + s.chest * 0.6f, s.chest, (s.chest + s.waist) / 2, s.waist, (s.waist + s.hips) / 2, s.hips, s.hips),
+    /** Streckung in x für die Bildzeile y. */
+    fun rowScale(y: Float, s: Scales): Float {
+        val f = (y - TOP) / FIG_H
+        val chest = s[BodyPart.CHEST] * 0.7f + s[BodyPart.UPPER_ARM] * 0.3f
+        return interp(
+            f, BANDS,
+            floatArrayOf(
+                1f, 1f, s[BodyPart.NECK], chest, (chest + s[BodyPart.WAIST]) / 2, s[BodyPart.WAIST],
+                (s[BodyPart.WAIST] + s[BodyPart.HIPS]) / 2, s[BodyPart.HIPS], s[BodyPart.THIGH],
+                (s[BodyPart.THIGH] + s[BodyPart.CALF]) / 2, s[BodyPart.CALF], 1f, 1f,
+            ),
         )
-        val ht = interp(y, HT_Y, HT_V)
-        var nx = x + (st - 1) * softClamp(x - CX, ht)
-        // Arme um ihre Achse
-        val wy = smooth((y - 400) / 60) * (1 - smooth((y - 690) / 30))
-        if (wy > 0f) {
-            val sa = interp(y, ARM_Y, floatArrayOf(s.arm, s.arm, 1 + (s.arm - 1) * 0.5f, 1f))
-            val ha = interp(y, HA_Y, HA_V)
-            for (side in intArrayOf(-1, 1)) {
-                val ax = CX + side * (CX - (298f - (y - 460f) * 0.6f))
-                val u = x - ax
-                val w = 1 - smooth((abs(u) - ha) / 35f)
-                nx += wy * w * (sa - 1) * u
-            }
-        }
-        // Beine um ihre Mitte, relativ zur Hüfte
-        val wl = smooth((y - 640) / 60)
-        if (wl > 0f) {
-            val sl = interp(y, LEG_Y, floatArrayOf(s.thigh, s.thigh, (s.thigh + s.calf) / 2, s.calf, 1 + (s.calf - 1) * 0.4f, 1f))
-            val half = interp(y, LC_Y, HL_V)
-            val off = interp(y, LC_Y, LC_V)
-            for (side in intArrayOf(-1, 1)) {
-                val u = x - (CX + side * off)
-                val w = 1 - smooth((abs(u) - half) / 30f)
-                nx += wl * w * (sl / st - 1) * u * st
-            }
-        }
-        return nx
     }
 
-    /** Gitterpunkte für drawBitmapMesh, in Pixeln der App-Vorlage. */
+    fun warpX(x: Float, y: Float, s: Scales) = CX + (x - CX) * rowScale(y, s)
+
+    /** Gitterpunkte für drawBitmapMesh, in Pixeln der Vorlage. */
     fun mesh(s: Scales): FloatArray {
         val out = FloatArray((MESH_W + 1) * (MESH_H + 1) * 2)
         var i = 0
         for (r in 0..MESH_H) {
-            val by = BMP_H * r / MESH_H
-            val sy = Y0 + by / BS
+            val y = BMP_H * r / MESH_H
             for (c in 0..MESH_W) {
-                val bx = BMP_W * c / MESH_W
-                val sx = X0 + bx / BS
-                out[i++] = (forward(sx, sy, s) - X0) * BS
-                out[i++] = by
+                out[i++] = warpX(BMP_W * c / MESH_W, y, s)
+                out[i++] = y
             }
         }
         return out
     }
 
-    /** Verformter Umriss (x,y abwechselnd) in Pixeln der App-Vorlage. */
-    fun outline(s: Scales): FloatArray {
-        val src = AVATAR_OUTLINE
-        val out = FloatArray(src.size)
-        var i = 0
-        while (i < src.size) {
-            out[i] = (forward(src[i], src[i + 1], s) - X0) * BS
-            out[i + 1] = (src[i + 1] - Y0) * BS
-            i += 2
+    /** Linker und rechter Rand der Figur je Zeile (y, links, rechts), aus der Deckkraft des Bilds. */
+    class Edges(val ys: FloatArray, val left: FloatArray, val right: FloatArray)
+
+    fun edges(img: ImageBitmap): Edges {
+        val bmp = img.asAndroidBitmap()
+        val w = bmp.width
+        val sx = BMP_W / w
+        val sy = BMP_H / bmp.height
+        val row = IntArray(w)
+        val ys = ArrayList<Float>(); val l = ArrayList<Float>(); val r = ArrayList<Float>()
+        var y = 0
+        while (y < bmp.height) {
+            bmp.getPixels(row, 0, w, 0, y, w, 1)
+            var a = -1; var b = -1
+            for (x in 0 until w) if ((row[x] ushr 24) > 60) { if (a < 0) a = x; b = x }
+            if (a >= 0) { ys += y * sy; l += a * sx; r += b * sx }
+            y += 4
+        }
+        return Edges(ys.toFloatArray(), l.toFloatArray(), r.toFloatArray())
+    }
+
+    /** Verformter Umriss (x,y abwechselnd): links von oben nach unten, rechts zurück. */
+    fun outline(e: Edges, s: Scales): FloatArray {
+        val n = e.ys.size
+        val out = FloatArray(n * 4)
+        for (i in 0 until n) {
+            out[2 * i] = warpX(e.left[i], e.ys[i], s); out[2 * i + 1] = e.ys[i]
+            val j = n - 1 - i
+            out[2 * (n + i)] = warpX(e.right[j], e.ys[j], s); out[2 * (n + i) + 1] = e.ys[j]
         }
         return out
+    }
+
+    /** Stelle (x, y) in der Vorlage, an der ein Schildchen für die Körperstelle sitzt. */
+    fun anchor(p: BodyPart, e: Edges): Pair<Float, Float> {
+        val y = yOf(frac(p))
+        val i = e.ys.indices.minByOrNull { abs(e.ys[it] - y) } ?: return CX to y
+        val half = (e.right[i] - CX).coerceAtLeast(20f)
+        val x = when (p) {
+            BodyPart.UPPER_ARM -> e.right[i] - 16f
+            BodyPart.THIGH -> CX + half * 0.5f
+            BodyPart.CALF -> CX + half * 0.55f
+            else -> CX
+        }
+        return x to y
     }
 }

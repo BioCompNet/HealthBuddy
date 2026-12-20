@@ -1,6 +1,7 @@
 package de.healthbuddy.app
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
@@ -182,6 +183,52 @@ class ScreenshotTest {
     fun koerper() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
             Frame(2) { BodyContent(bodyHistory, CompareWith.FIRST, {}, {}, {}) }
+        }
+    }
+
+    /** Alle Grundfiguren mit ihren eigenen Umfängen, darunter Name und Bauchumfang. */
+    private fun galerie(sex: de.healthbuddy.app.goal.Sex) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.runtime.CompositionLocalProvider(de.healthbuddy.app.ui.LocalAvatarProfile provides de.healthbuddy.app.ui.AvatarProfile(sex)) {
+                androidx.compose.material3.Surface {
+                    val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) de.healthbuddy.app.ui.AvatarBases.WOMEN else de.healthbuddy.app.ui.AvatarBases.MEN
+                    androidx.compose.foundation.layout.Column(Modifier.padding(8.dp)) {
+                        list.chunked(3).forEach { row ->
+                            androidx.compose.foundation.layout.Row {
+                                row.forEach { b ->
+                                    androidx.compose.foundation.layout.Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        de.healthbuddy.app.ui.AvatarFigure(b.girths, null, Modifier.fillMaxWidth().aspectRatio(0.8f))
+                                        androidx.compose.material3.Text("${b.name} · Bauch ${b.girths[BodyPart.WAIST]!!.toInt()}")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun avatar_maenner() = galerie(de.healthbuddy.app.goal.Sex.MALE)
+    @Test fun avatar_frauen() = galerie(de.healthbuddy.app.goal.Sex.FEMALE)
+
+    private val bodyHistoryFrau = listOf(
+        BodyMeasurement(1, LocalDate.now().minusDays(90), mapOf(
+            BodyPart.NECK to 36.0, BodyPart.CHEST to 106.0, BodyPart.UPPER_ARM to 33.0, BodyPart.WAIST to 94.0,
+            BodyPart.HIPS to 113.0, BodyPart.THIGH to 66.0, BodyPart.CALF to 39.0,
+        )),
+        BodyMeasurement(2, LocalDate.now(), mapOf(
+            BodyPart.NECK to 33.5, BodyPart.CHEST to 95.0, BodyPart.UPPER_ARM to 29.0, BodyPart.WAIST to 79.0,
+            BodyPart.HIPS to 101.0, BodyPart.THIGH to 59.0, BodyPart.CALF to 36.0,
+        )),
+    )
+
+    @Test
+    fun koerper_frau() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.runtime.CompositionLocalProvider(de.healthbuddy.app.ui.LocalAvatarProfile provides de.healthbuddy.app.ui.AvatarProfile(de.healthbuddy.app.goal.Sex.FEMALE)) {
+                Frame(2) { BodyContent(bodyHistoryFrau, CompareWith.FIRST, {}, {}, {}) }
+            }
         }
     }
 
