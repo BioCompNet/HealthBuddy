@@ -35,7 +35,7 @@ class FoodAi(context: Context, private val prefs: Prefs) {
             FoodAnalysis(isFood = true, title = text, items = emptyList(), source = "Ohne KI-Schätzung (${e.message})")
         }.let { a ->
             // Gesagtes ist immer Essen; erkennt die KI nichts, bleibt der Text als Eintrag zum Ausfüllen
-            if (a.items.isNotEmpty()) finish(a.copy(isFood = true), text)
+            if (a.items.isNotEmpty()) finish(a.copy(isFood = true, items = brands(a.items)), text)
             else a.copy(isFood = true, title = text, items = listOf(FoodItem(text, 0.0, 0.0)))
         }
     }
@@ -47,6 +47,11 @@ class FoodAi(context: Context, private val prefs: Prefs) {
             remote = { cloud.analyzePhoto(bitmap, hint, ignoreLimit) },
         ).let { a -> Plausibility.fix(a.copy(items = a.items.map { Bls.apply(it) })) }
     }
+
+    /** Markenprodukte bei Open Food Facts nachschlagen (nur mit Netz, sonst bleibt alles). */
+    private suspend fun brands(items: List<FoodItem>): List<FoodItem> =
+        if (items.none { it.brand != null }) items
+        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { items.map { OpenFoodFacts.apply(it) } }
 
     companion object {
         /** Gemeinsamer Abschluss (auch für den KI-Test): Mengen nach dem Gesagten, BLS-Nährwerte, Plausibilität. */

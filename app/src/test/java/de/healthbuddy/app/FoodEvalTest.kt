@@ -89,6 +89,9 @@ class FoodEvalTest {
         "Wrap mit Hähnchen" to 380..680,
         // zusammengesetzte Gerichte: ein Gericht, in echte Zutaten zerlegt
         "Hamburger Bowl" to 550..950,
+        "ein Snickers" to 220..270,
+        "eine Packung Haribo Goldbären 200 g" to 620..720,
+        "ein Müller Milchreis Klassik" to 170..280,
         "Burrito Bowl" to 600..1000,
         "Poke Bowl mit Lachs" to 500..850,
         "Chili con Carne" to 450..800,
@@ -200,7 +203,7 @@ class FoodEvalTest {
                 val (raw, ms) = if (gemini) askGemini(key, model, text) else ask(key, model, text)
                 val a = FoodPrompt.parse(raw, "Groq")
                 de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
-                val fixed = if (a.items.isNotEmpty()) de.healthbuddy.app.ai.FoodAi.finish(a, text) else a
+                val fixed = if (a.items.isNotEmpty()) de.healthbuddy.app.ai.FoodAi.finish(a.copy(items = a.items.map { de.healthbuddy.app.ai.OpenFoodFacts.apply(it) }), text) else a
                 val total = fixed.totalKcal.roundToInt()
                 val bad = forbidden[text].orEmpty().filter { f -> fixed.items.any { it.name.lowercase().trim() == f } }
                 val good = total in range && bad.isEmpty()

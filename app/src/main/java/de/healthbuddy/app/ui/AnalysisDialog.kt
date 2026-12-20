@@ -212,7 +212,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                 VariantPicker(it)
                 it.ref?.let { r ->
                     Text(
-                        "📗 Nährwerte aus dem BLS: $r", fontSize = 11.5.sp, lineHeight = 14.sp,
+                        if (r.startsWith("Open Food Facts")) "🏷️ $r" else "📗 Nährwerte aus dem BLS: $r", fontSize = 11.5.sp, lineHeight = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
                         modifier = Modifier.padding(start = 4.dp, end = 8.dp, bottom = 2.dp),
                     )

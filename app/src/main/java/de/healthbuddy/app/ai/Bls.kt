@@ -194,7 +194,7 @@ object Bls {
      * stark von der KI ab, ist der Treffer vermutlich falsch und die KI-Schätzung bleibt.
      */
     fun apply(item: FoodItem): FoodItem {
-        if (item.grams <= 0 || !isLoaded) return item
+        if (item.grams <= 0 || !isLoaded || item.ref != null) return item
         // Milch, Quark … haben eigene Fettstufen zum Auswählen
         if (Variants.forName(item.name).isNotEmpty()) return item
         val f = lookup(item.name, item.search) ?: return item
