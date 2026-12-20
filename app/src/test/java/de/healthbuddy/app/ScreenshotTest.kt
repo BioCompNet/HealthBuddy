@@ -302,7 +302,7 @@ class ScreenshotTest {
         val entries = (0 until 14).flatMap { k ->
             val d = today.minusDays(k.toLong())
             (0 until (3 + (k * 7) % 4)).map { i ->
-                val t = d.atTime(8 + i * 4, 10).atZone(zone).toInstant()
+                val t = d.atTime(7 + i * 3, 10).atZone(zone).toInstant()
                 when {
                     k < 3 && i < 3 -> de.healthbuddy.app.ai.CostEntry(t, "groq/openai/gpt-oss-120b", "Text", 420 + i * 30, 380 + k * 20, 0.0)
                     i == 2 -> de.healthbuddy.app.ai.CostEntry(t, "gemini-2.5-flash", "Foto", 1350, 420, 0.0009)
