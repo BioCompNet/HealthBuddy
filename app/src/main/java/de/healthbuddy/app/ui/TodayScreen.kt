@@ -377,7 +377,13 @@ private fun MealBudget(eaten: Double, target: Double, color: Color) {
 internal fun MealsCard(
     s: DaySummary, budget: Double, hour: Int, onAdd: (Int) -> Unit, onManual: () -> Unit, onGallery: () -> Unit, onWeight: () -> Unit,
     onDelete: (de.healthbuddy.app.FoodEntry) -> Unit, onEdit: (de.healthbuddy.app.FoodEntry) -> Unit,
+    openMeal: Int? = null,
 ) {
+    // Offen ist die Mahlzeit, bei der zuletzt eingetragen wurde (sonst die nach Uhrzeit); der Rest ist zugeklappt
+    val slotOf = { t: Int -> if (t == MealType.MEAL_TYPE_UNKNOWN) MealType.MEAL_TYPE_SNACK else t }
+    val defaultOpen = openMeal ?: s.foods.maxByOrNull { it.time }?.mealType?.let(slotOf)
+        ?: de.healthbuddy.app.HealthConnectManager.guessMealType()
+    var open by remember(defaultOpen) { mutableStateOf(setOf(defaultOpen)) }
     SoftCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Mahlzeiten", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
@@ -413,9 +419,22 @@ internal fun MealsCard(
                         ) { Text("+", fontWeight = FontWeight.ExtraBold) }
                     }
                 } else {
+                    val isOpen = slot.type in open
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(slot.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Row(
+                                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                                    .clickable(onClickLabel = if (isOpen) "${slot.label} zuklappen" else "${slot.label} aufklappen") {
+                                        open = if (isOpen) open - slot.type else open + slot.type
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(slot.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(
+                                    (if (isOpen) "  ▴" else "  ▾ ${items.size} ${if (items.size == 1) "Eintrag" else "Einträge"}"),
+                                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Box(
                                 Modifier.padding(start = 4.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
                                     .clickable { onAdd(slot.type) }.padding(horizontal = 8.dp),
@@ -423,7 +442,7 @@ internal fun MealsCard(
                             ) { Text("+ mehr", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) }
                         }
                         MealBudget(items.sumOf { it.kcal }, target, slot.bar)
-                        items.forEach { f ->
+                        if (isOpen) items.forEach { f ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = if (f.ownEntry) Modifier.clickable { onEdit(f) } else Modifier,

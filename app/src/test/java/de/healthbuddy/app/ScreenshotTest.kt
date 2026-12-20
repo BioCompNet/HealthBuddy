@@ -245,7 +245,7 @@ class ScreenshotTest {
 
     @Test
     fun mahlzeiten() = sheet {
-        de.healthbuddy.app.ui.MealsCard(summary, 2160.0, 13, {}, {}, {}, {}, {}, {})
+        de.healthbuddy.app.ui.MealsCard(summary, 2160.0, 13, {}, {}, {}, {}, {}, {}, openMeal = androidx.health.connect.client.records.MealType.MEAL_TYPE_LUNCH)
     }
 
     private val feelMeals = listOf(
