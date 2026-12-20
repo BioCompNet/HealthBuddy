@@ -276,7 +276,7 @@ private fun IllnessHomeCard(w: de.healthbuddy.app.analysis.IllnessWarning, onOpe
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(w.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF2E2850), lineHeight = 18.sp)
-            Text(w.signals.joinToString("  ") { "${it.emoji} ${it.label}" } + " auffällig", fontSize = 12.sp, color = accent, maxLines = 1,
+            Text("${w.signals.size} Werte auffällig: " + w.signals.joinToString(" ") { it.emoji }, fontSize = 12.sp, color = accent, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text("Heute schonen, viel trinken, früh schlafen.", fontSize = 12.sp, color = Color(0xFF4A4468))
         }
