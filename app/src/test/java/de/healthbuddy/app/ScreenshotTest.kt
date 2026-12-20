@@ -282,6 +282,32 @@ class ScreenshotTest {
     @Test fun gefuehl_c_tank() = feelScreen { de.healthbuddy.app.ui.FeelTank(feelPace, de.healthbuddy.app.goal.GoalDirection.LOSE) }
     @Test fun gefuehl_a_zunehmen_wenig() = feelScreen { de.healthbuddy.app.ui.FeelGauge(0.7, de.healthbuddy.app.goal.GoalDirection.GAIN) }
 
+    /** Zunehmen: Snacks zwischen den Hauptmahlzeiten, Mini-Tacho je Mahlzeit, „mehr“ ist immer grün. */
+    @Test fun gefuehl_zunehmen_mahlzeiten() = paparazzi.snapshot {
+        val g = de.healthbuddy.app.goal.GoalDirection.GAIN
+        val budget = 3000.0
+        val slots = de.healthbuddy.app.ui.feelSlots(g)
+        val eaten = listOf(700.0, 0.0, 600.0, 250.0, 0.0, 0.0)
+        val foods = listOf(listOf("Haferflocken", "Banane", "Milch"), emptyList(), listOf("Nudeln mit Hähnchen"), listOf("Nüsse"), emptyList(), emptyList())
+        val meals = slots.mapIndexed { i, (label, icon, share) ->
+            de.healthbuddy.app.ui.feelMeal(label, icon, eaten[i], budget * share, g, due = i <= 3, optional = label.contains("nack"), foods = foods[i])
+        }
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0xFFFBF9FF), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    de.healthbuddy.app.ui.FeelGauge(de.healthbuddy.app.ui.feelPace(1550.0, budget, 16.0), g)
+                    Spacer(Modifier.height(14.dp))
+                    androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color.White) {
+                        Column(Modifier.padding(16.dp)) {
+                            androidx.compose.material3.Text("Mahlzeiten", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            de.healthbuddy.app.ui.FeelMealList(meals, direction = g)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** So sieht die aufgeklappte Sorten-Auswahl aus (Popups rendert die Vorschau nicht). */
     @Test
     fun sorten_auswahl() = sheet {

@@ -66,11 +66,11 @@ fun feelPace(eaten: Double, budget: Double, hour: Double): Double =
 
 /** Bereich je nach Ziel. Beim Abnehmen ist „zu wenig“ orange, beim Zunehmen ist „zu wenig“ das Problem. */
 fun feelZone(pace: Double, direction: GoalDirection): FeelZone = when (direction) {
+    // Beim Zunehmen ist „mehr“ nie ein Problem: alles ab dem Ziel ist grün
     GoalDirection.GAIN -> when {
         pace < 0.75 -> FeelZone.RED
         pace < 0.92 -> FeelZone.ORANGE
-        pace <= 1.3 -> FeelZone.GREEN
-        else -> FeelZone.ORANGE
+        else -> FeelZone.GREEN
     }
     else -> when {
         pace < 0.6 -> FeelZone.ORANGE
@@ -83,10 +83,9 @@ fun feelZone(pace: Double, direction: GoalDirection): FeelZone = when (direction
 /** Kurzer, freundlicher Satz zum Bereich. */
 fun feelText(zone: FeelZone, pace: Double, direction: GoalDirection): Pair<String, String> = when {
     zone == FeelZone.GREEN -> "Im grünen Bereich" to
-        if (direction == GoalDirection.GAIN) "Du isst genug, so wächst du Schritt für Schritt." else "Genau richtig. Satt werden und trotzdem vorankommen."
-    direction == GoalDirection.GAIN && pace < 1.0 -> (if (zone == FeelZone.RED) "Deutlich zu wenig" else "Noch etwas wenig") to
+        if (direction == GoalDirection.GAIN) "Super, passt so. Jeder Bissen bringt dich weiter." else "Genau richtig. Satt werden und trotzdem vorankommen."
+    direction == GoalDirection.GAIN -> (if (zone == FeelZone.RED) "Da geht noch was" else "Fast im grünen Bereich") to
         "Ein Snack mit Nüssen, Joghurt oder ein Brot bringt dich in den grünen Bereich."
-    direction == GoalDirection.GAIN -> "Reichlich heute" to "Das ist okay. Morgen einfach normal weiter."
     pace < 1.0 -> "Eher wenig bisher" to "Iss ruhig eine richtige Mahlzeit. Zu wenig macht später Heißhunger."
     zone == FeelZone.ORANGE -> "Etwas über dem Plan" to "Kein Problem. Für den Rest des Tages lieber leicht: Gemüse, Suppe, Eiweiß."
     else -> "Heute deutlich drüber" to "Passiert jedem mal. Ein Tag ändert nichts, morgen geht es normal weiter."
@@ -94,12 +93,66 @@ fun feelText(zone: FeelZone, pace: Double, direction: GoalDirection): Pair<Strin
 
 /** Bereichsgrenzen für die Anzeige (Tempo 0 … 1,5). */
 private fun bands(direction: GoalDirection): List<Pair<Double, FeelZone>> = when (direction) {
-    GoalDirection.GAIN -> listOf(0.75 to FeelZone.RED, 0.92 to FeelZone.ORANGE, 1.3 to FeelZone.GREEN, 1.5 to FeelZone.ORANGE)
+    GoalDirection.GAIN -> listOf(0.75 to FeelZone.RED, 0.92 to FeelZone.ORANGE, 1.5 to FeelZone.GREEN)
     else -> listOf(0.6 to FeelZone.ORANGE, 1.06 to FeelZone.GREEN, 1.2 to FeelZone.ORANGE, 1.5 to FeelZone.RED)
 }
 
-/** Zustand einer Mahlzeit ohne Zahlen. */
-data class FeelMeal(val label: String, val icon: String, val zone: FeelZone?, val word: String, val foods: List<String>)
+/** Zustand einer Mahlzeit ohne Zahlen. [pace] = gegessen / Ziel der Mahlzeit, null = noch nicht dran. */
+data class FeelMeal(
+    val label: String, val icon: String, val zone: FeelZone?, val word: String, val foods: List<String>,
+    val pace: Double? = null, val optional: Boolean = false,
+)
+
+/**
+ * Mahlzeiten-Aufteilung. Zunehmen: drei Hauptmahlzeiten plus Snacks dazwischen, weil mehrere
+ * kleinere Portionen leichter fallen als große (geringeres Völlegefühl). Snacks sind freiwillig.
+ */
+fun feelSlots(direction: GoalDirection): List<Triple<String, String, Double>> = when (direction) {
+    GoalDirection.GAIN -> listOf(
+        Triple("Frühstück", "🥐", 0.20), Triple("Snack am Vormittag", "🥜", 0.10), Triple("Mittag", "🍝", 0.25),
+        Triple("Snack am Nachmittag", "🍌", 0.10), Triple("Abend", "🍲", 0.25), Triple("Spätsnack", "🥛", 0.10),
+    )
+    else -> listOf(Triple("Frühstück", "🥐", 0.25), Triple("Mittag", "🍝", 0.35), Triple("Abend", "🍲", 0.30), Triple("Snacks", "🍎", 0.10))
+}
+
+/** Mahlzeit bewerten: Zunehmen lobt jedes Mehr, Abnehmen zeigt „etwas viel“ freundlich. */
+fun feelMeal(label: String, icon: String, eaten: Double, target: Double, direction: GoalDirection, due: Boolean, optional: Boolean, foods: List<String>): FeelMeal {
+    if (eaten <= 0 && optional) return FeelMeal(label, icon, null, "freiwillig", foods, null, true)
+    if (eaten <= 0 && !due) return FeelMeal(label, icon, null, "später", foods)
+    val pace = if (target > 0) eaten / target else 0.0
+    val zone = if (optional) FeelZone.GREEN else feelZone(pace, direction)
+    val word = when {
+        zone == FeelZone.GREEN -> if (direction == GoalDirection.GAIN && pace > 1.1) "super" else "passt"
+        direction == GoalDirection.GAIN -> if (zone == FeelZone.RED) "ruhig mehr" else "fast"
+        pace < 1.0 -> "eher wenig"
+        else -> "etwas viel"
+    }
+    return FeelMeal(label, icon, zone, word, foods, pace, optional)
+}
+
+/** Kleiner Tacho neben einer Mahlzeit. */
+@Composable
+fun MiniGauge(pace: Double?, direction: GoalDirection, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(40.dp, 24.dp)) {
+        val stroke = 6.dp.toPx()
+        val r = size.width / 2 - stroke / 2
+        val c = Offset(size.width / 2, size.height - 1.dp.toPx())
+        val topLeft = Offset(c.x - r, c.y - r)
+        var start = 0.0
+        bands(direction).forEach { (end, z) ->
+            drawArc(
+                z.color.copy(alpha = if (pace == null) 0.25f else 0.9f), 180f + (start / 1.5 * 180).toFloat(), ((end - start) / 1.5 * 180).toFloat(),
+                false, topLeft, Size(r * 2, r * 2), style = Stroke(stroke),
+            )
+            start = end
+        }
+        if (pace != null) {
+            val a = PI + pace.coerceIn(0.0, 1.5) / 1.5 * PI
+            drawLine(Ink, c, Offset(c.x + (cos(a) * (r - 2)).toFloat(), c.y + (sin(a) * (r - 2)).toFloat()), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(Ink, 3.dp.toPx(), c)
+        }
+    }
+}
 
 private val Ink = Color(0xFF2E2850)
 private val Muted = Color(0xFF7A7399)
@@ -219,7 +272,7 @@ fun FeelTank(pace: Double, direction: GoalDirection, modifier: Modifier = Modifi
 
 /** Mahlzeiten-Liste ohne Zahlen: Farbpunkt, Wort und was gegessen wurde. */
 @Composable
-fun FeelMealList(meals: List<FeelMeal>, modifier: Modifier = Modifier) {
+fun FeelMealList(meals: List<FeelMeal>, modifier: Modifier = Modifier, direction: GoalDirection? = null) {
     Column(modifier.fillMaxWidth()) {
         meals.forEach { m ->
             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -227,7 +280,13 @@ fun FeelMealList(meals: List<FeelMeal>, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(m.label, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink)
-                    Text(if (m.foods.isEmpty()) "Noch nichts eingetragen" else m.foods.joinToString(", "), fontSize = 12.sp, color = Muted, maxLines = 1)
+                    Text(
+                        if (m.foods.isNotEmpty()) m.foods.joinToString(", ") else if (m.optional) "Kann, muss nicht" else "Noch nichts eingetragen",
+                        fontSize = 12.sp, color = Muted, maxLines = 1,
+                    )
+                }
+                if (direction != null && !(m.optional && m.pace == null)) {
+                    MiniGauge(m.pace, direction, Modifier.padding(end = 8.dp))
                 }
                 Box(Modifier.clip(RoundedCornerShape(12.dp)).background(m.zone?.soft ?: Color(0xFFF1EEF9)).padding(horizontal = 10.dp, vertical = 5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
