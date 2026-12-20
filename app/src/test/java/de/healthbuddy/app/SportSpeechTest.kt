@@ -99,3 +99,21 @@ class AmountAndPlausibilityTest {
         assertEquals(0, de.healthbuddy.app.food.Variants.forName("Erdnussbutter").size)
     }
 }
+
+class ToppingTest {
+    private val P = de.healthbuddy.app.food.Portions
+    private fun item(n: String, g: Double, k: Double) = de.healthbuddy.app.ai.FoodItem(n, g, k)
+
+    @Test fun belag() {
+        assertEquals(5.0, P.toppingGrams("Butter", "Toast mit Butter")!!, 0.0)
+        assertEquals(20.0, P.toppingGrams("Butter", "zwei Brötchen mit Butter und Käse")!!, 0.0)
+        assertEquals(90.0, P.toppingGrams("Käse", "zwei Brötchen mit Butter und Käse")!!, 0.0)
+        assertEquals(15.0, P.toppingGrams("Marmelade", "Scheibe Brot mit Marmelade")!!, 0.0)
+        assertEquals(null, P.toppingGrams("Toast", "Toast mit Butter"))
+        assertEquals(null, P.toppingGrams("Butter", "Nudeln mit Butter"))
+        val r = P.fitToSpoken(listOf(item("Toast", 50.0, 132.0), item("Butter", 20.0, 148.0)), "Toast mit Butter")
+        assertEquals(25.0, r[0].grams, 0.1)
+        assertEquals(5.0, r[1].grams, 0.1)
+        assertEquals(37.0, r[1].kcal, 0.5)
+    }
+}

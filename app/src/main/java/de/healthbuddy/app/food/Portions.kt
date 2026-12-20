@@ -145,6 +145,57 @@ object Portions {
         return null
     }
 
+    /** Worauf der Belag kommt: Scheibe Toast, Scheibe Brot, Knäckebrot oder ein ganzes Brötchen. */
+    private enum class Carrier { TOAST, BREAD, CRISP, ROLL }
+
+    private val CARRIER_WORDS = listOf(
+        "knäckebrot" to Carrier.CRISP, "knäcke" to Carrier.CRISP, "toast" to Carrier.TOAST,
+        "brötchen" to Carrier.ROLL, "semmel" to Carrier.ROLL, "schrippe" to Carrier.ROLL, "weck" to Carrier.ROLL, "brezel" to Carrier.ROLL,
+        "brotscheibe" to Carrier.BREAD, "brot" to Carrier.BREAD, "stulle" to Carrier.BREAD,
+    )
+
+    /**
+     * Übliche Belagmengen in Gramm pro Toast-Scheibe, Brotscheibe, Knäckebrot und ganzem Brötchen
+     * (zwei Hälften). Orientiert an Portionsangaben der Hersteller und Ernährungsprotokollen:
+     * dünn gestrichene Butter ≈ 5–10 g, ein Teelöffel Marmelade ≈ 10–15 g, eine Scheibe Käse ≈ 20–25 g.
+     */
+    private val TOPPINGS: List<Pair<List<String>, Map<Carrier, Double>>> = listOf(
+        listOf("butter", "margarine") to mapOf(Carrier.TOAST to 5.0, Carrier.BREAD to 7.0, Carrier.CRISP to 3.0, Carrier.ROLL to 10.0),
+        listOf("marmelade", "konfitüre", "honig", "gelee") to mapOf(Carrier.TOAST to 12.0, Carrier.BREAD to 15.0, Carrier.CRISP to 8.0, Carrier.ROLL to 25.0),
+        listOf("nutella", "nuss-nougat", "nougatcreme", "schokocreme") to mapOf(Carrier.TOAST to 12.0, Carrier.BREAD to 15.0, Carrier.CRISP to 8.0, Carrier.ROLL to 25.0),
+        listOf("erdnussbutter", "nussmus", "mandelmus") to mapOf(Carrier.TOAST to 15.0, Carrier.BREAD to 15.0, Carrier.CRISP to 10.0, Carrier.ROLL to 25.0),
+        listOf("frischkäse") to mapOf(Carrier.TOAST to 15.0, Carrier.BREAD to 20.0, Carrier.CRISP to 10.0, Carrier.ROLL to 30.0),
+        listOf("käse", "gouda", "emmentaler", "edamer", "tilsiter", "butterkäse") to mapOf(Carrier.TOAST to 20.0, Carrier.BREAD to 25.0, Carrier.CRISP to 15.0, Carrier.ROLL to 45.0),
+        listOf("salami") to mapOf(Carrier.TOAST to 12.0, Carrier.BREAD to 15.0, Carrier.CRISP to 8.0, Carrier.ROLL to 25.0),
+        listOf("schinken") to mapOf(Carrier.TOAST to 15.0, Carrier.BREAD to 20.0, Carrier.CRISP to 10.0, Carrier.ROLL to 35.0),
+        listOf("wurst", "aufschnitt", "mortadella", "lyoner", "fleischwurst", "leberwurst", "teewurst", "leberkäse") to mapOf(Carrier.TOAST to 15.0, Carrier.BREAD to 20.0, Carrier.CRISP to 10.0, Carrier.ROLL to 30.0),
+        listOf("mett", "hackepeter") to mapOf(Carrier.TOAST to 25.0, Carrier.BREAD to 30.0, Carrier.CRISP to 20.0, Carrier.ROLL to 50.0),
+    )
+
+    private fun carrierIn(text: String): Pair<Carrier, Double>? {
+        val t = text.lowercase()
+        val tokens = t.split(Regex("[\\s,;]+"))
+        for ((w, c) in CARRIER_WORDS) {
+            if (tokens.none { it.startsWith(w) || (c == Carrier.BREAD && it.endsWith(w)) }) continue
+            val n = spokenCount(t, w) ?: tokens.firstOrNull { it.startsWith(w) || it.endsWith(w) }?.let { spokenCount(t, it) } ?: 1.0
+            return c to n
+        }
+        return null
+    }
+
+    /** Standard-Belagmenge für „Toast mit Butter“, „2 Brötchen mit Käse“ …, sonst null. */
+    fun toppingGrams(itemName: String, text: String): Double? {
+        val n = itemName.lowercase()
+        // „Brot“ selbst ist kein Belag; „Butterkäse“ ist Käse, „Erdnussbutter“ ist Nussmus
+        if (CARRIER_WORDS.any { (w, _) -> n.split(' ').any { it.startsWith(w) || it.endsWith(w) } }) return null
+        val per = TOPPINGS.filter { (keys, _) -> keys.any { k -> n.split(' ', '-').any { it.endsWith(k) } } }
+            .maxByOrNull { (keys, _) -> keys.maxOf { k -> if (n.contains(k)) k.length else 0 } }?.second ?: return null
+        val (carrier, count) = carrierIn(text) ?: return null
+        return per.getValue(carrier) * count
+    }
+
+    private fun isCarrier(name: String) = CARRIER_WORDS.any { (w, _) -> name.lowercase().split(' ').any { it.startsWith(w) } }
+
     /**
      * Mengen der KI an das Gesagte anpassen: „Brötchen mit Mett“ heißt 1 Brötchen (nicht 100 g),
      * „2 Brötchen mit Mett“ heißt 2 Brötchen und Mett für 2 Brötchen. kcal und Nährwerte
@@ -162,12 +213,21 @@ object Portions {
                 }
                 return@map item.copy(grams = g)
             }
+            // Belag ohne gesagte Menge: übliche Menge pro Scheibe bzw. Brötchen
+            toppingGrams(item.name, t)?.let { g ->
+                if (item.grams > 0 && item.kcal > 0) {
+                    val f = g / item.grams
+                    return@map item.copy(grams = g, kcal = item.kcal * f, proteinG = item.proteinG * f, carbsG = item.carbsG * f, fatG = item.fatG * f)
+                }
+                return@map item.copy(grams = g)
+            }
             val unit = countUnit(item.name) ?: return@map item
             if (item.grams <= 0 || item.kcal <= 0) return@map item
             val spoken = nameWords.firstNotNullOfOrNull { spokenCount(t, it) }
             val count = when {
                 spoken != null -> spoken
                 unit.singular !in MEASURES -> 1.0  // ganze Dinge: ein Brötchen, ein Ei, ein Apfel
+                isCarrier(item.name) -> 1.0  // „Toast mit Butter“ = eine Scheibe
                 else -> countFor(item.grams, unit).coerceAtLeast(0.5)
             }
             val g = count * unit.grams
