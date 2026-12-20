@@ -653,8 +653,8 @@ class ScreenshotTest {
     }
 
     @Test fun gesundheitsdaten() = sheet {
-        val S = de.healthbuddy.app.DataStat
-        androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+        fun S(e: String, l: String, c: Int?, last: String?, g: String) = de.healthbuddy.app.DataStat(e, l, c, last, g)
+        androidx.compose.foundation.layout.Column {
             de.healthbuddy.app.ui.HealthDataCard(
                 listOf(
                     S("👣", "Schritte", 1840, "412 Schritte · 20. Dez.", "Bewegung"),
