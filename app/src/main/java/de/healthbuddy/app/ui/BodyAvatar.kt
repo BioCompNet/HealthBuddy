@@ -23,11 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
@@ -101,20 +97,12 @@ fun AvatarFigure(
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val image = ImageBitmap.imageResource(baseNow.res)
     val prevImage = basePrev?.let { ImageBitmap.imageResource(it.res) }
-    val dashColor = MaterialTheme.colorScheme.onSurfaceVariant
     val edgesNow = remember(baseNow) { AvatarWarp.edges(image) }
-    val edgesPrev = remember(basePrev) { prevImage?.let { AvatarWarp.edges(it) } }
     val scalesNow = remember(current, baseNow) { AvatarWarp.Scales(current, baseNow.girths) }
     val mesh = remember(scalesNow) { AvatarWarp.mesh(scalesNow) }
-    // Gleiche Grundfigur: gestrichelter Umriss, wo sie früher breiter war.
-    // Andere Grundfigur: die frühere Figur blass dahinter (ein Umriss mit Armen wäre unruhig).
-    val sameBase = basePrev == baseNow
-    val outline = remember(scalesNow, edgesPrev, previous) {
-        if (previous == null || edgesPrev == null || basePrev == null || !sameBase) null
-        else AvatarWarp.outline(edgesPrev, AvatarWarp.Scales(previous, basePrev.girths)) to AvatarWarp.outline(edgesNow, scalesNow)
-    }
+    // Die frühere Figur steht blass dahinter (ein gestrichelter Umriss mit Armen wäre unruhig)
     val ghostMesh = remember(previous, basePrev) {
-        if (previous == null || basePrev == null || sameBase) null else AvatarWarp.mesh(AvatarWarp.Scales(previous, basePrev.girths))
+        if (previous == null || basePrev == null) null else AvatarWarp.mesh(AvatarWarp.Scales(previous, basePrev.girths))
     }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     val ghostPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 72 } }
@@ -132,28 +120,6 @@ fun AvatarFigure(
                     Color.Black.copy(alpha = 0.07f),
                     topLeft = Offset(AvatarWarp.BMP_W * 0.25f, AvatarWarp.BMP_H - 16f),
                     size = androidx.compose.ui.geometry.Size(AvatarWarp.BMP_W * 0.5f, 16f),
-                )
-            }
-            outline?.let { (pts, now) ->
-                // nur stricheln, wo sich der Umriss wirklich verändert hat
-                val path = Path().apply {
-                    var drawing = false
-                    var i = 0
-                    while (i < pts.size) {
-                        val changed = abs(pts[i] - now[i]) > 2.5f
-                        if (changed && drawing) lineTo(pts[i], pts[i + 1])
-                        else if (changed) moveTo(pts[i], pts[i + 1])
-                        drawing = changed
-                        i += 2
-                    }
-                }
-                drawPath(
-                    path, dashColor.copy(alpha = 0.9f),
-                    style = Stroke(
-                        2.dp.toPx() / k,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx() / k, 5.dp.toPx() / k)),
-                        cap = StrokeCap.Round,
-                    ),
                 )
             }
             if (ghostMesh != null && prevImage != null) drawIntoCanvas {
@@ -241,16 +207,16 @@ internal object AvatarBases {
 
     val MEN = listOf(
         AvatarBase(R.drawable.avatar_m1, "sehr dünn", g(35.0, 88.0, 26.0, 72.0, 86.0, 46.0, 33.0)),
-        AvatarBase(R.drawable.avatar_m2, "schlank", g(38.0, 98.0, 31.0, 84.0, 96.0, 54.0, 37.0)),
+        AvatarBase(R.drawable.avatar_m2, "schlank", g(38.0, 98.0, 31.0, 86.0, 97.0, 55.0, 37.0)),
         AvatarBase(R.drawable.avatar_m3, "muskulös", g(42.0, 112.0, 40.0, 84.0, 100.0, 60.0, 40.0), muscular = true),
         AvatarBase(R.drawable.avatar_m4, "etwas mehr", g(41.0, 108.0, 34.0, 100.0, 104.0, 60.0, 39.0)),
         AvatarBase(R.drawable.avatar_m5, "kräftig", g(43.0, 116.0, 36.0, 112.0, 112.0, 64.0, 41.0)),
         AvatarBase(R.drawable.avatar_m6, "sehr kräftig", g(46.0, 126.0, 39.0, 126.0, 122.0, 70.0, 44.0)),
     )
     val WOMEN = listOf(
-        AvatarBase(R.drawable.avatar_w1, "sehr dünn", g(30.0, 78.0, 23.0, 62.0, 84.0, 46.0, 31.0)),
-        AvatarBase(R.drawable.avatar_w2, "schlank", g(32.0, 88.0, 26.0, 70.0, 94.0, 54.0, 34.0)),
-        AvatarBase(R.drawable.avatar_w3, "sportlich", g(33.0, 92.0, 30.0, 70.0, 96.0, 58.0, 36.0), muscular = true),
+        AvatarBase(R.drawable.avatar_w1, "sehr dünn", g(30.0, 80.0, 23.0, 64.0, 86.0, 47.0, 32.0)),
+        AvatarBase(R.drawable.avatar_w2, "schlank", g(32.0, 90.0, 27.0, 74.0, 98.0, 56.0, 35.0)),
+        AvatarBase(R.drawable.avatar_w3, "sportlich", g(33.0, 92.0, 30.0, 72.0, 98.0, 58.0, 36.0), muscular = true),
         AvatarBase(R.drawable.avatar_w4, "etwas mehr", g(35.0, 104.0, 32.0, 90.0, 110.0, 64.0, 38.0)),
         AvatarBase(R.drawable.avatar_w5, "kräftig", g(37.0, 112.0, 35.0, 100.0, 118.0, 70.0, 41.0)),
         AvatarBase(R.drawable.avatar_w6, "sehr kräftig", g(39.0, 124.0, 39.0, 115.0, 128.0, 76.0, 44.0)),
@@ -387,18 +353,6 @@ internal object AvatarWarp {
             y += 4
         }
         return Edges(ys.toFloatArray(), l.toFloatArray(), r.toFloatArray())
-    }
-
-    /** Verformter Umriss (x,y abwechselnd): links von oben nach unten, rechts zurück. */
-    fun outline(e: Edges, s: Scales): FloatArray {
-        val n = e.ys.size
-        val out = FloatArray(n * 4)
-        for (i in 0 until n) {
-            out[2 * i] = warpX(e.left[i], e.ys[i], s); out[2 * i + 1] = e.ys[i]
-            val j = n - 1 - i
-            out[2 * (n + i)] = warpX(e.right[j], e.ys[j], s); out[2 * (n + i) + 1] = e.ys[j]
-        }
-        return out
     }
 
     /** Stelle (x, y) in der Vorlage, an der ein Schildchen für die Körperstelle sitzt. */
