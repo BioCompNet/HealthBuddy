@@ -676,7 +676,10 @@ class ScreenshotTest {
             val fat = 30.5 - i * 0.55 + (if (i % 3 == 0) 0.6 else -0.3)
             de.healthbuddy.app.analysis.CompPoint(d, w, fat)
         }
-        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.background(androidx.compose.ui.graphics.Color(0xFFF7F5FB)).padding(10.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
             de.healthbuddy.app.ui.CompositionCard(de.healthbuddy.app.analysis.CompositionAnalysis.analyze(pts, gain = false, today = today))
             de.healthbuddy.app.ui.CompositionCard(null)
         }
@@ -700,7 +703,7 @@ class ScreenshotTest {
 
     @Test fun gesundheitsdaten() = sheet {
         fun S(e: String, l: String, c: Int?, last: String?, g: String) = de.healthbuddy.app.DataStat(e, l, c, last, g)
-        androidx.compose.foundation.layout.Column {
+        androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color(0xFFF7F5FB)).padding(10.dp)) {
             de.healthbuddy.app.ui.HealthDataCard(
                 listOf(
                     S("👣", "Schritte", 1840, "412 Schritte · 20. Dez.", "Bewegung"),
