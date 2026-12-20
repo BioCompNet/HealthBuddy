@@ -171,12 +171,36 @@ internal fun FoodSheet(
     var time by remember { mutableStateOf((startTime?.toLocalTime() ?: java.time.LocalTime.now()).format(hm)) }
     var more by remember { mutableStateOf(carbs.isNotEmpty() || fat.isNotEmpty()) }
 
+    // Neu eintragen oder ein gespeichertes Essen (bzw. Favorit) mit fester Menge?
+    val isNew = initial == null || initial.id.isEmpty()
+    // Gespeicherter Eintrag: Menge aus dem Namen lesen und anteilig umrechnen
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var blsReady by remember { mutableStateOf(de.healthbuddy.app.ai.Bls.isLoaded) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!blsReady) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { de.healthbuddy.app.ai.Bls.load(ctx) } }
+            blsReady = de.healthbuddy.app.ai.Bls.isLoaded
+        }
+    }
+    val amount = remember {
+        initial?.let {
+            val base = de.healthbuddy.app.food.AmountEdit.split(it.name).base
+            de.healthbuddy.app.food.AmountEdit.forEntry(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, de.healthbuddy.app.ai.NutritionTable.lookup(base))
+        }
+    }
     // Smarte Portion: bekannte Lebensmittel in Scheiben, Stück, Bechern … statt Gramm
-    val per = remember(name) { de.healthbuddy.app.ai.NutritionTable.lookup(name) }
-    val units = remember(name) { if (per != null) de.healthbuddy.app.food.Portions.unitsFor(name) else emptyList() }
-    var unitIndex by remember(units) { mutableIntStateOf(0) }
+    val tablePer = remember(name) { if (initial == null) de.healthbuddy.app.ai.NutritionTable.lookup(name) else null }
+    val blsPer by androidx.compose.runtime.produceState<de.healthbuddy.app.ai.NutritionTable.Per100?>(null, name, blsReady) {
+        value = if (initial == null && tablePer == null && blsReady && name.trim().length >= 3)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { de.healthbuddy.app.ai.Bls.lookup(name.trim())?.per100 } else null
+    }
+    val per = amount?.per ?: tablePer ?: blsPer
+    val units = remember(name, per) {
+        amount?.units ?: if (per != null) de.healthbuddy.app.food.Portions.unitsFor(name).ifEmpty { listOf(de.healthbuddy.app.food.Portions.gramUnit(name)) } else emptyList()
+    }
+    var unitIndex by remember(units) { mutableIntStateOf(amount?.unitIndex ?: 0) }
     val unit = units.getOrNull(unitIndex)
-    var count by remember(units) { mutableStateOf(initialCount ?: 1.0) }
+    var count by remember(units) { mutableStateOf(amount?.count ?: initialCount ?: 1.0) }
     var portionUsed by remember { mutableStateOf(false) }
     fun applyPortion(c: Double, u: de.healthbuddy.app.food.PortionUnit) {
         val p = per ?: return
@@ -212,8 +236,8 @@ internal fun FoodSheet(
                 ) { Text("🍽️", fontSize = 22.sp) }
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text(if (initial == null) "Essen eintragen" else "Essen bearbeiten", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Kurz eintippen, den Rest rechne ich aus.", fontSize = 12.5.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (isNew) "Essen eintragen" else "Essen bearbeiten", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(if (amount != null) "Menge anpassen, ich rechne alles um." else "Kurz eintippen, den Rest rechne ich aus.", fontSize = 12.5.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -234,7 +258,8 @@ internal fun FoodSheet(
                     },
                     onCount = { c -> count = c; applyPortion(c, unit) },
                     kcalPer100 = per.kcal,
-                    foodName = name,
+                    foodName = amount?.base ?: name,
+                    showGrams = amount?.realGrams ?: true,
                 )
             }
             // Ergebnis groß, Felder darunter zum Korrigieren
@@ -254,7 +279,7 @@ internal fun FoodSheet(
             }
             MealTimePicker(meal, { meal = it }, yesterday, { yesterday = it }, time, { time = it })
             val label = buildString {
-                append(if (initial == null) "Eintragen" else "Speichern")
+                append(if (isNew) "Eintragen" else "Speichern")
                 kcalValue?.let { append(" · ${it.roundToInt()} kcal") }
             }
             androidx.compose.foundation.layout.Box(
@@ -271,11 +296,14 @@ internal fun FoodSheet(
                         val at = if (keepDay) startTime!!.toLocalDate().atTime(parsedTime ?: java.time.LocalTime.now()).atZone(zone).toInstant()
                         else mealInstant(yesterday, parsedTime ?: java.time.LocalTime.now(), today)
                         // Portion im Namen merken ("Käse, 2 Scheiben"), damit man es im Tagebuch sieht
-                        val finalName = if (initial == null && portionUsed && unit != null && unit.grams > 1.0)
-                            "${name.trim()}, ${de.healthbuddy.app.food.Portions.formatCount(count)} ${unit.label(count)}" else name.trim()
+                        val finalName = when {
+                            !portionUsed || unit == null -> name.trim()
+                            amount != null -> de.healthbuddy.app.food.AmountEdit.label(de.healthbuddy.app.food.AmountEdit.split(name).base, count, unit)
+                            else -> de.healthbuddy.app.food.AmountEdit.label(name.trim(), count, unit)
+                        }
                         onSave(
                             de.healthbuddy.app.FoodEntry(
-                                id = initial?.id ?: "",
+                                id = if (isNew) "" else initial!!.id,
                                 name = finalName,
                                 kcal = kcalValue ?: 0.0,
                                 time = at,
@@ -305,6 +333,7 @@ internal fun PortionPicker(
     onCount: (Double) -> Unit,
     kcalPer100: Double,
     foodName: String = "",
+    showGrams: Boolean = true,
 ) {
     val unit = units[unitIndex]
     val g1 = de.healthbuddy.app.food.Units.short(foodName)
@@ -314,8 +343,11 @@ internal fun PortionPicker(
         Modifier.fillMaxWidth().padding(top = 10.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
             .background(Color(0xFFFFF1E8)).padding(12.dp),
     ) {
-        Text("Wie viel?", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF6B3A1E))
-        androidx.compose.foundation.layout.FlowRow(
+        Text(
+            if (showGrams) "Wie viel?" else "Wie viel? 1 Portion = so wie eingetragen",
+            fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF6B3A1E),
+        )
+        if (units.size > 1) androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(top = 6.dp),
@@ -334,7 +366,7 @@ internal fun PortionPicker(
                 )
                 val g = count * unit.grams
                 Text(
-                    (if (isGram) "" else "${g.roundToInt()} $g1 · ") + "${(kcalPer100 * g / 100).roundToInt()} kcal",
+                    (if (isGram || !showGrams) "" else "${g.roundToInt()} $g1 · ") + "${(kcalPer100 * g / 100).roundToInt()} kcal",
                     fontSize = 12.5.sp, color = Color(0xFF8A5A3C),
                 )
             }

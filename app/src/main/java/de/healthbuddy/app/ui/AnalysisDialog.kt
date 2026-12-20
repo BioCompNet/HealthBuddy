@@ -220,6 +220,13 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                 // Zählbares (Brötchen, Ei, Scheibe …) zuerst in Stück; Gramm nur auf Wunsch
                 val unit = remember(it.name) { de.healthbuddy.app.food.Portions.countUnit(it.name) }
                 var gramMode by remember(it) { mutableStateOf(false) }
+                if (unit != null) {
+                    val g = parsePortionGrams(it.grams)?.roundToInt() ?: 0
+                    AmountToggle(
+                        unit.plural, "${de.healthbuddy.app.food.Units.long(it.name)} · ≈ $g ${de.healthbuddy.app.food.Units.short(it.name)}",
+                        gramMode, { m -> gramMode = m }, Modifier.padding(top = 6.dp, end = 6.dp),
+                    )
+                }
                 Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (unit != null && !gramMode) {
                         CountField(it, unit, Modifier.weight(1.25f))
@@ -231,16 +238,6 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                 }
                 de.healthbuddy.app.ai.Plausibility.warning(it.name, parsePortionGrams(it.grams), parseKcal(it.kcal))?.let { w ->
                     Text("⚠️ $w", color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, end = 6.dp))
-                }
-                if (unit != null) {
-                    val g = parsePortionGrams(it.grams)?.roundToInt() ?: 0
-                    val u = de.healthbuddy.app.food.Units.short(it.name)
-                    TextButton(onClick = { gramMode = !gramMode }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) {
-                        Text(
-                            if (gramMode) "Zurück zu ${unit.plural}" else "≈ $g $u · genau in ${de.healthbuddy.app.food.Units.long(it.name)} eingeben",
-                            fontSize = 12.sp,
-                        )
-                    }
                 }
             }
         }
@@ -296,6 +293,28 @@ private fun VariantPicker(item: EditableItem) {
                         }
                     },
                     onClick = { item.applyVariant(v); open = false },
+                )
+            }
+        }
+    }
+}
+
+/** Umschalter „Stück | Gramm“: Menge zählen oder genau wiegen. */
+@Composable
+internal fun AmountToggle(countLabel: String, gramLabel: String, gramMode: Boolean, onMode: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFE9DC)).padding(3.dp)) {
+        listOf(false to countLabel, true to gramLabel).forEach { (m, label) ->
+            val sel = gramMode == m
+            Box(
+                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp))
+                    .background(if (sel) Palette.Food else Color.Transparent)
+                    .clickable(onClickLabel = label) { onMode(m) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label, fontSize = 12.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                    color = if (sel) Color.White else Color(0xFF8A5A3C), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         }

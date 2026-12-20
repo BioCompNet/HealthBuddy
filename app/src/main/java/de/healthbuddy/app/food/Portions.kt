@@ -12,6 +12,8 @@ data class PortionUnit(val singular: String, val plural: String, val grams: Doub
 object Portions {
 
     private val GRAM = PortionUnit("Gramm", "Gramm", 1.0)
+    /** Gramm oder Milliliter, je nachdem ob man es trinkt. */
+    fun gramUnit(name: String): PortionUnit = if (Units.isLiquid(name)) ML else GRAM
     private val ML = PortionUnit("Milliliter", "Milliliter", 1.0)
 
     private val table: List<Pair<List<String>, List<PortionUnit>>> = listOf(

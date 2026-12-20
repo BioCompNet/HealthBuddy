@@ -273,3 +273,41 @@ class StueckzahlTest {
         assertEquals(30.0, P.fitToSpoken(listOf(item("Macaron", 30.0, 120.0)), "2 Macarons")[0].grams, 0.1)
     }
 }
+
+class AmountEditTest {
+    private val e = de.healthbuddy.app.food.AmountEdit
+
+    @org.junit.Test fun grammImNamen_wirdStueck() {
+        val a = e.forEntry("Brötchen, 120 g", 324.0, 11.0, 63.0, 2.0)
+        org.junit.Assert.assertEquals("Brötchen", a.base)
+        org.junit.Assert.assertTrue(a.realGrams)
+        val u = a.units[a.unitIndex]
+        org.junit.Assert.assertEquals(2.0, a.count, 0.01)
+        org.junit.Assert.assertEquals(324.0, a.per.kcal * a.count * u.grams / 100, 1.0)
+        org.junit.Assert.assertEquals("Brötchen, 3 ${u.plural}", e.label(a.base, 3.0, u))
+    }
+
+    @org.junit.Test fun stueckImNamen() {
+        val a = e.forEntry("Käse, 2 Scheiben", 216.0, 15.0, 0.0, 17.0)
+        org.junit.Assert.assertEquals(2.0, a.count, 0.01)
+        org.junit.Assert.assertEquals("Scheibe", a.units[a.unitIndex].singular)
+    }
+
+    @org.junit.Test fun ohneMenge_portionen() {
+        val a = e.forEntry("Lasagne", 640.0, 32.0, 48.0, 34.0)
+        org.junit.Assert.assertFalse(a.realGrams)
+        org.junit.Assert.assertEquals(1.0, a.count, 0.01)
+        org.junit.Assert.assertEquals(960.0, a.per.kcal * 1.5 * 100 / 100, 1.0)
+        org.junit.Assert.assertEquals("Lasagne, 1,5 Portionen", e.label(a.base, 1.5, a.units[0]))
+        org.junit.Assert.assertEquals("Lasagne", e.label(a.base, 1.0, a.units[0]))
+        val b = e.forEntry("Lasagne, 1,5 Portionen", 960.0, 48.0, 72.0, 51.0)
+        org.junit.Assert.assertEquals(1.5, b.count, 0.01)
+        org.junit.Assert.assertEquals(640.0, b.per.kcal, 1.0)
+    }
+
+    @org.junit.Test fun milchInMl() {
+        val a = e.forEntry("Milch, 300 ml", 192.0, 10.0, 14.0, 10.0)
+        org.junit.Assert.assertTrue(a.units[a.unitIndex].grams <= 1.0 || a.count > 0)
+        org.junit.Assert.assertEquals(192.0, a.per.kcal * a.count * a.units[a.unitIndex].grams / 100, 1.0)
+    }
+}

@@ -466,6 +466,7 @@ class ScreenshotTest {
             androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
                 Box(Modifier.padding(top = 60.dp, start = 16.dp, end = 16.dp)) {
                     de.healthbuddy.app.ui.QuickAddCard(
+                        mealType = MealType.MEAL_TYPE_BREAKFAST,
                         mealLabel = "Frühstück",
                         favorites = listOf(de.healthbuddy.app.food.FoodTemplate("Skyr mit Beeren", 210.0, 24.0)),
                         recent = listOf(
@@ -477,11 +478,39 @@ class ScreenshotTest {
                             FoodEntry("y1", "Haferflocken mit Milch", 380.0, today(7, 30), MealType.MEAL_TYPE_BREAKFAST, true),
                             FoodEntry("y2", "Cappuccino", 90.0, today(7, 35), MealType.MEAL_TYPE_BREAKFAST, true),
                         ),
-                        onTemplate = {}, onToggleFavorite = {}, onCopyYesterday = {}, onSpeak = {}, onPhoto = {}, onManual = {}, onDismiss = {},
+                        onTemplate = {}, onPick = {}, onQuick = {}, onToggleFavorite = {}, onCopyYesterday = {}, onSpeak = {}, onPhoto = {}, onManual = {}, onDismiss = {},
                     )
                 }
             }
         }
+    }
+
+    @Test fun schnell_eintragen_snacks() = sheet {
+        de.healthbuddy.app.ui.QuickAddCard(
+            mealType = MealType.MEAL_TYPE_SNACK,
+            mealLabel = "Snacks",
+            favorites = listOf(de.healthbuddy.app.food.FoodTemplate("Macarons, 3 Stück", 200.0, 3.0)),
+            recent = listOf(
+                de.healthbuddy.app.food.FoodTemplate("Apfel, 1 Stück", 95.0, 0.5, count = 7),
+                de.healthbuddy.app.food.FoodTemplate("Skyr, 150 g", 95.0, 16.0, count = 3),
+            ),
+            yesterday = emptyList(),
+            onTemplate = {}, onPick = {}, onQuick = {}, onToggleFavorite = {}, onCopyYesterday = {}, onSpeak = {}, onPhoto = {}, onManual = {}, onDismiss = {},
+        )
+    }
+
+    @Test fun essen_bearbeiten_stueck() = sheet {
+        de.healthbuddy.app.ui.FoodSheet(
+            FoodEntry("e1", "Brötchen, 120 g", 324.0, today(7, 30), MealType.MEAL_TYPE_BREAKFAST, true, 11.0, 63.0, 2.0),
+            MealType.MEAL_TYPE_BREAKFAST, {}, {},
+        )
+    }
+
+    @Test fun essen_bearbeiten_portion() = sheet {
+        de.healthbuddy.app.ui.FoodSheet(
+            FoodEntry("e2", "Lasagne", 640.0, today(19, 0), MealType.MEAL_TYPE_DINNER, true, 32.0, 48.0, 34.0),
+            MealType.MEAL_TYPE_DINNER, {}, {},
+        )
     }
 
     @Test

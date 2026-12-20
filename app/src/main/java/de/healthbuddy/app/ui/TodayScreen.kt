@@ -76,6 +76,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     var quickMeal by remember { mutableStateOf<Int?>(null) }
     var editFood by remember { mutableStateOf<de.healthbuddy.app.FoodEntry?>(null) }
     var manualMeal by remember { mutableStateOf<Int?>(null) }
+    var manualName by remember { mutableStateOf("") }
+    var pickTemplate by remember { mutableStateOf<de.healthbuddy.app.FoodEntry?>(null) }
 
     when {
         vm.health.availability != HealthConnectClient.SDK_AVAILABLE -> SetupBox(
@@ -111,7 +113,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 proteinGoal = vm.prefs.effectiveProteinG,
                 sportCreditPct = vm.prefs.sportCreditPct,
                 actions = dayActions,
-                onManual = { manualMeal = null; manual = it },
+                onManual = { manualMeal = null; manualName = ""; manual = it },
                 onDeleteFood = { vm.deleteFood(it) },
                 onAcceptAdjust = vm::acceptAdjust,
                 onKeepGoal = vm::keepGoal,
@@ -134,17 +136,32 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
 
     quickMeal?.let { meal ->
         QuickAddDialog(
+            mealType = meal,
             mealLabel = HealthConnectManager.mealName(meal),
             favorites = vm.favorites,
             recent = vm.recentFoods,
             yesterday = vm.yesterdayFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) },
             onTemplate = { vm.addTemplate(it, meal); quickMeal = null },
+            onPick = { t ->
+                pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG)
+                quickMeal = null
+            },
+            onQuick = { n -> manualName = n; manualMeal = meal; quickMeal = null; manual = Manual.Food },
             onToggleFavorite = { vm.toggleFavorite(it) },
             onCopyYesterday = { vm.copyYesterday(meal); quickMeal = null },
             onSpeak = { vm.pendingMealType = meal; quickMeal = null; actions.speak() },
             onPhoto = { vm.pendingMealType = meal; quickMeal = null; actions.camera() },
-            onManual = { manualMeal = meal; quickMeal = null; manual = Manual.Food },
+            onManual = { manualName = ""; manualMeal = meal; quickMeal = null; manual = Manual.Food },
             onDismiss = { quickMeal = null },
+        )
+    }
+
+    pickTemplate?.let { f ->
+        FoodDialog(
+            initial = f,
+            mealType = f.mealType,
+            onDismiss = { pickTemplate = null },
+            onSave = { vm.saveFood(it); pickTemplate = null },
         )
     }
 
@@ -161,8 +178,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
         Manual.Food -> FoodDialog(
             initial = null,
             mealType = manualMeal,
-            onDismiss = { manual = Manual.None },
-            onSave = { vm.saveFood(it); manual = Manual.None },
+            onDismiss = { manual = Manual.None; manualName = "" },
+            onSave = { vm.saveFood(it); manual = Manual.None; manualName = "" },
+            initialName = manualName,
         )
         Manual.Workout -> WorkoutDialog(
             onDismiss = { manual = Manual.None },
