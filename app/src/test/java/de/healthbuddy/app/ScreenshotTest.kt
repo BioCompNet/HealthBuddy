@@ -64,7 +64,7 @@ class ScreenshotTest {
     private val zone = ZoneId.systemDefault()
     private fun today(h: Int, m: Int): Instant = LocalDate.now().atTime(LocalTime.of(h, m)).atZone(zone).toInstant()
 
-    private val summary = DaySummary(
+    internal val summary = DaySummary(
         steps = 8432,
         eatenKcal = 1240.0,
         totalBurnedKcal = 2380.0,
@@ -92,7 +92,7 @@ class ScreenshotTest {
         DayTotals(d, eaten, 250.0 + (i * 53 % 400), 6000L + i * 210, if (eaten > 0) 105.0 + (i % 5) * 9 else 0.0)
     }
 
-    private val noActions = ScreenActions({}, {}, {}, {}, {})
+    internal val noActions = ScreenActions({}, {}, {}, {}, {})
 
     @Composable
     private fun Frame(tab: Int, content: @Composable () -> Unit) {
@@ -111,7 +111,7 @@ class ScreenshotTest {
         ) { p -> Box(Modifier.padding(p)) { content() } }
     }
 
-    private val home by lazy {
+    internal val home by lazy {
         val today = LocalDate.now()
         val logged = (0L..14L).map { today.minusDays(it) }.filter { it != today.minusDays(3) }.toSet()
         HomeData(
@@ -666,7 +666,7 @@ class ScreenshotTest {
         }
     }
 
-    private fun demoReadiness(hrvToday: Double, rhrToday: Int, sleepH: Double): de.healthbuddy.app.analysis.Readiness {
+    internal fun demoReadiness(hrvToday: Double, rhrToday: Int, sleepH: Double): de.healthbuddy.app.analysis.Readiness {
         val today = LocalDate.now()
         val nights = (0..20).map { back ->
             val d = today.minusDays(back.toLong())
@@ -723,7 +723,7 @@ class ScreenshotTest {
         }
     }
 
-    private fun demoWeek(): de.healthbuddy.app.analysis.WeekReport {
+    internal fun demoWeek(): de.healthbuddy.app.analysis.WeekReport {
         val t = LocalDate.of(2026, 12, 20)
         val ds = (0L..13L).map { t.minusDays(it) }
         return de.healthbuddy.app.analysis.WeekAnalysis.build(
