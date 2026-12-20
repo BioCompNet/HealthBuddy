@@ -153,18 +153,51 @@ class FoodEvalTest {
 
     private class DailyLimit(msg: String) : Exception(msg)
 
+    /** Gemini wie in der App: gleicher Prompt, JSON-Schema. */
+    private fun askGemini(key: String, model: String, text: String): Pair<String, Long> {
+        val req = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", FoodPrompt.forText(text))))))
+            .put("generationConfig", JSONObject().put("temperature", 0.2).put("responseMimeType", "application/json").put("responseSchema", FoodPrompt.responseSchema()))
+        var wait = 5000L
+        repeat(5) {
+            val t0 = System.currentTimeMillis()
+            val c = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 60000
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("x-goog-api-key", key)
+            }
+            c.outputStream.use { it.write(req.toString().toByteArray()) }
+            val code = c.responseCode
+            val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+            val ms = System.currentTimeMillis() - t0
+            if (code == 429) {
+                if (body.contains("PerDay", ignoreCase = true) || body.contains("per day", ignoreCase = true)) throw DailyLimit(body.take(200))
+                Thread.sleep(wait); wait *= 2; return@repeat
+            }
+            check(code in 200..299) { "Gemini $code: ${body.take(300)}" }
+            val parts = JSONObject(body).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+            return (0 until parts.length()).joinToString("") { parts.getJSONObject(it).optString("text") } to ms
+        }
+        error("Gemini: Rate-Limit")
+    }
+
     @Test fun eval() {
-        val key = System.getenv("GROQ_API_KEY").orEmpty()
-        assumeTrue("GROQ_API_KEY fehlt, Test übersprungen", key.isNotBlank())
-        val model = System.getenv("GROQ_MODEL")?.takeIf { it.isNotBlank() } ?: "openai/gpt-oss-120b"
+        // EVAL_PROVIDER: groq (Standard) oder gemini
+        val gemini = System.getenv("EVAL_PROVIDER").orEmpty().equals("gemini", ignoreCase = true)
+        val key = System.getenv(if (gemini) "GEMINI_API_KEY" else "GROQ_API_KEY").orEmpty()
+        assumeTrue("Schlüssel fehlt, Test übersprungen", key.isNotBlank())
+        val model = System.getenv("EVAL_MODEL")?.takeIf { it.isNotBlank() }
+            ?: if (gemini) "gemini-flash-lite-latest" else (System.getenv("GROQ_MODEL")?.takeIf { it.isNotBlank() } ?: "openai/gpt-oss-120b")
         val only = System.getenv("EVAL_FILTER")?.takeIf { it.isNotBlank() }
+        val limit = System.getenv("EVAL_LIMIT")?.toIntOrNull() ?: Int.MAX_VALUE
         val out = StringBuilder("# KI-Test mit $model\n\n| | Gesagt | Erkannt | kcal | erwartet | ms |\n|---|---|---|---|---|---|\n")
         var ok = 0; var n = 0
         for ((text, range) in cases) {
-            if (only != null && !text.contains(only, ignoreCase = true)) continue
+            if (only != null && only.split('|').none { text.contains(it.trim(), ignoreCase = true) }) continue
+            if (n >= limit) break
             n++
             val line = try {
-                val (raw, ms) = ask(key, model, text)
+                val (raw, ms) = if (gemini) askGemini(key, model, text) else ask(key, model, text)
                 val a = FoodPrompt.parse(raw, "Groq")
                 val fixed = if (a.items.isNotEmpty()) Plausibility.fix(a.copy(items = Portions.fitToSpoken(a.items, text))) else a
                 val total = fixed.totalKcal.roundToInt()
