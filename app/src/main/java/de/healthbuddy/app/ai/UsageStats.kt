@@ -34,7 +34,7 @@ data class UsageStats(
     val monthUsd: Double,
 ) {
     companion object {
-        const val GROQ_REQUESTS_PER_DAY = 1000
+        const val GROQ_REQUESTS_PER_DAY = 100
         const val GROQ_TOKENS_PER_DAY = 200_000
 
         fun from(entries: List<CostEntry>, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): UsageStats {
