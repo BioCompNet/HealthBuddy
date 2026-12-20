@@ -126,15 +126,12 @@ internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing:
                 if (onResync != null) {
                     Spacer(Modifier.width(8.dp))
                     Box(
-                        Modifier.clip(RoundedCornerShape(14.dp))
+                        Modifier.size(34.dp).clip(RoundedCornerShape(17.dp))
                             .background(if (isDark()) Color(0xFF26334A) else Color(0xFFE8F0FE))
-                            .clickable(enabled = !syncing, onClickLabel = "Daten aus Health Connect neu laden", onClick = onResync)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .clickable(enabled = !syncing, onClickLabel = "Daten aus Health Connect neu laden", onClick = onResync),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            if (syncing) "⏳ lädt …" else "🔄 Neu laden",
-                            color = Color(0xFF3367D6), fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
-                        )
+                        Text(if (syncing) "⏳" else "🔄", fontSize = 15.sp, maxLines = 1)
                     }
                 }
             }
