@@ -26,6 +26,8 @@ internal object AmountEdit {
 
     /** Eine Portion „so wie eingetragen“, wenn wir die Grammzahl nicht kennen. */
     val PORTION = PortionUnit("Portion", "Portionen", 100.0, "🍽️")
+    /** Stück mit geschätztem Gewicht, wenn wir keins kennen (selbst änderbar). */
+    val PIECE = PortionUnit("Stück", "Stück", 50.0, "✋")
 
     data class Amount(
         val base: String,
@@ -40,7 +42,7 @@ internal object AmountEdit {
     fun forEntry(name: String, kcal: Double, protein: Double, carbs: Double, fat: Double, density: NutritionTable.Per100? = null): Amount {
         val s = split(name)
         val word = s.unitWord?.lowercase()
-        val units = Portions.unitsFor(s.base).ifEmpty { listOf(Portions.gramUnit(s.base)) }
+        val units = Portions.unitsFor(s.base).ifEmpty { listOf(Portions.gramUnit(s.base), PIECE) }
         val gramIdx = units.indexOfFirst { it.grams <= 1.0 }
         var idx = -1
         var count = 0.0

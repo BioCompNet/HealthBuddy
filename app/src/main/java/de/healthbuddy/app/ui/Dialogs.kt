@@ -202,11 +202,17 @@ internal fun FoodSheet(
     }
     val per = amount?.per ?: picked?.takeIf { it.first == name }?.second ?: tablePer ?: blsPer
     val units = remember(name, per, amount) {
-        amount?.units ?: if (per != null) de.healthbuddy.app.food.Portions.unitsFor(name).ifEmpty { listOf(de.healthbuddy.app.food.Portions.gramUnit(name)) } else emptyList()
+        amount?.units ?: if (per != null) de.healthbuddy.app.food.Portions.unitsFor(name)
+            .ifEmpty { listOf(de.healthbuddy.app.food.Portions.gramUnit(name), de.healthbuddy.app.food.AmountEdit.PIECE) } else emptyList()
     }
     var unitIndex by remember(units) { mutableIntStateOf(amount?.unitIndex ?: 0) }
-    val unit = units.getOrNull(unitIndex)
-    var count by remember(units) { mutableStateOf(amount?.count ?: initialCount ?: 1.0) }
+    // selbst geändertes Stückgewicht („1 Zimtschnecke wiegt 95 g“)
+    val overrides = remember(units) { androidx.compose.runtime.mutableStateMapOf<Int, Double>() }
+    val effUnits = units.mapIndexed { i, u -> overrides[i]?.let { u.copy(grams = it) } ?: u }
+    val unit = effUnits.getOrNull(unitIndex)
+    var count by remember(units) {
+        mutableStateOf(amount?.count ?: initialCount ?: if ((units.firstOrNull()?.grams ?: 2.0) <= 1.0) 100.0 else 1.0)
+    }
     var portionUsed by remember { mutableStateOf(false) }
     fun applyPortion(c: Double, u: de.healthbuddy.app.food.PortionUnit) {
         val p = per ?: return
@@ -285,9 +291,9 @@ internal fun FoodSheet(
             }
             if (unit != null && per != null) {
                 PortionPicker(
-                    units, unitIndex, count,
+                    effUnits, unitIndex, count,
                     onUnit = { i ->
-                        val u = units[i]
+                        val u = effUnits[i]
                         // gleiche Menge behalten, in der neuen Einheit gezählt
                         val grams = (unit.grams * count)
                         val c = if (u.grams <= 1.0) (Math.round(grams / 10.0) * 10.0).coerceAtLeast(10.0)
@@ -298,6 +304,11 @@ internal fun FoodSheet(
                     kcalPer100 = per.kcal,
                     foodName = amount?.base ?: name,
                     showGrams = amount?.realGrams ?: true,
+                    onPieceGrams = { g ->
+                        overrides[unitIndex] = g
+                        applyPortion(count, effUnits[unitIndex].copy(grams = g))
+                        de.healthbuddy.app.food.Portions.setCustomPiece(amount?.base ?: name.trim(), g)
+                    },
                 )
             }
             // Ergebnis groß, Felder darunter zum Korrigieren
@@ -417,6 +428,7 @@ internal fun PortionPicker(
     kcalPer100: Double,
     foodName: String = "",
     showGrams: Boolean = true,
+    onPieceGrams: ((Double) -> Unit)? = null,
 ) {
     val unit = units[unitIndex]
     val g1 = de.healthbuddy.app.food.Units.short(foodName)
@@ -454,6 +466,19 @@ internal fun PortionPicker(
                 )
             }
             StepButton("+", enabled = count + step <= (if (isGram) 3000.0 else 50.0)) { onCount(count + step) }
+        }
+        if (!isGram && showGrams && onPieceGrams != null) {
+            var text by remember(unitIndex) { mutableStateOf(unit.grams.roundToInt().toString()) }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("⚖️  1 ${unit.singular} wiegt", fontSize = 13.sp, color = Color(0xFF8A5A3C), modifier = Modifier.weight(1f))
+                OutlinedTextField(
+                    text, { v -> text = v; v.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.5..5000.0 }?.let(onPieceGrams) },
+                    singleLine = true, keyboardOptions = numberKeyboard,
+                    isError = text.replace(',', '.').toDoubleOrNull()?.let { it !in 0.5..5000.0 } ?: true,
+                    suffix = { Text(g1) }, modifier = Modifier.width(110.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                )
+            }
         }
     }
 }
