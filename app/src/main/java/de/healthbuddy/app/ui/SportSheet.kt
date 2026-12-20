@@ -115,11 +115,12 @@ internal fun SportSheet(
     initialIntensity: Intensity? = null,
     initialDetail: SportDetail = SportDetail(),
     restKcalPerDay: Double? = null,
+    maxHeight: androidx.compose.ui.unit.Dp = 700.dp,
 ) {
     var sport by remember { mutableStateOf(initialSport) }
     var query by remember { mutableStateOf("") }
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp).heightIn(max = 700.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(18.dp).heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
             val s = sport
             if (s == null) {
                 Text("Was hast du gemacht?", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
@@ -441,13 +442,13 @@ private fun DetailInputs(
             DetailKind.TREADMILL -> {
                 SmallHead("⚡ Tempo")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Quick(listOf("5", "7", "9", "11"), speed, "km/h", onSpeed)
-                    Field(speed, onSpeed, "km/h", 92)
+                    Quick(listOf("6", "9", "11"), speed, "km/h", onSpeed)
+                    Field(speed, onSpeed, "km/h", 84)
                 }
                 SmallHead("⛰️ Steigung")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Quick(listOf("0", "3", "6", "10"), incline, "%", onIncline)
-                    Field(incline, onIncline, "%", 80)
+                    Field(incline, onIncline, "%", 72)
                 }
             }
             DetailKind.RUN_WALK -> {
@@ -477,8 +478,8 @@ private fun DetailInputs(
             DetailKind.ERGO, DetailKind.ROW -> {
                 SmallHead("⚙️ Leistung laut Display")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Quick(listOf("75", "100", "150", "200"), watts, "W", onWatts)
-                    Field(watts, onWatts, "Watt", 92)
+                    Quick(listOf("100", "150", "200"), watts, "W", onWatts)
+                    Field(watts, onWatts, "Watt", 84)
                 }
             }
             DetailKind.SWIM -> {
@@ -488,8 +489,8 @@ private fun DetailInputs(
                 }
                 SmallHead("📏 Strecke")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Quick(listOf("500", "1000", "1500"), dist, "m", onDist)
-                    Field(dist, onDist, "Meter", 100)
+                    Quick(listOf("500", "1000"), dist, "m", onDist)
+                    Field(dist, onDist, "Meter", 92)
                 }
             }
             DetailKind.NONE -> Unit

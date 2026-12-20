@@ -474,7 +474,7 @@ class ScreenshotTest {
         val sp = de.healthbuddy.app.sport.SportSpeech.detect("10 Minuten Laufbahn mit 9 km/h und 3 % Steigung")!!
         de.healthbuddy.app.ui.SportSheet(
             {}, { _, _, _, _ -> }, emptyList(), 98.0, emptyList(), 1, 2,
-            initialSport = sp.sport, initialMinutes = sp.minutes, initialIntensity = sp.intensity, initialDetail = sp.detail,
+            initialSport = sp.sport, initialMinutes = sp.minutes, initialIntensity = sp.intensity, initialDetail = sp.detail, maxHeight = 2000.dp,
         )
     }
 
@@ -482,7 +482,7 @@ class ScreenshotTest {
         val sp = de.healthbuddy.app.sport.SportSpeech.detect("40 Bahnen Brust in 30 Minuten geschwommen")!!
         de.healthbuddy.app.ui.SportSheet(
             {}, { _, _, _, _ -> }, emptyList(), 98.0, emptyList(), 1, 2,
-            initialSport = sp.sport, initialMinutes = sp.minutes, initialIntensity = sp.intensity, initialDetail = sp.detail,
+            initialSport = sp.sport, initialMinutes = sp.minutes, initialIntensity = sp.intensity, initialDetail = sp.detail, maxHeight = 2000.dp,
         )
     }
 
