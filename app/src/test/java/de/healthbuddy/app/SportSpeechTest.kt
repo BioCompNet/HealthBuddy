@@ -373,3 +373,28 @@ class ReadinessTest {
         println("grün ${g.score}, rot ${r.score}")
     }
 }
+
+class IllnessTest {
+    private val today = java.time.LocalDate.of(2026, 12, 20)
+    private fun nights(hrv: Double, rhr: Int, br: Double) = (0..20).map { b ->
+        val d = today.minusDays(b.toLong()); val wake = d.atTime(7, 0)
+        de.healthbuddy.app.analysis.SleepNight(d, wake.minusMinutes(450), wake,
+            restingHr = if (b == 0) rhr else 55 + b % 3,
+            hrvMs = if (b == 0) hrv else 50.0 + (b % 5) * 2,
+            breathsPerMin = if (b == 0) br else 14.0 + (b % 3) * 0.2)
+    }
+
+    @Test fun normalNightNoWarning() {
+        assertNull(de.healthbuddy.app.analysis.IllnessAnalysis.check(nights(52.0, 56, 14.2), emptyList(), emptyList(), emptyList(), today))
+    }
+
+    @Test fun oneSignalIsNotEnough() {
+        assertNull(de.healthbuddy.app.analysis.IllnessAnalysis.check(nights(52.0, 64, 14.2), emptyList(), emptyList(), emptyList(), today))
+    }
+
+    @Test fun threeSignalsStrongWarning() {
+        val w = de.healthbuddy.app.analysis.IllnessAnalysis.check(nights(31.0, 64, 16.5), emptyList(), emptyList(), emptyList(), today)!!
+        assertEquals(3, w.signals.size)
+        assertEquals(2, w.level)
+    }
+}

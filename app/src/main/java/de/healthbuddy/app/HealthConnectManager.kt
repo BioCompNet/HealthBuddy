@@ -401,6 +401,21 @@ class HealthConnectManager(private val context: Context) {
             .size
     }
 
+    /** Körpertemperatur und Sauerstoffsättigung als Tagesmittel (für die Krank-Frühwarnung). */
+    suspend fun readTempAndSpo2(days: Long = 35): Pair<List<de.healthbuddy.app.analysis.DayValue>, List<de.healthbuddy.app.analysis.DayValue>> {
+        val g = client.permissionController.getGrantedPermissions()
+        val zone = ZoneId.systemDefault()
+        val end = Instant.now()
+        val range = TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end)
+        val temp = if (has(androidx.health.connect.client.records.BodyTemperatureRecord::class, g))
+            readAll(androidx.health.connect.client.records.BodyTemperatureRecord::class, range).groupBy { it.time.atZone(zone).toLocalDate() }
+                .map { (d, r) -> de.healthbuddy.app.analysis.DayValue(d, r.map { it.temperature.inCelsius }.average()) } else emptyList()
+        val o2 = if (has(androidx.health.connect.client.records.OxygenSaturationRecord::class, g))
+            readAll(androidx.health.connect.client.records.OxygenSaturationRecord::class, range).groupBy { it.time.atZone(zone).toLocalDate() }
+                .map { (d, r) -> de.healthbuddy.app.analysis.DayValue(d, r.map { it.percentage.value }.average()) } else emptyList()
+        return temp.sortedBy { it.date } to o2.sortedBy { it.date }
+    }
+
     /** Waagen-Messungen mit Körperfett und Magermasse (je Tag zusammengeführt). */
     suspend fun readComposition(days: Long = 120): List<de.healthbuddy.app.analysis.CompPoint> {
         val g = client.permissionController.getGrantedPermissions()

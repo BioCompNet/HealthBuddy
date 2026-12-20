@@ -219,3 +219,42 @@ internal fun RecoveryPage(r: Readiness?, onBack: () -> Unit) {
         }
     }
 }
+
+/** Krank-Frühwarnung auf dem Startbildschirm: mehrere Körperwerte weichen gleichzeitig ab. */
+@Composable
+internal fun IllnessCard(w: de.healthbuddy.app.analysis.IllnessWarning) {
+    val strong = w.level >= 2
+    val top = if (strong) Color(0xFFFFD9D2) else Color(0xFFFFEBCF)
+    val accent = if (strong) Color(0xFFC0392B) else Color(0xFFC26A00)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(top, Color(0xFFFFF8F3))))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                Text("🤒", fontSize = 24.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Krank-Frühwarnung", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = accent)
+                Text(w.title, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E2850), lineHeight = 19.sp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.75f)).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            w.signals.forEach { s ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.emoji, fontSize = 17.sp, modifier = Modifier.width(28.dp))
+                    Text(s.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF2E2850), modifier = Modifier.width(96.dp))
+                    Text(s.text, fontSize = 12.5.sp, color = accent, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(w.advice, fontSize = 12.5.sp, lineHeight = 17.sp, color = Color(0xFF4A4468))
+    }
+}

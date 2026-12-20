@@ -75,6 +75,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var readiness by mutableStateOf<de.healthbuddy.app.analysis.Readiness?>(null)
         private set
     private var readinessAt = 0L
+    /** Krank-Frühwarnung (null = alles im Normalbereich). */
+    var illness by mutableStateOf<de.healthbuddy.app.analysis.IllnessWarning?>(null)
+        private set
     /** Schlaf & Hunger (null = zu wenig Daten). */
     var sleepHunger by mutableStateOf<de.healthbuddy.app.analysis.SleepHungerReport?>(null)
         private set
@@ -92,6 +95,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         readiness = de.healthbuddy.app.analysis.ReadinessAnalysis.compute(
             nights, rest, load, prefs.sleepGoalHours.toDouble(), java.time.LocalDate.now(),
         )
+        val (temp, o2) = safely(emptyList<de.healthbuddy.app.analysis.DayValue>() to emptyList()) { health.readTempAndSpo2(35) }
+        illness = de.healthbuddy.app.analysis.IllnessAnalysis.check(nights, rest, temp, o2)
         sleepHunger = de.healthbuddy.app.analysis.SleepHungerAnalysis.analyze(
             nights, safely(history) { health.readDailyTotals(31) }.associate { it.date to it.eatenKcal },
         )
