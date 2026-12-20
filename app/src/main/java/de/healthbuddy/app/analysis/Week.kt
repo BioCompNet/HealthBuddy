@@ -72,9 +72,8 @@ object WeekAnalysis {
         val good = tiles.filter { it.good == true }
         val weak = tiles.filter { it.good == false }
         val praise = when {
-            !gain && balance > 1500 -> "Rund ${de1(balance / 7700)} kg Fett weniger, ganz ohne Hungerkur."
-            gain && balance < -1500 -> "Rund ${de1(-balance / 7700)} kg Aufbau-Überschuss geschafft."
-            good.isNotEmpty() -> "Stark: ${good.joinToString(", ") { it.label }}."
+            good.size >= 2 -> "Stark: ${good.joinToString(", ") { it.label }}. Genau so geht nachhaltig."
+            good.isNotEmpty() -> "Stark: ${good.first().label}. Darauf kannst du aufbauen."
             else -> "Du hast $n Tage eingetragen. Dranbleiben ist der wichtigste Schritt."
         }
         val focus = when (weak.firstOrNull()?.label) {

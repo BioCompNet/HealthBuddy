@@ -734,7 +734,7 @@ class ScreenshotTest {
             sportKcal = ds.associateWith { if (it.dayOfMonth % 2 == 0) 420.0 else 0.0 },
             credit = ds.associateWith { if (it.dayOfMonth % 2 == 0) 210.0 else 0.0 },
             sleepMin = ds.associateWith { 400 + (it.dayOfMonth % 3) * 25 },
-            weights = ds.map { it to 87.4 - (13 - t.toEpochDay() + it.toEpochDay()) * -0.05 + (it.dayOfMonth % 3) * 0.2 },
+            weights = ds.map { it to 87.0 + (t.toEpochDay() - it.toEpochDay()) * 0.05 + (it.dayOfMonth % 3) * 0.2 },
             water = ds.associateWith { if (it.dayOfMonth % 3 == 0) 1500 else 2100 },
             kcalGoal = 2240, proteinGoal = 150, stepGoal = 10000, sleepGoalH = 8.0, waterGoal = 2000, gain = false,
         )!!
