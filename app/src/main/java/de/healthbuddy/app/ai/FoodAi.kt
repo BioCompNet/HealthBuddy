@@ -10,6 +10,7 @@ import de.healthbuddy.app.Prefs
  * Gemini Nano (lokal) oder Gemini Cloud und fällt bei "Automatisch" auf die Cloud zurück.
  */
 class FoodAi(context: Context, private val prefs: Prefs) {
+    private val appContext = context.applicationContext
     val costs = CostTracker(context)
     val nano = GeminiNanoAnalyzer(costs)
     val cloud = GeminiCloudAnalyzer(prefs, costs)
@@ -18,8 +19,12 @@ class FoodAi(context: Context, private val prefs: Prefs) {
     /** Groq für Text, wenn gewählt, erlaubt und eingerichtet; bei Fehlern weiter wie „Automatisch“. */
     private val useGroq get() = prefs.aiProvider == AiProvider.GROQ && prefs.groqAllowed && groq.isConfigured
 
-    suspend fun analyzeText(text: String, ignoreLimit: Boolean = false): FoodAnalysis =
-        try {
+    /** Lädt die Nährwerttabelle (BLS) einmalig im Hintergrund. */
+    private suspend fun ensureBls() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Bls.load(appContext) }
+
+    suspend fun analyzeText(text: String, ignoreLimit: Boolean = false): FoodAnalysis {
+        ensureBls()
+        return try {
             val viaGroq = if (useGroq) try { groq.analyzeText(text) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } else null
             viaGroq ?: run(
                 local = { nano.analyzeText(text) },
@@ -30,15 +35,24 @@ class FoodAi(context: Context, private val prefs: Prefs) {
             FoodAnalysis(isFood = true, title = text, items = emptyList(), source = "Ohne KI-Schätzung (${e.message})")
         }.let { a ->
             // Gesagtes ist immer Essen; erkennt die KI nichts, bleibt der Text als Eintrag zum Ausfüllen
-            if (a.items.isNotEmpty()) Plausibility.fix(a.copy(isFood = true, items = de.healthbuddy.app.food.Portions.fitToSpoken(a.items, text)))
+            if (a.items.isNotEmpty()) finish(a.copy(isFood = true), text)
             else a.copy(isFood = true, title = text, items = listOf(FoodItem(text, 0.0, 0.0)))
         }
+    }
 
-    suspend fun analyzePhoto(bitmap: Bitmap, hint: String? = null, ignoreLimit: Boolean = false): FoodAnalysis =
-        run(
+    suspend fun analyzePhoto(bitmap: Bitmap, hint: String? = null, ignoreLimit: Boolean = false): FoodAnalysis {
+        ensureBls()
+        return run(
             local = { nano.analyzePhoto(bitmap, hint) },
             remote = { cloud.analyzePhoto(bitmap, hint, ignoreLimit) },
-        ).let { Plausibility.fix(it) }
+        ).let { a -> Plausibility.fix(a.copy(items = a.items.map { Bls.apply(it) })) }
+    }
+
+    companion object {
+        /** Gemeinsamer Abschluss (auch für den KI-Test): Mengen nach dem Gesagten, BLS-Nährwerte, Plausibilität. */
+        fun finish(a: FoodAnalysis, text: String): FoodAnalysis =
+            Plausibility.fix(a.copy(items = de.healthbuddy.app.food.Portions.fitToSpoken(a.items, text).map { Bls.apply(it) }))
+    }
 
     private suspend fun run(
         local: suspend () -> FoodAnalysis,

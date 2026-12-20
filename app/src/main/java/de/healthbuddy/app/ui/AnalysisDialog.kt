@@ -50,6 +50,9 @@ import kotlin.math.roundToInt
 /** Bearbeitbare Zeile im Bestätigungsdialog. */
 private class EditableItem(item: FoodItem) {
     var name by mutableStateOf(item.name)
+    /** BLS-Name, solange man den Namen nicht ändert und keine Sorte wählt. */
+    private val bls = item.ref
+    val ref: String? get() = bls?.takeIf { per == null && name == original.name }
     var grams by mutableStateOf(item.grams.roundToInt().toString())
         private set
     var kcal by mutableStateOf(item.kcal.roundToInt().toString())
@@ -207,6 +210,13 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
                 }
                 VariantPicker(it)
+                it.ref?.let { r ->
+                    Text(
+                        "📗 Nährwerte aus dem BLS: $r", fontSize = 11.5.sp, lineHeight = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+                        modifier = Modifier.padding(start = 4.dp, end = 8.dp, bottom = 2.dp),
+                    )
+                }
                 // Zählbares (Brötchen, Ei, Scheibe …) zuerst in Stück; Gramm nur auf Wunsch
                 val unit = remember(it.name) { de.healthbuddy.app.food.Portions.countUnit(it.name) }
                 var gramMode by remember(it) { mutableStateOf(false) }

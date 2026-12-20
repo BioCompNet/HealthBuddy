@@ -209,3 +209,43 @@ class EnergyCostTest {
         assertEquals(2.5, S.detect("2.5 km spazieren")!!.detail.distanceKm!!, 0.01)
     }
 }
+
+class BlsTest {
+    private val B = de.healthbuddy.app.ai.Bls
+    private fun item(n: String, g: Double, k: Double, s: String? = null) = de.healthbuddy.app.ai.FoodItem(n, g, k, search = s)
+
+    init { B.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence()) }
+
+    @Test fun geladen() = assertEquals(true, B.size > 7000)
+
+    @Test fun alltagswoerter() {
+        assertEquals("Weizenbrötchen", B.lookup("Brötchen")!!.name)
+        assertEquals("Apfel roh", B.lookup("Apfel")!!.name)
+        assertEquals("Hühnerei gekocht", B.lookup("Ei")!!.name)
+        assertEquals("Teigwaren eifrei, gekocht", B.lookup("Spaghetti")!!.name)
+        assertEquals("Gemüsepaprika rot, roh", B.lookup("Paprika")!!.name)
+    }
+
+    @Test fun suchnameDerKi() {
+        assertEquals("Kartoffel geschält, gekocht", B.lookup("Kartoffeln", "Kartoffel gekocht")!!.name)
+        assertEquals("Bratwurst gebraten", B.lookup("Bratwurst")!!.name)
+        assertEquals("Schweineschnitzel paniert, gebraten", B.lookup("Schnitzel", "Schweineschnitzel paniert gebraten")!!.name)
+    }
+
+    @Test fun keineFalschenTreffer() {
+        assertEquals(null, B.lookup("Hamburger Bowl"))
+        assertEquals(null, B.lookup("Burgersoße"))
+        assertEquals(null, B.lookup("Spaghetti Bolognese"))
+    }
+
+    @Test fun uebernimmtNaehrwerte() {
+        val r = B.apply(item("Brötchen", 60.0, 150.0))
+        assertEquals("Weizenbrötchen", r.ref)
+        assertEquals(168.0, r.kcal, 0.5)
+        // Weicht die KI extrem ab, ist der Treffer vermutlich falsch: KI-Wert bleibt
+        val butter = B.apply(item("Butter", 10.0, 20.0))
+        assertEquals(null, butter.ref)
+        // Milch hat eigene Fettstufen zum Auswählen
+        assertEquals(null, B.apply(item("Milch", 200.0, 128.0)).ref)
+    }
+}

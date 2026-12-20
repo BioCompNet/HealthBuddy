@@ -199,12 +199,13 @@ class FoodEvalTest {
             val line = try {
                 val (raw, ms) = if (gemini) askGemini(key, model, text) else ask(key, model, text)
                 val a = FoodPrompt.parse(raw, "Groq")
-                val fixed = if (a.items.isNotEmpty()) Plausibility.fix(a.copy(items = Portions.fitToSpoken(a.items, text))) else a
+                de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+                val fixed = if (a.items.isNotEmpty()) de.healthbuddy.app.ai.FoodAi.finish(a, text) else a
                 val total = fixed.totalKcal.roundToInt()
                 val bad = forbidden[text].orEmpty().filter { f -> fixed.items.any { it.name.lowercase().trim() == f } }
                 val good = total in range && bad.isEmpty()
                 if (good) ok++
-                val items = fixed.items.joinToString("; ") { "${it.name} ${it.grams.roundToInt()} ${if (Units.isLiquid(it.name)) "ml" else "g"} ${it.kcal.roundToInt()}" }
+                val items = fixed.items.joinToString("; ") { "${it.name}${it.ref?.let { r -> " [BLS: $r]" } ?: ""} ${it.grams.roundToInt()} ${if (Units.isLiquid(it.name)) "ml" else "g"} ${it.kcal.roundToInt()}" }
                 "| ${if (good) "✓" else "✗"} | $text | $items${if (bad.isNotEmpty()) " ⛔ falsch zerlegt: $bad" else ""} | $total | ${range.first}–${range.last} | $ms |"
             } catch (e: DailyLimit) {
                 println("ABBRUCH Groq-Tageslimit: ${e.message}")

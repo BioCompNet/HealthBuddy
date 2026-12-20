@@ -12,6 +12,10 @@ data class FoodItem(
     val proteinG: Double = 0.0,
     val carbsG: Double = 0.0,
     val fatG: Double = 0.0,
+    /** Suchname für die Nährwerttabelle, von der KI (z. B. „Kartoffel gekocht“). */
+    val search: String? = null,
+    /** Woher die Nährwerte kommen, z. B. BLS-Name; null = KI-Schätzung. */
+    val ref: String? = null,
 )
 
 /** Ergebnis einer Analyse (Text oder Foto). */
@@ -43,7 +47,10 @@ object FoodPrompt {
     private const val JSON_FORMAT = """
 Antworte NUR mit JSON in genau diesem Format, ohne weiteren Text:
 {"is_food": true, "title": "kurzer deutscher Titel der Mahlzeit",
- "items": [{"name": "Lebensmittel", "grams": 0, "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0}]}
+ "items": [{"name": "Lebensmittel", "bls": "Suchname", "grams": 0, "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0}]}
+"bls" ist der Name wie in der deutschen Nährwerttabelle (Bundeslebensmittelschlüssel): Grundlebensmittel
+zuerst, dann Zubereitung, z. B. "Kartoffel gekocht", "Hähnchen Brustfilet gebraten", "Apfel roh",
+"Weizenbrötchen", "Gouda", "Pommes frites", "Lachs gebraten". "name" bleibt kurz und alltagsnah.
 Regeln: Schätze realistische deutsche Portionsgrößen, wenn keine Menge genannt ist.
 "2 Brötchen" bedeutet zwei Stück. Zahlen ohne Einheit. Bei Nudeln, Reis und Kartoffeln ist grams
 immer das gekochte Gewicht (125 g trockene Nudeln = etwa 300 g gekocht). kcal ist für die gesamte Menge des Eintrags.
@@ -94,6 +101,7 @@ $JSON_FORMAT
             .put(
                 "properties", JSONObject()
                     .put("name", JSONObject().put("type", "STRING"))
+                    .put("bls", JSONObject().put("type", "STRING"))
                     .put("grams", num())
                     .put("kcal", num())
                     .put("protein_g", num())
@@ -134,6 +142,7 @@ $JSON_FORMAT
                 proteinG = num(o, "protein_g"),
                 carbsG = num(o, "carbs_g"),
                 fatG = num(o, "fat_g"),
+                search = o.optString("bls").trim().ifBlank { null },
             )
         }
         return FoodAnalysis(

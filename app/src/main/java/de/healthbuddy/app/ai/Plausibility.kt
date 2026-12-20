@@ -24,6 +24,8 @@ internal object Plausibility {
     /** Korrigiert offensichtlich falsche kcal (z. B. 6000 kcal für ein Glas Milch). */
     fun fix(item: FoodItem): FoodItem {
         if (item.grams <= 0 || item.kcal <= 0) return item
+        // Werte aus dem Bundeslebensmittelschlüssel sind gemessen, nicht geschätzt
+        if (item.ref != null) return item
         val density = item.kcal / item.grams * 100
         val ref = reference(item.name)
         val target = when {
