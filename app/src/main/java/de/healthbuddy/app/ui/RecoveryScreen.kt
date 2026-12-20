@@ -68,7 +68,7 @@ internal fun RecoveryHomeCard(r: Readiness, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text("Erholung heute", fontSize = 12.sp, color = RecoveryColors.Soft, fontWeight = FontWeight.SemiBold)
                 Text(r.title, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = RecoveryColors.Ink)
-                Text(r.advice, fontSize = 12.5.sp, lineHeight = 16.sp, color = RecoveryColors.Ink.copy(alpha = 0.8f), maxLines = 3)
+                Text(r.advice, fontSize = 12.5.sp, lineHeight = 16.sp, color = RecoveryColors.Ink.copy(alpha = 0.8f), maxLines = 5)
             }
             Box(Modifier.size(54.dp).clip(CircleShape).background(c), contentAlignment = Alignment.Center) {
                 Text("${r.score}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
@@ -192,7 +192,7 @@ private fun HistoryCard(r: Readiness) {
         Row(Modifier.fillMaxWidth().height(110.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
             all.forEach { (d, s) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height((s * 0.8f).coerceAtLeast(4f).dp).clip(RoundedCornerShape(5.dp)).background(RecoveryColors.ofScore(s)))
+                    Box(Modifier.fillMaxWidth().height((s * 0.65f).coerceAtLeast(4f).dp).clip(RoundedCornerShape(5.dp)).background(RecoveryColors.ofScore(s)))
                     Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale.GERMAN), fontSize = 10.sp, color = RecoveryColors.Soft)
                 }
             }
