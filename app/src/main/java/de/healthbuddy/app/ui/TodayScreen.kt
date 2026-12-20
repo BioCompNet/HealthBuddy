@@ -181,6 +181,12 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             onDismiss = { manual = Manual.None; manualName = "" },
             onSave = { vm.saveFood(it); manual = Manual.None; manualName = "" },
             initialName = manualName,
+            templates = vm.favorites + vm.recentFoods,
+            onAskAi = { text ->
+                vm.pendingMealType = manualMeal
+                manual = Manual.None; manualName = ""
+                vm.analyzeText(text, fromVoice = false)
+            },
         )
         Manual.Workout -> WorkoutDialog(
             onDismiss = { manual = Manual.None },

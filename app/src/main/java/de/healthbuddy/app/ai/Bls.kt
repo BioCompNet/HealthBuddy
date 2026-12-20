@@ -169,6 +169,44 @@ object Bls {
 
     private const val MIN_SCORE = 27.0
 
+    /**
+     * Vorschläge beim Tippen („zimt“ → Zimtstern, Zimtschnecke …): jedes getippte Wort muss
+     * vorne an ein Wort im Namen passen (oder in einem zusammengesetzten Wort stecken).
+     */
+    fun suggest(query: String, limit: Int = 6): List<Food> {
+        if (!isLoaded) return emptyList()
+        val q = query.lowercase().trim().replace(Regex("\\s+"), " ")
+        val qt = tokens(q)
+        if (qt.isEmpty() || q.length < 2) return emptyList()
+        val out = LinkedHashMap<String, Pair<Food, Double>>()
+        // Alltagswörter zuerst („brötchen“ → Weizenbrötchen)
+        ALIASES.entries.filter { it.key.startsWith(q) }.sortedBy { it.key.length }.take(2).forEach { (_, v) ->
+            byName[v.lowercase()]?.let { out[it.code] = it to 100.0 }
+        }
+        for (f in foods) {
+            if (f.code in out) continue
+            val nt = f.toks
+            var s = 0.0
+            var ok = true
+            qt.forEachIndexed { i, t ->
+                val j = nt.indexOfFirst { it.startsWith(t) }
+                when {
+                    j == 0 -> s += if (i == 0) 12.0 else 6.0
+                    j > 0 -> s += 4.0
+                    t.length >= 3 && nt.any { it.contains(t) } -> s += 1.5
+                    else -> ok = false
+                }
+            }
+            if (!ok) continue
+            if (nt.firstOrNull() == qt.first()) s += 4
+            if ("roh" in nt || "gekocht" in nt) s += 1.5
+            s -= f.name.length * 0.06 + f.name.count { it == ',' } * 1.0
+            SPECIAL.forEach { if (f.name.lowercase().contains(it) && !q.contains(it)) s -= 2 }
+            out[f.code] = f to s
+        }
+        return out.values.sortedByDescending { it.second }.take(limit).map { it.first }
+    }
+
     /** Sicherer BLS-Treffer für einen Lebensmittelnamen oder null. */
     fun lookup(name: String, search: String? = null): Food? {
         if (!isLoaded) return null

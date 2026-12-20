@@ -652,6 +652,15 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun essen_suche() = sheet {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ui.FoodSheet(
+            null, MealType.MEAL_TYPE_SNACK, {}, {}, initialName = "Zimt",
+            templates = listOf(de.healthbuddy.app.food.FoodTemplate("Zimtschnecke vom Bäcker", 320.0, 6.0)),
+            onAskAi = {}, searchPreview = true,
+        )
+    }
+
     @Test fun essen_portion() = sheet {
         de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Käse", initialCount = 2.0)
     }

@@ -336,3 +336,19 @@ class CustomPieceTest {
         p.loadCustom("")
     }
 }
+
+class BlsSuggestTest {
+    init { de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence()) }
+
+    @org.junit.Test fun vorschlaege() {
+        val a = de.healthbuddy.app.ai.Bls.suggest("apfel").map { it.name }
+        println("apfel -> $a")
+        org.junit.Assert.assertEquals("Apfel roh", a.first())
+        val z = de.healthbuddy.app.ai.Bls.suggest("zimt").map { it.name }
+        println("zimt -> $z")
+        org.junit.Assert.assertTrue(z.isNotEmpty())
+        val b = de.healthbuddy.app.ai.Bls.suggest("bröt").map { it.name }
+        println("bröt -> $b")
+        org.junit.Assert.assertEquals("Weizenbrötchen", b.first())
+    }
+}
