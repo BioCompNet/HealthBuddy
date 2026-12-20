@@ -295,6 +295,29 @@ class ScreenshotTest {
     @Test fun sport_3() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 3) }
     @Test fun sport_4() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 4) }
 
+    /** KI-Verbrauch in den Einstellungen, 14 Tage Beispieldaten. */
+    @Test fun ki_verbrauch() = paparazzi.snapshot {
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.LocalDate.of(2026, 12, 20)
+        val entries = (0 until 14).flatMap { k ->
+            val d = today.minusDays(k.toLong())
+            (0 until (3 + (k * 7) % 4)).map { i ->
+                val t = d.atTime(8 + i * 4, 10).atZone(zone).toInstant()
+                when {
+                    k < 3 && i < 3 -> de.healthbuddy.app.ai.CostEntry(t, "groq/openai/gpt-oss-120b", "Text", 420 + i * 30, 380 + k * 20, 0.0)
+                    i == 2 -> de.healthbuddy.app.ai.CostEntry(t, "gemini-2.5-flash", "Foto", 1350, 420, 0.0009)
+                    else -> de.healthbuddy.app.ai.CostEntry(t, "nano", "Text", 380, 160 + i * 20, 0.0)
+                }
+            }
+        }
+        val stats = de.healthbuddy.app.ai.UsageStats.from(entries, today, zone)
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0xFFFBF9FF)) {
+                Box(Modifier.padding(16.dp)) { de.healthbuddy.app.ui.UsageCard(stats, groqActive = true) }
+            }
+        }
+    }
+
     @Test fun monster_rot() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(0.62, de.healthbuddy.app.goal.GoalDirection.GAIN) }
     @Test fun monster_orange() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(0.85, de.healthbuddy.app.goal.GoalDirection.GAIN) }
     @Test fun monster_gruen() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(1.12, de.healthbuddy.app.goal.GoalDirection.GAIN) }
