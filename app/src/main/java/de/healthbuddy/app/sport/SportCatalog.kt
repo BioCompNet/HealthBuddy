@@ -114,7 +114,7 @@ object SportCatalog {
      * Tagesbedarf, deshalb wird 1 MET abgezogen.
      */
     fun activeKcal(sport: Sport, intensity: Intensity, minutes: Long, weightKg: Double): Double =
-        ((sport.met(intensity) - 1.0).coerceAtLeast(0.0) * weightKg * minutes / 60.0)
+        EnergyCost.estimate(sport, intensity, minutes, weightKg).activeKcal
 
     /** Zuletzt genutzte Sportart vorne einreihen (höchstens 8 merken). */
     fun remember(recentKeys: List<String>, key: String): List<String> = (listOf(key) + recentKeys.filter { it != key }).take(8)

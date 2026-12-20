@@ -133,6 +133,8 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             initialSport = sp.sport,
             initialMinutes = sp.minutes,
             initialIntensity = sp.intensity,
+            initialDetail = sp.detail,
+            restKcalPerDay = vm.restKcalPerDay(),
         )
     }
 }

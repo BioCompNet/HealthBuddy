@@ -44,7 +44,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import de.healthbuddy.app.WorkoutEntry
+import de.healthbuddy.app.sport.DetailKind
+import de.healthbuddy.app.sport.EnergyCost
 import de.healthbuddy.app.sport.Intensity
+import de.healthbuddy.app.sport.SportDetail
+import de.healthbuddy.app.sport.Stroke
 import de.healthbuddy.app.sport.Sport
 import de.healthbuddy.app.sport.SportCatalog
 import de.healthbuddy.app.sport.SportGroup
@@ -82,11 +86,14 @@ fun WorkoutDialog(
     initialSport: Sport? = null,
     initialMinutes: Long? = null,
     initialIntensity: Intensity? = null,
+    initialDetail: SportDetail = SportDetail(),
+    restKcalPerDay: Double? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         SportSheet(
             onDismiss, onSave, existing, weightKg, recentKeys, strengthDone, strengthGoal, Modifier.padding(horizontal = 14.dp),
             initialSport = initialSport, initialMinutes = initialMinutes, initialIntensity = initialIntensity,
+            initialDetail = initialDetail, restKcalPerDay = restKcalPerDay,
         )
     }
 }
@@ -106,6 +113,8 @@ internal fun SportSheet(
     now: java.time.LocalTime = java.time.LocalTime.now(),
     initialMinutes: Long? = null,
     initialIntensity: Intensity? = null,
+    initialDetail: SportDetail = SportDetail(),
+    restKcalPerDay: Double? = null,
 ) {
     var sport by remember { mutableStateOf(initialSport) }
     var query by remember { mutableStateOf("") }
@@ -153,6 +162,7 @@ internal fun SportSheet(
                     s, onBack = { sport = null }, onDismiss, onSave, existing, weightKg, strengthDone, strengthGoal, now,
                     // Vorgaben aus der Spracheingabe nur für die erkannte Sportart
                     initialMinutes.takeIf { s == initialSport }, initialIntensity.takeIf { s == initialSport },
+                    if (s == initialSport) initialDetail else SportDetail(), restKcalPerDay,
                 )
             }
         }
@@ -204,6 +214,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     now: java.time.LocalTime,
     initialMinutes: Long? = null,
     initialIntensity: Intensity? = null,
+    initialDetail: SportDetail = SportDetail(),
+    restKcalPerDay: Double? = null,
 ) {
     var minutesText by remember { mutableStateOf((initialMinutes ?: 45L).toString()) }
     var intensity by remember { mutableStateOf(initialIntensity ?: Intensity.MEDIUM) }
@@ -211,7 +223,25 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     var earlier by remember { mutableStateOf(false) }
     var startText by remember { mutableStateOf("") }
     val minutes = minutesText.trim().toLongOrNull()?.takeIf { it in 1..600 }
-    val estimate = minutes?.let { SportCatalog.activeKcal(s, intensity, it, weightKg) }
+    var speedText by remember { mutableStateOf(initialDetail.speedKmh?.let(::num) ?: "") }
+    var inclineText by remember { mutableStateOf(initialDetail.inclinePct?.let(::num) ?: "") }
+    var wattsText by remember { mutableStateOf(initialDetail.watts?.toString() ?: "") }
+    var distText by remember {
+        mutableStateOf(
+            initialDetail.distanceKm?.let { if (EnergyCost.kind(s) == DetailKind.SWIM) (it * 1000).roundToInt().toString() else num(it) } ?: ""
+        )
+    }
+    var stroke by remember { mutableStateOf(initialDetail.stroke) }
+    val kind = EnergyCost.kind(s)
+    val detail = SportDetail(
+        speedKmh = speedText.toNum(),
+        inclinePct = inclineText.toNum(),
+        watts = wattsText.toNum()?.roundToInt(),
+        distanceKm = distText.toNum()?.let { if (kind == DetailKind.SWIM) it / 1000.0 else it },
+        stroke = stroke,
+    )
+    val burn = minutes?.let { EnergyCost.estimate(s, intensity, it, weightKg, detail, restKcalPerDay) }
+    val estimate = burn?.activeKcal
     val kcalOwn = if (kcalText.isBlank()) null else parseKcal(kcalText)
     val zone = java.time.ZoneId.systemDefault()
     // Standard: "gerade fertig", also Beginn = jetzt − Dauer; sonst eigene Uhrzeit
@@ -283,6 +313,15 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
         }
     }
 
+    if (kind != DetailKind.NONE) {
+        Label("Genauer? (freiwillig, macht die kcal genauer)")
+        DetailInputs(
+            kind, a, minutes,
+            speedText, { speedText = it }, inclineText, { inclineText = it },
+            wattsText, { wattsText = it }, distText, { distText = it }, stroke, { stroke = it },
+        )
+    }
+
     Label("Wann?")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Pill("Gerade fertig", selected = !earlier, color = a) { earlier = false }
@@ -317,7 +356,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
             )
             Text(
                 if (overlap != null) "Sie hat um diese Zeit schon „${overlap.title}“ aufgezeichnet. Ich trage nur die Zeit ein, damit nichts doppelt zählt."
-                else "zusätzlich verbrannt, geschätzt aus Dauer, Gefühl und ${weightKg.roundToInt()} kg. Weißt du es genauer? Trag es rechts ein.",
+                else "zusätzlich verbrannt (ohne Grundumsatz), ${weightKg.roundToInt()} kg" +
+                    (burn?.let { " · ${it.method} · ${num(it.met)} MET" } ?: "") + ". Zeigt dein Gerät kcal an? Trag sie rechts ein.",
                 fontSize = 12.sp, lineHeight = 16.sp, color = Color(0xFF4A4468),
             )
         }
@@ -364,3 +404,98 @@ internal fun Pill(text: String, selected: Boolean, color: Color, onClick: () -> 
         Text(text, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.5.sp)
     }
 }
+
+private fun num(d: Double): String = if (d % 1.0 == 0.0) d.toInt().toString() else String.format(java.util.Locale.GERMANY, "%.1f", d)
+
+private fun String.toNum(): Double? = trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+
+/** Felder für Tempo, Steigung, Watt, Strecke oder Schwimmlage, je nach Sportart. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DetailInputs(
+    kind: DetailKind,
+    color: Color,
+    minutes: Long?,
+    speed: String, onSpeed: (String) -> Unit,
+    incline: String, onIncline: (String) -> Unit,
+    watts: String, onWatts: (String) -> Unit,
+    dist: String, onDist: (String) -> Unit,
+    stroke: Stroke?, onStroke: (Stroke?) -> Unit,
+) {
+    @Composable
+    fun Field(value: String, onChange: (String) -> Unit, label: String, width: Int = 104) = OutlinedTextField(
+        value, onChange, singleLine = true, modifier = Modifier.width(width.dp), label = { Text(label) },
+        isError = value.isNotBlank() && value.toNum() == null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+    )
+
+    @Composable
+    fun Quick(values: List<String>, current: String, unit: String, onPick: (String) -> Unit) =
+        values.forEach { v -> Pill("$v $unit", selected = current.toNum() == v.toNum(), color = color) { onPick(if (current.toNum() == v.toNum()) "" else v) } }
+
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.07f)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        when (kind) {
+            DetailKind.TREADMILL -> {
+                SmallHead("⚡ Tempo")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Quick(listOf("5", "7", "9", "11"), speed, "km/h", onSpeed)
+                    Field(speed, onSpeed, "km/h", 92)
+                }
+                SmallHead("⛰️ Steigung")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Quick(listOf("0", "3", "6", "10"), incline, "%", onIncline)
+                    Field(incline, onIncline, "%", 80)
+                }
+            }
+            DetailKind.RUN_WALK -> {
+                SmallHead("📍 Strecke oder Tempo")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Field(dist, onDist, "km")
+                    Text("  oder  ", fontSize = 12.5.sp)
+                    Field(speed, onSpeed, "km/h")
+                }
+                val v = speed.toNum() ?: dist.toNum()?.let { d -> minutes?.takeIf { it > 0 }?.let { d / (it / 60.0) } }
+                if (v != null && v > 0) {
+                    val pace = 60.0 / v
+                    Text(
+                        "= ${num(v)} km/h · ${pace.toInt()}:${"%02d".format(((pace % 1) * 60).roundToInt().coerceAtMost(59))} min/km",
+                        fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF4A4468),
+                    )
+                }
+            }
+            DetailKind.BIKE -> {
+                SmallHead("🚴 Tempo oder Watt")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Field(speed, onSpeed, "km/h")
+                    Text("  oder  ", fontSize = 12.5.sp)
+                    Field(watts, onWatts, "Watt")
+                }
+            }
+            DetailKind.ERGO, DetailKind.ROW -> {
+                SmallHead("⚙️ Leistung laut Display")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Quick(listOf("75", "100", "150", "200"), watts, "W", onWatts)
+                    Field(watts, onWatts, "Watt", 92)
+                }
+            }
+            DetailKind.SWIM -> {
+                SmallHead("🏊 Lage")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Stroke.entries.forEach { st -> Pill("${st.emoji} ${st.label}", selected = stroke == st, color = color) { onStroke(if (stroke == st) null else st) } }
+                }
+                SmallHead("📏 Strecke")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Quick(listOf("500", "1000", "1500"), dist, "m", onDist)
+                    Field(dist, onDist, "Meter", 100)
+                }
+            }
+            DetailKind.NONE -> Unit
+        }
+    }
+}
+
+@Composable
+private fun SmallHead(t: String) = Text(t, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4A4468))

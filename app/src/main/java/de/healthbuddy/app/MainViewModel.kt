@@ -260,6 +260,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Eigener Ruheumsatz (Mifflin-St Jeor) für Sport-kcal; null, wenn das Profil fehlt oder unter 18. */
+    fun restKcalPerDay(): Double? {
+        val kg = weights.lastOrNull()?.kg ?: prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: return null
+        if (prefs.age < 18 || prefs.heightCm <= 0) return null
+        return de.healthbuddy.app.goal.EnergyCalc.mifflin(prefs.sex, prefs.age, prefs.heightCm.toDouble(), kg)
+    }
+
     // ---- Bedarf ----
     fun savePlan(input: de.healthbuddy.app.goal.PlanInput, plan: de.healthbuddy.app.goal.EnergyPlan) {
         prefs.applyPlan(input, plan)

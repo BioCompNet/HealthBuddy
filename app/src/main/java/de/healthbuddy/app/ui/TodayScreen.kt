@@ -176,6 +176,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             recentKeys = vm.prefs.recentSports,
             strengthDone = vm.strengthWeek,
             strengthGoal = vm.prefs.strengthPerWeek,
+            restKcalPerDay = vm.restKcalPerDay(),
         )
         Manual.Weight -> WeightDialog(
             onDismiss = { manual = Manual.None },

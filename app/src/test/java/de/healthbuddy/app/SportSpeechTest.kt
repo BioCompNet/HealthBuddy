@@ -146,3 +146,66 @@ class EvalFixesTest {
         assertEquals(126.0, de.healthbuddy.app.ai.Plausibility.fix(item("Milch", 300.0, 126.0)).kcal, 0.5)
     }
 }
+
+class EnergyCostTest {
+    private val C = de.healthbuddy.app.sport.SportCatalog
+    private val E = de.healthbuddy.app.sport.EnergyCost
+    private val S = de.healthbuddy.app.sport.SportSpeech
+
+    @Test fun laufbandMitTempoUndSteigung() {
+        val sp = S.detect("10 Minuten Laufbahn mit 9 km/h und 3 % Steigung")!!
+        assertEquals("laufband", sp.sport.key)
+        assertEquals(10L, sp.minutes)
+        assertEquals(9.0, sp.detail.speedKmh!!, 0.01)
+        assertEquals(3.0, sp.detail.inclinePct!!, 0.01)
+        val b = E.estimate(sp.sport, de.healthbuddy.app.sport.Intensity.MEDIUM, 10, 98.0, sp.detail)
+        // ACSM: 0,2×150 + 0,9×150×0,03 + 3,5 = 37,55 ml/kg/min → 10,7 MET, aktiv ≈ 167 kcal
+        assertEquals(10.7, b.met, 0.1)
+        assertEquals(167.0, b.activeKcal, 3.0)
+    }
+
+    @Test fun kmProStundeIstKeineStunde() {
+        val sp = S.detect("Laufband 30 min 10,5 km pro Stunde")!!
+        assertEquals(30L, sp.minutes)
+        assertEquals(10.5, sp.detail.speedKmh!!, 0.01)
+    }
+
+    @Test fun streckeGibtTempo() {
+        val sp = S.detect("5 km in 30 Minuten gejoggt")!!
+        assertEquals("laufen", sp.sport.key)
+        assertEquals(5.0, sp.detail.distanceKm!!, 0.01)
+        assertEquals(10.0, E.speed(sp.detail, 30)!!, 0.01)
+        // draußen 10 km/h mit 1 % Luftwiderstand ≈ 10,95 MET
+        assertEquals(10.95, E.estimate(sp.sport, de.healthbuddy.app.sport.Intensity.MEDIUM, 30, 80.0, sp.detail).met, 0.1)
+    }
+
+    @Test fun schwimmenBahnenUndLage() {
+        val sp = S.detect("40 Bahnen Brust in 30 Minuten geschwommen")!!
+        assertEquals(1.0, sp.detail.distanceKm!!, 0.001)
+        assertEquals(de.healthbuddy.app.sport.Stroke.BREAST, sp.detail.stroke)
+        // 33 m/min ist Freizeit-Brust: 5,3 MET
+        assertEquals(5.3, E.estimate(sp.sport, de.healthbuddy.app.sport.Intensity.MEDIUM, 30, 70.0, sp.detail).met, 0.01)
+    }
+
+    @Test fun ergometerWatt() {
+        val sp = S.detect("45 Minuten Ergometer 150 Watt")!!
+        assertEquals(150, sp.detail.watts)
+        val b = E.estimate(sp.sport, de.healthbuddy.app.sport.Intensity.MEDIUM, 45, 80.0, sp.detail)
+        // ACSM: 1,8×918/80 + 7 = 27,7 ml/kg/min ≈ 7,9 MET
+        assertEquals(7.9, b.met, 0.1)
+    }
+
+    @Test fun ruheumsatzWirdAbgezogen() {
+        val yoga = C.byKey("yoga")!!
+        val ohne = E.estimate(yoga, de.healthbuddy.app.sport.Intensity.MEDIUM, 60, 80.0).activeKcal
+        // 3 MET: 3 × 1,4 kcal/min × 60 = 252 brutto, minus 1 MET (84) = 168
+        assertEquals(168.0, ohne, 1.0)
+        val mitProfil = E.estimate(yoga, de.healthbuddy.app.sport.Intensity.MEDIUM, 60, 80.0, restKcalPerDay = 1700.0).activeKcal
+        assertEquals(252.0 - 1700.0 / 24, mitProfil, 1.0)
+    }
+
+    @Test fun essenMitPunktZahl() {
+        // „2.5 km“ darf durch das Entfernen von Satzzeichen nicht kaputtgehen
+        assertEquals(2.5, S.detect("2.5 km spazieren")!!.detail.distanceKm!!, 0.01)
+    }
+}
