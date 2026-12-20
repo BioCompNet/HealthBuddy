@@ -258,7 +258,9 @@ internal fun FoodSheet(
                     if (q.length < 2) emptyList() else templates.distinctBy { it.key }
                         .filter { t -> t.name.lowercase().split(' ', ',', '-').any { it.startsWith(q.lowercase()) } || t.name.lowercase().startsWith(q.lowercase()) }.take(3)
                 }
-                val found by androidx.compose.runtime.produceState(emptyList<de.healthbuddy.app.ai.Bls.Food>(), q, blsReady) {
+                val found by androidx.compose.runtime.produceState(
+                    if (searchPreview) de.healthbuddy.app.ai.Bls.suggest(q, 5) else emptyList(), q, blsReady,
+                ) {
                     kotlinx.coroutines.delay(120)
                     value = if (q.length < 2 || !blsReady) emptyList()
                         else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { de.healthbuddy.app.ai.Bls.suggest(q, 6 - own.size.coerceAtMost(2)) }
