@@ -109,8 +109,8 @@ data class FeelMeal(
  */
 fun feelSlots(direction: GoalDirection): List<Triple<String, String, Double>> = when (direction) {
     GoalDirection.GAIN -> listOf(
-        Triple("Frühstück", "🥐", 0.20), Triple("Snack am Vormittag", "🥜", 0.10), Triple("Mittag", "🍝", 0.25),
-        Triple("Snack am Nachmittag", "🍌", 0.10), Triple("Abend", "🍲", 0.25), Triple("Spätsnack", "🥛", 0.10),
+        Triple("Frühstück", "🥐", 0.20), Triple("Snack · vormittags", "🥜", 0.10), Triple("Mittag", "🍝", 0.25),
+        Triple("Snack · nachmittags", "🍌", 0.10), Triple("Abend", "🍲", 0.25), Triple("Snack · abends", "🥛", 0.10),
     )
     else -> listOf(Triple("Frühstück", "🥐", 0.25), Triple("Mittag", "🍝", 0.35), Triple("Abend", "🍲", 0.30), Triple("Snacks", "🍎", 0.10))
 }
@@ -279,7 +279,12 @@ fun FeelMealList(meals: List<FeelMeal>, modifier: Modifier = Modifier, direction
                 Text(m.icon, fontSize = 20.sp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(m.label, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink)
+                    // „Snack · vormittags“: Uhrzeit klein dahinter, damit nichts umbricht
+                    val parts = m.label.split(" · ")
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(parts[0], fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1)
+                        if (parts.size > 1) Text(" " + parts[1], fontSize = 12.sp, color = Muted, maxLines = 1)
+                    }
                     Text(
                         if (m.foods.isNotEmpty()) m.foods.joinToString(", ") else if (m.optional) "Kann, muss nicht" else "Noch nichts eingetragen",
                         fontSize = 12.sp, color = Muted, maxLines = 1,
