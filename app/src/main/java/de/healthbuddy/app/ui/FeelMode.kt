@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -330,7 +331,6 @@ fun MonsterGauge(pace: Double, direction: GoalDirection, modifier: Modifier = Mo
     }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(310.dp, 200.dp), contentAlignment = Alignment.BottomCenter) {
-            val armAngle = PI + pace.coerceIn(0.0, 1.5) / 1.5 * PI
             // Skala
             Canvas(Modifier.size(310.dp, 200.dp)) {
                 val stroke = 26.dp.toPx()
@@ -347,28 +347,17 @@ fun MonsterGauge(pace: Double, direction: GoalDirection, modifier: Modifier = Mo
             }
             androidx.compose.foundation.Image(
                 androidx.compose.ui.res.painterResource(face), contentDescription = "Monster: $title",
-                modifier = Modifier.size(118.dp),
+                // Das Monster zeigt mit seinem eigenen Arm: traurig nach links, froh nach rechts.
+                // Liegt die Zone auf der anderen Seite (z. B. „zu viel“ beim Halten), wird es gespiegelt.
+                modifier = Modifier.size(140.dp).graphicsLayer {
+                    val right = pace > 0.75
+                    scaleX = when (zone) {
+                        FeelZone.RED -> if (right) -1f else 1f
+                        FeelZone.GREEN -> if (right || direction == GoalDirection.GAIN) 1f else -1f
+                        FeelZone.ORANGE -> 1f
+                    }
+                },
             )
-            // Arm mit Zeigefinger, kommt aus dem Monster und zeigt auf die Skala
-            Canvas(Modifier.size(310.dp, 200.dp)) {
-                val stroke = 26.dp.toPx()
-                val r = size.width / 2 - stroke
-                val c = Offset(size.width / 2, size.height - 40.dp.toPx())
-                val body = Offset(c.x, c.y - 18.dp.toPx())
-                val dx = cos(armAngle).toFloat()
-                val dy = sin(armAngle).toFloat()
-                val from = Offset(body.x + dx * 34.dp.toPx(), body.y + dy * 30.dp.toPx())
-                val hand = Offset(c.x + dx * (r - stroke / 2 - 22.dp.toPx()), c.y + dy * (r - stroke / 2 - 22.dp.toPx()))
-                val tip = Offset(hand.x + dx * 16.dp.toPx(), hand.y + dy * 16.dp.toPx())
-                val outline = Color(0xFFD96A9A)
-                val pink = Color(0xFFF7A1C4)
-                drawLine(outline, from, hand, strokeWidth = 17.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(pink, from, hand, strokeWidth = 13.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(outline, hand, tip, strokeWidth = 8.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(pink, hand, tip, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(outline, 11.dp.toPx(), hand)
-                drawCircle(pink, 9.dp.toPx(), hand)
-            }
         }
         Spacer(Modifier.height(6.dp))
         Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = zone.color)

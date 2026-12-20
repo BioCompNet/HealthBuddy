@@ -282,6 +282,15 @@ class ScreenshotTest {
     @Test fun gefuehl_c_tank() = feelScreen { de.healthbuddy.app.ui.FeelTank(feelPace, de.healthbuddy.app.goal.GoalDirection.LOSE) }
     @Test fun gefuehl_a_zunehmen_wenig() = feelScreen { de.healthbuddy.app.ui.FeelGauge(0.7, de.healthbuddy.app.goal.GoalDirection.GAIN) }
 
+    // Schlaf- und Sportseiten mit Beispieldaten (je zwei Hälften, weil die Seiten lang sind)
+    private val sleepReport by lazy { de.healthbuddy.app.analysis.SleepAnalysis.analyze(AnalysisSamples.nights(), 45, AnalysisSamples.workoutDays)!! }
+    private val sportReport by lazy { de.healthbuddy.app.analysis.SportAnalysis.analyze(AnalysisSamples.workouts(), AnalysisSamples.resting(), emptyList(), 45, AnalysisSamples.today) }
+    private fun page(content: @Composable () -> Unit) = paparazzi.snapshot { HealthBuddyTheme(dark = false, dynamic = false) { content() } }
+    @Test fun schlaf_1() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 1) }
+    @Test fun schlaf_2() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 2) }
+    @Test fun sport_1() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 1) }
+    @Test fun sport_2() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 2) }
+
     @Test fun monster_rot() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(0.62, de.healthbuddy.app.goal.GoalDirection.GAIN) }
     @Test fun monster_orange() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(0.85, de.healthbuddy.app.goal.GoalDirection.GAIN) }
     @Test fun monster_gruen() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(1.12, de.healthbuddy.app.goal.GoalDirection.GAIN) }
