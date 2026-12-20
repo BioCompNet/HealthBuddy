@@ -17,6 +17,7 @@ on:
       - "app/src/main/java/de/healthbuddy/app/ai/**"
       - "app/src/main/java/de/healthbuddy/app/food/**"
       - "app/src/test/java/de/healthbuddy/app/FoodEvalTest.kt"
+      - ".github/workflows/ai-eval.yml"
 
 jobs:
   eval:
@@ -32,7 +33,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: KI-Test
         env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.GROQAPI }}
           GROQ_MODEL: ${{ github.event.inputs.model }}
           EVAL_FILTER: ${{ github.event.inputs.filter }}
         run: |
