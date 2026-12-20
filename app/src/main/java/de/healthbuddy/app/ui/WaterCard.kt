@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +77,6 @@ private fun Drop(fill: Float) {
             close()
         }
         drawPath(p, WaterLight)
-        if (fill > 0f) androidx.compose.ui.graphics.drawscope.clipRect(top = h * (1 - fill)) { drawPath(p, WaterBlue) }
+        if (fill > 0f) clipRect(top = h * (1 - fill)) { drawPath(p, WaterBlue) }
     }
 }
