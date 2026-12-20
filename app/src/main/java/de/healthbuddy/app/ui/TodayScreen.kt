@@ -127,6 +127,12 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onResync = { vm.resync(actions.requestHealthPermissions) },
                 readiness = vm.readiness,
                 illness = vm.illness,
+                waterMl = vm.waterOwnMl + vm.waterOtherMl,
+                waterGoalMl = de.healthbuddy.app.analysis.Hydration.goalMl(
+                    vm.prefs.sex, vm.prefs.age,
+                    vm.summary.workouts.sumOf { java.time.Duration.between(it.start, it.end).toMinutes() }.toInt(),
+                ),
+                onWater = vm::addWater,
                 onOpenRecovery = { vm.openDetail("recovery") },
                 syncing = vm.loading,
             )
@@ -253,6 +259,9 @@ private fun buildHome(vm: MainViewModel): HomeData {
         hungerHint = de.healthbuddy.app.analysis.SleepHungerAnalysis.todayHint(
             nights.firstOrNull(), vm.sleepHunger, direction != de.healthbuddy.app.goal.GoalDirection.GAIN,
         ),
+        weightHint = de.healthbuddy.app.analysis.Hydration.waterWeightHint(
+            vm.weights.map { it.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.kg },
+        ),
         adjustNote = vm.prefs.lastAdjustText.takeIf { !vm.prefs.adjustSeen && it.isNotBlank() },
         adjustOfferKcal = vm.prefs.pendingAdjustKcal,
         adjustOldKcal = vm.prefs.dailyKcalGoal,
@@ -300,6 +309,9 @@ internal fun DayContent(
     readiness: de.healthbuddy.app.analysis.Readiness? = null,
     onOpenRecovery: () -> Unit = {},
     illness: de.healthbuddy.app.analysis.IllnessWarning? = null,
+    waterMl: Int = 0,
+    waterGoalMl: Int = 2000,
+    onWater: ((Int) -> Unit)? = null,
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -357,6 +369,7 @@ internal fun DayContent(
                     else InfoCard("🔄", "Dein Tagesziel wurde angepasst", note, Color(0xFFF3EEFF), onCloseAdjust)
                 }
             }
+            home.weightHint?.let { (t, txt) -> item { InfoCard("💧", t, txt, Color(0xFFE6F4FD)) } }
             home.hungerHint?.let { (t, txt) -> item { InfoCard("🥱", t, txt, Color(0xFFFFF1E0)) } }
             if (home.hungerHint == null) home.sleepHint?.let { hint -> item { InfoCard("🌙", "Mehr Schlaf hilft", hint, Color(0xFFF1EBFD)) } }
             if (!home.simple) item { RingLegend(rings) }
@@ -366,6 +379,7 @@ internal fun DayContent(
                     onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
                 )
             }
+            if (onWater != null) item { WaterCard(waterMl, waterGoalMl, onWater) }
             if (yesterdayFoods.isNotEmpty()) item { YesterdayCard(yesterdayFoods, onDeleteFood, onEditFood) }
             if (!home.simple && s.workouts.isNotEmpty()) item {
                 SoftCard {

@@ -84,6 +84,8 @@ data class HomeData(
     val sleepHint: String? = null,
     /** Kurze Nacht: Titel und Text (Schlaf & Hunger). */
     val hungerHint: Pair<String, String>? = null,
+    /** Gewicht über Nacht hoch: Wasser-Erklärung. */
+    val weightHint: Pair<String, String>? = null,
     /** Hinweis nach dem automatischen Nachjustieren. */
     val adjustNote: String? = null,
     /** Vorgeschlagenes neues Tagesziel (0 = keins) und das bisherige. */

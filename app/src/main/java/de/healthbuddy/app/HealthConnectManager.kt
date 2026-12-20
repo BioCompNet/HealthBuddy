@@ -435,6 +435,22 @@ class HealthConnectManager(private val context: Context) {
             .filter { it.fatPct != null || it.leanKg != null }.sortedBy { it.date }
     }
 
+    /** Getränke, die andere Apps (z. B. Zepp) in Health Connect eingetragen haben, in ml. */
+    suspend fun readHydrationMl(date: LocalDate = LocalDate.now()): Int = try {
+        val g = client.permissionController.getGrantedPermissions()
+        if (!has(androidx.health.connect.client.records.HydrationRecord::class, g)) 0
+        else {
+            val zone = ZoneId.systemDefault()
+            readAll(androidx.health.connect.client.records.HydrationRecord::class,
+                TimeRangeFilter.between(date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant()))
+                .sumOf { it.volume.inMilliliters }.toInt()
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        0
+    }
+
     suspend fun readWeights(days: Long = 90): List<WeightPoint> {
         val end = Instant.now()
         val start = end.minus(Duration.ofDays(days))

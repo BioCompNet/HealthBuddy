@@ -272,6 +272,10 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putBoolean("asked_workout_perms", value).apply()
 
     /** Eigene Stückgewichte („zimtstern=12.0;…“). */
+    var waterLog: String
+        get() = sp.getString("water_log", "") ?: ""
+        set(value) = sp.edit().putString("water_log", value).apply()
+
     var customPieces: String
         get() = sp.getString("custom_pieces", "") ?: ""
         set(value) = sp.edit().putString("custom_pieces", value).apply()

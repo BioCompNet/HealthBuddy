@@ -76,6 +76,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var readinessAt = 0L
     /** Krank-Frühwarnung (null = alles im Normalbereich). */
+    /** Selbst eingetragenes Trinken heute (ml) und was andere Apps in Health Connect eintragen. */
+    var waterOwnMl by mutableStateOf(0)
+    var waterOtherMl by mutableStateOf(0)
+
+    fun addWater(ml: Int) {
+        val today = java.time.LocalDate.now()
+        val log = de.healthbuddy.app.analysis.Hydration.parse(prefs.waterLog).toMutableMap()
+        val v = ((log[today] ?: 0) + ml).coerceAtLeast(0)
+        log[today] = v
+        prefs.waterLog = de.healthbuddy.app.analysis.Hydration.format(log, today)
+        waterOwnMl = v
+    }
+
     var illness by mutableStateOf<de.healthbuddy.app.analysis.IllnessWarning?>(null)
         private set
     /** Schlaf & Hunger (null = zu wenig Daten). */
@@ -235,6 +248,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     health.weightKg = weights.lastOrNull()?.kg ?: prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 75.0
                     health.restKcalPerDay = restKcalPerDay()
                     summary = health.readDay()
+                    waterOwnMl = de.healthbuddy.app.analysis.Hydration.parse(prefs.waterLog)[java.time.LocalDate.now()] ?: 0
+                    waterOtherMl = safely(0) { health.readHydrationMl() }
                     summaryLoaded = true
                     // Startgewicht für Meilensteine merken, sobald es den ersten Wert gibt
                     if (prefs.planDone && prefs.startWeightKg <= 0f) weights.firstOrNull()?.let { prefs.startWeightKg = it.kg.toFloat() }

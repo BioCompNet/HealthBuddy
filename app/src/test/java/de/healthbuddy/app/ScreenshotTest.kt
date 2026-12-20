@@ -134,7 +134,7 @@ class ScreenshotTest {
     @Test
     fun heute_hell() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
-            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {}) }
+            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {}, waterMl = 1250, waterGoalMl = 2000, onWater = {}) }
         }
     }
 
@@ -720,6 +720,19 @@ class ScreenshotTest {
         val w = de.healthbuddy.app.analysis.IllnessAnalysis.check(nights, emptyList(), temp, emptyList(), today)!!
         androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color(0xFFF7F5FB)).padding(10.dp)) {
             de.healthbuddy.app.ui.IllnessCard(w) {}
+        }
+    }
+
+    @Test fun trinken() = sheet {
+        val today = LocalDate.now()
+        val (t, txt) = de.healthbuddy.app.analysis.Hydration.waterWeightHint(listOf(today.minusDays(1) to 86.4, today to 87.3), today)!!
+        androidx.compose.foundation.layout.Column(
+            Modifier.background(androidx.compose.ui.graphics.Color(0xFFF7F5FB)).padding(10.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            de.healthbuddy.app.ui.WaterCard(1250, 2000) {}
+            de.healthbuddy.app.ui.WaterCard(2250, 2500) {}
+            de.healthbuddy.app.ui.InfoCard("💧", t, txt, androidx.compose.ui.graphics.Color(0xFFE6F4FD))
         }
     }
 

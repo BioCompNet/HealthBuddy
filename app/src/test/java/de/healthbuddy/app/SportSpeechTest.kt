@@ -408,3 +408,22 @@ class FitnessTest {
         assertEquals(true, f.improved >= 2)
     }
 }
+
+class HydrationTest {
+    private val H = de.healthbuddy.app.analysis.Hydration
+    @Test fun goals() {
+        assertEquals(2000, H.goalMl(de.healthbuddy.app.goal.Sex.MALE, 45, 0))
+        assertEquals(1600, H.goalMl(de.healthbuddy.app.goal.Sex.FEMALE, 40, 0))
+        assertEquals(2500, H.goalMl(de.healthbuddy.app.goal.Sex.MALE, 45, 60))
+    }
+    @Test fun logRoundTrip() {
+        val d = java.time.LocalDate.of(2026, 12, 20)
+        val s = H.format(mapOf(d to 750, d.minusDays(1) to 1500), d)
+        assertEquals(mapOf(d to 750, d.minusDays(1) to 1500), H.parse(s))
+    }
+    @Test fun waterWeight() {
+        val d = java.time.LocalDate.of(2026, 12, 20)
+        assertNull(H.waterWeightHint(listOf(d.minusDays(1) to 86.4, d to 86.7), d))
+        assertEquals(true, H.waterWeightHint(listOf(d.minusDays(1) to 86.4, d to 87.2), d) != null)
+    }
+}
