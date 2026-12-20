@@ -282,6 +282,10 @@ class ScreenshotTest {
     @Test fun gefuehl_c_tank() = feelScreen { de.healthbuddy.app.ui.FeelTank(feelPace, de.healthbuddy.app.goal.GoalDirection.LOSE) }
     @Test fun gefuehl_a_zunehmen_wenig() = feelScreen { de.healthbuddy.app.ui.FeelGauge(0.7, de.healthbuddy.app.goal.GoalDirection.GAIN) }
 
+    @Test fun monster_rot() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(0.62, de.healthbuddy.app.goal.GoalDirection.GAIN) }
+    @Test fun monster_orange() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(0.85, de.healthbuddy.app.goal.GoalDirection.GAIN) }
+    @Test fun monster_gruen() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(1.12, de.healthbuddy.app.goal.GoalDirection.GAIN) }
+
     /** Zunehmen: Snacks zwischen den Hauptmahlzeiten, Mini-Tacho je Mahlzeit, „mehr“ ist immer grün. */
     @Test fun gefuehl_zunehmen_mahlzeiten() = paparazzi.snapshot {
         val g = de.healthbuddy.app.goal.GoalDirection.GAIN

@@ -275,14 +275,16 @@ fun FeelTank(pace: Double, direction: GoalDirection, modifier: Modifier = Modifi
 fun FeelMealList(meals: List<FeelMeal>, modifier: Modifier = Modifier, direction: GoalDirection? = null) {
     Column(modifier.fillMaxWidth()) {
         meals.forEach { m ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(m.icon, fontSize = 20.sp)
+            // Snacks leicht eingerückt und kleiner: Hauptmahlzeiten fallen sofort auf
+            val snack = m.label.startsWith("Snack")
+            Row(Modifier.fillMaxWidth().padding(start = if (snack) 18.dp else 0.dp, top = if (snack) 3.dp else 7.dp, bottom = if (snack) 3.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(m.icon, fontSize = if (snack) 16.sp else 20.sp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     // „Snack · vormittags“: Uhrzeit klein dahinter, damit nichts umbricht
                     val parts = m.label.split(" · ")
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(parts[0], fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1)
+                        Text(parts[0], fontWeight = if (snack) FontWeight.Medium else FontWeight.SemiBold, fontSize = if (snack) 13.5.sp else 15.sp, color = Ink, maxLines = 1)
                         if (parts.size > 1) Text(" " + parts[1], fontSize = 12.sp, color = Muted, maxLines = 1)
                     }
                     Text(
@@ -308,5 +310,68 @@ fun FeelMealList(meals: List<FeelMeal>, modifier: Modifier = Modifier, direction
                 }
             }
         }
+    }
+}
+
+// ---------- Tacho mit rosa Monster (Wunsch für Jugendliche) ----------
+
+/**
+ * Tacho, bei dem ein rosa Monster (Meshy) mit ausgestrecktem Arm auf den Bereich zeigt.
+ * Rot: etwas traurig, orange: zufrieden, grün: super glücklich.
+ */
+@Composable
+fun MonsterGauge(pace: Double, direction: GoalDirection, modifier: Modifier = Modifier) {
+    val zone = feelZone(pace, direction)
+    val (title, sub) = feelText(zone, pace, direction)
+    val face = when (zone) {
+        FeelZone.RED -> de.healthbuddy.app.R.drawable.monster_traurig
+        FeelZone.ORANGE -> de.healthbuddy.app.R.drawable.monster_ok
+        FeelZone.GREEN -> de.healthbuddy.app.R.drawable.monster_froh
+    }
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(310.dp, 200.dp), contentAlignment = Alignment.BottomCenter) {
+            val armAngle = PI + pace.coerceIn(0.0, 1.5) / 1.5 * PI
+            // Skala
+            Canvas(Modifier.size(310.dp, 200.dp)) {
+                val stroke = 26.dp.toPx()
+                val r = size.width / 2 - stroke
+                val c = Offset(size.width / 2, size.height - 40.dp.toPx())
+                var start = 0.0
+                bands(direction).forEach { (end, z) ->
+                    drawArc(
+                        z.color.copy(alpha = if (z == zone) 1f else 0.3f), 180f + (start / 1.5 * 180).toFloat() + 1f, ((end - start) / 1.5 * 180).toFloat() - 2f,
+                        false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), style = Stroke(stroke, cap = StrokeCap.Butt),
+                    )
+                    start = end
+                }
+            }
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(face), contentDescription = "Monster: $title",
+                modifier = Modifier.size(118.dp),
+            )
+            // Arm mit Zeigefinger, kommt aus dem Monster und zeigt auf die Skala
+            Canvas(Modifier.size(310.dp, 200.dp)) {
+                val stroke = 26.dp.toPx()
+                val r = size.width / 2 - stroke
+                val c = Offset(size.width / 2, size.height - 40.dp.toPx())
+                val body = Offset(c.x, c.y - 18.dp.toPx())
+                val dx = cos(armAngle).toFloat()
+                val dy = sin(armAngle).toFloat()
+                val from = Offset(body.x + dx * 34.dp.toPx(), body.y + dy * 30.dp.toPx())
+                val hand = Offset(c.x + dx * (r - stroke / 2 - 22.dp.toPx()), c.y + dy * (r - stroke / 2 - 22.dp.toPx()))
+                val tip = Offset(hand.x + dx * 16.dp.toPx(), hand.y + dy * 16.dp.toPx())
+                val outline = Color(0xFFD96A9A)
+                val pink = Color(0xFFF7A1C4)
+                drawLine(outline, from, hand, strokeWidth = 17.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(pink, from, hand, strokeWidth = 13.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(outline, hand, tip, strokeWidth = 8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(pink, hand, tip, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(outline, 11.dp.toPx(), hand)
+                drawCircle(pink, 9.dp.toPx(), hand)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = zone.color)
+        Text(sub, fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
     }
 }
