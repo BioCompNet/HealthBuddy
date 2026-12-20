@@ -55,6 +55,16 @@ object Portions {
         listOf("burger") to listOf(PortionUnit("Burger", "Burger", 230.0, "🍔")),
         listOf("schokolade") to listOf(PortionUnit("Rippe", "Rippen", 6.0, "🍫"), PortionUnit("Tafel", "Tafeln", 100.0, "🍫")),
         listOf("keks", "kekse") to listOf(PortionUnit("Keks", "Kekse", 10.0, "🍪")),
+        listOf("macaron", "macarons", "makrone", "makronen") to listOf(PortionUnit("Macaron", "Macarons", 15.0, "🍪")),
+        listOf("cookie", "cookies") to listOf(PortionUnit("Cookie", "Cookies", 30.0, "🍪")),
+        listOf("praline", "pralinen", "trüffel") to listOf(PortionUnit("Praline", "Pralinen", 12.0, "🍫")),
+        listOf("muffin", "muffins", "cupcake") to listOf(PortionUnit("Muffin", "Muffins", 85.0, "🧁")),
+        listOf("donut", "donuts", "doughnut") to listOf(PortionUnit("Donut", "Donuts", 60.0, "🍩")),
+        listOf("berliner", "krapfen", "kreppel", "pfannkuchen berliner") to listOf(PortionUnit("Berliner", "Berliner", 70.0, "🍩")),
+        listOf("croissant", "croissants", "hörnchen") to listOf(PortionUnit("Croissant", "Croissants", 60.0, "🥐")),
+        listOf("riegel", "müsliriegel", "schokoriegel", "proteinriegel") to listOf(PortionUnit("Riegel", "Riegel", 45.0, "🍫")),
+        listOf("waffel", "waffeln") to listOf(PortionUnit("Waffel", "Waffeln", 60.0, "🧇")),
+        listOf("frikadelle", "frikadellen", "bulette", "buletten") to listOf(PortionUnit("Frikadelle", "Frikadellen", 90.0, "🍖")),
         listOf("chips") to listOf(PortionUnit("Handvoll", "Handvoll", 25.0, "✋"), PortionUnit("Tüte", "Tüten", 175.0, "🛍️")),
         listOf("nüsse", "mandeln") to listOf(PortionUnit("Handvoll", "Handvoll", 25.0, "🥜")),
         listOf("kuchen", "apfelkuchen", "marmorkuchen", "käsekuchen") to listOf(PortionUnit("Stück", "Stück", 100.0, "🍰")),
@@ -233,10 +243,37 @@ object Portions {
         return null
     }
 
+    /** Übliches Gewicht eines Stücks, wenn die App das Lebensmittel nicht kennt. */
+    private const val UNKNOWN_PIECE_G = 30.0
+
+    /**
+     * Die KI schreibt manchmal die Stückzahl als Gramm („3 Macarons“ → 3 g). Steht die Zahl so
+     * im Satz und ist das Gewicht winzig, wird es aus den kcal oder einem üblichen Stückgewicht
+     * neu berechnet.
+     */
+    internal fun countAsGrams(item: de.healthbuddy.app.ai.FoodItem, nameWords: List<String>, t: String): de.healthbuddy.app.ai.FoodItem {
+        val n = nameWords.firstNotNullOfOrNull { spokenCount(t, it) } ?: return item
+        if (item.grams <= 0 || item.grams > n * 1.5 || item.grams >= 15) return item
+        val unitG = countUnit(item.name)?.grams
+        val density = item.kcal / item.grams * 100
+        val (g, kcal) = when {
+            unitG != null -> n * unitG to (if (density in 20.0..900.0) density * n * unitG / 100 else item.kcal)
+            // kcal gelten schon für die ganze Menge (Dichte unmöglich hoch): Gewicht daraus schätzen
+            density > 900 -> {
+                val per100 = de.healthbuddy.app.ai.Bls.lookup(item.name, item.search)?.kcal?.takeIf { it > 50 } ?: 350.0
+                item.kcal / per100 * 100 to item.kcal
+            }
+            else -> n * UNKNOWN_PIECE_G to density * n * UNKNOWN_PIECE_G / 100
+        }
+        val f = if (item.kcal > 0) kcal / item.kcal else 0.0
+        return item.copy(grams = g, kcal = kcal, proteinG = item.proteinG * f, carbsG = item.carbsG * f, fatG = item.fatG * f)
+    }
+
     fun fitToSpoken(items: List<de.healthbuddy.app.ai.FoodItem>, text: String): List<de.healthbuddy.app.ai.FoodItem> {
         val t = text.lowercase()
-        return items.map { item ->
-            val nameWords = item.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }
+        return items.map { raw ->
+            val nameWords = raw.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }
+            val item = countAsGrams(raw, nameWords, t)
             // Gesagte Menge in g oder ml gilt immer: „300 ml Milch“, „200 g Magerquark“
             nameWords.firstNotNullOfOrNull { spokenAmount(t, it) }?.let { g ->
                 if (item.grams > 0 && item.kcal > 0) {

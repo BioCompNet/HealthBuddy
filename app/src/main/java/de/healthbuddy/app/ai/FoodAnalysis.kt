@@ -55,7 +55,8 @@ zuerst, dann Zubereitung, z. B. "Kartoffel gekocht", "Hähnchen Brustfilet gebra
 "Weizenbrötchen", "Gouda", "Pommes frites", "Lachs gebraten". "name" bleibt kurz und alltagsnah.
 "marke" nur bei Markenprodukten, sonst "" (z. B. "Snickers", "Haribo", "Müller", "Ehrmann", "Coca-Cola").
 Regeln: Schätze realistische deutsche Portionsgrößen, wenn keine Menge genannt ist.
-"2 Brötchen" bedeutet zwei Stück. Zahlen ohne Einheit. Bei Nudeln, Reis und Kartoffeln ist grams
+"2 Brötchen" bedeutet zwei Stück. Zahlen ohne Einheit. "grams" ist immer das Gewicht in Gramm, nie die Stückzahl
+(z. B. "3 Macarons" = grams 45, "2 Pralinen" = grams 24). Bei Nudeln, Reis und Kartoffeln ist grams
 immer das gekochte Gewicht (125 g trockene Nudeln = etwa 300 g gekocht). kcal ist für die gesamte Menge des Eintrags.
 Vergiss versteckte Kalorien nicht: Bratfett oder Öl beim Gebratenen, Butter oder Aufstrich,
 Soßen und Dressings als eigene Einträge, wenn sie üblich sind. Getränke (z. B. Saft, Bier, Wein)

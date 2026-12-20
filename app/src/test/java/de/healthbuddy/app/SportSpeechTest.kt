@@ -249,3 +249,27 @@ class BlsTest {
         assertEquals(null, B.apply(item("Milch", 200.0, 128.0)).ref)
     }
 }
+
+class StueckzahlTest {
+    private val P = de.healthbuddy.app.food.Portions
+    private fun item(n: String, g: Double, k: Double) = de.healthbuddy.app.ai.FoodItem(n, g, k)
+
+    @Test fun macaronsInStueck() {
+        // KI schreibt die Stückzahl als Gramm
+        val r = P.fitToSpoken(listOf(item("Macaron", 3.0, 12.0)), "3 Macaron")[0]
+        assertEquals(45.0, r.grams, 0.1)
+        assertEquals(180.0, r.kcal, 1.0)
+        assertEquals(15.0, P.fitToSpoken(listOf(item("Macaron", 1.0, 4.0)), "1 Macaron")[0].grams, 0.1)
+    }
+
+    @Test fun unbekanntesStueckMitKcalFuerAlles() {
+        // 3 „Zimtschnecken-Bites“: 3 g, aber 270 kcal für alle → Gewicht aus kcal
+        val r = P.fitToSpoken(listOf(item("Zimtbites", 3.0, 270.0)), "3 Zimtbites")[0]
+        assertEquals(270.0, r.kcal, 0.1)
+        assertEquals(true, r.grams > 50)
+    }
+
+    @Test fun echteGrammBleiben() {
+        assertEquals(30.0, P.fitToSpoken(listOf(item("Macaron", 30.0, 120.0)), "2 Macarons")[0].grams, 0.1)
+    }
+}
