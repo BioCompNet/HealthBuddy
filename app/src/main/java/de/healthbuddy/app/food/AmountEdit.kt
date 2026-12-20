@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
  * Nährwerte je 100 g; ändert man die Menge, wird alles anteilig umgerechnet. Steht keine Menge im
  * Namen, zählt man in „Portionen“ (1 = so wie eingetragen).
  */
-object AmountEdit {
+internal object AmountEdit {
 
     /** Name ohne Mengenangabe, Zahl und Einheitswort (falls vorhanden). */
     data class Split(val base: String, val number: Double?, val unitWord: String?)
