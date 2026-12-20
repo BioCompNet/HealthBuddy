@@ -401,6 +401,25 @@ class HealthConnectManager(private val context: Context) {
             .size
     }
 
+    /** Waagen-Messungen mit Körperfett und Magermasse (je Tag zusammengeführt). */
+    suspend fun readComposition(days: Long = 120): List<de.healthbuddy.app.analysis.CompPoint> {
+        val g = client.permissionController.getGrantedPermissions()
+        val zone = ZoneId.systemDefault()
+        val end = Instant.now()
+        val range = TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end)
+        val fat = if (has(androidx.health.connect.client.records.BodyFatRecord::class, g))
+            readAll(androidx.health.connect.client.records.BodyFatRecord::class, range).groupBy { it.time.atZone(zone).toLocalDate() }
+                .mapValues { (_, r) -> r.map { it.percentage.value }.average() } else emptyMap()
+        val lean = if (has(androidx.health.connect.client.records.LeanBodyMassRecord::class, g))
+            readAll(androidx.health.connect.client.records.LeanBodyMassRecord::class, range).groupBy { it.time.atZone(zone).toLocalDate() }
+                .mapValues { (_, r) -> r.map { it.mass.inKilograms }.average() } else emptyMap()
+        if (fat.isEmpty() && lean.isEmpty()) return emptyList()
+        val weights = readAll(WeightRecord::class, range).groupBy { it.time.atZone(zone).toLocalDate() }
+            .mapValues { (_, r) -> r.map { it.weight.inKilograms }.average() }
+        return weights.map { (d, w) -> de.healthbuddy.app.analysis.CompPoint(d, w, fat[d], lean[d]) }
+            .filter { it.fatPct != null || it.leanKg != null }.sortedBy { it.date }
+    }
+
     suspend fun readWeights(days: Long = 90): List<WeightPoint> {
         val end = Instant.now()
         val start = end.minus(Duration.ofDays(days))

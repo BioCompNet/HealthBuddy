@@ -61,6 +61,7 @@ fun BodyScreen(vm: MainViewModel) {
         onDelete = { vm.deleteBody(it) },
         direction = vm.prefs.direction,
         showPrevious = vm.prefs.showPreviousOutline,
+        composition = vm.composition,
     )
     if (measuring) {
         MeasureDialog(
@@ -94,6 +95,7 @@ internal fun BodyContent(
     onDelete: (Long) -> Unit,
     direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
     showPrevious: Boolean = true,
+    composition: de.healthbuddy.app.analysis.CompositionReport? = null,
 ) {
     val current = measurements.lastOrNull()
     val reference = pickReference(measurements, compare)
@@ -154,6 +156,8 @@ internal fun BodyContent(
                 }
             }
         }
+
+        item { CompositionCard(composition) }
 
         if (measurements.isNotEmpty()) {
             item {

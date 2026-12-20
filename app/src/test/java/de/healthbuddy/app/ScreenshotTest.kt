@@ -668,6 +668,20 @@ class ScreenshotTest {
         return de.healthbuddy.app.analysis.ReadinessAnalysis.compute(nights, emptyList(), load, 7.5, today)!!
     }
 
+    @Test fun fett_oder_muskeln() = sheet {
+        val today = LocalDate.now()
+        val pts = (0..9).map { i ->
+            val d = today.minusDays((63 - i * 7).toLong())
+            val w = 92.0 - i * 0.62 + (if (i % 2 == 0) 0.3 else -0.2)
+            val fat = 30.5 - i * 0.55 + (if (i % 3 == 0) 0.6 else -0.3)
+            de.healthbuddy.app.analysis.CompPoint(d, w, fat)
+        }
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            de.healthbuddy.app.ui.CompositionCard(de.healthbuddy.app.analysis.CompositionAnalysis.analyze(pts, gain = false, today = today))
+            de.healthbuddy.app.ui.CompositionCard(null)
+        }
+    }
+
     @Test fun erholung_karte() = sheet {
         androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             de.healthbuddy.app.ui.RecoveryHomeCard(demoReadiness(55.0, 55, 7.6)) {}
