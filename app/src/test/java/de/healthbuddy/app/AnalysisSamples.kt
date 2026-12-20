@@ -21,7 +21,7 @@ object AnalysisSamples {
         val cycles = 5
         for (c in 0 until cycles) {
             add(14 + (seed + c) % 6, SleepStage.LIGHT)
-            add((38 - c * 8 + seed % 5).coerceAtLeast(4), SleepStage.DEEP)
+            add((30 - c * 7 + seed % 5).coerceAtLeast(3), SleepStage.DEEP)
             add(10 + (c + seed) % 5, SleepStage.LIGHT)
             add(10 + c * 7, SleepStage.REM)
             if (c == 2 || c == 4) add(3 + seed % 4, SleepStage.AWAKE)

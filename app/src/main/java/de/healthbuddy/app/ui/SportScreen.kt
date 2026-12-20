@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -194,7 +195,7 @@ private fun WeekGoalCard(r: SportReport) {
                 Text("Kraft", fontWeight = FontWeight.SemiBold, color = SportColors.Ink)
                 Row {
                     repeat(2) { i ->
-                        Text("🏋️", fontSize = sp(22f), modifier = Modifier.padding(end = 6.dp).then(if (i < r.strengthDays) Modifier else Modifier.background(Color.White.copy(alpha = 0.6f))))
+                        Text("🏋️", fontSize = sp(22f), modifier = Modifier.padding(end = 6.dp).alpha(if (i < r.strengthDays) 1f else 0.25f))
                     }
                     Text("${r.strengthDays} von 2", fontSize = sp(13f), color = SportColors.Soft, modifier = Modifier.align(Alignment.CenterVertically))
                 }
@@ -350,11 +351,12 @@ private fun ProgressCard(r: SportReport) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.type, fontWeight = FontWeight.SemiBold, color = SportColors.Ink)
-                    Text("Ø-Puls ${p.firstAvgHr} → ${p.lastAvgHr} · ${p.sessions} Einheiten", fontSize = sp(12f), color = SportColors.Soft)
+                    Text("Ø ${p.firstAvgHr} → ${p.lastAvgHr} bpm · ${p.sessions}×", fontSize = sp(12f), color = SportColors.Soft)
                 }
-                Spark(p.points.map { it.toDouble() }, Modifier.width(70.dp).height(30.dp), if (d > 0) SportColors.Good else SportColors.Warn, fill = false)
+                val col = when { d > 0 -> SportColors.Good; d < 0 -> SportColors.Warn; else -> SportColors.Soft }
+                Spark(p.points.map { it.toDouble() }, Modifier.width(70.dp).height(30.dp), col, fill = false)
                 Spacer(Modifier.width(8.dp))
-                Text(if (d > 0) "−$d" else "+${-d}", fontWeight = FontWeight.Bold, color = if (d > 0) SportColors.Good else SportColors.Warn, modifier = Modifier.width(34.dp))
+                Text(when { d > 0 -> "−$d"; d < 0 -> "+${-d}"; else -> "±0" }, fontWeight = FontWeight.Bold, color = col, modifier = Modifier.width(34.dp))
             }
         }
         r.recovery?.let { rec ->
