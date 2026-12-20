@@ -125,6 +125,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onCloseAdjust = vm::adjustSeen,
                 yesterdayFoods = vm.yesterdayFoods,
                 onResync = { vm.resync(actions.requestHealthPermissions) },
+                readiness = vm.readiness,
+                onOpenRecovery = { vm.openDetail("recovery") },
                 syncing = vm.loading,
             )
             val m = home.milestone
@@ -291,6 +293,8 @@ internal fun DayContent(
     onOpenSport: () -> Unit = {},
     onResync: (() -> Unit)? = null,
     syncing: Boolean = false,
+    readiness: de.healthbuddy.app.analysis.Readiness? = null,
+    onOpenRecovery: () -> Unit = {},
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -337,6 +341,7 @@ internal fun DayContent(
                     modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
+            readiness?.let { r -> item { RecoveryHomeCard(r, onOpenRecovery) } }
             if (home.welcomeBack) item {
                 InfoCard("👋", "Schön, dass du wieder da bist", "Pausen gehören dazu. Trag heute einfach eine Mahlzeit ein, das reicht für den Neustart.", Color(0xFFEAF3FF))
             }

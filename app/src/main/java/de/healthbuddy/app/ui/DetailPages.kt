@@ -34,6 +34,10 @@ import de.healthbuddy.app.MainViewModel
 @Composable
 fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit) {
     val close = { vm.detail = null }
+    if (which == "recovery") {
+        RecoveryPage(vm.readiness, close)
+        return
+    }
     val sleep = which == "sleep"
     val page = if (sleep) SleepColors.Page else SportColors.Page
     Box(Modifier.fillMaxSize().background(page)) {

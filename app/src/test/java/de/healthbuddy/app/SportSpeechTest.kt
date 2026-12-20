@@ -352,3 +352,24 @@ class BlsSuggestTest {
         org.junit.Assert.assertEquals("Weizenbrötchen", b.first())
     }
 }
+
+class ReadinessTest {
+    private fun nights(hrv: Double, rhr: Int, h: Double): List<de.healthbuddy.app.analysis.SleepNight> {
+        val today = java.time.LocalDate.of(2026, 12, 20)
+        return (0..20).map { b ->
+            val d = today.minusDays(b.toLong()); val wake = d.atTime(7, 0)
+            de.healthbuddy.app.analysis.SleepNight(d, wake.minusMinutes(((if (b == 0) h else 7.5) * 60).toLong()), wake,
+                restingHr = if (b == 0) rhr else 55 + b % 3, hrvMs = if (b == 0) hrv else 50.0 + (b % 5) * 2)
+        }
+    }
+
+    @org.junit.Test fun ampel() {
+        val d = java.time.LocalDate.of(2026, 12, 20)
+        val g = de.healthbuddy.app.analysis.ReadinessAnalysis.compute(nights(54.0, 55, 7.8), emptyList(), emptyMap(), 7.5, d)!!
+        org.junit.Assert.assertEquals(de.healthbuddy.app.analysis.Light.GREEN, g.light)
+        val r = de.healthbuddy.app.analysis.ReadinessAnalysis.compute(nights(30.0, 65, 5.0), emptyList(), emptyMap(), 7.5, d)!!
+        org.junit.Assert.assertEquals(de.healthbuddy.app.analysis.Light.RED, r.light)
+        org.junit.Assert.assertTrue(r.sickHint)
+        println("grün ${g.score}, rot ${r.score}")
+    }
+}

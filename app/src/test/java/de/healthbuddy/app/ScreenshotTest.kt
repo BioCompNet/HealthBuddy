@@ -652,6 +652,38 @@ class ScreenshotTest {
         }
     }
 
+    private fun demoReadiness(hrvToday: Double, rhrToday: Int, sleepH: Double): de.healthbuddy.app.analysis.Readiness {
+        val today = LocalDate.now()
+        val nights = (0..20).map { back ->
+            val d = today.minusDays(back.toLong())
+            val h = if (back == 0) sleepH else 7.0 + (back % 3) * 0.4
+            val wake = d.atTime(6, 45)
+            de.healthbuddy.app.analysis.SleepNight(
+                d, wake.minusMinutes((h * 60).toLong()), wake,
+                restingHr = if (back == 0) rhrToday else 56 + back % 3,
+                hrvMs = if (back == 0) hrvToday else 48.0 + (back % 5) * 3 - (if (back in 3..5) 12 else 0),
+            )
+        }
+        val load = (1..28).associate { today.minusDays(it.toLong()) to (if (it % 2 == 0) 380.0 else 0.0) }
+        return de.healthbuddy.app.analysis.ReadinessAnalysis.compute(nights, emptyList(), load, 7.5, today)!!
+    }
+
+    @Test fun erholung_karte() = sheet {
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            de.healthbuddy.app.ui.RecoveryHomeCard(demoReadiness(55.0, 55, 7.6)) {}
+            de.healthbuddy.app.ui.RecoveryHomeCard(demoReadiness(42.0, 59, 6.3)) {}
+            de.healthbuddy.app.ui.RecoveryHomeCard(demoReadiness(31.0, 64, 5.2)) {}
+        }
+    }
+
+    @Test fun erholung_seite() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.foundation.layout.Column {
+                de.healthbuddy.app.ui.RecoveryContent(demoReadiness(42.0, 59, 6.3))
+            }
+        }
+    }
+
     @Test fun gesundheitsdaten() = sheet {
         fun S(e: String, l: String, c: Int?, last: String?, g: String) = de.healthbuddy.app.DataStat(e, l, c, last, g)
         androidx.compose.foundation.layout.Column {

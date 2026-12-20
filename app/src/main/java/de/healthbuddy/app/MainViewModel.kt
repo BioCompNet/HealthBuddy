@@ -71,9 +71,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var analysisMissingPermissions by mutableStateOf(false)
         private set
 
+    /** Erholungs-Ampel von heute (null = keine Nachtwerte). */
+    var readiness by mutableStateOf<de.healthbuddy.app.analysis.Readiness?>(null)
+        private set
+    private var readinessAt = 0L
+
+    private suspend fun loadReadiness() {
+        val now = System.currentTimeMillis()
+        if (now - readinessAt < 10 * 60_000L) return
+        readinessAt = now
+        val nights = safely(emptyList()) { health.readAnalysisNights(31) }
+        val rest = safely(emptyList()) { health.readRestingSeries(35) }
+        val load = safely(emptyMap()) { health.workoutKcalByDay(30) }
+        readiness = de.healthbuddy.app.analysis.ReadinessAnalysis.compute(
+            nights, rest, load, prefs.sleepGoalHours.toDouble(), java.time.LocalDate.now(),
+        )
+    }
+
     /** Detailseite öffnen und ihre Daten (neu) lesen. */
     fun openDetail(which: String) {
         detail = which
+        if (which == "recovery") return
         if (!health.isAvailable) return
         viewModelScope.launch {
             detailLoading = true
@@ -178,6 +196,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.askedWorkoutPerms = true
                 requestPermissions()
             }
+            readinessAt = 0L
             refresh()
         }
     }
@@ -205,6 +224,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     strengthWeek = safely(0) { health.countStrengthThisWeek() }
                     enduranceWeek = safely(0) { health.enduranceMinutesThisWeek() }
                     sleepNights = safely(emptyList()) { health.readSleepNights(3) }
+                    loadReadiness()
                     recentFoods = safely(emptyList()) { de.healthbuddy.app.food.FoodTemplates.recent(health.readRecentFoods(21)) }
                     yesterdayFoods = safely(emptyList()) { health.readFoodsOn(java.time.LocalDate.now().minusDays(1)) }
                     loggedDays = safely(history.filter { it.eatenKcal > 0 }.map { it.date }.toSet()) { health.readLoggedDays(400) }
