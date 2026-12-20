@@ -108,7 +108,7 @@ private fun TrafficLight(l: Light, modifier: Modifier = Modifier) {
 
 /** Ganze Seite: Ampel, Bausteine, Verlauf, Methode. */
 @Composable
-fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}) {
+fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}, illness: de.healthbuddy.app.analysis.IllnessWarning? = null) {
     val c = RecoveryColors.of(r.light)
     Column(Modifier.fillMaxWidth().background(RecoveryColors.Page)) {
         Column(
@@ -142,6 +142,7 @@ fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}) {
             )
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            illness?.let { IllnessCard(it) }
             Text("Woraus sich das ergibt", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = RecoveryColors.Ink)
             r.factors.forEach { FactorCard(it) }
             if (r.history.size >= 3) HistoryCard(r)
@@ -202,10 +203,10 @@ private fun HistoryCard(r: Readiness) {
 
 /** Detailseite mit Scrollen; ohne Daten ein freundlicher Hinweis. */
 @Composable
-internal fun RecoveryPage(r: Readiness?, onBack: () -> Unit) {
+internal fun RecoveryPage(r: Readiness?, onBack: () -> Unit, illness: de.healthbuddy.app.analysis.IllnessWarning? = null) {
     Box(Modifier.fillMaxSize().background(RecoveryColors.Page)) {
         if (r != null) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { RecoveryContent(r, onBack) }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { RecoveryContent(r, onBack, illness) }
         } else {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("🚦", fontSize = 56.sp)
@@ -222,7 +223,8 @@ internal fun RecoveryPage(r: Readiness?, onBack: () -> Unit) {
 
 /** Krank-Frühwarnung auf dem Startbildschirm: mehrere Körperwerte weichen gleichzeitig ab. */
 @Composable
-internal fun IllnessCard(w: de.healthbuddy.app.analysis.IllnessWarning) {
+internal fun IllnessCard(w: de.healthbuddy.app.analysis.IllnessWarning, onOpen: (() -> Unit)? = null) {
+    if (onOpen != null) return IllnessHomeCard(w, onOpen)
     val strong = w.level >= 2
     val top = if (strong) Color(0xFFFFD9D2) else Color(0xFFFFEBCF)
     val accent = if (strong) Color(0xFFC0392B) else Color(0xFFC26A00)
@@ -256,5 +258,28 @@ internal fun IllnessCard(w: de.healthbuddy.app.analysis.IllnessWarning) {
         }
         Spacer(Modifier.height(10.dp))
         Text(w.advice, fontSize = 12.5.sp, lineHeight = 17.sp, color = Color(0xFF4A4468))
+    }
+}
+
+/** Kurzfassung für den Startbildschirm; Details auf der Erholungsseite. */
+@Composable
+private fun IllnessHomeCard(w: de.healthbuddy.app.analysis.IllnessWarning, onOpen: () -> Unit) {
+    val strong = w.level >= 2
+    val bg = if (strong) Color(0xFFFFE3DD) else Color(0xFFFFEFD9)
+    val accent = if (strong) Color(0xFFC0392B) else Color(0xFFC26A00)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(bg)
+            .clickable(onClickLabel = "Details", onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("🤒", fontSize = 26.sp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(w.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF2E2850), lineHeight = 18.sp)
+            Text(w.signals.joinToString("  ") { "${it.emoji} ${it.label}" } + " auffällig", fontSize = 12.sp, color = accent, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text("Heute schonen, viel trinken, früh schlafen.", fontSize = 12.sp, color = Color(0xFF4A4468))
+        }
+        Text("›", fontSize = 26.sp, color = accent, modifier = Modifier.padding(start = 6.dp))
     }
 }

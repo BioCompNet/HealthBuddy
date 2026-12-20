@@ -59,6 +59,9 @@ object AnalysisSamples {
             list += Workout("Schwimmen", "🏊", weekStart.plusDays(2).atTime(7, 0), 40, 380, hr(40, 100, (142 - calm / 2).toInt()))
             if (w % 2 == 0 || w >= 10) list += Workout("Volleyball", "🏐", weekStart.plusDays(4).atTime(19, 30), 90, 520, hr(90, 100, 150, intervals = true))
             list += Workout("Gym", "🏋️", weekStart.plusDays(5).atTime(10, 0), 50, 260, hr(50, 95, 118), strength = true)
+            // Laufband: bei ähnlichem Puls jede Woche etwas schneller
+            val kmh = 8.4 + w * 0.11
+            list += Workout("Laufband", "🏃‍♀️", weekStart.plusDays(1).atTime(19, 0), 30, 310, hr(30, 108, 151 - w / 3), distanceKm = kmh * 0.5)
             if (w >= 9) list += Workout("Crosstrainer", "🏃", weekStart.plusDays(3).atTime(18, 0), 30, 290, hr(30, 105, (146 - calm).toInt()), recoveryDrop1Min = 22)
         }
         return list.filter { !it.start.toLocalDate().isAfter(today) }

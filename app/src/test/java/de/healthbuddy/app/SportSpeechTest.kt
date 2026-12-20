@@ -398,3 +398,13 @@ class IllnessTest {
         assertEquals(2, w.level)
     }
 }
+
+class FitnessTest {
+    @Test fun fasterAtSameHeartRateCounts() {
+        val r = de.healthbuddy.app.analysis.SportAnalysis.analyze(AnalysisSamples.workouts(), AnalysisSamples.resting(), emptyList(), 45, AnalysisSamples.today)
+        val f = r.fitness!!
+        val pace = f.metrics.first { it.label.startsWith("Tempo") }
+        assertEquals(true, pace.better)
+        assertEquals(true, f.improved >= 2)
+    }
+}

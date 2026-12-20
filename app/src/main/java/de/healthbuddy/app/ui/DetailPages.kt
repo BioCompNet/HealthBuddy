@@ -35,7 +35,7 @@ import de.healthbuddy.app.MainViewModel
 fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit) {
     val close = { vm.detail = null }
     if (which == "recovery") {
-        RecoveryPage(vm.readiness, close)
+        RecoveryPage(vm.readiness, close, vm.illness)
         return
     }
     val sleep = which == "sleep"

@@ -66,7 +66,7 @@ fun SportContent(r: SportReport, onBack: () -> Unit = {}, part: Int = 0) {
     Column(Modifier.fillMaxWidth().background(SportColors.Page)) {
         if (show(1)) SportHeader(r, onBack)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (show(1)) WeekGoalCard(r)
+            if (show(1)) { r.fitness?.let { FitnessCard(it) }; WeekGoalCard(r) }
             if (show(2)) { ZonesCard(r); LoadCard(r) }
             if (show(3)) { RestingCard(r); ProgressCard(r) }
             if (show(4)) { RecentCard(r); SportTips(r); SportMethod() }
@@ -417,5 +417,40 @@ private fun SportMethod() {
                 "VO₂max von deiner Uhr, sonst geschätzt nach Uth et al. 2004. Erholungspuls nach Cole et al. 1999.",
             fontSize = sp(11f), color = SportColors.Soft, lineHeight = sp(15f),
         )
+    }
+}
+
+/** Fitness-Fortschritt: früher gegen jetzt, grün = besser. */
+@Composable
+internal fun FitnessCard(f: de.healthbuddy.app.analysis.FitnessReport) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFDDF7EA), Color.White)))
+            .padding(18.dp),
+    ) {
+        Text("Fitness-Fortschritt" + (if (f.weeks >= 2) " · ${f.weeks} Wochen" else ""), fontSize = sp(12.5f), fontWeight = FontWeight.Bold, color = SportColors.Good)
+        Text(f.headline, fontWeight = FontWeight.Bold, fontSize = sp(18f), color = SportColors.Ink, lineHeight = sp(22f))
+        Spacer(Modifier.height(12.dp))
+        f.metrics.forEachIndexed { i, m ->
+            if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Color(0xFFEAF0F4)))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFF2F7FA)), contentAlignment = Alignment.Center) {
+                    Text(m.emoji, fontSize = sp(17f))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(m.label, fontWeight = FontWeight.SemiBold, color = SportColors.Ink, fontSize = sp(14f))
+                    Text("${m.before}  →  ${m.now}", fontSize = sp(12.5f), color = SportColors.Soft)
+                }
+                val col = when (m.better) { true -> SportColors.Good; false -> SportColors.Warn; null -> Color(0xFF9AA8B6) }
+                Text(
+                    (when (m.better) { true -> "▲ "; false -> "▼ "; null -> "≈ " }) + m.change,
+                    fontWeight = FontWeight.Bold, color = Color.White, fontSize = sp(12.5f),
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(col).padding(horizontal = 9.dp, vertical = 4.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Früher = erstes Drittel deiner Daten, jetzt = letztes Drittel. Grün heißt fitter.", fontSize = sp(11.5f), color = SportColors.Soft, lineHeight = sp(15f))
     }
 }

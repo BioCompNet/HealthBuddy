@@ -700,6 +700,7 @@ class HealthConnectManager(private val context: Context) {
                 hrPerMin = if (perMin.size >= minutes / 3) perMin else emptyList(),
                 recoveryDrop1Min = if (atEnd != null && after != null && atEnd > 100) (atEnd - after).toInt().takeIf { it in 0..80 } else null,
                 strength = s.exerciseType in STRENGTH_TYPES,
+                distanceKm = if (perMin.size >= minutes / 3 && s.exerciseType !in STRENGTH_TYPES) distanceKm(s.startTime, s.endTime) else null,
             )
         }
     }

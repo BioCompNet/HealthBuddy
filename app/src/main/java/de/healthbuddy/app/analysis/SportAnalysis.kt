@@ -15,6 +15,7 @@ data class Workout(
     val hrPerMin: List<Int> = emptyList(),
     val recoveryDrop1Min: Int? = null,   // Pulsabfall in der ersten Minute nach dem Ende
     val strength: Boolean = false,
+    val distanceKm: Double? = null,
 ) {
     val avgHr: Int? get() = hrPerMin.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
     val maxHr: Int? get() = hrPerMin.maxOrNull()
@@ -45,6 +46,7 @@ data class SportReport(
     val recovery: Int?,
     val recent: List<Workout>,
     val insights: List<String>,
+    val fitness: FitnessReport? = null,
 )
 
 /**
@@ -147,6 +149,6 @@ object SportAnalysis {
             progress = progress, recovery = recovery,
             recent = workouts.sortedByDescending { it.start }.take(6),
             insights = insights,
-        )
+        ).let { it.copy(fitness = FitnessAnalysis.analyze(it, workouts, today)) }
     }
 }

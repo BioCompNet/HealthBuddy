@@ -346,7 +346,7 @@ internal fun DayContent(
                     modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
-            illness?.let { w -> item { IllnessCard(w) } }
+            illness?.let { w -> item { IllnessCard(w, onOpenRecovery) } }
             readiness?.let { r -> item { RecoveryHomeCard(r, onOpenRecovery) } }
             if (home.welcomeBack) item {
                 InfoCard("👋", "Schön, dass du wieder da bist", "Pausen gehören dazu. Trag heute einfach eine Mahlzeit ein, das reicht für den Neustart.", Color(0xFFEAF3FF))

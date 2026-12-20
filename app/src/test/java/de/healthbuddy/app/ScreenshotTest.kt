@@ -719,7 +719,28 @@ class ScreenshotTest {
         val temp = (0..20).map { b -> de.healthbuddy.app.analysis.DayValue(today.minusDays(b.toLong()), if (b == 0) 0.7 else (b % 3) * 0.1 - 0.1) }
         val w = de.healthbuddy.app.analysis.IllnessAnalysis.check(nights, emptyList(), temp, emptyList(), today)!!
         androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color(0xFFF7F5FB)).padding(10.dp)) {
-            de.healthbuddy.app.ui.IllnessCard(w)
+            de.healthbuddy.app.ui.IllnessCard(w) {}
+        }
+    }
+
+    @Test fun krank_seite() = paparazzi.snapshot {
+        val today = LocalDate.now()
+        val nights = (0..20).map { b ->
+            val d = today.minusDays(b.toLong()); val wake = d.atTime(6, 45)
+            de.healthbuddy.app.analysis.SleepNight(d, wake.minusMinutes(440), wake,
+                restingHr = if (b == 0) 64 else 55 + b % 3,
+                hrvMs = if (b == 0) 31.0 else 50.0 + (b % 5) * 2,
+                breathsPerMin = if (b == 0) 16.4 else 14.0 + (b % 3) * 0.2)
+        }
+        val w = de.healthbuddy.app.analysis.IllnessAnalysis.check(nights, emptyList(), emptyList(), emptyList(), today)!!
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.foundation.layout.Column { de.healthbuddy.app.ui.RecoveryContent(demoReadiness(31.0, 64, 6.9), illness = w) }
+        }
+    }
+
+    @Test fun fitness_fortschritt() = sheet {
+        androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color(0xFFF2F7FA)).padding(10.dp)) {
+            de.healthbuddy.app.ui.FitnessCard(sportReport.fitness!!)
         }
     }
 
