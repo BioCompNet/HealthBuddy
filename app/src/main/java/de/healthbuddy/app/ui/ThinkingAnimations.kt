@@ -123,7 +123,7 @@ private fun BubbleThinking(t: Float, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(220.dp)) {
             Image(
-                painterResource(R.drawable.avatar_lowpoly), null,
+                painterResource(R.drawable.avatar_m6), null,
                 Modifier.size(150.dp).align(Alignment.BottomStart).offset(x = 6.dp),
             )
             // kleine Bläschen zur Wolke
