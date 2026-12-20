@@ -112,16 +112,32 @@ internal fun girthChange(first: Girths?, now: Girths?): Double? {
 }
 
 @Composable
-internal fun HomeHeader(home: HomeData) {
+internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing: Boolean = false) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(
-                java.time.LocalDate.now().let {
-                    it.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.GERMAN) + ", " +
-                        it.dayOfMonth + ". " + it.month.getDisplayName(TextStyle.FULL, Locale.GERMAN)
-                },
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    java.time.LocalDate.now().let {
+                        it.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.GERMAN) + ", " +
+                            it.dayOfMonth + ". " + it.month.getDisplayName(TextStyle.FULL, Locale.GERMAN)
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (onResync != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(14.dp))
+                            .background(if (isDark()) Color(0xFF26334A) else Color(0xFFE8F0FE))
+                            .clickable(enabled = !syncing, onClickLabel = "Daten aus Health Connect neu laden", onClick = onResync)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            if (syncing) "⏳ lädt …" else "🔄 Neu laden",
+                            color = Color(0xFF3367D6), fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
             Text(
                 home.greeting + (if (home.name.isNotBlank()) " ${home.name}" else "") + " 👋",
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold,

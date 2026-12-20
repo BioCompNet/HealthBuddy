@@ -150,6 +150,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var creditGenLoaded = -1
     private var creditPctUsed = -1
 
+    /** „Neu laden“: fehlende Rechte (Gesamt-kcal, Strecke) einmal anfragen, dann alles neu lesen. */
+    fun resync(requestPermissions: () -> Unit) {
+        viewModelScope.launch {
+            if (health.isAvailable && safely(false) { health.missingWorkoutPermissions() } && !prefs.askedWorkoutPerms) {
+                prefs.askedWorkoutPerms = true
+                requestPermissions()
+            }
+            refresh()
+        }
+    }
+
     fun refresh() {
         refreshCosts()
         viewModelScope.launch { nanoState = ai.nano.state() }
@@ -163,6 +174,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (hasPermissions) {
                     weights = safely(weights) { health.readWeights() }
                     weightsLoaded = true
+                    health.weightKg = weights.lastOrNull()?.kg ?: prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 75.0
+                    health.restKcalPerDay = restKcalPerDay()
                     summary = health.readDay()
                     summaryLoaded = true
                     // Startgewicht für Meilensteine merken, sobald es den ersten Wert gibt

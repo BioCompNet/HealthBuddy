@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
@@ -81,6 +83,8 @@ data class WorkoutEntry(
     val clientRecordId: String? = null,
     /** Aktive kcal während des Trainings. */
     val kcal: Double = 0.0,
+    /** true: keine Messung gefunden, kcal aus Sportart, Dauer, Strecke und Gewicht geschätzt. */
+    val kcalEstimated: Boolean = false,
 )
 
 data class WeightPoint(val time: Instant, val kg: Double)
@@ -93,6 +97,11 @@ data class DayTotals(val date: LocalDate, val eatenKcal: Double, val activeKcal:
  * eigene Einträge (Essen, Sport, Gewicht) werden nach Health Connect geschrieben.
  */
 class HealthConnectManager(private val context: Context) {
+
+    /** Für Schätzungen, wenn eine Quelle keine aktiven kcal schreibt (vom ViewModel gesetzt). */
+    @Volatile var weightKg: Double = 75.0
+    /** Ruheumsatz pro Tag (Mifflin); null = Schätzung über das Gewicht. */
+    @Volatile var restKcalPerDay: Double? = null
 
     val availability: Int
         get() = HealthConnectClient.getSdkStatus(context)
@@ -141,12 +150,19 @@ class HealthConnectManager(private val context: Context) {
                 )
             }
             .sortedBy { it.start }
-            // aktive kcal im Zeitraum des Trainings; aggregate entfernt Doppelte aus mehreren Apps
-            .map { w -> w.copy(kcal = activeKcal(w.start, w.end)) }
+            // aktive kcal im Zeitraum des Trainings (alle Quellen, siehe sessionKcal)
+            .map { w -> workoutKcal(w) }
         // Gutschrift nur für den Teil, der heute liegt
         val mergedKcal = try {
             mergeIntervals(workouts.map { maxOf(it.start, start) to minOf(it.end, end) })
-                .sumOf { activeKcalStrict(it.first, it.second) }
+                .sumOf { (a, b) ->
+                    // geschätzte Trainings (ohne Messung) anteilig mitzählen
+                    val est = workouts.filter { it.kcalEstimated && it.start < b && it.end > a }.sumOf { w ->
+                        val total = Duration.between(w.start, w.end).seconds.coerceAtLeast(1)
+                        w.kcal * Duration.between(maxOf(w.start, a), minOf(w.end, b)).seconds / total
+                    }
+                    maxOf(sessionKcalStrict(a, b), est)
+                }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -170,7 +186,12 @@ class HealthConnectManager(private val context: Context) {
             proteinG = agg[NutritionRecord.PROTEIN_TOTAL]?.inGrams ?: 0.0,
             steps = agg[StepsRecord.COUNT_TOTAL] ?: 0L,
             eatenKcal = agg[NutritionRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
-            activeBurnedKcal = agg[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0,
+            // App außerhalb der Health-Connect-Prioritäten? Dann zählt die Quelle mit dem höchsten Wert
+            activeBurnedKcal = maxOf(
+                agg[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0,
+                runCatching { maxByOrigin(readAll(ActiveCaloriesBurnedRecord::class, range), start, end) { it.energy.inKilocalories } }.getOrDefault(0.0),
+                mergedKcal ?: 0.0,
+            ),
             foods = foods,
             workouts = workouts,
             mergedWorkoutKcal = mergedKcal,
@@ -198,6 +219,74 @@ class HealthConnectManager(private val context: Context) {
         else client.aggregate(
             AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(from, to)),
         )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0
+
+    /** Ruheumsatz pro Minute (zieht man von Gesamt-kcal ab, um aktive kcal zu bekommen). */
+    private fun restPerMin(): Double = (restKcalPerDay ?: (weightKg * 22.0)) / 1440.0
+
+    /**
+     * kcal je Quelle in einem Zeitfenster, anteilig zugeschnitten; die Quelle mit dem höchsten Wert
+     * zählt. Hilft, wenn eine App (z. B. Google Health, Fitbit) nicht in der Prioritätenliste von
+     * Health Connect steht: dann liefert aggregate nur die Werte der anderen Apps.
+     */
+    private fun <T : androidx.health.connect.client.records.IntervalRecord> maxByOrigin(
+        records: List<T>, from: Instant, to: Instant, kcal: (T) -> Double,
+    ): Double = records.groupBy { it.metadata.dataOrigin.packageName }.values.maxOfOrNull { list ->
+        list.sumOf { r ->
+            val len = Duration.between(r.startTime, r.endTime).seconds
+            val ov = Duration.between(maxOf(r.startTime, from), minOf(r.endTime, to)).seconds
+            if (len <= 0) kcal(r) else kcal(r) * ov.coerceAtLeast(0) / len
+        }
+    } ?: 0.0
+
+    /**
+     * Aktive kcal eines Trainings, robust über alle Quellen:
+     * 1. aktive kcal (Health-Connect-Summe oder die Quelle mit dem höchsten Wert),
+     * 2. Gesamt-kcal minus Ruheumsatz, falls eine Uhr nur Gesamt-kcal schreibt.
+     */
+    private suspend fun sessionKcalStrict(from: Instant, to: Instant): Double {
+        if (!to.isAfter(from)) return 0.0
+        val range = TimeRangeFilter.between(from, to)
+        val agg = activeKcalStrict(from, to)
+        val raw = maxByOrigin(readAll(ActiveCaloriesBurnedRecord::class, range), from, to) { it.energy.inKilocalories }
+        val granted = client.permissionController.getGrantedPermissions()
+        val fromTotal = if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) {
+            val total = maxByOrigin(readAll(TotalCaloriesBurnedRecord::class, range), from, to) { it.energy.inKilocalories }
+            val minutes = Duration.between(from, to).seconds / 60.0
+            (total - restPerMin() * minutes).coerceAtLeast(0.0)
+        } else 0.0
+        return maxOf(agg, raw, fromTotal)
+    }
+
+    /** Strecke eines Trainings in km (null, wenn keine oder kein Recht). */
+    private suspend fun distanceKm(from: Instant, to: Instant): Double? = try {
+        val granted = client.permissionController.getGrantedPermissions()
+        if (HealthPermission.getReadPermission(DistanceRecord::class) !in granted) null
+        else maxByOrigin(readAll(DistanceRecord::class, TimeRangeFilter.between(from, to)), from, to) { it.distance.inKilometers }.takeIf { it > 0.05 }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    /** kcal eines Trainings; ohne brauchbare Messung aus Sportart, Dauer und Strecke geschätzt. */
+    private suspend fun workoutKcal(w: WorkoutEntry): WorkoutEntry {
+        val measured = try {
+            sessionKcalStrict(w.start, w.end)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            activeKcal(w.start, w.end)
+        }
+        val minutes = Duration.between(w.start, w.end).toMinutes()
+        // unter 1 kcal pro Minute ist bei echtem Training praktisch unmöglich: Messung fehlt
+        if (minutes < 5 || measured >= minutes * 1.0) return w.copy(kcal = measured)
+        val sport = de.healthbuddy.app.sport.SportCatalog.byType(w.exerciseType) ?: return w.copy(kcal = measured)
+        val detail = de.healthbuddy.app.sport.SportDetail(distanceKm = distanceKm(w.start, w.end))
+        val est = de.healthbuddy.app.sport.EnergyCost.estimate(
+            sport, de.healthbuddy.app.sport.Intensity.MEDIUM, minutes, weightKg, detail, restKcalPerDay,
+        ).activeKcal
+        return if (est > measured) w.copy(kcal = est, kcalEstimated = true) else w.copy(kcal = measured)
+    }
 
     /** Wie [activeKcalStrict], aber ein Lesefehler zählt als 0 (nur für die Anzeige). */
     private suspend fun activeKcal(from: Instant, to: Instant): Double =
@@ -253,7 +342,7 @@ class HealthConnectManager(private val context: Context) {
         }
         return merged.groupBy { it.first.atZone(zone).toLocalDate() }
             // Fehler nicht als 0 kcal werten: lieber gar nicht laden (der Aufrufer behält den alten Stand)
-            .mapValues { (_, w) -> w.sumOf { activeKcalStrict(it.first, it.second) } }
+            .mapValues { (_, w) -> w.sumOf { sessionKcalStrict(it.first, it.second) } }
     }
 
     /** Alle Mahlzeiten eines Tages. */
@@ -465,6 +554,10 @@ class HealthConnectManager(private val context: Context) {
 
     // ---------- Schlaf- und Sportanalyse ----------
 
+    /** Fehlen Rechte für Gesamt-kcal oder Strecke der Trainings? */
+    suspend fun missingWorkoutPermissions(): Boolean =
+        !client.permissionController.getGrantedPermissions().containsAll(WORKOUT_PERMISSIONS)
+
     /** Fehlen Rechte, die die Analyse-Seiten nutzen könnten (Puls, HRV, VO₂max …)? */
     suspend fun missingAnalysisPermissions(): Boolean =
         !client.permissionController.getGrantedPermissions().containsAll(ANALYSIS_PERMISSIONS)
@@ -549,7 +642,7 @@ class HealthConnectManager(private val context: Context) {
             val atEnd = avgAround(s.endTime.minusSeconds(10), 20)
             val after = avgAround(s.endTime.plusSeconds(60), 12)
             val kcal = runCatching {
-                client.aggregate(AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(s.startTime, s.endTime)))[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories?.toInt()
+                workoutKcal(WorkoutEntry(s.metadata.id, "", s.exerciseType, s.startTime, s.endTime, false)).kcal.toInt()
             }.getOrNull()?.takeIf { it > 0 }
             val sport = de.healthbuddy.app.sport.SportCatalog.byType(s.exerciseType)
             de.healthbuddy.app.analysis.Workout(
@@ -624,7 +717,12 @@ class HealthConnectManager(private val context: Context) {
         )
 
         /** Wird mit angefragt, ist aber nicht zwingend (Schlafring, Schlaf- und Sportanalyse, Verlauf älter als 30 Tage). */
-        val OPTIONAL_PERMISSIONS = ANALYSIS_PERMISSIONS + HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
+        /** Für Trainings ohne aktive kcal (Uhren, die nur Gesamt-kcal schreiben) und für Strecken. */
+        val WORKOUT_PERMISSIONS = setOf(
+            HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+            HealthPermission.getReadPermission(DistanceRecord::class),
+        )
+        val OPTIONAL_PERMISSIONS = ANALYSIS_PERMISSIONS + WORKOUT_PERMISSIONS + HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
 
         /** Zählt als Krafttraining (ein Tag = eine Einheit). */
         val STRENGTH_TYPES = setOf(

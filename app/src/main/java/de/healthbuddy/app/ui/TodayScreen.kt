@@ -124,6 +124,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onEditFood = { editFood = it },
                 onCloseAdjust = vm::adjustSeen,
                 yesterdayFoods = vm.yesterdayFoods,
+                onResync = { vm.resync(actions.requestHealthPermissions) },
+                syncing = vm.loading,
             )
             val m = home.milestone
             val due = m != null && vm.prefs.planDone && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
@@ -287,6 +289,8 @@ internal fun DayContent(
     yesterdayFoods: List<de.healthbuddy.app.FoodEntry> = emptyList(),
     onOpenSleep: () -> Unit = {},
     onOpenSport: () -> Unit = {},
+    onResync: (() -> Unit)? = null,
+    syncing: Boolean = false,
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -313,7 +317,7 @@ internal fun DayContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 96.dp),
         ) {
-            item { HomeHeader(home) }
+            item { HomeHeader(home, onResync, syncing) }
             item {
                 HeroRings(
                     home, rings,
@@ -359,7 +363,7 @@ internal fun DayContent(
                         EntryRow(
                             title = w.title,
                             subtitle = "${timeFmt.format(w.start)} · ${if (w.ownEntry) "eingetragen" else "von der Uhr"}" +
-                                if (w.kcal >= 1) " · ${w.kcal.roundToInt()} kcal" else "",
+                                if (w.kcal >= 1) " · ${if (w.kcalEstimated) "≈ " else ""}${w.kcal.roundToInt()} kcal" else "",
                             value = "$minutes min",
                             onDelete = if (w.ownEntry) ({ onDeleteWorkout(w) }) else null,
                         )

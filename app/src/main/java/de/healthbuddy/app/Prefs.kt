@@ -266,6 +266,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("endurance_goal", 150)
         set(value) = sp.edit().putInt("endurance_goal", value).apply()
 
+    /** Rechte für Gesamt-kcal/Strecke schon einmal über „Neu laden“ angefragt. */
+    var askedWorkoutPerms: Boolean
+        get() = sp.getBoolean("asked_workout_perms", false)
+        set(value) = sp.edit().putBoolean("asked_workout_perms", value).apply()
+
     /** Eigene Stückgewichte („zimtstern=12.0;…“). */
     var customPieces: String
         get() = sp.getString("custom_pieces", "") ?: ""

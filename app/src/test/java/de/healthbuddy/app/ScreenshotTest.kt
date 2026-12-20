@@ -77,7 +77,7 @@ class ScreenshotTest {
             FoodEntry("3", "Spaghetti Bolognese", 640.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true),
         ),
         workouts = listOf(
-            WorkoutEntry("w1", "Laufen", ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, today(6, 30), today(7, 5), false, kcal = 320.0),
+            WorkoutEntry("w1", "Laufband", ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL, today(6, 30), today(7, 5), false, kcal = 480.0, kcalEstimated = false),
             WorkoutEntry("w2", "Krafttraining", ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING, today(18, 0), today(18, 40), true),
         ),
     )
@@ -134,7 +134,7 @@ class ScreenshotTest {
     @Test
     fun heute_hell() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
-            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150) }
+            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {}) }
         }
     }
 
