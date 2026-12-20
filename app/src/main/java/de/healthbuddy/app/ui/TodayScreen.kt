@@ -316,6 +316,8 @@ internal fun DayContent(
     onWater: ((Int) -> Unit)? = null,
     week: de.healthbuddy.app.analysis.WeekReport? = null,
     onOpenWeek: () -> Unit = {},
+    /** 0 = bisher, 1 = Essen oben + wischbare Zeile, 2 = Essen oben + Raster. */
+    layout: Int = 0,
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -362,31 +364,49 @@ internal fun DayContent(
                     modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
-            week?.let { w -> item { WeekHomeCard(w, home.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, onOpenWeek) } }
-            illness?.let { w -> item { IllnessCard(w, onOpenRecovery) } }
-            readiness?.let { r -> item { RecoveryHomeCard(r, onOpenRecovery) } }
-            if (home.welcomeBack) item {
+            if (layout == 0) week?.let { w -> item { WeekHomeCard(w, home.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, onOpenWeek) } }
+            if (layout == 0) illness?.let { w -> item { IllnessCard(w, onOpenRecovery) } }
+            if (layout != 0) {
+                item {
+                    MealsCard(
+                        s, budget, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,
+                        onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
+                    )
+                }
+                item {
+                    val ins = buildInsights(
+                        layout, s, rings, readiness, illness, home, week, gain, waterMl, waterGoalMl, onWater,
+                        onOpenRecovery, onOpenSleep, onOpenSport, onOpenWeek,
+                    )
+                    if (layout == 1) InsightStrip(ins) else InsightGrid(ins)
+                }
+                if (layout == 1 && !home.simple) item { RingLegend(rings) }
+                item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }
+                if (!home.simple) item { WeekCard(home.streak) }
+            }
+            if (layout == 0) readiness?.let { r -> item { RecoveryHomeCard(r, onOpenRecovery) } }
+            if (layout == 0 && home.welcomeBack) item {
                 InfoCard("👋", "Schön, dass du wieder da bist", "Pausen gehören dazu. Trag heute einfach eine Mahlzeit ein, das reicht für den Neustart.", Color(0xFFEAF3FF))
             }
-            home.adjustNote?.let { note ->
+            if (layout == 0) home.adjustNote?.let { note ->
                 item {
                     if (home.adjustOfferKcal > 0) AdjustOfferCard(note, home.adjustOfferKcal, home.adjustOldKcal, onAcceptAdjust, onKeepGoal)
                     else InfoCard("🔄", "Dein Tagesziel wurde angepasst", note, Color(0xFFF3EEFF), onCloseAdjust)
                 }
             }
-            home.weightHint?.let { (t, txt) -> item { InfoCard("💧", t, txt, Color(0xFFE6F4FD)) } }
-            home.hungerHint?.let { (t, txt) -> item { InfoCard("🥱", t, txt, Color(0xFFFFF1E0)) } }
-            if (home.hungerHint == null) home.sleepHint?.let { hint -> item { InfoCard("🌙", "Mehr Schlaf hilft", hint, Color(0xFFF1EBFD)) } }
-            if (!home.simple) item { RingLegend(rings) }
-            item {
+            if (layout == 0) home.weightHint?.let { (t, txt) -> item { InfoCard("💧", t, txt, Color(0xFFE6F4FD)) } }
+            if (layout == 0) home.hungerHint?.let { (t, txt) -> item { InfoCard("🥱", t, txt, Color(0xFFFFF1E0)) } }
+            if (layout == 0 && home.hungerHint == null) home.sleepHint?.let { hint -> item { InfoCard("🌙", "Mehr Schlaf hilft", hint, Color(0xFFF1EBFD)) } }
+            if (layout == 0 && !home.simple) item { RingLegend(rings) }
+            if (layout == 0) item {
                 MealsCard(
                     s, budget, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,
                     onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
                 )
             }
-            if (onWater != null) item { WaterCard(waterMl, waterGoalMl, onWater) }
-            if (yesterdayFoods.isNotEmpty()) item { YesterdayCard(yesterdayFoods, onDeleteFood, onEditFood) }
-            if (!home.simple && s.workouts.isNotEmpty()) item {
+            if (layout == 0 && onWater != null) item { WaterCard(waterMl, waterGoalMl, onWater) }
+            if (layout == 0 && yesterdayFoods.isNotEmpty()) item { YesterdayCard(yesterdayFoods, onDeleteFood, onEditFood) }
+            if (layout == 0 && !home.simple && s.workouts.isNotEmpty()) item {
                 SoftCard {
                     Text("Training heute", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     s.workouts.forEach { w ->
@@ -402,8 +422,8 @@ internal fun DayContent(
                     androidx.compose.material3.TextButton(onClick = onOpenSport) { Text("Pulszonen und Fortschritt ansehen ›") }
                 }
             }
-            item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }
-            if (!home.simple) item { WeekCard(home.streak) }
+            if (layout == 0) item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }
+            if (layout == 0 && !home.simple) item { WeekCard(home.streak) }
         }
         ActionPill(
             onPhoto = actions.camera, onSpeak = actions.speak, onSport = { onManual(Manual.Workout) },
@@ -627,6 +647,38 @@ private fun AdjustOfferCard(reason: String, newKcal: Int, oldKcal: Int, onAccept
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onKeep, modifier = Modifier.weight(1f)) { Text("Behalten") }
             Button(onClick = onAccept, modifier = Modifier.weight(1f)) { Text("Übernehmen", maxLines = 1) }
+        }
+    }
+}
+
+
+/** Kacheln der reduzierten Übersicht; Warnungen färben ihre Kachel statt eigener großer Karten. */
+private fun buildInsights(
+    layout: Int, s: de.healthbuddy.app.DaySummary, rings: List<DayRing>,
+    readiness: de.healthbuddy.app.analysis.Readiness?, illness: de.healthbuddy.app.analysis.IllnessWarning?,
+    home: HomeData, week: de.healthbuddy.app.analysis.WeekReport?, gain: Boolean,
+    waterMl: Int, waterGoalMl: Int, onWater: ((Int) -> Unit)?,
+    onOpenRecovery: () -> Unit, onOpenSleep: () -> Unit, onOpenSport: () -> Unit, onOpenWeek: () -> Unit,
+): List<Insight> = buildList {
+    val red = Color(0xFFD64545); val orange = Color(0xFFE08A1E)
+    when {
+        illness != null -> add(Insight("🤒", "Schonen", "Krank-Warnung", Color(0xFFFFE3DD), red, onOpenRecovery))
+        readiness != null -> add(Insight(readiness.light.emoji, "${readiness.score}", "Erholung", RecoveryColors.of(readiness.light).copy(alpha = 0.18f), null, onOpenRecovery))
+    }
+    val sleepRing = rings.firstOrNull { it.label == "Schlaf" }
+    add(Insight("🌙", sleepRing?.value?.substringBefore(" /") ?: "–", if (home.hungerHint != null) "Kurz: mehr Hunger" else "Schlaf",
+        Color(0xFFF1EBFD), if (home.hungerHint != null) orange else null, onOpenSleep))
+    add(Insight("💧", String.format(java.util.Locale.GERMANY, "%.2f l", waterMl / 1000.0).replace(",00", ",0"),
+        String.format(java.util.Locale.GERMANY, "von %.1f l", waterGoalMl / 1000.0), Color(0xFFE6F4FD), null, null,
+        onWater?.let { w -> { w(de.healthbuddy.app.analysis.Hydration.GLASS_ML) } }))
+    val sportKcal = s.workouts.sumOf { it.kcal }
+    add(Insight("🏃", if (s.workouts.isEmpty()) "Noch nix" else "${s.workouts.size}× · ${sportKcal.roundToInt()}", if (s.workouts.isEmpty()) "Sport" else "Sport · kcal",
+        Color(0xFFE3F6EE), null, onOpenSport))
+    week?.let { add(Insight("📊", de.healthbuddy.app.analysis.WeekAnalysis.fatText(it, gain), "Wochenbericht", Color(0xFFEDE9FF), Color(0xFF6B5BE0), onOpenWeek)) }
+    home.weightHint?.let { add(Insight("⚖️", "Wasser", "kein Fett", Color(0xFFE6F4FD), orange)) }
+    if (layout == 2) {
+        rings.filter { it.label != "Schlaf" && it.label != "Kalorien" && it.label != "kcal" }.forEach { r ->
+            if (size % 3 != 0 || size < 6) add(Insight(r.icon, r.value.substringBefore(" /"), r.label, Color(0xFFF4F1FA), null, r.onClick))
         }
     }
 }

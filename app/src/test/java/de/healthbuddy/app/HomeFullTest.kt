@@ -57,8 +57,12 @@ class HomeFullTest {
     @Test fun startseite_2() = part(1)
     @Test fun startseite_3() = part(2)
     @Test fun startseite_4() = part(3)
+    @Test fun variante_a_1() = part(0, 1)
+    @Test fun variante_a_2() = part(1, 1)
+    @Test fun variante_b_1() = part(0, 2)
+    @Test fun variante_b_2() = part(1, 2)
 
-    private fun part(k: Int) {
+    private fun part(k: Int, layout: Int = 0) {
         val s = ScreenshotTest()
         val today = LocalDate.now()
         val nights = (0..20).map { b ->
@@ -78,7 +82,7 @@ class HomeFullTest {
                     de.healthbuddy.app.ui.DayContent(
                         home, s.summary, 2000, s.noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {},
                         readiness = s.demoReadiness(36.0, 61, 5.5), illness = ill,
-                        waterMl = 1250, waterGoalMl = 2000, onWater = {}, week = s.demoWeek(),
+                        waterMl = 1250, waterGoalMl = 2000, onWater = {}, week = s.demoWeek(), layout = layout,
                     )
                   }
                 }
