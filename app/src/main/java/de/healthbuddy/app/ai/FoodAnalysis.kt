@@ -18,6 +18,8 @@ data class FoodItem(
     val brand: String? = null,
     /** Woher die Nährwerte kommen, z. B. BLS-Name; null = KI-Schätzung. */
     val ref: String? = null,
+    /** Gesagte Stückzahl („2 Zimtsterne“), falls erkannt. */
+    val count: Double? = null,
 )
 
 /** Ergebnis einer Analyse (Text oder Foto). */

@@ -57,6 +57,14 @@ object Portions {
         listOf("burger") to listOf(PortionUnit("Burger", "Burger", 230.0, "🍔")),
         listOf("schokolade") to listOf(PortionUnit("Rippe", "Rippen", 6.0, "🍫"), PortionUnit("Tafel", "Tafeln", 100.0, "🍫")),
         listOf("keks", "kekse") to listOf(PortionUnit("Keks", "Kekse", 10.0, "🍪")),
+        listOf("zimtstern", "zimtsterne") to listOf(PortionUnit("Zimtstern", "Zimtsterne", 10.0, "⭐")),
+        listOf("vanillekipferl") to listOf(PortionUnit("Kipferl", "Kipferl", 8.0, "🌙")),
+        listOf("spekulatius") to listOf(PortionUnit("Stück", "Stück", 8.0, "🍪")),
+        listOf("dominostein", "dominosteine") to listOf(PortionUnit("Stück", "Stück", 10.0, "🍫")),
+        listOf("lebkuchen", "elisenlebkuchen") to listOf(PortionUnit("Stück", "Stück", 40.0, "🍪")),
+        listOf("printe", "printen") to listOf(PortionUnit("Stück", "Stück", 30.0, "🍪")),
+        listOf("plätzchen", "weihnachtsplätzchen", "butterplätzchen") to listOf(PortionUnit("Plätzchen", "Plätzchen", 10.0, "🍪")),
+        listOf("stollen", "christstollen") to listOf(PortionUnit("Scheibe", "Scheiben", 50.0, "🍞")),
         listOf("macaron", "macarons", "makrone", "makronen") to listOf(PortionUnit("Macaron", "Macarons", 15.0, "🍪")),
         listOf("cookie", "cookies") to listOf(PortionUnit("Cookie", "Cookies", 30.0, "🍪")),
         listOf("praline", "pralinen", "trüffel") to listOf(PortionUnit("Praline", "Pralinen", 12.0, "🍫")),
@@ -84,6 +92,18 @@ object Portions {
     fun unitsFor(name: String): List<PortionUnit> {
         val n = name.lowercase().trim()
         if (n.isEmpty()) return emptyList()
+        val own = customPiece(name)?.let { g ->
+            val known = tableUnits(n)
+            val u = known.firstOrNull { it.grams > 1.0 && it.singular !in SPREAD_UNITS }
+            // selbst festgelegtes Stückgewicht zuerst
+            listOf(u?.copy(grams = g) ?: PortionUnit("Stück", "Stück", g, "✋")) + known.filter { it.singular != u?.singular }.ifEmpty { listOf(gramUnit(name)) }
+        }
+        return own ?: tableUnits(n)
+    }
+
+    private fun tableUnits(n: String): List<PortionUnit> {
+        val name = n
+        if (n.isEmpty()) return emptyList()
         val words = n.split(' ', '-', ',', '/', '(', ')').filter { it.isNotBlank() }
         // „Pizza Salami“ ist Pizza: das erste Wort bestimmt das Gericht, sonst irgendein Wort
         val hit = table.firstOrNull { (keys, _) -> keys.any { k -> ' ' in k && n.contains(k) } }
@@ -92,6 +112,36 @@ object Portions {
             ?: table.filter { (keys, _) -> keys.any { k -> k.length >= 4 && words.any { it.endsWith(k) } } }
                 .maxByOrNull { (keys, _) -> keys.filter { k -> words.any { it.endsWith(k) } }.maxOf { it.length } }
         return hit?.second?.plus(if (Units.isLiquid(name)) ML else GRAM) ?: emptyList()
+    }
+
+    // Eigene Stückgewichte („1 Zimtstern wiegt 12 g“), die man im Dialog festlegt.
+    private val custom = java.util.concurrent.ConcurrentHashMap<String, Double>()
+    /** Wird bei jeder Änderung mit dem neuen Text aufgerufen (zum Speichern). */
+    @Volatile var onCustomChanged: ((String) -> Unit)? = null
+
+    private fun customKey(name: String): String {
+        var k = name.lowercase().trim().replace(Regex("[;=]"), " ").replace(Regex("\\s+"), " ")
+        if (k.length > 5) k = k.removeSuffix("en").removeSuffix("e").removeSuffix("n").removeSuffix("s")
+        return k
+    }
+
+    fun customPiece(name: String): Double? = if (name.isBlank()) null else custom[customKey(name)]
+
+    fun setCustomPiece(name: String, grams: Double) {
+        if (name.isBlank() || grams !in 0.5..5000.0) return
+        if (custom[customKey(name)] == grams) return
+        custom[customKey(name)] = grams
+        onCustomChanged?.invoke(customText())
+    }
+
+    fun customText(): String = custom.entries.sortedBy { it.key }.joinToString(";") { "${it.key}=${it.value}" }
+
+    fun loadCustom(text: String) {
+        custom.clear()
+        text.split(';').forEach { p ->
+            val k = p.substringBefore('=', "").trim(); val v = p.substringAfter('=', "").toDoubleOrNull()
+            if (k.isNotEmpty() && v != null) custom[k] = v
+        }
     }
 
     /** Belag und Löffelmengen: im KI-Dialog lieber in Gramm als in diesen Einheiten. */
@@ -273,6 +323,14 @@ object Portions {
 
     fun fitToSpoken(items: List<de.healthbuddy.app.ai.FoodItem>, text: String): List<de.healthbuddy.app.ai.FoodItem> {
         val t = text.lowercase()
+        return fitAll(items, t).map { item ->
+            // gesagte Stückzahl merken: daraus schätzt der Dialog das Stückgewicht
+            val n = item.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }.firstNotNullOfOrNull { spokenCount(t, it) }
+            if (n != null) item.copy(count = n) else item
+        }
+    }
+
+    private fun fitAll(items: List<de.healthbuddy.app.ai.FoodItem>, t: String): List<de.healthbuddy.app.ai.FoodItem> {
         return items.map { raw ->
             val nameWords = raw.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }
             val item = countAsGrams(raw, nameWords, t)

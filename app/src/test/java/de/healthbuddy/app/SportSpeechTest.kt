@@ -311,3 +311,28 @@ class AmountEditTest {
         org.junit.Assert.assertEquals(192.0, a.per.kcal * a.count * a.units[a.unitIndex].grams / 100, 1.0)
     }
 }
+
+class CustomPieceTest {
+    @org.junit.Test fun zimtsterneAlsStueck() {
+        val p = de.healthbuddy.app.food.Portions
+        p.loadCustom("")
+        val r = p.fitToSpoken(listOf(de.healthbuddy.app.ai.FoodItem("Zimtstern", 50.0, 237.0)), "2 Zimtsterne")
+        org.junit.Assert.assertEquals(20.0, r[0].grams, 0.1)
+        org.junit.Assert.assertEquals(2.0, r[0].count!!, 0.01)
+    }
+
+    @org.junit.Test fun eigenesStueckgewicht() {
+        val p = de.healthbuddy.app.food.Portions
+        p.loadCustom("")
+        p.setCustomPiece("Lebkuchenherz", 35.0)
+        org.junit.Assert.assertEquals(35.0, p.countUnit("Lebkuchenherzen")!!.grams, 0.01)
+        val r = p.fitToSpoken(listOf(de.healthbuddy.app.ai.FoodItem("Lebkuchenherz", 60.0, 230.0)), "3 Lebkuchenherzen")
+        org.junit.Assert.assertEquals(105.0, r[0].grams, 0.1)
+        p.setCustomPiece("Zimtstern", 12.0)
+        org.junit.Assert.assertEquals(12.0, p.countUnit("Zimtstern")!!.grams, 0.01)
+        org.junit.Assert.assertEquals("Zimtstern", p.countUnit("Zimtstern")!!.singular)
+        val t = p.customText(); p.loadCustom(t)
+        org.junit.Assert.assertEquals(t, p.customText())
+        p.loadCustom("")
+    }
+}

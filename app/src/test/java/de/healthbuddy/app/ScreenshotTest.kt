@@ -240,6 +240,31 @@ class ScreenshotTest {
     }
 
     @Test
+    fun ki_stueck_gramm() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 24.dp)) {
+                    AnalysisCard(
+                        Analysis.Result(
+                            FoodAnalysis(
+                                isFood = true,
+                                title = "Plätzchen",
+                                items = de.healthbuddy.app.food.Portions.fitToSpoken(
+                                    listOf(FoodItem("Zimtstern", 50.0, 237.0, 4.0, 35.0, 9.0), FoodItem("Lebkuchenherz", 60.0, 230.0, 3.0, 48.0, 3.0), FoodItem("Glühwein", 200.0, 180.0)),
+                                    "2 Zimtsterne, 2 Lebkuchenherzen und ein Glühwein",
+                                ),
+                                source = "Groq (gpt-oss-120b)",
+                            ),
+                            fromVoice = true,
+                            photo = null,
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun ki_broetchen() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
             androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {

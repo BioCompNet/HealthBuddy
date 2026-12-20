@@ -58,6 +58,31 @@ private class EditableItem(item: FoodItem) {
     var kcal by mutableStateOf(item.kcal.roundToInt().toString())
         private set
     private val original = item
+
+    /** Zählbare Einheit: bekannt (Brötchen, Macaron …) oder „Stück“ mit geschätztem Gewicht. */
+    private val knownUnit = de.healthbuddy.app.food.Portions.countUnit(item.name)
+    var pieceG by mutableStateOf(
+        (knownUnit?.grams ?: item.count?.takeIf { it > 0 && item.grams > 0 }?.let { item.grams / it } ?: item.grams.takeIf { it > 0 } ?: 30.0)
+            .roundToInt().coerceAtLeast(1).toString(),
+    )
+        private set
+    /** Stück statt Gramm, wenn das Essen zählbar ist oder eine Stückzahl gesagt wurde. */
+    var countMode by mutableStateOf(knownUnit != null || item.count != null)
+    val unit: de.healthbuddy.app.food.PortionUnit get() {
+        val g = parsePortionGrams(pieceG)?.takeIf { it >= 0.5 } ?: knownUnit?.grams ?: 30.0
+        return (knownUnit ?: de.healthbuddy.app.food.PortionUnit("Stück", "Stück", g)).copy(grams = g)
+    }
+
+    /** Stückgewicht ändern: Stückzahl bleibt, Gramm und kcal rechnen sich neu; die App merkt es sich. */
+    fun setPieceText(v: String) {
+        val old = unit.grams
+        val count = (parsePortionGrams(grams) ?: old) / old
+        pieceG = v
+        val g = parsePortionGrams(v)?.takeIf { it >= 0.5 } ?: return
+        setGramsText((count * g).roundToInt().coerceAtLeast(1).toString())
+        if (name.isNotBlank()) de.healthbuddy.app.food.Portions.setCustomPiece(name.trim(), g)
+    }
+
     /** Hat man kcal selbst geändert, rechnen Gramm sie nicht mehr um. */
     private var kcalTouched = false
 
@@ -217,18 +242,18 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                         modifier = Modifier.padding(start = 4.dp, end = 8.dp, bottom = 2.dp),
                     )
                 }
-                // Zählbares (Brötchen, Ei, Scheibe …) zuerst in Stück; Gramm nur auf Wunsch
-                val unit = remember(it.name) { de.healthbuddy.app.food.Portions.countUnit(it.name) }
-                var gramMode by remember(it) { mutableStateOf(false) }
-                if (unit != null) {
+                // Jedes Lebensmittel: in Stück oder in Gramm, wie man mag
+                val unit = it.unit
+                val gramMode = !it.countMode
+                run {
                     val g = parsePortionGrams(it.grams)?.roundToInt() ?: 0
                     AmountToggle(
                         unit.plural, "${de.healthbuddy.app.food.Units.long(it.name)} · ≈ $g ${de.healthbuddy.app.food.Units.short(it.name)}",
-                        gramMode, { m -> gramMode = m }, Modifier.padding(top = 6.dp, end = 6.dp),
+                        gramMode, { m -> it.countMode = !m }, Modifier.padding(top = 6.dp, end = 6.dp),
                     )
                 }
                 Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (unit != null && !gramMode) {
+                    if (!gramMode) {
                         CountField(it, unit, Modifier.weight(1.25f))
                     } else {
                         OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, isError = parsePortionGrams(it.grams) == null, label = { Text(de.healthbuddy.app.food.Units.long(it.name)) }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
@@ -236,6 +261,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
+                if (!gramMode) PieceWeightRow(it)
                 de.healthbuddy.app.ai.Plausibility.warning(it.name, parsePortionGrams(it.grams), parseKcal(it.kcal))?.let { w ->
                     Text("⚠️ $w", color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, end = 6.dp))
                 }
@@ -296,6 +322,21 @@ private fun VariantPicker(item: EditableItem) {
                 )
             }
         }
+    }
+}
+
+/** „1 Zimtstern wiegt [12] g“: Stückgewicht selbst festlegen. */
+@Composable
+private fun PieceWeightRow(item: EditableItem) {
+    val u = de.healthbuddy.app.food.Units.short(item.name)
+    Row(Modifier.padding(top = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("⚖️  1 ${item.unit.singular} wiegt", fontSize = 13.sp, color = Color(0xFF8A5A3C), modifier = Modifier.weight(1f))
+        OutlinedTextField(
+            item.pieceG, { v -> item.setPieceText(v) }, singleLine = true, keyboardOptions = numberKeyboard,
+            isError = parsePortionGrams(item.pieceG)?.let { it < 0.5 } ?: true,
+            suffix = { Text(u) }, modifier = Modifier.width(110.dp),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold),
+        )
     }
 }
 

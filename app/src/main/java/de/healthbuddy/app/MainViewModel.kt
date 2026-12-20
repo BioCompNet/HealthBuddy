@@ -104,6 +104,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var yesterdayFoods by mutableStateOf<List<FoodEntry>>(emptyList())
         private set
+    init {
+        de.healthbuddy.app.food.Portions.loadCustom(prefs.customPieces)
+        de.healthbuddy.app.food.Portions.onCustomChanged = { prefs.customPieces = it }
+    }
+
     var favorites by mutableStateOf(de.healthbuddy.app.food.FoodTemplates.fromJson(prefs.favoritesJson))
         private set
     /** Bedarfs-Fragebogen offen (beim ersten Start automatisch). */

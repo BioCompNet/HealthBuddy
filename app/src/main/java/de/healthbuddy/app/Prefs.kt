@@ -266,6 +266,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("endurance_goal", 150)
         set(value) = sp.edit().putInt("endurance_goal", value).apply()
 
+    /** Eigene Stückgewichte („zimtstern=12.0;…“). */
+    var customPieces: String
+        get() = sp.getString("custom_pieces", "") ?: ""
+        set(value) = sp.edit().putString("custom_pieces", value).apply()
+
     /** Lieblingsessen als JSON-Liste. */
     var favoritesJson: String
         get() = sp.getString("favorites", "[]") ?: "[]"
