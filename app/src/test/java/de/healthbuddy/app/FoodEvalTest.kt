@@ -1,0 +1,149 @@
+package de.healthbuddy.app
+
+import de.healthbuddy.app.ai.FoodPrompt
+import de.healthbuddy.app.ai.Plausibility
+import de.healthbuddy.app.food.Portions
+import de.healthbuddy.app.food.Units
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.math.roundToInt
+
+/**
+ * Prüft die Kalorien-Schätzung mit Alltagssätzen gegen Groq, genau wie die App:
+ * gleicher Prompt, danach Mengen nach dem Gesagten (fitToSpoken) und Plausibilitätscheck.
+ * Läuft nur, wenn GROQ_API_KEY gesetzt ist (GitHub-Secret im Workflow „KI-Test“), sonst übersprungen.
+ * Ergebnis: app/build/eval/report.md
+ */
+class FoodEvalTest {
+    /** Satz und erwarteter Bereich der Gesamt-kcal (großzügig, typische deutsche Portionen). */
+    private val cases = listOf(
+        "2 Brötchen mit Salami" to 420..750,
+        "ein Toast mit Butter und Marmelade" to 140..270,
+        "Müsli mit Milch" to 250..520,
+        "eine Banane" to 80..130,
+        "ein Apfel" to 50..110,
+        "Kaffee mit Milch" to 5..60,
+        "ein Cappuccino" to 50..140,
+        "Latte Macchiato mit Hafermilch" to 80..220,
+        "200 g Magerquark mit Beeren" to 150..260,
+        "300 ml Milch" to 130..210,
+        "einen halben Liter Cola" to 190..230,
+        "Spaghetti Bolognese" to 550..950,
+        "eine Portion Pommes mit Ketchup" to 380..650,
+        "Currywurst mit Pommes" to 700..1150,
+        "ein Döner" to 600..950,
+        "eine Pizza Margherita" to 700..1150,
+        "zwei Stück Pizza Salami" to 450..800,
+        "Schnitzel mit Pommes und Salat" to 850..1400,
+        "Hähnchenbrust mit Reis und Brokkoli" to 450..800,
+        "ein Big Mac" to 470..580,
+        "kleine Pommes bei McDonalds" to 200..280,
+        "Leberkäsbrötchen" to 400..650,
+        "eine Brezel mit Butter" to 250..420,
+        "zwei Spiegeleier mit Speck" to 300..550,
+        "Rührei aus 3 Eiern" to 230..420,
+        "Haferflocken mit Banane und Milch" to 350..620,
+        "ein Joghurt mit Honig" to 150..320,
+        "eine Handvoll Nüsse" to 150..260,
+        "ein Snickers" to 220..300,
+        "eine Tafel Schokolade" to 500..560,
+        "ein Stück Käsekuchen" to 250..450,
+        "ein Stück Apfelkuchen mit Sahne" to 330..560,
+        "zwei Kugeln Eis" to 140..300,
+        "ein Glas Rotwein" to 110..180,
+        "zwei Bier" to 280..480,
+        "ein Weizen" to 180..270,
+        "eine Gemüsesuppe" to 90..260,
+        "Linsensuppe mit Würstchen" to 400..750,
+        "Kartoffelsalat mit zwei Würstchen" to 600..950,
+        "Lachs mit Kartoffeln" to 480..800,
+        "Salat mit Thunfisch" to 220..520,
+        "Caesar Salad" to 350..650,
+        "8 Stück Sushi" to 280..450,
+        "Gyros mit Pommes und Tzatziki" to 900..1450,
+        "Bratwurst im Brötchen mit Senf" to 400..620,
+        "ein Wurstbrot" to 170..330,
+        "zwei Käsebrote" to 420..720,
+        "ein Nutellabrot" to 200..360,
+        "Mettbrötchen" to 250..420,
+        "Matt Brötchen" to 250..420,
+        "Avocado-Toast" to 230..450,
+        "ein Smoothie" to 120..260,
+        "ein Glas Orangensaft" to 80..110,
+        "Proteinshake mit Wasser" to 100..160,
+        "Proteinshake mit Milch" to 200..340,
+        "eine Handvoll Gummibärchen" to 70..180,
+        "eine halbe Tüte Chips" to 300..550,
+        "Lasagne" to 600..950,
+        "Käsespätzle" to 700..1150,
+        "Schweinebraten mit Knödel und Soße" to 800..1250,
+        "Frikadelle mit Kartoffelpüree" to 480..800,
+        "zum Frühstück zwei Brötchen, eins mit Käse und eins mit Marmelade, und einen Kaffee mit Milch" to 520..820,
+        "ne Laugenstange" to 190..310,
+        "Bowl mit Reis, Lachs, Avocado und Edamame" to 600..950,
+        "Wrap mit Hähnchen" to 400..680,
+    )
+
+    private fun ask(key: String, model: String, text: String): Pair<String, Long> {
+        val req = JSONObject()
+            .put("model", model)
+            .put("temperature", 0.2)
+            .put("response_format", JSONObject().put("type", "json_object"))
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", FoodPrompt.forText(text))))
+        if (model.startsWith("openai/gpt-oss")) req.put("reasoning_effort", "low")
+        var wait = 4000L
+        repeat(5) {
+            val t0 = System.currentTimeMillis()
+            val c = (URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 60000
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Authorization", "Bearer $key")
+            }
+            c.outputStream.use { it.write(req.toString().toByteArray()) }
+            val code = c.responseCode
+            val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+            val ms = System.currentTimeMillis() - t0
+            if (code == 429) { Thread.sleep(wait); wait *= 2; return@repeat }
+            check(code in 200..299) { "Groq $code: ${body.take(300)}" }
+            return JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content") to ms
+        }
+        error("Groq: Rate-Limit")
+    }
+
+    @Test fun eval() {
+        val key = System.getenv("GROQ_API_KEY").orEmpty()
+        assumeTrue("GROQ_API_KEY fehlt, Test übersprungen", key.isNotBlank())
+        val model = System.getenv("GROQ_MODEL")?.takeIf { it.isNotBlank() } ?: "openai/gpt-oss-120b"
+        val only = System.getenv("EVAL_FILTER")?.takeIf { it.isNotBlank() }
+        val out = StringBuilder("# KI-Test mit $model\n\n| | Gesagt | Erkannt | kcal | erwartet | ms |\n|---|---|---|---|---|---|\n")
+        var ok = 0; var n = 0
+        for ((text, range) in cases) {
+            if (only != null && !text.contains(only, ignoreCase = true)) continue
+            n++
+            val line = try {
+                val (raw, ms) = ask(key, model, text)
+                val a = FoodPrompt.parse(raw, "Groq")
+                val fixed = if (a.items.isNotEmpty()) Plausibility.fix(a.copy(items = Portions.fitToSpoken(a.items, text))) else a
+                val total = fixed.totalKcal.roundToInt()
+                val good = total in range
+                if (good) ok++
+                val items = fixed.items.joinToString("; ") { "${it.name} ${it.grams.roundToInt()} ${if (Units.isLiquid(it.name)) "ml" else "g"} ${it.kcal.roundToInt()}" }
+                "| ${if (good) "✓" else "✗"} | $text | $items | $total | ${range.first}–${range.last} | $ms |"
+            } catch (e: Exception) {
+                "| ⚠ | $text | Fehler: ${e.message?.take(120)} | – | ${range.first}–${range.last} | – |"
+            }
+            out.append(line).append('\n')
+            println(line)
+            Thread.sleep(2200) // Gratis-Tarif: max. 30 Anfragen pro Minute
+        }
+        out.append("\n**$ok von $n im erwarteten Bereich**\n")
+        println("ERGEBNIS: $ok von $n im erwarteten Bereich")
+        File("build/eval").mkdirs()
+        File("build/eval/report.md").writeText(out.toString())
+    }
+}

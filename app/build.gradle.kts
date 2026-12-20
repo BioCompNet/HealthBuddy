@@ -85,6 +85,8 @@ dependencies {
 
     // Bildschirmfotos der Oberfläche ohne Handy (Paparazzi)
     testImplementation("junit:junit:4.13.2")
+    // echtes org.json für JVM-Tests (KI-Test liest die Antworten wie die App)
+    testImplementation("org.json:json:20240303")
 }
 
 // Paparazzi (Vorschaubilder) braucht für die Tests Java 21

@@ -1,0 +1,47 @@
+name: KI-Test
+
+# Testet die Kalorien-Schätzung mit vielen Alltagssätzen gegen Groq.
+# Braucht das Repository-Secret GROQ_API_KEY. Ohne Secret wird nichts getestet.
+on:
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: "Nur Sätze mit diesem Wort (leer = alle)"
+        required: false
+      model:
+        description: "Groq-Modell"
+        required: false
+        default: "openai/gpt-oss-120b"
+  push:
+    paths:
+      - "app/src/main/java/de/healthbuddy/app/ai/**"
+      - "app/src/main/java/de/healthbuddy/app/food/**"
+      - "app/src/test/java/de/healthbuddy/app/FoodEvalTest.kt"
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: KI-Test
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ github.event.inputs.model }}
+          EVAL_FILTER: ${{ github.event.inputs.filter }}
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then echo "::warning::Secret GROQ_API_KEY fehlt, KI-Test übersprungen"; exit 0; fi
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests 'de.healthbuddy.app.FoodEvalTest' -i 2>&1 | grep -E "^\| |ERGEBNIS|FAILED|Exception" || true
+          if [ -f app/build/eval/report.md ]; then cat app/build/eval/report.md >> "$GITHUB_STEP_SUMMARY"; cat app/build/eval/report.md; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ki-test-report
+          path: app/build/eval/report.md
+          if-no-files-found: ignore
