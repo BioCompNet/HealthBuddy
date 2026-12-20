@@ -62,7 +62,7 @@ class HomeFullTest {
     @Test fun variante_b_1() = part(0, 2)
     @Test fun variante_b_2() = part(1, 2)
 
-    private fun part(k: Int, layout: Int = 0) {
+    private fun part(k: Int, layout: Int = 2) {
         val s = ScreenshotTest()
         val today = LocalDate.now()
         val nights = (0..20).map { b ->

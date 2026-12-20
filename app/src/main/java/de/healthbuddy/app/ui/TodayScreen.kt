@@ -317,7 +317,7 @@ internal fun DayContent(
     week: de.healthbuddy.app.analysis.WeekReport? = null,
     onOpenWeek: () -> Unit = {},
     /** 0 = bisher, 1 = Essen oben + wischbare Zeile, 2 = Essen oben + Raster. */
-    layout: Int = 0,
+    layout: Int = 2,
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
