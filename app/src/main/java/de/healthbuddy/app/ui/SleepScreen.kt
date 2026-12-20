@@ -85,7 +85,7 @@ private fun SleepHungerCard(h: de.healthbuddy.app.analysis.SleepHungerReport) {
             Column(Modifier.padding(bottom = 8.dp)) {
                 Row {
                     Text(label, fontSize = sp(13f), color = SleepColors.Soft, modifier = Modifier.weight(1f))
-                    Text(v?.let { "${it.toInt()} kcal" } ?: "–", fontSize = sp(14f), fontWeight = FontWeight.Bold, color = SleepColors.Ink)
+                    Text(v?.let { "${it.roundToInt()} kcal" } ?: "–", fontSize = sp(14f), fontWeight = FontWeight.Bold, color = SleepColors.Ink)
                 }
                 Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFEFEDF7))) {
                     if (v != null) Box(Modifier.fillMaxWidth((v / max).toFloat()).height(14.dp).clip(RoundedCornerShape(7.dp)).background(c))
@@ -97,7 +97,7 @@ private fun SleepHungerCard(h: de.healthbuddy.app.analysis.SleepHungerReport) {
         bar("😴 nach langen Nächten (ab 7 h)", h.kcalAfterLong, h.longNights, SleepColors.Light)
         h.extraKcal?.let { e ->
             Text(
-                (if (e >= 0) "+" else "−") + "${kotlin.math.abs(e).toInt()} kcal",
+                (if (e >= 0) "+" else "−") + "${kotlin.math.abs(e).roundToInt()} kcal",
                 fontSize = sp(26f), fontWeight = FontWeight.ExtraBold, color = if (e >= 150) SleepColors.Awake else SleepColors.Good,
             )
         }
