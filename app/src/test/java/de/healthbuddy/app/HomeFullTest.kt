@@ -36,6 +36,9 @@ import de.healthbuddy.app.ui.BodyContent
 import de.healthbuddy.app.ui.CompareWith
 import de.healthbuddy.app.ui.DayContent
 import de.healthbuddy.app.ui.HealthBuddyTheme
+import java.time.LocalDate
+import org.junit.Rule
+import org.junit.Test
 import de.healthbuddy.app.ui.HistoryContent
 import de.healthbuddy.app.ui.HomeData
 
