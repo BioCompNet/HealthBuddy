@@ -58,7 +58,7 @@ import java.time.ZoneId
 class ScreenshotTest {
 
     @get:Rule
-    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 6000))
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 3000))
 
     private val zone = ZoneId.systemDefault()
     private fun today(h: Int, m: Int): Instant = LocalDate.now().atTime(LocalTime.of(h, m)).atZone(zone).toInstant()
@@ -286,8 +286,14 @@ class ScreenshotTest {
     private val sleepReport by lazy { de.healthbuddy.app.analysis.SleepAnalysis.analyze(AnalysisSamples.nights(), 45, AnalysisSamples.workoutDays)!! }
     private val sportReport by lazy { de.healthbuddy.app.analysis.SportAnalysis.analyze(AnalysisSamples.workouts(), AnalysisSamples.resting(), emptyList(), 45, AnalysisSamples.today) }
     private fun page(content: @Composable () -> Unit) = paparazzi.snapshot { HealthBuddyTheme(dark = false, dynamic = false) { content() } }
-    @Test fun schlaf_seite() = page { de.healthbuddy.app.ui.SleepContent(sleepReport) }
-    @Test fun sport_seite() = page { de.healthbuddy.app.ui.SportContent(sportReport) }
+    @Test fun schlaf_1() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 1) }
+    @Test fun schlaf_2() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 2) }
+    @Test fun schlaf_3() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 3) }
+    @Test fun schlaf_4() = page { de.healthbuddy.app.ui.SleepContent(sleepReport, part = 4) }
+    @Test fun sport_1() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 1) }
+    @Test fun sport_2() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 2) }
+    @Test fun sport_3() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 3) }
+    @Test fun sport_4() = page { de.healthbuddy.app.ui.SportContent(sportReport, part = 4) }
 
     @Test fun monster_rot() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(0.62, de.healthbuddy.app.goal.GoalDirection.GAIN) }
     @Test fun monster_orange() = feelScreen { de.healthbuddy.app.ui.MonsterGauge(0.85, de.healthbuddy.app.goal.GoalDirection.GAIN) }

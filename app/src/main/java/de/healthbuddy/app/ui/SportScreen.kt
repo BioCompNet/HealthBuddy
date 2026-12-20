@@ -61,23 +61,15 @@ private fun de1(v: Double) = "%.1f".format(Locale.GERMAN, v)
 /** Ganze Sportseite: Fitness-Kopf, Wochenziel, Pulszonen, Trainingslast, Ruhepuls, Fortschritt, Einheiten, Tipps. */
 @Composable
 fun SportContent(r: SportReport, onBack: () -> Unit = {}, part: Int = 0) {
+    // part 1–4 nur für Vorschaubilder (lange Seite in Stücken), 0 = alles
+    fun show(p: Int) = part == 0 || part == p
     Column(Modifier.fillMaxWidth().background(SportColors.Page)) {
-        if (part == 0 || part == 1) {
-            SportHeader(r, onBack)
-            Column(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                WeekGoalCard(r)
-                ZonesCard(r)
-                LoadCard(r)
-            }
-        }
-        if (part == 0 || part == 2) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                RestingCard(r)
-                ProgressCard(r)
-                RecentCard(r)
-                SportTips(r)
-                SportMethod()
-            }
+        if (show(1)) SportHeader(r, onBack)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (show(1)) WeekGoalCard(r)
+            if (show(2)) { ZonesCard(r); LoadCard(r) }
+            if (show(3)) { RestingCard(r); ProgressCard(r) }
+            if (show(4)) { RecentCard(r); SportTips(r); SportMethod() }
         }
     }
 }

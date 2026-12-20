@@ -62,23 +62,15 @@ private val HM = DateTimeFormatter.ofPattern("HH:mm")
 /** Ganze Schlafseite: Kopf mit Schlafwert, Hypnogramm, Phasen, Kennzahlen, Erholung, Rhythmus, Trend, Tipps. */
 @Composable
 fun SleepContent(r: SleepReport, onBack: () -> Unit = {}, part: Int = 0) {
+    // part 1–4 nur für Vorschaubilder (lange Seite in Stücken), 0 = alles
+    fun show(p: Int) = part == 0 || part == p
     Column(Modifier.fillMaxWidth().background(SleepColors.Page)) {
-        if (part == 0 || part == 1) {
-            SleepHeader(r, onBack)
-            Column(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                HypnogramCard(r)
-                PhasesCard(r)
-                SleepMetricsGrid(r)
-            }
-        }
-        if (part == 0 || part == 2) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                RecoveryCard(r)
-                RhythmCard(r)
-                TrendCard(r)
-                TipsCard(r)
-                MethodCard()
-            }
+        if (show(1)) SleepHeader(r, onBack)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (show(1)) HypnogramCard(r)
+            if (show(2)) { PhasesCard(r); SleepMetricsGrid(r) }
+            if (show(3)) { RecoveryCard(r); RhythmCard(r) }
+            if (show(4)) { TrendCard(r); TipsCard(r); MethodCard() }
         }
     }
 }
