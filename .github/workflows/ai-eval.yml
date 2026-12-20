@@ -12,15 +12,15 @@ on:
         description: "Groq-Modell"
         required: false
         default: "openai/gpt-oss-120b"
-  push:
-    paths:
-      - "app/src/main/java/de/healthbuddy/app/ai/**"
-      - "app/src/main/java/de/healthbuddy/app/food/**"
-      - "app/src/test/java/de/healthbuddy/app/FoodEvalTest.kt"
-      - ".github/workflows/ai-eval.yml"
+  # bewusst kein automatischer Start: der Test teilt sich das Groq-Tageslimit mit der App
+
+concurrency:
+  group: ki-test
+  cancel-in-progress: true
 
 jobs:
   eval:
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -38,7 +38,7 @@ jobs:
           EVAL_FILTER: ${{ github.event.inputs.filter }}
         run: |
           if [ -z "$GROQ_API_KEY" ]; then echo "::warning::Secret GROQ_API_KEY fehlt, KI-Test übersprungen"; exit 0; fi
-          ./gradlew --no-daemon :app:testDebugUnitTest --tests 'de.healthbuddy.app.FoodEvalTest' -i 2>&1 | grep -E "^\| |ERGEBNIS|FAILED|Exception" || true
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests 'de.healthbuddy.app.FoodEvalTest' -i 2>&1 | grep --line-buffered -E "\| [✓✗⚠] \||ERGEBNIS|ABBRUCH|FAILED|Exception" || true
           if [ -f app/build/eval/report.md ]; then cat app/build/eval/report.md >> "$GITHUB_STEP_SUMMARY"; cat app/build/eval/report.md; fi
       - uses: actions/upload-artifact@v4
         if: always()

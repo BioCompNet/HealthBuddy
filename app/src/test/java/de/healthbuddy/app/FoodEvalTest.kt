@@ -139,12 +139,19 @@ class FoodEvalTest {
             val code = c.responseCode
             val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
             val ms = System.currentTimeMillis() - t0
-            if (code == 429) { Thread.sleep(wait); wait *= 2; return@repeat }
+            if (code == 429) {
+                // kurzes Minutenlimit: warten; Tageslimit (lange Wartezeit): abbrechen statt ewig zu hängen
+                val after = c.getHeaderField("retry-after")?.toDoubleOrNull() ?: 0.0
+                if (after > 30 || body.contains("per day", ignoreCase = true)) throw DailyLimit(body.take(200))
+                Thread.sleep(maxOf(wait, (after * 1000).toLong())); wait *= 2; return@repeat
+            }
             check(code in 200..299) { "Groq $code: ${body.take(300)}" }
             return JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content") to ms
         }
         error("Groq: Rate-Limit")
     }
+
+    private class DailyLimit(msg: String) : Exception(msg)
 
     @Test fun eval() {
         val key = System.getenv("GROQ_API_KEY").orEmpty()
@@ -166,6 +173,10 @@ class FoodEvalTest {
                 if (good) ok++
                 val items = fixed.items.joinToString("; ") { "${it.name} ${it.grams.roundToInt()} ${if (Units.isLiquid(it.name)) "ml" else "g"} ${it.kcal.roundToInt()}" }
                 "| ${if (good) "✓" else "✗"} | $text | $items${if (bad.isNotEmpty()) " ⛔ falsch zerlegt: $bad" else ""} | $total | ${range.first}–${range.last} | $ms |"
+            } catch (e: DailyLimit) {
+                println("ABBRUCH Groq-Tageslimit: ${e.message}")
+                out.append("\n**Abbruch: Groq-Tageslimit erreicht** (${e.message})\n")
+                break
             } catch (e: Exception) {
                 "| ⚠ | $text | Fehler: ${e.message?.take(120)} | – | ${range.first}–${range.last} | – |"
             }
