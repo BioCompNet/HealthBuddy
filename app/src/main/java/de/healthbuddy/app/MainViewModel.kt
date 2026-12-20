@@ -150,6 +150,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var creditGenLoaded = -1
     private var creditPctUsed = -1
 
+    /** Übersicht aller Gesundheitsdaten (Einstellungen). */
+    var inventory by mutableStateOf<List<DataStat>?>(null)
+        private set
+    var inventoryLoading by mutableStateOf(false)
+        private set
+    var missingReads by mutableStateOf(0)
+        private set
+
+    fun loadInventory() {
+        if (!health.isAvailable || inventoryLoading) return
+        viewModelScope.launch {
+            inventoryLoading = true
+            try {
+                missingReads = safely(0) { health.missingReadPermissions() }
+                inventory = safely(inventory ?: emptyList()) { health.inventory() }
+            } finally {
+                inventoryLoading = false
+            }
+        }
+    }
+
     /** „Neu laden“: fehlende Rechte (Gesamt-kcal, Strecke) einmal anfragen, dann alles neu lesen. */
     fun resync(requestPermissions: () -> Unit) {
         viewModelScope.launch {

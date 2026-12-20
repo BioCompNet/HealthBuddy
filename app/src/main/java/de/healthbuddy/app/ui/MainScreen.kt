@@ -86,7 +86,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
                 0 -> TodayScreen(vm, actions)
                 1 -> HistoryScreen(vm)
                 2 -> BodyScreen(vm)
-                else -> SettingsScreen(vm)
+                else -> SettingsScreen(vm, actions.requestHealthPermissions)
             }
         }
     }

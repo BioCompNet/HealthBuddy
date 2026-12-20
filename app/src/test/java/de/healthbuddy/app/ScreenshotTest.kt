@@ -652,6 +652,30 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun gesundheitsdaten() = sheet {
+        val S = de.healthbuddy.app.DataStat
+        androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            de.healthbuddy.app.ui.HealthDataCard(
+                listOf(
+                    S("👣", "Schritte", 1840, "412 Schritte · 20. Dez.", "Bewegung"),
+                    S("📏", "Strecke", 610, "0,31 km · 20. Dez.", "Bewegung"),
+                    S("🪜", "Stockwerke", 0, null, "Bewegung"),
+                    S("🏃", "Trainings", 14, "Laufband · 20. Dez.", "Bewegung"),
+                    S("🔥", "Aktive kcal", 2210, "12 kcal · 20. Dez.", "Energie"),
+                    S("🔋", "Gesamt-kcal", 2890, "96 kcal · 20. Dez.", "Energie"),
+                    S("💧", "Trinken", null, null, "Energie"),
+                    S("⚖️", "Gewicht", 22, "86,6 kg · 20. Dez.", "Körper"),
+                    S("🧈", "Körperfett", 22, "24,1 % · 20. Dez.", "Körper"),
+                    S("❤️", "Puls", 960, "71 bpm · 20. Dez.", "Herz & Kreislauf"),
+                    S("〰️", "HRV", 30, "42 ms · 20. Dez.", "Herz & Kreislauf"),
+                    S("🩸", "Sauerstoff (SpO₂)", 28, "96 % · 20. Dez.", "Herz & Kreislauf"),
+                    S("🛌", "Schlaf", 30, "7 h 12 min · 20. Dez.", "Schlaf"),
+                ),
+                loading = false, missing = 12, onLoad = {}, onAllow = {},
+            )
+        }
+    }
+
     @Test fun essen_suche() = sheet {
         de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
         de.healthbuddy.app.ui.FoodSheet(

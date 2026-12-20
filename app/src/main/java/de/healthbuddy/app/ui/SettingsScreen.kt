@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material3.Button
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +61,7 @@ private fun Float.show() = toString().replace('.', ',').removeSuffix(",0")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(vm: MainViewModel) {
+fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
     val p = vm.prefs
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -281,6 +283,7 @@ fun SettingsScreen(vm: MainViewModel) {
         }
 
         item {
+            HealthDataCard(vm.inventory, vm.inventoryLoading, vm.missingReads, onLoad = vm::loadInventory, onAllow = onRequestPermissions)
             SectionCard("Darstellung", Icons.Default.AutoAwesome, Palette.Weight) {
                 SwitchRow("Einfach-Modus (nur Kalorien, Mahlzeiten, kleiner Schritt)", simple) { simple = it; saved = false }
                 SwitchRow("Vorher-Umriss am Avatar zeigen", showPrev) { showPrev = it; saved = false }
@@ -570,5 +573,54 @@ internal fun AiTestRow(result: String?, onTest: () -> Unit) {
             color = if (it.startsWith("✓")) Palette.StepsDark else if (it.startsWith("✗")) warnColor() else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = 4.dp),
         )
+    }
+}
+
+/** Welche Gesundheitsdaten kommen in Health Connect an? (letzte 30 Tage) */
+@Composable
+internal fun HealthDataCard(
+    stats: List<de.healthbuddy.app.DataStat>?,
+    loading: Boolean,
+    missing: Int,
+    onLoad: () -> Unit,
+    onAllow: () -> Unit,
+) {
+    SectionCard("Deine Gesundheitsdaten", Icons.Default.Favorite, Palette.Over) {
+        Text(
+            "Was deine Uhr, Waage und andere Apps in Health Connect speichern (letzte 30 Tage). Je mehr ankommt, desto besser kann ich auswerten.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (missing > 0) {
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.Button(onClick = onAllow, modifier = Modifier.fillMaxWidth()) {
+                Text("Zugriff auf $missing weitere Datenarten erlauben")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        if (stats == null) {
+            androidx.compose.material3.OutlinedButton(onClick = onLoad, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                Text(if (loading) "Lese Daten …" else "📊 Übersicht anzeigen")
+            }
+            return@SectionCard
+        }
+        stats.groupBy { it.group }.forEach { (group, list) ->
+            Text(group, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+            list.forEach { s ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.emoji, fontSize = 16.sp, modifier = Modifier.width(28.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(s.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        if (s.latest != null && (s.count ?: 0) > 0) Text("zuletzt ${s.latest}", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    val (txt, col) = when {
+                        s.count == null -> "kein Zugriff" to Color(0xFFB0A8C0)
+                        s.count == 0 -> "keine Daten" to Color(0xFFB0A8C0)
+                        else -> String.format(java.util.Locale.GERMANY, "%,d Werte", s.count) to Color(0xFF2E9E6E)
+                    }
+                    Text(txt, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = col)
+                }
+            }
+        }
+        androidx.compose.material3.TextButton(onClick = onLoad, enabled = !loading) { Text(if (loading) "Lese Daten …" else "🔄 Neu einlesen") }
     }
 }

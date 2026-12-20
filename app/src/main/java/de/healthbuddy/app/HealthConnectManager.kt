@@ -559,6 +559,13 @@ class HealthConnectManager(private val context: Context) {
 
     // ---------- Schlaf- und Sportanalyse ----------
 
+    /** Übersicht aller Gesundheitsdaten der letzten 30 Tage. */
+    suspend fun inventory(): List<DataStat> = HealthInventory.load(client)
+
+    /** Wie viele der nützlichen Leserechte fehlen noch? */
+    suspend fun missingReadPermissions(): Int =
+        (HealthInventory.READ_PERMISSIONS - client.permissionController.getGrantedPermissions()).size
+
     /** Fehlen Rechte für Gesamt-kcal oder Strecke der Trainings? */
     suspend fun missingWorkoutPermissions(): Boolean =
         !client.permissionController.getGrantedPermissions().containsAll(WORKOUT_PERMISSIONS)
@@ -727,7 +734,8 @@ class HealthConnectManager(private val context: Context) {
             HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
             HealthPermission.getReadPermission(DistanceRecord::class),
         )
-        val OPTIONAL_PERMISSIONS = ANALYSIS_PERMISSIONS + WORKOUT_PERMISSIONS + HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
+        val OPTIONAL_PERMISSIONS = ANALYSIS_PERMISSIONS + WORKOUT_PERMISSIONS + HealthInventory.READ_PERMISSIONS +
+            HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
 
         /** Zählt als Krafttraining (ein Tag = eine Einheit). */
         val STRENGTH_TYPES = setOf(
