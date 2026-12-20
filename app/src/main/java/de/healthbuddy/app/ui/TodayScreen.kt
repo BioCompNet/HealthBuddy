@@ -133,6 +133,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                     vm.summary.workouts.sumOf { java.time.Duration.between(it.start, it.end).toMinutes() }.toInt(),
                 ),
                 onWater = vm::addWater,
+                week = vm.week?.takeIf { java.time.LocalDate.now().dayOfWeek.value >= 7 || java.time.LocalDate.now().dayOfWeek.value == 1 },
+                onOpenWeek = { vm.openDetail("week") },
                 onOpenRecovery = { vm.openDetail("recovery") },
                 syncing = vm.loading,
             )
@@ -312,6 +314,8 @@ internal fun DayContent(
     waterMl: Int = 0,
     waterGoalMl: Int = 2000,
     onWater: ((Int) -> Unit)? = null,
+    week: de.healthbuddy.app.analysis.WeekReport? = null,
+    onOpenWeek: () -> Unit = {},
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -358,6 +362,7 @@ internal fun DayContent(
                     modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
+            week?.let { w -> item { WeekHomeCard(w, home.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, onOpenWeek) } }
             illness?.let { w -> item { IllnessCard(w, onOpenRecovery) } }
             readiness?.let { r -> item { RecoveryHomeCard(r, onOpenRecovery) } }
             if (home.welcomeBack) item {

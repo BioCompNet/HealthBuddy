@@ -723,6 +723,35 @@ class ScreenshotTest {
         }
     }
 
+    private fun demoWeek(): de.healthbuddy.app.analysis.WeekReport {
+        val t = LocalDate.of(2026, 12, 20)
+        val ds = (0L..13L).map { t.minusDays(it) }
+        return de.healthbuddy.app.analysis.WeekAnalysis.build(
+            t,
+            eaten = ds.associateWith { 1850.0 + (it.dayOfMonth % 4) * 130 },
+            protein = ds.associateWith { if (it.dayOfMonth % 3 == 0) 110.0 else 152.0 },
+            steps = ds.associateWith { 7000L + (it.dayOfMonth % 5) * 900 },
+            sportKcal = ds.associateWith { if (it.dayOfMonth % 2 == 0) 420.0 else 0.0 },
+            credit = ds.associateWith { if (it.dayOfMonth % 2 == 0) 210.0 else 0.0 },
+            sleepMin = ds.associateWith { 400 + (it.dayOfMonth % 3) * 25 },
+            weights = ds.map { it to 87.4 - (13 - t.toEpochDay() + it.toEpochDay()) * -0.05 + (it.dayOfMonth % 3) * 0.2 },
+            water = ds.associateWith { if (it.dayOfMonth % 3 == 0) 1500 else 2100 },
+            kcalGoal = 2240, proteinGoal = 150, stepGoal = 10000, sleepGoalH = 8.0, waterGoal = 2000, gain = false,
+        )!!
+    }
+
+    @Test fun woche_karte() = sheet {
+        androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color(0xFFF7F5FB)).padding(10.dp)) {
+            de.healthbuddy.app.ui.WeekHomeCard(demoWeek(), false) {}
+        }
+    }
+
+    @Test fun woche_seite() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.foundation.layout.Column { de.healthbuddy.app.ui.WeekContent(demoWeek(), false) }
+        }
+    }
+
     @Test fun trinken() = sheet {
         val today = LocalDate.now()
         val (t, txt) = de.healthbuddy.app.analysis.Hydration.waterWeightHint(listOf(today.minusDays(1) to 86.4, today to 87.3), today)!!

@@ -34,6 +34,10 @@ import de.healthbuddy.app.MainViewModel
 @Composable
 fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit) {
     val close = { vm.detail = null }
+    if (which == "week") {
+        WeekPage(vm.week, vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, close)
+        return
+    }
     if (which == "recovery") {
         RecoveryPage(vm.readiness, close, vm.illness)
         return

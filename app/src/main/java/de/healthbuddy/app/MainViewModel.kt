@@ -89,6 +89,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         waterOwnMl = v
     }
 
+    var week by mutableStateOf<de.healthbuddy.app.analysis.WeekReport?>(null)
     var illness by mutableStateOf<de.healthbuddy.app.analysis.IllnessWarning?>(null)
         private set
     /** Schlaf & Hunger (null = zu wenig Daten). */
@@ -113,6 +114,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sleepHunger = de.healthbuddy.app.analysis.SleepHungerAnalysis.analyze(
             nights, safely(history) { health.readDailyTotals(31) }.associate { it.date to it.eatenKcal },
         )
+        val today = java.time.LocalDate.now()
+        val totals = safely(history) { health.readDailyTotals(16) }
+        week = de.healthbuddy.app.analysis.WeekAnalysis.build(
+            today,
+            eaten = totals.associate { it.date to it.eatenKcal },
+            protein = totals.associate { it.date to it.proteinG },
+            steps = totals.associate { it.date to it.steps },
+            sportKcal = load, credit = creditByDay,
+            sleepMin = nights.associate { it.date to it.asleepMin },
+            weights = weights.map { it.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.kg },
+            water = de.healthbuddy.app.analysis.Hydration.parse(prefs.waterLog),
+            kcalGoal = prefs.dailyKcalGoal, proteinGoal = prefs.effectiveProteinG, stepGoal = prefs.stepGoal,
+            sleepGoalH = prefs.sleepGoalHours.toDouble(),
+            waterGoal = de.healthbuddy.app.analysis.Hydration.goalMl(prefs.sex, prefs.age, 0),
+            gain = prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN,
+        )
         composition = de.healthbuddy.app.analysis.CompositionAnalysis.analyze(
             safely(emptyList()) { health.readComposition(120) },
             gain = prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN,
@@ -122,7 +139,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Detailseite öffnen und ihre Daten (neu) lesen. */
     fun openDetail(which: String) {
         detail = which
-        if (which == "recovery") return
+        if (which == "recovery" || which == "week") return
         if (!health.isAvailable) return
         viewModelScope.launch {
             detailLoading = true

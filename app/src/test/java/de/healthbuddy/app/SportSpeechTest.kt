@@ -427,3 +427,18 @@ class HydrationTest {
         assertEquals(true, H.waterWeightHint(listOf(d.minusDays(1) to 86.4, d to 87.2), d) != null)
     }
 }
+
+class WeekTest {
+    @Test fun deficitBecomesFat() {
+        val t = java.time.LocalDate.of(2026, 12, 20)
+        val ds = (0L..13L).map { t.minusDays(it) }
+        val r = de.healthbuddy.app.analysis.WeekAnalysis.build(
+            t, ds.associateWith { 1700.0 }, ds.associateWith { 150.0 }, ds.associateWith { 9000L },
+            emptyMap(), emptyMap(), emptyMap(), emptyList(), emptyMap(),
+            2200, 150, 10000, 8.0, 2000, false,
+        )!!
+        assertEquals(7, r.loggedDays)
+        assertEquals(3500.0, r.balanceKcal, 0.1)
+        assertEquals(true, r.tiles.first { it.label == "Eiweiß" }.good)
+    }
+}
