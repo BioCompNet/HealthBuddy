@@ -248,6 +248,40 @@ class ScreenshotTest {
         de.healthbuddy.app.ui.MealsCard(summary, 2160.0, 13, {}, {}, {}, {}, {}, {})
     }
 
+    private val feelMeals = listOf(
+        de.healthbuddy.app.ui.FeelMeal("Frühstück", "🥐", de.healthbuddy.app.ui.FeelZone.GREEN, "passt", listOf("Magerquark", "Beeren", "Kaffee")),
+        de.healthbuddy.app.ui.FeelMeal("Mittag", "🍝", de.healthbuddy.app.ui.FeelZone.ORANGE, "etwas viel", listOf("Spaghetti Bolognese")),
+        de.healthbuddy.app.ui.FeelMeal("Abend", "🍲", null, "später", emptyList()),
+        de.healthbuddy.app.ui.FeelMeal("Snacks", "🍎", de.healthbuddy.app.ui.FeelZone.GREEN, "passt", listOf("Apfel")),
+    )
+
+    private fun feelScreen(top: @androidx.compose.runtime.Composable () -> Unit) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0xFFFBF9FF), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    androidx.compose.material3.Text("Sonntag, 20. Dezember", fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp))
+                    androidx.compose.material3.Text("Hallo Thomas 👋", fontSize = androidx.compose.ui.unit.TextUnit(26f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+                    Spacer(Modifier.height(18.dp))
+                    top()
+                    Spacer(Modifier.height(18.dp))
+                    androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color.White) {
+                        Column(Modifier.padding(16.dp)) {
+                            androidx.compose.material3.Text("Mahlzeiten", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            de.healthbuddy.app.ui.FeelMealList(feelMeals)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private val feelPace = de.healthbuddy.app.ui.feelPace(1000.0, 2160.0, 13.0)
+
+    @Test fun gefuehl_a_tacho() = feelScreen { de.healthbuddy.app.ui.FeelGauge(feelPace, de.healthbuddy.app.goal.GoalDirection.LOSE) }
+    @Test fun gefuehl_b_tagesweg() = feelScreen { de.healthbuddy.app.ui.FeelDayPath(feelMeals, feelPace, de.healthbuddy.app.goal.GoalDirection.LOSE) }
+    @Test fun gefuehl_c_tank() = feelScreen { de.healthbuddy.app.ui.FeelTank(feelPace, de.healthbuddy.app.goal.GoalDirection.LOSE) }
+    @Test fun gefuehl_a_zunehmen_wenig() = feelScreen { de.healthbuddy.app.ui.FeelGauge(0.7, de.healthbuddy.app.goal.GoalDirection.GAIN) }
+
     /** So sieht die aufgeklappte Sorten-Auswahl aus (Popups rendert die Vorschau nicht). */
     @Test
     fun sorten_auswahl() = sheet {
