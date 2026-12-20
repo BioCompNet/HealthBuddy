@@ -432,6 +432,8 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
+        item { UsageCard(vm.costs.usage, groqActive = provider == AiProvider.GROQ) }
+
         item {
             val c = vm.costs
             SectionCard("Gemini-Kosten", Icons.Default.Savings, Palette.MoneyDark) {

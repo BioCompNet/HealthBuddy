@@ -24,6 +24,7 @@ data class CostSummary(
     val monthRequests: Int,
     val limitUsd: Double,
     val recent: List<CostEntry>,
+    val usage: UsageStats = UsageStats.from(emptyList()),
 ) {
     val monthShare: Double get() = if (limitUsd <= 0) 0.0 else monthUsd / limitUsd
 }
@@ -50,13 +51,15 @@ class CostTracker(context: Context) {
         val today = LocalDate.now(zone)
         val month = YearMonth.now(zone)
         val all = load()
-        val monthEntries = all.filter { YearMonth.from(it.time.atZone(zone)) == month }
+        // Kosten und Anfragen hier nur für Gemini; Lokal und Groq stehen in der Verbrauchs-Statistik
+        val monthEntries = all.filter { YearMonth.from(it.time.atZone(zone)) == month && it.source() == AiSource.GEMINI }
         return CostSummary(
             todayUsd = all.filter { it.time.atZone(zone).toLocalDate() == today }.sumOf { it.costUsd },
             monthUsd = monthEntries.sumOf { it.costUsd },
             monthRequests = monthEntries.size,
             limitUsd = limitUsd,
             recent = all.takeLast(20).reversed(),
+            usage = UsageStats.from(all, today, zone),
         )
     }
 

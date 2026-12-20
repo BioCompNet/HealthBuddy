@@ -21,7 +21,7 @@ enum class NanoState(val label: String) {
  * Gemini Nano läuft direkt auf dem Handy (Pixel 9 / 10 / 11) über den Systemdienst AICore.
  * Kostenlos, offline, aber nur im Vordergrund nutzbar.
  */
-class GeminiNanoAnalyzer {
+class GeminiNanoAnalyzer(private val costs: CostTracker? = null) {
 
     private val model by lazy { Generation.getClient() }
 
@@ -50,16 +50,17 @@ class GeminiNanoAnalyzer {
 
     suspend fun analyzeText(text: String): FoodAnalysis {
         ensureReady()
-        val first = ask(TextPart(FoodPrompt.forText(text)))
+        val first = ask(FoodPrompt.forText(text))
         val parsed = runCatching { FoodPrompt.parse(first, SOURCE) }
         // Kleines Modell hat kein JSON geliefert: einmal mit einfachem Zeilenformat nachfragen
         val a = parsed.getOrNull()?.takeIf { it.items.isNotEmpty() }
-            ?: runCatching { FoodPrompt.parse(ask(TextPart(FoodPrompt.forTextSimple(text))), SOURCE) }.getOrNull()?.takeIf { it.items.isNotEmpty() }
+            ?: runCatching { FoodPrompt.parse(ask(FoodPrompt.forTextSimple(text)), SOURCE) }.getOrNull()?.takeIf { it.items.isNotEmpty() }
             ?: throw (parsed.exceptionOrNull() ?: IllegalStateException("Die KI hat nichts erkannt."))
         return NutritionTable.refine(a)
     }
 
-    private suspend fun ask(text: TextPart, image: ImagePart? = null): String {
+    private suspend fun ask(prompt: String, image: ImagePart? = null): String {
+        val text = TextPart(prompt)
         val config: com.google.mlkit.genai.prompt.GenerateContentRequest.Builder.() -> Unit = {
             temperature = 0.2f
             topK = 10
@@ -69,13 +70,16 @@ class GeminiNanoAnalyzer {
         val response = model.generateContent(
             if (image != null) generateContentRequest(image, text, config) else generateContentRequest(text, config),
         )
-        return response.candidates.firstOrNull()?.text ?: throw AiUnavailableException("Gemini Nano hat keine Antwort geliefert.")
+        val out = response.candidates.firstOrNull()?.text ?: throw AiUnavailableException("Gemini Nano hat keine Antwort geliefert.")
+        // Nano nennt keine Tokenzahlen: grob 4 Zeichen pro Token, ein Bild etwa 260 Tokens
+        costs?.record("nano", if (image != null) "Foto" else "Text", prompt.length / 4 + (if (image != null) 260 else 0), out.length / 4, 0.0, 0.0)
+        return out
     }
 
     suspend fun analyzePhoto(bitmap: Bitmap, hint: String?): FoodAnalysis {
         ensureReady()
         val scaled = GeminiCloudAnalyzer.scaleDown(bitmap, 768)
-        return NutritionTable.refine(FoodPrompt.parse(ask(TextPart(FoodPrompt.forPhoto(hint)), ImagePart(scaled)), SOURCE))
+        return NutritionTable.refine(FoodPrompt.parse(ask(FoodPrompt.forPhoto(hint), ImagePart(scaled)), SOURCE))
     }
 
     private suspend fun ensureReady() {

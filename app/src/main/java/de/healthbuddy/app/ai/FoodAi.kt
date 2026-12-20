@@ -11,7 +11,7 @@ import de.healthbuddy.app.Prefs
  */
 class FoodAi(context: Context, private val prefs: Prefs) {
     val costs = CostTracker(context)
-    val nano = GeminiNanoAnalyzer()
+    val nano = GeminiNanoAnalyzer(costs)
     val cloud = GeminiCloudAnalyzer(prefs, costs)
     val groq = GroqAnalyzer(prefs, costs)
 
