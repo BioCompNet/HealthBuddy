@@ -73,7 +73,10 @@ object Portions {
         val n = name.lowercase().trim()
         if (n.isEmpty()) return emptyList()
         val words = n.split(' ', '-', ',', '/', '(', ')').filter { it.isNotBlank() }
-        val hit = table.firstOrNull { (keys, _) -> keys.any { k -> (' ' in k && n.contains(k)) || words.any { it == k } } }
+        // „Pizza Salami“ ist Pizza: das erste Wort bestimmt das Gericht, sonst irgendein Wort
+        val hit = table.firstOrNull { (keys, _) -> keys.any { k -> ' ' in k && n.contains(k) } }
+            ?: table.firstOrNull { (keys, _) -> keys.any { k -> words.firstOrNull() == k } }
+            ?: table.firstOrNull { (keys, _) -> keys.any { k -> words.any { it == k } } }
             ?: table.filter { (keys, _) -> keys.any { k -> k.length >= 4 && words.any { it.endsWith(k) } } }
                 .maxByOrNull { (keys, _) -> keys.filter { k -> words.any { it.endsWith(k) } }.maxOf { it.length } }
         return hit?.second?.plus(if (Units.isLiquid(name)) ML else GRAM) ?: emptyList()
