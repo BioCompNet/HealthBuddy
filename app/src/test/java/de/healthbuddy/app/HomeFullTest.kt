@@ -37,6 +37,12 @@ import de.healthbuddy.app.ui.CompareWith
 import de.healthbuddy.app.ui.DayContent
 import de.healthbuddy.app.ui.HealthBuddyTheme
 import java.time.LocalDate
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clipToBounds
 import org.junit.Rule
 import org.junit.Test
 import de.healthbuddy.app.ui.HistoryContent
@@ -45,9 +51,14 @@ import de.healthbuddy.app.ui.HomeData
 /** Ganze Startseite von oben bis unten, mit allen neuen Karten (die echte App zeigt sie nur, wenn sie zutreffen). */
 class HomeFullTest {
     @get:Rule
-    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 7600))
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 3000))
 
-    @Test fun startseite_komplett() {
+    @Test fun startseite_1() = part(0)
+    @Test fun startseite_2() = part(1)
+    @Test fun startseite_3() = part(2)
+    @Test fun startseite_4() = part(3)
+
+    private fun part(k: Int) {
         val s = ScreenshotTest()
         val today = LocalDate.now()
         val nights = (0..20).map { b ->
@@ -62,12 +73,14 @@ class HomeFullTest {
         val home = s.home.copy(hungerHint = hunger)
         paparazzi.snapshot {
             HealthBuddyTheme(dark = false, dynamic = false) {
-                androidx.compose.material3.Surface {
+                androidx.compose.material3.Surface(Modifier.fillMaxSize().clipToBounds()) {
+                  Box(Modifier.fillMaxWidth().wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(4200.dp).offset(y = (-1000 * k).dp)) {
                     de.healthbuddy.app.ui.DayContent(
                         home, s.summary, 2000, s.noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {},
                         readiness = s.demoReadiness(36.0, 61, 5.5), illness = ill,
                         waterMl = 1250, waterGoalMl = 2000, onWater = {}, week = s.demoWeek(),
                     )
+                  }
                 }
             }
         }
