@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -57,10 +58,23 @@ private class EditableItem(item: FoodItem) {
     /** Hat man kcal selbst geändert, rechnen Gramm sie nicht mehr um. */
     private var kcalTouched = false
 
+    /** Gewählte Sorte (z. B. Magerquark): dann rechnen wir mit ihren Nährwerten. */
+    private var per: de.healthbuddy.app.ai.NutritionTable.Per100? = null
+
     fun setGramsText(v: String) {
         grams = v
         val g = parsePortionGrams(v)?.takeIf { v.isNotBlank() } ?: return
-        if (!kcalTouched && original.grams > 0) kcal = (original.kcal * g / original.grams).roundToInt().toString()
+        val p = per
+        if (kcalTouched) return
+        if (p != null) kcal = (p.kcal * g / 100).roundToInt().toString()
+        else if (original.grams > 0) kcal = (original.kcal * g / original.grams).roundToInt().toString()
+    }
+
+    fun applyVariant(v: de.healthbuddy.app.food.Variant) {
+        name = v.name
+        per = v.per100
+        kcalTouched = false
+        setGramsText(grams)
     }
 
     fun setKcalText(v: String) {
@@ -74,6 +88,8 @@ private class EditableItem(item: FoodItem) {
     fun toItem(): FoodItem {
         val g = parsePortionGrams(grams) ?: original.grams
         val k = parseKcal(kcal) ?: original.kcal
+        val p = per
+        if (p != null && !kcalTouched) return FoodItem(name.trim(), g, k, p.protein * g / 100, p.carbs * g / 100, p.fat * g / 100)
         // Makros anteilig mitskalieren, wenn die kcal geändert wurden
         val f = if (original.kcal > 0) k / original.kcal else 1.0
         return FoodItem(name.trim(), g, k, original.proteinG * f, original.carbsG * f, original.fatG * f)
@@ -190,6 +206,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, singleLine = true, modifier = Modifier.weight(1f))
                     IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
                 }
+                VariantPicker(it)
                 // Zählbares (Brötchen, Ei, Scheibe …) zuerst in Stück; Gramm nur auf Wunsch
                 val unit = remember(it.name) { de.healthbuddy.app.food.Portions.countUnit(it.name) }
                 var gramMode by remember(it) { mutableStateOf(false) }
@@ -201,6 +218,9 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     }
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                }
+                de.healthbuddy.app.ai.Plausibility.warning(it.name, parsePortionGrams(it.grams), parseKcal(it.kcal))?.let { w ->
+                    Text("⚠️ $w", color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, end = 6.dp))
                 }
                 if (unit != null) {
                     val g = parsePortionGrams(it.grams)?.roundToInt() ?: 0
@@ -230,6 +250,45 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             a.source + if (a.costUsd > 0) " · Kosten: %.4f $".format(a.costUsd) else " · kostenlos",
             style = MaterialTheme.typography.bodySmall,
         )
+    }
+}
+
+/** Sorte wählen (Magerquark, Vollmilch …), wenn es das Lebensmittel in mehreren Stufen gibt. */
+@Composable
+private fun VariantPicker(item: EditableItem) {
+    val variants = remember(item.name) { de.healthbuddy.app.food.Variants.forName(item.name) }
+    if (variants.isEmpty()) return
+    val chosen = remember(item.name) { de.healthbuddy.app.food.Variants.matching(item.name) }
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.padding(top = 8.dp, end = 6.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
+                .background(if (chosen == null) Color(0xFFFFE9DC) else MaterialTheme.colorScheme.surface)
+                .clickable { open = true }.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Sorte", fontSize = 11.sp, color = Color(0xFF8A5A3C))
+                Text(chosen?.name ?: "Welche genau? Bitte wählen", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            Text("▾", fontSize = 18.sp, color = Color(0xFF8A5A3C))
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            variants.forEach { v ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(v.name, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${v.per100.kcal.roundToInt()} kcal · ${"%.1f".format(java.util.Locale.GERMANY, v.per100.protein)} g Eiweiß pro 100 ${de.healthbuddy.app.food.Units.short(v.name)}",
+                                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    onClick = { item.applyVariant(v); open = false },
+                )
+            }
+        }
     }
 }
 

@@ -98,6 +98,40 @@ object Portions {
         "anderthalb" to 1.5, "eineinhalb" to 1.5,
     )
 
+    private val AMOUNT_UNITS = mapOf(
+        "g" to 1.0, "gr" to 1.0, "gramm" to 1.0, "kg" to 1000.0, "kilo" to 1000.0, "kilogramm" to 1000.0,
+        "ml" to 1.0, "milliliter" to 1.0, "cl" to 10.0, "zentiliter" to 10.0, "l" to 1000.0, "liter" to 1000.0,
+    )
+
+    /**
+     * Gesprochene Menge in Gramm oder Milliliter vor einem Wort: „300 ml Milch“, „200g Quark“,
+     * „einen halben Liter fettarme Milch“, „0,5 l Milch“. Gibt Gramm bzw. ml zurück.
+     */
+    fun spokenAmount(text: String, word: String): Double? {
+        val w = word.lowercase()
+        val tokens = text.lowercase().split(Regex("[\\s;]+")).filter { it.isNotBlank() }
+        fun num(s: String?): Double? = s?.let { it.replace(',', '.').toDoubleOrNull() ?: NUMBER_WORDS[it] }
+        for (i in tokens.indices) {
+            if (!tokens[i].trimEnd(',').startsWith(w)) continue
+            // Einheit höchstens zwei Wörter vor dem Lebensmittel („250 ml fettarme Milch“)
+            for (back in 1..3) {
+                val tok = tokens.getOrNull(i - back) ?: break
+                val glued = Regex("^(\\d+(?:[.,]\\d+)?)([a-z]+)$").find(tok)  // „200g“
+                val (n, unit) = if (glued != null) num(glued.groupValues[1]) to glued.groupValues[2]
+                else {
+                    var before = num(tokens.getOrNull(i - back - 1))
+                    // „einen halben Liter“
+                    if (tokens.getOrNull(i - back - 1) in setOf("halben", "halbe", "halber") && num(tokens.getOrNull(i - back - 2)) != null) before = 0.5
+                    before to tok
+                }
+                val factor = AMOUNT_UNITS[unit] ?: continue
+                if (n == null) continue
+                return (n * factor).takeIf { it in 1.0..5000.0 }
+            }
+        }
+        return null
+    }
+
     /** Gesprochene Anzahl vor einem Wort: „2 Brötchen“, „zwei große Brötchen“ → 2. */
     fun spokenCount(text: String, word: String): Double? {
         val w = word.lowercase()
@@ -119,9 +153,17 @@ object Portions {
     fun fitToSpoken(items: List<de.healthbuddy.app.ai.FoodItem>, text: String): List<de.healthbuddy.app.ai.FoodItem> {
         val t = text.lowercase()
         return items.map { item ->
+            val nameWords = item.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }
+            // Gesagte Menge in g oder ml gilt immer: „300 ml Milch“, „200 g Magerquark“
+            nameWords.firstNotNullOfOrNull { spokenAmount(t, it) }?.let { g ->
+                if (item.grams > 0 && item.kcal > 0) {
+                    val f = g / item.grams
+                    return@map item.copy(grams = g, kcal = item.kcal * f, proteinG = item.proteinG * f, carbsG = item.carbsG * f, fatG = item.fatG * f)
+                }
+                return@map item.copy(grams = g)
+            }
             val unit = countUnit(item.name) ?: return@map item
             if (item.grams <= 0 || item.kcal <= 0) return@map item
-            val nameWords = item.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }
             val spoken = nameWords.firstNotNullOfOrNull { spokenCount(t, it) }
             val count = when {
                 spoken != null -> spoken

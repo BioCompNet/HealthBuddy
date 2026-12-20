@@ -25,7 +25,7 @@ class FoodAi(context: Context, private val prefs: Prefs) {
             FoodAnalysis(isFood = true, title = text, items = emptyList(), source = "Ohne KI-Schätzung (${e.message})")
         }.let { a ->
             // Gesagtes ist immer Essen; erkennt die KI nichts, bleibt der Text als Eintrag zum Ausfüllen
-            if (a.items.isNotEmpty()) a.copy(isFood = true, items = de.healthbuddy.app.food.Portions.fitToSpoken(a.items, text))
+            if (a.items.isNotEmpty()) Plausibility.fix(a.copy(isFood = true, items = de.healthbuddy.app.food.Portions.fitToSpoken(a.items, text)))
             else a.copy(isFood = true, title = text, items = listOf(FoodItem(text, 0.0, 0.0)))
         }
 
@@ -33,7 +33,7 @@ class FoodAi(context: Context, private val prefs: Prefs) {
         run(
             local = { nano.analyzePhoto(bitmap, hint) },
             remote = { cloud.analyzePhoto(bitmap, hint, ignoreLimit) },
-        )
+        ).let { Plausibility.fix(it) }
 
     private suspend fun run(
         local: suspend () -> FoodAnalysis,

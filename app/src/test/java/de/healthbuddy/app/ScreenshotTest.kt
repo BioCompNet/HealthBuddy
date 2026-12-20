@@ -218,6 +218,52 @@ class ScreenshotTest {
     }
 
     @Test
+    fun ki_sorten() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 24.dp)) {
+                    AnalysisCard(
+                        Analysis.Result(
+                            FoodAnalysis(
+                                isFood = true,
+                                title = "250 g Quark mit Beeren und ein Glas Milch",
+                                items = listOf(
+                                    FoodItem("Quark", 250.0, 168.0, 30.0, 10.0, 0.5),
+                                    FoodItem("Beeren", 100.0, 45.0, 1.0, 8.0, 0.3),
+                                    FoodItem("Milch", 250.0, 6000.0, 8.0, 12.0, 9.0),
+                                ),
+                                source = "Gemini Nano (lokal)",
+                            ),
+                            fromVoice = true,
+                            photo = null,
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    /** So sieht die aufgeklappte Sorten-Auswahl aus (Popups rendert die Vorschau nicht). */
+    @Test
+    fun sorten_auswahl() = sheet {
+        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), shadowElevation = 6.dp) {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                de.healthbuddy.app.food.Variants.forName("Milch").forEach { v ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = {
+                            Column {
+                                androidx.compose.material3.Text(v.name, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                androidx.compose.material3.Text("${v.per100.kcal.toInt()} kcal · ${v.per100.protein} g Eiweiß pro 100 ml", fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp))
+                            }
+                        },
+                        onClick = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun bestaetigung() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
             androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {

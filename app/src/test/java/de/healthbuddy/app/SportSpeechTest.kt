@@ -66,3 +66,36 @@ class PortionFitTest {
         assertEquals(null, P.spokenCount("Brötchen mit Mett", "mett"))
     }
 }
+
+class AmountAndPlausibilityTest {
+    private val P = de.healthbuddy.app.food.Portions
+    @Test fun gesagteMengen() {
+        assertEquals(300.0, P.spokenAmount("300 ml Milch", "milch")!!, 0.0)
+        assertEquals(200.0, P.spokenAmount("200g Magerquark mit Beeren", "magerquark")!!, 0.0)
+        assertEquals(250.0, P.spokenAmount("250 Milliliter fettarme Milch", "milch")!!, 0.0)
+        assertEquals(500.0, P.spokenAmount("einen halben Liter Milch", "milch")!!, 0.0)
+        assertEquals(500.0, P.spokenAmount("0,5 l Milch", "milch")!!, 0.0)
+        assertEquals(null, P.spokenAmount("Brötchen mit Mett", "mett"))
+        val r = P.fitToSpoken(listOf(de.healthbuddy.app.ai.FoodItem("Quark", 250.0, 170.0)), "150 g Quark")
+        assertEquals(150.0, r[0].grams, 0.1)
+        assertEquals(102.0, r[0].kcal, 0.5)
+    }
+
+    @Test fun plausibilitaet() {
+        val milch = de.healthbuddy.app.ai.Plausibility.fix(de.healthbuddy.app.ai.FoodItem("Milch", 250.0, 6000.0))
+        assertEquals(160.0, milch.kcal, 1.0)
+        val kakao = de.healthbuddy.app.ai.Plausibility.fix(de.healthbuddy.app.ai.FoodItem("Eiskaffee Spezial", 300.0, 3000.0))
+        assert(kakao.kcal <= 360.0)
+        val ok = de.healthbuddy.app.ai.FoodItem("Cheeseburger", 200.0, 500.0)
+        assertEquals(ok, de.healthbuddy.app.ai.Plausibility.fix(ok))
+    }
+
+    @Test fun sorten() {
+        assertEquals(4, de.healthbuddy.app.food.Variants.forName("Quark").size)
+        assertEquals(null, de.healthbuddy.app.food.Variants.matching("Quark"))
+        assertEquals("Magerquark", de.healthbuddy.app.food.Variants.matching("Magerquark")!!.name)
+        assertEquals("Fettarme Milch 1,5 %", de.healthbuddy.app.food.Variants.matching("fettarme Milch")!!.name)
+        assertEquals(0, de.healthbuddy.app.food.Variants.forName("Milchreis").size)
+        assertEquals(0, de.healthbuddy.app.food.Variants.forName("Erdnussbutter").size)
+    }
+}
