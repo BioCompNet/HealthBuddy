@@ -100,6 +100,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 gallery = { vm.pendingMealType = null; actions.gallery() },
             )
             DayContent(
+                onOpenSleep = { vm.openDetail("sleep") },
+                onOpenSport = { vm.openDetail("sport") },
                 home = home,
                 summary = vm.summary,
                 goal = vm.prefs.dailyKcalGoal,
@@ -258,6 +260,8 @@ internal fun DayContent(
     onAcceptAdjust: () -> Unit = {},
     onKeepGoal: () -> Unit = {},
     yesterdayFoods: List<de.healthbuddy.app.FoodEntry> = emptyList(),
+    onOpenSleep: () -> Unit = {},
+    onOpenSport: () -> Unit = {},
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -269,7 +273,14 @@ internal fun DayContent(
         s.eatenKcal, budget, s.activeBurnedKcal, activeGoal, s.steps, stepGoal,
         s.sleepMinutes, sleepGoalH, actions.requestHealthPermissions,
         proteinG = s.proteinG, proteinGoal = proteinGoal, direction = home.direction,
-    )
+    ).map { r ->
+        // Antippen öffnet die Analyse-Seite (Schlaf ohne Recht fragt weiter nach dem Recht)
+        when {
+            r.label == "Schlaf" && r.onClick == null -> r.copy(onClick = onOpenSleep)
+            r.label == "Aktivität" -> r.copy(onClick = onOpenSport)
+            else -> r
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -328,6 +339,7 @@ internal fun DayContent(
                             onDelete = if (w.ownEntry) ({ onDeleteWorkout(w) }) else null,
                         )
                     }
+                    androidx.compose.material3.TextButton(onClick = onOpenSport) { Text("Pulszonen und Fortschritt ansehen ›") }
                 }
             }
             item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }

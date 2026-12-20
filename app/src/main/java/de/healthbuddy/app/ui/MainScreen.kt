@@ -45,6 +45,13 @@ private val tabs = listOf(
 @Composable
 fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    // Schlaf- oder Sportseite liegt über allem, Zurück schließt sie
+    vm.detail?.let { which ->
+        androidx.activity.compose.BackHandler { vm.detail = null }
+        DetailPage(vm, which, actions.requestHealthPermissions)
+        return
+    }
     val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
 
     // Nach dem Löschen: „Rückgängig“ anbieten

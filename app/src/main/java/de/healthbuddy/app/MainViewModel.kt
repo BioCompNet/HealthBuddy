@@ -60,6 +60,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var enduranceWeek by mutableStateOf(0)
         private set
+    /** Geöffnete Detailseite: "sleep", "sport" oder null. */
+    var detail by mutableStateOf<String?>(null)
+    var sleepReport by mutableStateOf<de.healthbuddy.app.analysis.SleepReport?>(null)
+        private set
+    var sportReport by mutableStateOf<de.healthbuddy.app.analysis.SportReport?>(null)
+        private set
+    var detailLoading by mutableStateOf(false)
+        private set
+    var analysisMissingPermissions by mutableStateOf(false)
+        private set
+
+    /** Detailseite öffnen und ihre Daten (neu) lesen. */
+    fun openDetail(which: String) {
+        detail = which
+        if (!health.isAvailable) return
+        viewModelScope.launch {
+            detailLoading = true
+            try {
+                analysisMissingPermissions = safely(false) { health.missingAnalysisPermissions() }
+                val age = prefs.age.takeIf { it > 0 } ?: 35
+                if (which == "sleep") {
+                    val nights = safely(emptyList()) { health.readAnalysisNights(30) }
+                    val days = safely(emptyList()) { health.readAnalysisWorkouts(30) }.map { it.start.toLocalDate() }.toSet()
+                    sleepReport = de.healthbuddy.app.analysis.SleepAnalysis.analyze(nights, age, days)
+                } else {
+                    val workouts = safely(emptyList()) { health.readAnalysisWorkouts(84) }
+                    val rest = safely(emptyList()) { health.readRestingSeries(90) }
+                    val vo2 = safely(emptyList()) { health.readVo2(180) }
+                    sportReport = if (workouts.isEmpty() && rest.isEmpty()) null
+                        else de.healthbuddy.app.analysis.SportAnalysis.analyze(workouts, rest, vo2, age, java.time.LocalDate.now())
+                }
+            } finally {
+                detailLoading = false
+            }
+        }
+    }
+
     /** Schlaf der letzten Nächte in Minuten (neueste zuerst). */
     var sleepNights by mutableStateOf<List<Long>>(emptyList())
         private set

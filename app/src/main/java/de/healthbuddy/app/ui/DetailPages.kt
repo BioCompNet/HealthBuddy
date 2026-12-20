@@ -1,0 +1,87 @@
+package de.healthbuddy.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.healthbuddy.app.MainViewModel
+
+/** Ganze Seite für Schlaf oder Sport, mit Laden, „noch keine Daten“ und Hinweis auf fehlende Rechte. */
+@Composable
+fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit) {
+    val close = { vm.detail = null }
+    val sleep = which == "sleep"
+    val page = if (sleep) SleepColors.Page else SportColors.Page
+    Box(Modifier.fillMaxSize().background(page)) {
+        val sr = vm.sleepReport
+        val tr = vm.sportReport
+        when {
+            sleep && sr != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                SleepContent(sr, onBack = close)
+                if (vm.analysisMissingPermissions) PermissionHint(requestPermissions)
+                Spacer(Modifier.height(24.dp))
+            }
+            !sleep && tr != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                SportContent(tr, onBack = close)
+                if (vm.analysisMissingPermissions) PermissionHint(requestPermissions)
+                Spacer(Modifier.height(24.dp))
+            }
+            vm.detailLoading -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(12.dp))
+                Text(if (sleep) "Ich lese deine Nächte …" else "Ich lese deine Trainings …", color = Color(0xFF6E6890))
+            }
+            else -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (sleep) "🌙" else "🏃", fontSize = 56.sp)
+                Spacer(Modifier.height(12.dp))
+                Text(if (sleep) "Noch keine Schlafdaten" else "Noch keine Trainingsdaten", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text(
+                    if (sleep) "Trag deine Uhr nachts und erlaube HealthBuddy, Schlaf und Puls aus Health Connect zu lesen."
+                    else "Sobald deine Uhr Trainings und Puls in Health Connect schreibt, siehst du hier deine Analyse.",
+                    textAlign = TextAlign.Center, color = Color(0xFF6E6890), modifier = Modifier.padding(top = 6.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = requestPermissions) { Text("Daten erlauben") }
+            }
+        }
+        if ((sleep && sr == null) || (!sleep && tr == null)) {
+            IconButton(onClick = close, modifier = Modifier.padding(8.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") }
+        }
+    }
+}
+
+@Composable
+private fun PermissionHint(requestPermissions: () -> Unit) {
+    Column(
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFFFFF4E0)).padding(16.dp)
+    ) {
+        Text("Noch genauer werden", fontWeight = FontWeight.Bold)
+        Text("Erlaube Puls, Ruhepuls, HRV, Atmung und VO₂max, dann rechne ich mit den echten Werten deiner Uhr.", fontSize = 13.sp)
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = requestPermissions) { Text("Mehr Daten erlauben") }
+    }
+}

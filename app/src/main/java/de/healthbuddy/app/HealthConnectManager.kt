@@ -5,6 +5,11 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.RespiratoryRateRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -458,6 +463,141 @@ class HealthConnectManager(private val context: Context) {
         return own
     }
 
+    // ---------- Schlaf- und Sportanalyse ----------
+
+    /** Fehlen Rechte, die die Analyse-Seiten nutzen könnten (Puls, HRV, VO₂max …)? */
+    suspend fun missingAnalysisPermissions(): Boolean =
+        !client.permissionController.getGrantedPermissions().containsAll(ANALYSIS_PERMISSIONS)
+
+    private fun has(type: kotlin.reflect.KClass<out androidx.health.connect.client.records.Record>, granted: Set<String>) =
+        HealthPermission.getReadPermission(type) in granted
+
+    private suspend fun heartSamples(from: Instant, to: Instant): List<HeartRateRecord.Sample> =
+        readAll(HeartRateRecord::class, TimeRangeFilter.between(from, to)).flatMap { it.samples }
+            .filter { !it.time.isBefore(from) && it.time.isBefore(to) }.sortedBy { it.time }
+
+    /** Nächte mit Schlafphasen und Körperwerten, älteste zuerst. */
+    suspend fun readAnalysisNights(days: Long = 30): List<de.healthbuddy.app.analysis.SleepNight> {
+        val g = client.permissionController.getGrantedPermissions()
+        if (!has(SleepSessionRecord::class, g)) return emptyList()
+        val zone = ZoneId.systemDefault()
+        val end = Instant.now()
+        val range = TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end)
+        val sessions = readAll(SleepSessionRecord::class, range).filter { Duration.between(it.startTime, it.endTime).toMinutes() >= 120 }
+        val rhr = if (has(RestingHeartRateRecord::class, g)) readAll(RestingHeartRateRecord::class, range) else emptyList()
+        val hrv = if (has(HeartRateVariabilityRmssdRecord::class, g)) readAll(HeartRateVariabilityRmssdRecord::class, range) else emptyList()
+        val resp = if (has(RespiratoryRateRecord::class, g)) readAll(RespiratoryRateRecord::class, range) else emptyList()
+        val hasHr = has(HeartRateRecord::class, g)
+        return sessions.groupBy { it.endTime.atZone(zone).toLocalDate() }.map { (date, list) ->
+            val s = list.maxBy { Duration.between(it.startTime, it.endTime) }
+            fun inNight(t: Instant) = !t.isBefore(s.startTime) && !t.isAfter(s.endTime)
+            val stages = s.stages.sortedBy { it.startTime }.map { st ->
+                de.healthbuddy.app.analysis.StageSpan(
+                    Duration.between(s.startTime, st.startTime).toMinutes().toInt(),
+                    Duration.between(s.startTime, st.endTime).toMinutes().toInt(),
+                    when (st.stage) {
+                        SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_OUT_OF_BED, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED -> de.healthbuddy.app.analysis.SleepStage.AWAKE
+                        SleepSessionRecord.STAGE_TYPE_LIGHT -> de.healthbuddy.app.analysis.SleepStage.LIGHT
+                        SleepSessionRecord.STAGE_TYPE_DEEP -> de.healthbuddy.app.analysis.SleepStage.DEEP
+                        SleepSessionRecord.STAGE_TYPE_REM -> de.healthbuddy.app.analysis.SleepStage.REM
+                        else -> de.healthbuddy.app.analysis.SleepStage.UNKNOWN
+                    },
+                )
+            }.filter { it.minutes > 0 }
+            // Ruhepuls: Wert der Uhr für diesen Tag, sonst aus dem Puls der Nacht (unteres Zehntel)
+            val rest = rhr.filter { it.time.atZone(zone).toLocalDate() == date }.map { it.beatsPerMinute.toDouble() }.takeIf { it.isNotEmpty() }?.average()?.toInt()
+                ?: if (hasHr) heartSamples(s.startTime, s.endTime).map { it.beatsPerMinute }.sorted().let { l ->
+                    if (l.size < 20) null else l.take((l.size / 10).coerceAtLeast(3)).average().toInt()
+                } else null
+            de.healthbuddy.app.analysis.SleepNight(
+                date = date,
+                start = s.startTime.atZone(zone).toLocalDateTime(),
+                end = s.endTime.atZone(zone).toLocalDateTime(),
+                stages = stages,
+                restingHr = rest,
+                hrvMs = (hrv.filter { inNight(it.time) }.takeIf { it.isNotEmpty() } ?: hrv.filter { it.time.atZone(zone).toLocalDate() == date })
+                    .map { it.heartRateVariabilityMillis }.takeIf { it.isNotEmpty() }?.average(),
+                breathsPerMin = (resp.filter { inNight(it.time) }.takeIf { it.isNotEmpty() } ?: resp.filter { it.time.atZone(zone).toLocalDate() == date })
+                    .map { it.rate }.takeIf { it.isNotEmpty() }?.average(),
+            )
+        }.sortedBy { it.date }
+    }
+
+    /** Trainings der letzten Wochen mit Puls pro Minute und Erholungspuls. */
+    suspend fun readAnalysisWorkouts(days: Long = 84): List<de.healthbuddy.app.analysis.Workout> {
+        val g = client.permissionController.getGrantedPermissions()
+        val zone = ZoneId.systemDefault()
+        val end = Instant.now()
+        val all = readAll(ExerciseSessionRecord::class, TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end)).sortedBy { it.startTime }
+        // Doppelte (Uhr + Handeintrag) nur einmal: bei Überlappung die längere Einheit behalten
+        val kept = mutableListOf<ExerciseSessionRecord>()
+        all.forEach { s ->
+            val i = kept.indexOfFirst { k -> s.startTime.isBefore(k.endTime) && k.startTime.isBefore(s.endTime) }
+            if (i < 0) kept += s
+            else if (Duration.between(s.startTime, s.endTime) > Duration.between(kept[i].startTime, kept[i].endTime)) kept[i] = s
+        }
+        val hasHr = has(HeartRateRecord::class, g)
+        return kept.map { s ->
+            val minutes = Duration.between(s.startTime, s.endTime).toMinutes().toInt().coerceAtLeast(1)
+            val samples = if (hasHr) heartSamples(s.startTime, s.endTime.plusSeconds(120)) else emptyList()
+            val during = samples.filter { it.time.isBefore(s.endTime) }
+            val perMin = (0 until minutes).mapNotNull { m ->
+                val a = s.startTime.plusSeconds(60L * m); val b = a.plusSeconds(60)
+                during.filter { !it.time.isBefore(a) && it.time.isBefore(b) }.map { it.beatsPerMinute }.takeIf { it.isNotEmpty() }?.average()?.toInt()
+            }
+            fun avgAround(t: Instant, sec: Long) = samples.filter { kotlin.math.abs(Duration.between(t, it.time).seconds) <= sec }.map { it.beatsPerMinute }.takeIf { it.isNotEmpty() }?.average()
+            val atEnd = avgAround(s.endTime.minusSeconds(10), 20)
+            val after = avgAround(s.endTime.plusSeconds(60), 12)
+            val kcal = runCatching {
+                client.aggregate(AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), TimeRangeFilter.between(s.startTime, s.endTime)))[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories?.toInt()
+            }.getOrNull()?.takeIf { it > 0 }
+            val sport = de.healthbuddy.app.sport.SportCatalog.byType(s.exerciseType)
+            de.healthbuddy.app.analysis.Workout(
+                type = sport?.name ?: exerciseName(s.exerciseType),
+                emoji = sport?.emoji ?: "💪",
+                start = s.startTime.atZone(zone).toLocalDateTime(),
+                minutes = minutes,
+                kcal = kcal,
+                hrPerMin = if (perMin.size >= minutes / 3) perMin else emptyList(),
+                recoveryDrop1Min = if (atEnd != null && after != null && atEnd > 100) (atEnd - after).toInt().takeIf { it in 0..80 } else null,
+                strength = s.exerciseType in STRENGTH_TYPES,
+            )
+        }
+    }
+
+    /** Ruhepuls pro Tag; ohne Ruhepuls-Werte der niedrigste Tagespuls. */
+    suspend fun readRestingSeries(days: Long = 90): List<de.healthbuddy.app.analysis.DayValue> {
+        val g = client.permissionController.getGrantedPermissions()
+        val zone = ZoneId.systemDefault()
+        val end = Instant.now()
+        val range = TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end)
+        if (has(RestingHeartRateRecord::class, g)) {
+            val l = readAll(RestingHeartRateRecord::class, range).groupBy { it.time.atZone(zone).toLocalDate() }
+                .map { (d, r) -> de.healthbuddy.app.analysis.DayValue(d, r.map { it.beatsPerMinute.toDouble() }.average()) }
+            if (l.size >= 5) return l.sortedBy { it.date }
+        }
+        if (!has(HeartRateRecord::class, g)) return emptyList()
+        val today = LocalDate.now()
+        return client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                setOf(HeartRateRecord.BPM_MIN),
+                TimeRangeFilter.between(today.minusDays(days).atStartOfDay(), today.plusDays(1).atStartOfDay()),
+                Period.ofDays(1),
+            )
+        ).mapNotNull { b -> b.result[HeartRateRecord.BPM_MIN]?.let { de.healthbuddy.app.analysis.DayValue(b.startTime.toLocalDate(), it.toDouble()) } }
+    }
+
+    suspend fun readVo2(days: Long = 180): List<de.healthbuddy.app.analysis.DayValue> {
+        val g = client.permissionController.getGrantedPermissions()
+        if (!has(Vo2MaxRecord::class, g)) return emptyList()
+        val zone = ZoneId.systemDefault()
+        val end = Instant.now()
+        return readAll(Vo2MaxRecord::class, TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end))
+            .groupBy { it.time.atZone(zone).toLocalDate() }
+            .map { (d, r) -> de.healthbuddy.app.analysis.DayValue(d, r.map { it.vo2MillilitersPerMinuteKilogram }.average()) }
+            .sortedBy { it.date }
+    }
+
     private fun offsetNow(): ZoneOffset = ZoneId.systemDefault().rules.getOffset(Instant.now())
 
     companion object {
@@ -474,9 +614,17 @@ class HealthConnectManager(private val context: Context) {
         )
 
         /** Wird mit angefragt, ist aber nicht zwingend (Schlafring). */
-        val OPTIONAL_PERMISSIONS = setOf(
+        val ANALYSIS_PERMISSIONS = setOf(
             HealthPermission.getReadPermission(SleepSessionRecord::class),
+            HealthPermission.getReadPermission(HeartRateRecord::class),
+            HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+            HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class),
+            HealthPermission.getReadPermission(RespiratoryRateRecord::class),
+            HealthPermission.getReadPermission(Vo2MaxRecord::class),
         )
+
+        /** Wird mit angefragt, ist aber nicht zwingend (Schlafring, Schlaf- und Sportanalyse, Verlauf älter als 30 Tage). */
+        val OPTIONAL_PERMISSIONS = ANALYSIS_PERMISSIONS + HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
 
         /** Zählt als Krafttraining (ein Tag = eine Einheit). */
         val STRENGTH_TYPES = setOf(
