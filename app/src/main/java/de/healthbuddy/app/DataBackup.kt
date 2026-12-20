@@ -12,7 +12,7 @@ import org.json.JSONObject
  */
 object DataBackup {
     private val FILES = listOf("healthbuddy", "healthbuddy_costs", "healthbuddy_body")
-    private val SECRET_KEYS = setOf("gemini_key")
+    private val SECRET_KEYS = setOf("gemini_key", "groq_key")
 
     fun toJson(context: Context): String {
         val root = JSONObject().put("app", "HealthBuddy").put("version", 1)

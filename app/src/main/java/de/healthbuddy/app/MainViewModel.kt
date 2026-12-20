@@ -496,6 +496,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Prüft die lokale KI mit einem kleinen Beispiel und zeigt klar, was passiert. */
     fun testAi() {
+        if (prefs.aiProvider == AiProvider.GROQ && prefs.groqAllowed && ai.groq.isConfigured) {
+            aiTest = "Ich teste Groq mit „2 Brötchen mit Butter“ …"
+            viewModelScope.launch {
+                aiTest = try {
+                    val t0 = System.currentTimeMillis()
+                    val a = ai.groq.analyzeText("2 Brötchen mit Butter")
+                    val sec = (System.currentTimeMillis() - t0) / 1000.0
+                    "✓ Groq antwortet in " + "%.1f".format(sec) + " s: " + a.items.joinToString { "${it.name} ${it.kcal.toInt()} kcal" }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "✗ Groq: ${e.message}" }
+                refreshCosts()
+            }
+            return
+        }
         aiTest = "Ich teste die lokale KI mit „1 Apfel“ …"
         viewModelScope.launch {
             val s = ai.nano.state()

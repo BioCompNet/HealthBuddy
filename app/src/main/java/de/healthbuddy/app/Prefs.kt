@@ -7,6 +7,7 @@ enum class AiProvider(val label: String) {
     AUTO("Automatisch (lokal, sonst Cloud)"),
     NANO("Nur lokal (Gemini Nano)"),
     CLOUD("Nur Cloud (Gemini API)"),
+    GROQ("Groq für Text (schnell, kostenlos), Fotos lokal oder Gemini"),
 }
 
 /** Einfache Einstellungen der App. */
@@ -51,6 +52,23 @@ class Prefs(context: Context) {
         get() = runCatching { AiProvider.valueOf(sp.getString("ai_provider", null) ?: "") }
             .getOrDefault(AiProvider.AUTO)
         set(value) = sp.edit().putString("ai_provider", value.name).apply()
+
+    /** Groq-API-Schlüssel (console.groq.com), nie in der Datensicherung. */
+    var groqApiKey: String
+        get() = sp.getString("groq_key", "") ?: ""
+        set(value) = sp.edit().putString("groq_key", value.trim()).apply()
+
+    var groqModel: String
+        get() = sp.getString("groq_model", null)?.takeIf { it.isNotBlank() } ?: de.healthbuddy.app.ai.GroqAnalyzer.DEFAULT_MODEL
+        set(value) = sp.edit().putString("groq_model", value.trim()).apply()
+
+    /** Unter 18: bestätigt, dass der Groq-Schlüssel einem Elternteil gehört (Groq verlangt 18+). */
+    var groqParentKey: Boolean
+        get() = sp.getBoolean("groq_parent_key", false)
+        set(value) = sp.edit().putBoolean("groq_parent_key", value).apply()
+
+    /** Darf Groq genutzt werden? Ab 18 immer, darunter nur mit Eltern-Schlüssel. */
+    val groqAllowed: Boolean get() = age <= 0 || age >= 18 || groqParentKey
 
     /** Gemini-API-Schlüssel aus Google AI Studio. */
     var geminiApiKey: String

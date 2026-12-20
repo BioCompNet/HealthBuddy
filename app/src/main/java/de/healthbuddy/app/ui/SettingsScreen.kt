@@ -79,6 +79,11 @@ fun SettingsScreen(vm: MainViewModel) {
     var watch by remember { mutableStateOf(p.watchPhotos) }
     var provider by remember { mutableStateOf(p.aiProvider) }
     var apiKey by remember { mutableStateOf(p.geminiApiKey) }
+    var groqKey by remember { mutableStateOf(p.groqApiKey) }
+    var groqModel by remember { mutableStateOf(p.groqModel) }
+    var groqParent by remember { mutableStateOf(p.groqParentKey) }
+    var groqModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var groqInfo by remember { mutableStateOf<String?>(null) }
     var textModel by remember { mutableStateOf(p.textModel) }
     var photoModel by remember { mutableStateOf(p.photoModel) }
     var limit by remember { mutableStateOf(p.monthlyLimitUsd.show()) }
@@ -192,6 +197,9 @@ fun SettingsScreen(vm: MainViewModel) {
         p.voiceConfirm = confirm
         p.aiProvider = provider
         p.geminiApiKey = apiKey
+        p.groqApiKey = groqKey
+        if (groqModel.isNotBlank()) p.groqModel = groqModel
+        p.groqParentKey = groqParent
         if (textModel.isNotBlank()) p.textModel = textModel
         if (photoModel.isNotBlank()) p.photoModel = photoModel
         limit.toNumber()?.let { p.monthlyLimitUsd = it.toFloat() }
@@ -374,6 +382,52 @@ fun SettingsScreen(vm: MainViewModel) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         models.forEach { m -> FilterChip(selected = m == photoModel, onClick = { photoModel = m; saved = false }, label = { Text(m) }) }
                     }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Groq (nur Text, kostenlos)", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Sehr schnell und schlauer als die lokale KI. Fotos kann Groq kostenlos nicht, die bleiben lokal oder bei Gemini. " +
+                        "Ist das Tageslimit erreicht, nimmt die App automatisch die lokale KI. Schlüssel: console.groq.com → API Keys.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                val minor = p.age in 1..17
+                if (minor) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(groqParent, { groqParent = it; saved = false })
+                        Text("Der Schlüssel gehört einem Elternteil (Groq erlaubt Konten erst ab 18)", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (!minor || groqParent) {
+                    OutlinedTextField(
+                        groqKey, { groqKey = it; saved = false },
+                        label = { Text("Groq-API-Schlüssel") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(groqModel, { groqModel = it; saved = false }, label = { Text("Groq-Modell") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(
+                        enabled = groqKey.isNotBlank(),
+                        onClick = {
+                            p.groqApiKey = groqKey
+                            groqInfo = "Teste Groq …"
+                            scope.launch {
+                                runCatching { vm.ai.groq.listModels() }
+                                    .onSuccess { groqModels = it; groqInfo = "✓ Schlüssel funktioniert. Modell antippen, dann Speichern." }
+                                    .onFailure { groqInfo = "✗ ${it.message}" }
+                            }
+                        },
+                    ) { Text("Groq-Schlüssel testen") }
+                    groqInfo?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    if (groqModels.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            groqModels.forEach { m -> FilterChip(selected = m == groqModel, onClick = { groqModel = m; saved = false }, label = { Text(m) }) }
+                        }
+                    }
+                }
+                if (provider == AiProvider.GROQ && minor && !groqParent) {
+                    Text("Unter 18 nutzt die App Groq nur mit dem Schlüssel eines Elternteils. Bis dahin rechnet die lokale KI.", color = warnColor(), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

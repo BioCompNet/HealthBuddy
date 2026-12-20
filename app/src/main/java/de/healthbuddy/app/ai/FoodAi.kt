@@ -13,10 +13,15 @@ class FoodAi(context: Context, private val prefs: Prefs) {
     val costs = CostTracker(context)
     val nano = GeminiNanoAnalyzer()
     val cloud = GeminiCloudAnalyzer(prefs, costs)
+    val groq = GroqAnalyzer(prefs, costs)
+
+    /** Groq für Text, wenn gewählt, erlaubt und eingerichtet; bei Fehlern weiter wie „Automatisch“. */
+    private val useGroq get() = prefs.aiProvider == AiProvider.GROQ && prefs.groqAllowed && groq.isConfigured
 
     suspend fun analyzeText(text: String, ignoreLimit: Boolean = false): FoodAnalysis =
         try {
-            run(
+            val viaGroq = if (useGroq) try { groq.analyzeText(text) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } else null
+            viaGroq ?: run(
                 local = { nano.analyzeText(text) },
                 remote = { cloud.analyzeText(text, ignoreLimit) },
             )
@@ -41,7 +46,7 @@ class FoodAi(context: Context, private val prefs: Prefs) {
     ): FoodAnalysis = when (prefs.aiProvider) {
         AiProvider.NANO -> local()
         AiProvider.CLOUD -> remote()
-        AiProvider.AUTO -> try {
+        AiProvider.AUTO, AiProvider.GROQ -> try {
             local()
         } catch (e: Exception) {
             if (cloud.isConfigured) remote()
