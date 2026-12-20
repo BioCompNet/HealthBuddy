@@ -189,7 +189,7 @@ class HealthConnectManager(private val context: Context) {
             // App außerhalb der Health-Connect-Prioritäten? Dann zählt die Quelle mit dem höchsten Wert
             activeBurnedKcal = maxOf(
                 agg[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0,
-                runCatching { maxByOrigin(readAll(ActiveCaloriesBurnedRecord::class, range), start, end) { it.energy.inKilocalories } }.getOrDefault(0.0),
+                runCatching { maxByOrigin(readAll(ActiveCaloriesBurnedRecord::class, range).parts(), start, end) }.getOrDefault(0.0),
                 mergedKcal ?: 0.0,
             ),
             foods = foods,
@@ -228,15 +228,20 @@ class HealthConnectManager(private val context: Context) {
      * zählt. Hilft, wenn eine App (z. B. Google Health, Fitbit) nicht in der Prioritätenliste von
      * Health Connect steht: dann liefert aggregate nur die Werte der anderen Apps.
      */
-    private fun <T : androidx.health.connect.client.records.IntervalRecord> maxByOrigin(
-        records: List<T>, from: Instant, to: Instant, kcal: (T) -> Double,
-    ): Double = records.groupBy { it.metadata.dataOrigin.packageName }.values.maxOfOrNull { list ->
-        list.sumOf { r ->
-            val len = Duration.between(r.startTime, r.endTime).seconds
-            val ov = Duration.between(maxOf(r.startTime, from), minOf(r.endTime, to)).seconds
-            if (len <= 0) kcal(r) else kcal(r) * ov.coerceAtLeast(0) / len
-        }
-    } ?: 0.0
+    private class Part(val origin: String, val start: Instant, val end: Instant, val value: Double)
+
+    private fun maxByOrigin(records: List<Part>, from: Instant, to: Instant): Double =
+        records.groupBy { it.origin }.values.maxOfOrNull { list ->
+            list.sumOf { r ->
+                val len = Duration.between(r.start, r.end).seconds
+                val ov = Duration.between(maxOf(r.start, from), minOf(r.end, to)).seconds
+                if (len <= 0) r.value else r.value * ov.coerceAtLeast(0) / len
+            }
+        } ?: 0.0
+
+    private fun List<ActiveCaloriesBurnedRecord>.parts() = map { Part(it.metadata.dataOrigin.packageName, it.startTime, it.endTime, it.energy.inKilocalories) }
+    @JvmName("totalParts") private fun List<TotalCaloriesBurnedRecord>.parts() = map { Part(it.metadata.dataOrigin.packageName, it.startTime, it.endTime, it.energy.inKilocalories) }
+    @JvmName("distanceParts") private fun List<DistanceRecord>.parts() = map { Part(it.metadata.dataOrigin.packageName, it.startTime, it.endTime, it.distance.inKilometers) }
 
     /**
      * Aktive kcal eines Trainings, robust über alle Quellen:
@@ -247,10 +252,10 @@ class HealthConnectManager(private val context: Context) {
         if (!to.isAfter(from)) return 0.0
         val range = TimeRangeFilter.between(from, to)
         val agg = activeKcalStrict(from, to)
-        val raw = maxByOrigin(readAll(ActiveCaloriesBurnedRecord::class, range), from, to) { it.energy.inKilocalories }
+        val raw = maxByOrigin(readAll(ActiveCaloriesBurnedRecord::class, range).parts(), from, to)
         val granted = client.permissionController.getGrantedPermissions()
         val fromTotal = if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) {
-            val total = maxByOrigin(readAll(TotalCaloriesBurnedRecord::class, range), from, to) { it.energy.inKilocalories }
+            val total = maxByOrigin(readAll(TotalCaloriesBurnedRecord::class, range).parts(), from, to)
             val minutes = Duration.between(from, to).seconds / 60.0
             (total - restPerMin() * minutes).coerceAtLeast(0.0)
         } else 0.0
@@ -261,7 +266,7 @@ class HealthConnectManager(private val context: Context) {
     private suspend fun distanceKm(from: Instant, to: Instant): Double? = try {
         val granted = client.permissionController.getGrantedPermissions()
         if (HealthPermission.getReadPermission(DistanceRecord::class) !in granted) null
-        else maxByOrigin(readAll(DistanceRecord::class, TimeRangeFilter.between(from, to)), from, to) { it.distance.inKilometers }.takeIf { it > 0.05 }
+        else maxByOrigin(readAll(DistanceRecord::class, TimeRangeFilter.between(from, to)).parts(), from, to).takeIf { it > 0.05 }
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
