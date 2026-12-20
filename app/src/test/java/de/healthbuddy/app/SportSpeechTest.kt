@@ -117,3 +117,32 @@ class ToppingTest {
         assertEquals(37.0, r[1].kcal, 0.5)
     }
 }
+
+class EvalFixesTest {
+    private val P = de.healthbuddy.app.food.Portions
+    private fun item(n: String, g: Double, k: Double) = de.healthbuddy.app.ai.FoodItem(n, g, k)
+
+    @Test fun tafelUndStueck() {
+        assertEquals(100.0, P.fitToSpoken(listOf(item("Schokolade", 6.0, 32.0)), "eine Tafel Schokolade")[0].grams, 0.1)
+        assertEquals(150.0, P.fitToSpoken(listOf(item("Pizza Salami", 400.0, 1000.0)), "zwei Stück Pizza Salami")[0].grams, 0.1)
+    }
+
+    @Test fun ganzeWurstIstKeinBelag() {
+        assertEquals(null, P.toppingGrams("Bratwurst", "Bratwurst im Brötchen mit Senf"))
+        assertEquals(null, P.toppingGrams("Leberkäse", "Leberkäsbrötchen"))
+    }
+
+    @Test fun belagNurAufEinem() {
+        val t = "zwei Brötchen, eins mit Käse und eins mit Marmelade"
+        assertEquals(45.0, P.toppingGrams("Käse", t)!!, 0.1)
+        assertEquals(25.0, P.toppingGrams("Marmelade", t)!!, 0.1)
+        assertEquals(50.0, P.toppingGrams("Salami", "2 Brötchen mit Salami")!!, 0.1)
+    }
+
+    @Test fun zuNiedrigeDichteWirdKorrigiert() {
+        val o = de.healthbuddy.app.ai.Plausibility.fix(item("Orangensaft", 200.0, 36.0))
+        assertEquals(90.0, o.kcal, 1.0)
+        // Milch darf fettarm sein
+        assertEquals(126.0, de.healthbuddy.app.ai.Plausibility.fix(item("Milch", 300.0, 126.0)).kcal, 0.5)
+    }
+}

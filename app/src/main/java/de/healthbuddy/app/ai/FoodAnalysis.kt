@@ -50,6 +50,14 @@ immer das gekochte Gewicht (125 g trockene Nudeln = etwa 300 g gekocht). kcal is
 Vergiss versteckte Kalorien nicht: Bratfett oder Öl beim Gebratenen, Butter oder Aufstrich,
 Soßen und Dressings als eigene Einträge, wenn sie üblich sind. Getränke (z. B. Saft, Bier, Wein)
 ebenfalls als eigenen Eintrag, wenn sie genannt oder zu sehen sind.
+Gerichtnamen sind EIN Gericht: "Hamburger Bowl", "Burrito Bowl", "Toast Hawaii", "Pizza Salami"
+werden in ihre echten Zutaten zerlegt (z. B. Hamburger Bowl = Rinderhack, Reis oder Salat, Cheddar,
+Gurke, Tomate, Burgersoße), nie in Einträge wie "Hamburger" und "Bowl".
+Übliche Portionen (deutsch, satt machend): Hauptgericht 600–1000 kcal; Fleisch 150–200 g; Pommes 200 g;
+Kartoffeln 250 g; Reis gekocht 200 g; Nudeln gekocht 300 g; Stück Kuchen 120–150 g; Salat als
+Hauptgericht 350 g mit Dressing; Glas Saft 200 ml; Suppe 350 ml; halbe Tüte Chips 75 g; Tafel Schokolade 100 g.
+kcal je 100 g wie in deutschen Nährwerttabellen, eher nicht zu niedrig schätzen
+(z. B. Brötchen 270, Pommes 290, Chips 540, Orangensaft 45, paniertes Schnitzel 250, Kartoffelsalat 140).
 """
 
     fun forText(text: String) = """

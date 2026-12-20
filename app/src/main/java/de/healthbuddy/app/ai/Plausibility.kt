@@ -27,7 +27,8 @@ internal object Plausibility {
         val density = item.kcal / item.grams * 100
         val ref = reference(item.name)
         val target = when {
-            ref != null && (density > ref.kcal * 2.0 || density < ref.kcal * 0.4) -> ref.kcal
+            // Sorten mit Fettstufen (Milch, Quark …) dürfen deutlich leichter sein; sonst schätzt die KI eher zu niedrig
+            ref != null && (density > ref.kcal * 2.0 || density < ref.kcal * (if (Variants.forName(item.name).isNotEmpty()) 0.4 else 0.75)) -> ref.kcal
             density > maxDensity(item.name) -> maxDensity(item.name)
             else -> return item
         }

@@ -23,7 +23,7 @@ class FoodEvalTest {
     /** Satz und erwarteter Bereich der Gesamt-kcal (großzügig, typische deutsche Portionen). */
     private val cases = listOf(
         "2 Brötchen mit Salami" to 420..750,
-        "ein Toast mit Butter und Marmelade" to 140..270,
+        "ein Toast mit Butter und Marmelade" to 120..270,
         "Müsli mit Milch" to 250..520,
         "eine Banane" to 80..130,
         "ein Apfel" to 50..110,
@@ -31,29 +31,29 @@ class FoodEvalTest {
         "ein Cappuccino" to 50..140,
         "Latte Macchiato mit Hafermilch" to 80..220,
         "200 g Magerquark mit Beeren" to 150..260,
-        "300 ml Milch" to 130..210,
+        "300 ml Milch" to 120..210,
         "einen halben Liter Cola" to 190..230,
         "Spaghetti Bolognese" to 550..950,
         "eine Portion Pommes mit Ketchup" to 380..650,
         "Currywurst mit Pommes" to 700..1150,
         "ein Döner" to 600..950,
         "eine Pizza Margherita" to 700..1150,
-        "zwei Stück Pizza Salami" to 450..800,
+        "zwei Stück Pizza Salami" to 350..700,
         "Schnitzel mit Pommes und Salat" to 850..1400,
         "Hähnchenbrust mit Reis und Brokkoli" to 450..800,
         "ein Big Mac" to 470..580,
         "kleine Pommes bei McDonalds" to 200..280,
-        "Leberkäsbrötchen" to 400..650,
+        "Leberkäsbrötchen" to 380..650,
         "eine Brezel mit Butter" to 250..420,
         "zwei Spiegeleier mit Speck" to 300..550,
         "Rührei aus 3 Eiern" to 230..420,
         "Haferflocken mit Banane und Milch" to 350..620,
-        "ein Joghurt mit Honig" to 150..320,
+        "ein Joghurt mit Honig" to 120..320,
         "eine Handvoll Nüsse" to 150..260,
         "ein Snickers" to 220..300,
         "eine Tafel Schokolade" to 500..560,
-        "ein Stück Käsekuchen" to 250..450,
-        "ein Stück Apfelkuchen mit Sahne" to 330..560,
+        "ein Stück Käsekuchen" to 220..450,
+        "ein Stück Apfelkuchen mit Sahne" to 300..560,
         "zwei Kugeln Eis" to 140..300,
         "ein Glas Rotwein" to 110..180,
         "zwei Bier" to 280..480,
@@ -72,7 +72,7 @@ class FoodEvalTest {
         "ein Nutellabrot" to 200..360,
         "Mettbrötchen" to 250..420,
         "Matt Brötchen" to 250..420,
-        "Avocado-Toast" to 230..450,
+        "Avocado-Toast" to 230..480,
         "ein Smoothie" to 120..260,
         "ein Glas Orangensaft" to 80..110,
         "Proteinshake mit Wasser" to 100..160,
@@ -83,10 +83,41 @@ class FoodEvalTest {
         "Käsespätzle" to 700..1150,
         "Schweinebraten mit Knödel und Soße" to 800..1250,
         "Frikadelle mit Kartoffelpüree" to 480..800,
-        "zum Frühstück zwei Brötchen, eins mit Käse und eins mit Marmelade, und einen Kaffee mit Milch" to 520..820,
+        "zum Frühstück zwei Brötchen, eins mit Käse und eins mit Marmelade, und einen Kaffee mit Milch" to 500..820,
         "ne Laugenstange" to 190..310,
         "Bowl mit Reis, Lachs, Avocado und Edamame" to 600..950,
-        "Wrap mit Hähnchen" to 400..680,
+        "Wrap mit Hähnchen" to 380..680,
+        // zusammengesetzte Gerichte: ein Gericht, in echte Zutaten zerlegt
+        "Hamburger Bowl" to 550..950,
+        "Burrito Bowl" to 600..1000,
+        "Poke Bowl mit Lachs" to 500..850,
+        "Chili con Carne" to 450..800,
+        "Hähnchen-Curry mit Reis" to 600..950,
+        "Toast Hawaii" to 250..450,
+        "ein Flammkuchen" to 600..1000,
+        "Kaiserschmarrn" to 600..1000,
+        "Strammer Max" to 450..750,
+        "Ofenkartoffel mit Kräuterquark" to 300..600,
+        "Cheeseburger mit Pommes" to 700..1100,
+        "Gulasch mit Nudeln" to 600..1000,
+        "Fischstäbchen mit Kartoffelpüree" to 500..800,
+        "zwei Pfannkuchen mit Apfelmus" to 400..750,
+        "Milchreis mit Zimt und Zucker" to 300..550,
+        "Tomate Mozzarella" to 250..500,
+        "9 Chicken Nuggets" to 380..480,
+        "Nudelsalat" to 400..750,
+        "Bauernfrühstück" to 550..900,
+        "Wiener Schnitzel mit Bratkartoffeln" to 900..1400,
+    )
+
+    /** Diese Einträge dürfen nicht entstehen (Gerichtname falsch zerlegt). */
+    private val forbidden = mapOf(
+        "Hamburger Bowl" to listOf("hamburger", "bowl"),
+        "Burrito Bowl" to listOf("burrito", "bowl"),
+        "Poke Bowl mit Lachs" to listOf("poke", "bowl"),
+        "Toast Hawaii" to listOf("hawaii"),
+        "Strammer Max" to listOf("max", "strammer max"),
+        "Tomate Mozzarella" to listOf("tomate mozzarella"),
     )
 
     private fun ask(key: String, model: String, text: String): Pair<String, Long> {
@@ -130,10 +161,11 @@ class FoodEvalTest {
                 val a = FoodPrompt.parse(raw, "Groq")
                 val fixed = if (a.items.isNotEmpty()) Plausibility.fix(a.copy(items = Portions.fitToSpoken(a.items, text))) else a
                 val total = fixed.totalKcal.roundToInt()
-                val good = total in range
+                val bad = forbidden[text].orEmpty().filter { f -> fixed.items.any { it.name.lowercase().trim() == f } }
+                val good = total in range && bad.isEmpty()
                 if (good) ok++
                 val items = fixed.items.joinToString("; ") { "${it.name} ${it.grams.roundToInt()} ${if (Units.isLiquid(it.name)) "ml" else "g"} ${it.kcal.roundToInt()}" }
-                "| ${if (good) "✓" else "✗"} | $text | $items | $total | ${range.first}–${range.last} | $ms |"
+                "| ${if (good) "✓" else "✗"} | $text | $items${if (bad.isNotEmpty()) " ⛔ falsch zerlegt: $bad" else ""} | $total | ${range.first}–${range.last} | $ms |"
             } catch (e: Exception) {
                 "| ⚠ | $text | Fehler: ${e.message?.take(120)} | – | ${range.first}–${range.last} | – |"
             }

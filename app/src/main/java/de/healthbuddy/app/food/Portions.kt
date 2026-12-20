@@ -50,7 +50,7 @@ object Portions {
         listOf("hähnchen", "huhn", "hühnchen", "chicken") to listOf(PortionUnit("Portion", "Portionen", 150.0, "🍗")),
         listOf("lachs") to listOf(PortionUnit("Filet", "Filets", 125.0, "🐟")),
         listOf("thunfisch") to listOf(PortionUnit("Dose", "Dosen", 150.0, "🥫")),
-        listOf("pizza") to listOf(PortionUnit("ganze Pizza", "ganze Pizzen", 350.0, "🍕"), PortionUnit("Stück", "Stück", 60.0, "🍕")),
+        listOf("pizza") to listOf(PortionUnit("ganze Pizza", "ganze Pizzen", 450.0, "🍕"), PortionUnit("Stück", "Stück", 75.0, "🍕")),
         listOf("döner") to listOf(PortionUnit("Döner", "Döner", 350.0, "🥙")),
         listOf("burger") to listOf(PortionUnit("Burger", "Burger", 230.0, "🍔")),
         listOf("schokolade") to listOf(PortionUnit("Rippe", "Rippen", 6.0, "🍫"), PortionUnit("Tafel", "Tafeln", 100.0, "🍫")),
@@ -168,7 +168,7 @@ object Portions {
         listOf("käse", "gouda", "emmentaler", "edamer", "tilsiter", "butterkäse") to mapOf(Carrier.TOAST to 20.0, Carrier.BREAD to 25.0, Carrier.CRISP to 15.0, Carrier.ROLL to 45.0),
         listOf("salami") to mapOf(Carrier.TOAST to 12.0, Carrier.BREAD to 15.0, Carrier.CRISP to 8.0, Carrier.ROLL to 25.0),
         listOf("schinken") to mapOf(Carrier.TOAST to 15.0, Carrier.BREAD to 20.0, Carrier.CRISP to 10.0, Carrier.ROLL to 35.0),
-        listOf("wurst", "aufschnitt", "mortadella", "lyoner", "fleischwurst", "leberwurst", "teewurst", "leberkäse") to mapOf(Carrier.TOAST to 15.0, Carrier.BREAD to 20.0, Carrier.CRISP to 10.0, Carrier.ROLL to 30.0),
+        listOf("wurst", "aufschnitt", "mortadella", "lyoner", "fleischwurst", "leberwurst", "teewurst") to mapOf(Carrier.TOAST to 15.0, Carrier.BREAD to 20.0, Carrier.CRISP to 10.0, Carrier.ROLL to 30.0),
         listOf("mett", "hackepeter") to mapOf(Carrier.TOAST to 25.0, Carrier.BREAD to 30.0, Carrier.CRISP to 20.0, Carrier.ROLL to 50.0),
     )
 
@@ -184,13 +184,25 @@ object Portions {
     }
 
     /** Standard-Belagmenge für „Toast mit Butter“, „2 Brötchen mit Käse“ …, sonst null. */
+    /** Ganze Würste und dicke Scheiben sind kein Aufschnitt-Belag („Bratwurst im Brötchen“, „Leberkäsbrötchen“). */
+    private val WHOLE_SAUSAGES = listOf(
+        "bratwurst", "currywurst", "bockwurst", "weißwurst", "weisswurst", "wiener", "würstchen", "knackwurst", "grillwurst",
+        "krakauer", "käsekrainer", "frankfurter", "rindswurst", "leberkäs", "fleischkäs", "frikadelle", "bulette", "schnitzel",
+    )
+
     fun toppingGrams(itemName: String, text: String): Double? {
         val n = itemName.lowercase()
+        if (WHOLE_SAUSAGES.any { n.contains(it) }) return null
         // „Brot“ selbst ist kein Belag; „Butterkäse“ ist Käse, „Erdnussbutter“ ist Nussmus
         if (CARRIER_WORDS.any { (w, _) -> n.split(' ').any { it.startsWith(w) || it.endsWith(w) } }) return null
         val per = TOPPINGS.filter { (keys, _) -> keys.any { k -> n.split(' ', '-').any { it.endsWith(k) } } }
             .maxByOrNull { (keys, _) -> keys.maxOf { k -> if (n.contains(k)) k.length else 0 } }?.second ?: return null
-        val (carrier, count) = carrierIn(text) ?: return null
+        val (carrier, all) = carrierIn(text) ?: return null
+        // „zwei Brötchen, eins mit Käse und eins mit Marmelade“: der Belag gehört nur auf eins
+        val t = text.lowercase()
+        val keyWords = TOPPINGS.first { it.second == per }.first
+        val onlyOne = Regex("(eins|eines|einer|eine|einmal|ein) mit ([\\p{L}-]+ ){0,2}?(${keyWords.joinToString("|") { Regex.escape(it) }})").containsMatchIn(t)
+        val count = if (onlyOne && all > 1) 1.0 else all
         return per.getValue(carrier) * count
     }
 
@@ -201,6 +213,23 @@ object Portions {
      * „2 Brötchen mit Mett“ heißt 2 Brötchen und Mett für 2 Brötchen. kcal und Nährwerte
      * werden mit der Dichte der KI-Schätzung umgerechnet.
      */
+    /** Einheit, die direkt vor dem Lebensmittel gesagt wurde („zwei Stück Pizza“), mit Anzahl. */
+    internal fun spokenUnit(t: String, nameWords: List<String>, units: List<PortionUnit>): Pair<PortionUnit, Double>? {
+        val tokens = t.split(Regex("[\\s,;]+")).filter { it.isNotBlank() }
+        val named = units.filter { it.grams > 1.0 && ' ' !in it.singular && it.singular != "g" && it.singular != "ml" }
+        for (i in tokens.indices) {
+            if (nameWords.none { w -> tokens[i].startsWith(w) || w.startsWith(tokens[i]) && tokens[i].length >= 4 }) continue
+            for (back in 1..2) {
+                val tok = tokens.getOrNull(i - back) ?: break
+                val u = named.firstOrNull { tok == it.singular.lowercase() || tok == it.plural.lowercase() } ?: continue
+                val before = tokens.getOrNull(i - back - 1)
+                val n = before?.replace(',', '.')?.toDoubleOrNull() ?: NUMBER_WORDS[before] ?: 1.0
+                return u to n
+            }
+        }
+        return null
+    }
+
     fun fitToSpoken(items: List<de.healthbuddy.app.ai.FoodItem>, text: String): List<de.healthbuddy.app.ai.FoodItem> {
         val t = text.lowercase()
         return items.map { item ->
@@ -220,6 +249,12 @@ object Portions {
                     return@map item.copy(grams = g, kcal = item.kcal * f, proteinG = item.proteinG * f, carbsG = item.carbsG * f, fatG = item.fatG * f)
                 }
                 return@map item.copy(grams = g)
+            }
+            // Gesagte Einheit gewinnt: „eine Tafel Schokolade“, „zwei Stück Pizza“
+            if (item.grams > 0 && item.kcal > 0) spokenUnit(t, nameWords, unitsFor(item.name))?.let { (u, n) ->
+                val g = n * u.grams
+                val f = g / item.grams
+                return@map item.copy(grams = g, kcal = item.kcal * f, proteinG = item.proteinG * f, carbsG = item.carbsG * f, fatG = item.fatG * f)
             }
             val unit = countUnit(item.name) ?: return@map item
             if (item.grams <= 0 || item.kcal <= 0) return@map item
