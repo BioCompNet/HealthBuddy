@@ -228,9 +228,9 @@ class ScreenshotTest {
                                 isFood = true,
                                 title = "250 g Quark mit Beeren und ein Glas Milch",
                                 items = listOf(
+                                    FoodItem("Milch", 250.0, 6000.0, 8.0, 12.0, 9.0),
                                     FoodItem("Quark", 250.0, 168.0, 30.0, 10.0, 0.5),
                                     FoodItem("Beeren", 100.0, 45.0, 1.0, 8.0, 0.3),
-                                    FoodItem("Milch", 250.0, 6000.0, 8.0, 12.0, 9.0),
                                 ),
                                 source = "Gemini Nano (lokal)",
                             ),
@@ -241,6 +241,11 @@ class ScreenshotTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun mahlzeiten() = sheet {
+        de.healthbuddy.app.ui.MealsCard(summary, 2160.0, 13, {}, {}, {}, {}, {}, {})
     }
 
     /** So sieht die aufgeklappte Sorten-Auswahl aus (Popups rendert die Vorschau nicht). */

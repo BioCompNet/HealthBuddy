@@ -310,7 +310,7 @@ internal fun DayContent(
             if (!home.simple) item { RingLegend(rings) }
             item {
                 MealsCard(
-                    s, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,
+                    s, budget, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,
                     onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
                 )
             }
@@ -340,38 +340,68 @@ internal fun DayContent(
     }
 }
 
-private data class MealSlot(val type: Int, val label: String, val icon: String, val tint: Color)
+/**
+ * Mahlzeit mit Anteil am Tagesziel. Übliche Ernährungsempfehlung: Frühstück 20–25 %, Mittag
+ * 30–35 %, Abend 25–30 %, Zwischenmahlzeiten 10–15 %. Mehr am Tag als am späten Abend hilft
+ * beim Abnehmen eher (Studien zu Mahlzeiten-Timing).
+ */
+private data class MealSlot(val type: Int, val label: String, val icon: String, val tint: Color, val share: Double, val bar: Color)
 
 private val mealSlots = listOf(
-    MealSlot(MealType.MEAL_TYPE_BREAKFAST, "Frühstück", "🥐", Color(0xFFFFF1E6)),
-    MealSlot(MealType.MEAL_TYPE_LUNCH, "Mittag", "🍝", Color(0xFFFDEEF0)),
-    MealSlot(MealType.MEAL_TYPE_DINNER, "Abendessen", "🍲", Color(0xFFEDEBFB)),
-    MealSlot(MealType.MEAL_TYPE_SNACK, "Snacks", "🍎", Color(0xFFEEF9F5)),
+    MealSlot(MealType.MEAL_TYPE_BREAKFAST, "Frühstück", "🥐", Color(0xFFFFF1E6), 0.25, Color(0xFFFFA45B)),
+    MealSlot(MealType.MEAL_TYPE_LUNCH, "Mittag", "🍝", Color(0xFFFDEEF0), 0.35, Color(0xFFF06A86)),
+    MealSlot(MealType.MEAL_TYPE_DINNER, "Abendessen", "🍲", Color(0xFFEDEBFB), 0.30, Color(0xFF8C7BEA)),
+    MealSlot(MealType.MEAL_TYPE_SNACK, "Snacks", "🍎", Color(0xFFEEF9F5), 0.10, Color(0xFF3DBE9A)),
 )
+
+/** „520 / 540 kcal“ mit dünnem Balken; drüber wird es bernsteinfarben, nie rot. */
+@Composable
+private fun MealBudget(eaten: Double, target: Double, color: Color) {
+    val over = eaten > target * 1.05
+    Column(Modifier.padding(top = 2.dp)) {
+        Text(
+            String.format(Locale.GERMANY, "%,.0f / %,.0f kcal", eaten, target) + if (over) String.format(Locale.GERMANY, " · +%,.0f", eaten - target) else "",
+            fontSize = 11.sp, color = if (over) Color(0xFFB7791F) else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(Modifier.padding(top = 3.dp).fillMaxWidth(0.9f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(color.copy(alpha = 0.15f))) {
+            Box(
+                Modifier.fillMaxWidth((eaten / target).coerceIn(0.0, 1.0).toFloat()).height(5.dp).clip(RoundedCornerShape(3.dp))
+                    .background(if (over) Color(0xFFF2B544) else color),
+            )
+        }
+    }
+}
 
 /** Mahlzeiten nach Frühstück, Mittag, Abend und Snacks; fehlende Hauptmahlzeiten mit Plus. */
 @Composable
-private fun MealsCard(
-    s: DaySummary, hour: Int, onAdd: (Int) -> Unit, onManual: () -> Unit, onGallery: () -> Unit, onWeight: () -> Unit,
+internal fun MealsCard(
+    s: DaySummary, budget: Double, hour: Int, onAdd: (Int) -> Unit, onManual: () -> Unit, onGallery: () -> Unit, onWeight: () -> Unit,
     onDelete: (de.healthbuddy.app.FoodEntry) -> Unit, onEdit: (de.healthbuddy.app.FoodEntry) -> Unit,
 ) {
     SoftCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Mahlzeiten", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(String.format(Locale.GERMANY, "%,.0f kcal", s.eatenKcal), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(String.format(Locale.GERMANY, "%,.0f / %,.0f kcal", s.eatenKcal, budget), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Text(
+            "Empfohlene Aufteilung: Frühstück 25 %, Mittag 35 %, Abend 30 %, Snacks 10 %",
+            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         mealSlots.forEach { slot ->
             val items = s.foods.filter { f ->
                 f.mealType == slot.type || (slot.type == MealType.MEAL_TYPE_SNACK && f.mealType == MealType.MEAL_TYPE_UNKNOWN)
             }
-            if (items.isEmpty() && slot.type == MealType.MEAL_TYPE_SNACK) return@forEach
+            val target = budget * slot.share
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(slot.tint), contentAlignment = Alignment.Center) {
                     Text(slot.icon, fontSize = 16.sp)
                 }
                 Spacer(Modifier.width(10.dp))
                 if (items.isEmpty()) {
-                    Text(slot.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(slot.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        MealBudget(0.0, target, slot.bar)
+                    }
                     // 48 dp Tippfläche, sichtbar bleibt das kleine Plus
                     Box(
                         Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "${slot.label} eintragen") { onAdd(slot.type) },
@@ -392,6 +422,7 @@ private fun MealsCard(
                                 contentAlignment = Alignment.Center,
                             ) { Text("+ mehr", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) }
                         }
+                        MealBudget(items.sumOf { it.kcal }, target, slot.bar)
                         items.forEach { f ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
