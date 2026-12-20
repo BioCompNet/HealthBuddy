@@ -106,11 +106,18 @@ fun AvatarFigure(
     val edgesPrev = remember(basePrev) { prevImage?.let { AvatarWarp.edges(it) } }
     val scalesNow = remember(current, baseNow) { AvatarWarp.Scales(current, baseNow.girths) }
     val mesh = remember(scalesNow) { AvatarWarp.mesh(scalesNow) }
+    // Gleiche Grundfigur: gestrichelter Umriss, wo sie früher breiter war.
+    // Andere Grundfigur: die frühere Figur blass dahinter (ein Umriss mit Armen wäre unruhig).
+    val sameBase = basePrev == baseNow
     val outline = remember(scalesNow, edgesPrev, previous) {
-        if (previous == null || edgesPrev == null || basePrev == null) null
+        if (previous == null || edgesPrev == null || basePrev == null || !sameBase) null
         else AvatarWarp.outline(edgesPrev, AvatarWarp.Scales(previous, basePrev.girths)) to AvatarWarp.outline(edgesNow, scalesNow)
     }
+    val ghostMesh = remember(previous, basePrev) {
+        if (previous == null || basePrev == null || sameBase) null else AvatarWarp.mesh(AvatarWarp.Scales(previous, basePrev.girths))
+    }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
+    val ghostPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 72 } }
     Canvas(modifier) {
         val boxW = AvatarWarp.BMP_W
         val k = min(size.width / boxW, size.height / AvatarWarp.BMP_H)
@@ -148,6 +155,9 @@ fun AvatarFigure(
                         cap = StrokeCap.Round,
                     ),
                 )
+            }
+            if (ghostMesh != null && prevImage != null) drawIntoCanvas {
+                it.nativeCanvas.drawBitmapMesh(prevImage.asAndroidBitmap(), AvatarWarp.MESH_W, AvatarWarp.MESH_H, ghostMesh, 0, null, 0, ghostPaint)
             }
             drawIntoCanvas {
                 it.nativeCanvas.drawBitmapMesh(
@@ -221,7 +231,7 @@ private fun partColor(p: BodyPart) = when (p) {
 private fun de(fmt: String, v: Double) = String.format(java.util.Locale.GERMANY, fmt, v)
 
 /** Eine Grundfigur und die Umfänge (cm), die sie ungefähr zeigt. */
-internal data class AvatarBase(val res: Int, val name: String, val girths: Map<BodyPart, Double>)
+internal data class AvatarBase(val res: Int, val name: String, val girths: Map<BodyPart, Double>, val muscular: Boolean = false)
 
 internal object AvatarBases {
     private fun g(neck: Double, chest: Double, arm: Double, waist: Double, hips: Double, thigh: Double, calf: Double) = mapOf(
@@ -232,7 +242,7 @@ internal object AvatarBases {
     val MEN = listOf(
         AvatarBase(R.drawable.avatar_m1, "sehr dünn", g(35.0, 88.0, 26.0, 72.0, 86.0, 46.0, 33.0)),
         AvatarBase(R.drawable.avatar_m2, "schlank", g(38.0, 98.0, 31.0, 84.0, 96.0, 54.0, 37.0)),
-        AvatarBase(R.drawable.avatar_m3, "muskulös", g(42.0, 112.0, 40.0, 84.0, 100.0, 60.0, 40.0)),
+        AvatarBase(R.drawable.avatar_m3, "muskulös", g(42.0, 112.0, 40.0, 84.0, 100.0, 60.0, 40.0), muscular = true),
         AvatarBase(R.drawable.avatar_m4, "etwas mehr", g(41.0, 108.0, 34.0, 100.0, 104.0, 60.0, 39.0)),
         AvatarBase(R.drawable.avatar_m5, "kräftig", g(43.0, 116.0, 36.0, 112.0, 112.0, 64.0, 41.0)),
         AvatarBase(R.drawable.avatar_m6, "sehr kräftig", g(46.0, 126.0, 39.0, 126.0, 122.0, 70.0, 44.0)),
@@ -240,7 +250,7 @@ internal object AvatarBases {
     val WOMEN = listOf(
         AvatarBase(R.drawable.avatar_w1, "sehr dünn", g(30.0, 78.0, 23.0, 62.0, 84.0, 46.0, 31.0)),
         AvatarBase(R.drawable.avatar_w2, "schlank", g(32.0, 88.0, 26.0, 70.0, 94.0, 54.0, 34.0)),
-        AvatarBase(R.drawable.avatar_w3, "sportlich", g(33.0, 92.0, 30.0, 70.0, 96.0, 58.0, 36.0)),
+        AvatarBase(R.drawable.avatar_w3, "sportlich", g(33.0, 92.0, 30.0, 70.0, 96.0, 58.0, 36.0), muscular = true),
         AvatarBase(R.drawable.avatar_w4, "etwas mehr", g(35.0, 104.0, 32.0, 90.0, 110.0, 64.0, 38.0)),
         AvatarBase(R.drawable.avatar_w5, "kräftig", g(37.0, 112.0, 35.0, 100.0, 118.0, 70.0, 41.0)),
         AvatarBase(R.drawable.avatar_w6, "sehr kräftig", g(39.0, 124.0, 39.0, 115.0, 128.0, 76.0, 44.0)),
@@ -260,7 +270,8 @@ internal object AvatarBases {
         val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) WOMEN else MEN
         if (g.isNotEmpty()) {
             return list.minBy { b ->
-                g.entries.sumOf { (p, cm) ->
+                // muskulös nur bei deutlich kräftigeren Armen, nicht schon nach dem Abnehmen
+                (if (b.muscular) 0.04 else 0.0) + g.entries.sumOf { (p, cm) ->
                     val d = (cm - b.girths.getValue(p)) / b.girths.getValue(p)
                     WEIGHT.getValue(p) * d * d
                 }

@@ -108,13 +108,13 @@ internal fun BodyContent(
         item {
             SectionCard("Dein Avatar", Icons.Default.Accessibility, Palette.Voice) {
                 if (current == null) {
-                    Text("Miss deine Umfänge mit einem Maßband, dann entsteht hier deine Figur. Bei jeder neuen Messung siehst du gestrichelt, wie es vorher war.")
+                    Text("Miss deine Umfänge mit einem Maßband, dann entsteht hier deine Figur. Bei jeder neuen Messung siehst du dahinter, wie es vorher war.")
                     Spacer(Modifier.height(8.dp))
                     BodyAvatar(current = emptyMap(), previous = null)
                 } else {
                     Text(
                         if (reference == null) "Stand ${current.date.format(dFmt)}"
-                        else "Farbig: ${current.date.format(dFmt)}  ·  gestrichelt: ${reference.date.format(dFmt)}",
+                        else "Farbig: ${current.date.format(dFmt)}  ·  dahinter: ${reference.date.format(dFmt)}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     BodyAvatar(current = current.values, previous = reference?.values, direction = direction, showPrevious = showPrevious)
