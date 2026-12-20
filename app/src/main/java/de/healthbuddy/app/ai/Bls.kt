@@ -23,7 +23,7 @@ object Bls {
         val fat: Double,
         val carbs: Double,
     ) {
-        val per100 get() = NutritionTable.Per100(kcal, protein, carbs, fat)
+        internal val per100 get() = NutritionTable.Per100(kcal, protein, carbs, fat)
         internal val toks: List<String> by lazy { tokens(name) }
     }
 
