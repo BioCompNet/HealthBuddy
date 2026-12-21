@@ -340,6 +340,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Essen mit allen Angaben speichern; mit [replaceId] wird ein Eintrag ersetzt (Bearbeiten). */
     fun saveFood(e: FoodEntry, replaceId: String? = null) = write {
+        // bearbeitet heißt: angeschaut, also aus dem Abend-Rückblick nehmen
+        if (replaceId != null) summary.foods.firstOrNull { it.id == replaceId }?.let { confirmReview(it) }
         health.addFood(e.name, e.kcal, e.proteinG, e.carbsG, e.fatG, e.mealType, e.time)
         if (replaceId != null) health.deleteFood(replaceId)
     }
@@ -519,16 +521,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pendingMealType = null
         // Jedes Lebensmittel als eigener Eintrag, damit es später einzeln bearbeitet werden kann.
         val items = a.items.filter { it.name.isNotBlank() }
+        // reine KI-Schätzungen abends zum Bestätigen anbieten
+        items.forEachIndexed { i, it -> if (it.ref == null) addReview(savedName(it), time.plusMillis(i.toLong())) }
         write {
             if (items.isEmpty()) {
                 health.addFood(a.title, a.totalKcal, a.totalProtein, a.totalCarbs, a.totalFat, meal, time)
             } else {
                 items.forEachIndexed { i, it ->
                     health.addFood(
-                        // Menge mit richtiger Einheit im Namen: „Milchshake, 300 ml“, „Cheeseburger, 200 g“
-                        name = it.name.trim().let { n ->
-                            if (it.grams >= 1) "$n, ${Math.round(it.grams)} ${de.healthbuddy.app.food.Units.short(n)}" else n
-                        },
+                        name = savedName(it),
                         kcal = it.kcal,
                         proteinG = it.proteinG.takeIf { p -> p > 0 },
                         carbsG = it.carbsG.takeIf { c -> c > 0 },
@@ -541,6 +542,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** Menge mit richtiger Einheit im Namen: „Milchshake, 300 ml“, „Cheeseburger, 200 g“. */
+    private fun savedName(it: de.healthbuddy.app.ai.FoodItem) = it.name.trim().let { n ->
+        if (it.grams >= 1) "$n, ${Math.round(it.grams)} ${de.healthbuddy.app.food.Units.short(n)}" else n
+    }
+
+    // ---- Abendlicher Rückblick: KI-geschätzte Einträge kurz bestätigen ----
+    private data class ReviewKey(val name: String, val time: Long)
+    private var reviewKeys by mutableStateOf(
+        runCatching {
+            val arr = org.json.JSONArray(prefs.toReview.ifBlank { "[]" })
+            val cutoff = System.currentTimeMillis() - 3 * 86_400_000L
+            (0 until arr.length()).map { arr.getJSONObject(it) }.map { ReviewKey(it.getString("n"), it.getLong("t")) }.filter { it.time > cutoff }
+        }.getOrDefault(emptyList()),
+    )
+
+    private fun storeReview(list: List<ReviewKey>) {
+        reviewKeys = list
+        prefs.toReview = org.json.JSONArray(list.map { org.json.JSONObject().put("n", it.name).put("t", it.time) }).toString()
+    }
+
+    private fun addReview(name: String, time: java.time.Instant) = storeReview(reviewKeys + ReviewKey(name, time.toEpochMilli()))
+
+    /** Heutige Einträge, die nur die KI geschätzt hat und die noch niemand bestätigt hat. */
+    val toReview: List<FoodEntry>
+        get() = summary.foods.filter { f -> reviewKeys.any { it.name == f.name && kotlin.math.abs(it.time - f.time.toEpochMilli()) < 2000 } }
+
+    fun confirmReview(f: FoodEntry) =
+        storeReview(reviewKeys.filterNot { it.name == f.name && kotlin.math.abs(it.time - f.time.toEpochMilli()) < 2000 })
 
     fun dismissAnalysis() { analysis = Analysis.Idle; pendingMealType = null }
 
@@ -577,13 +607,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun analyzePhoto(bitmap: Bitmap, ignoreLimit: Boolean = false) {
-        analysis = Analysis.Running("Ich schaue mir das Foto an …")
+    /** Barcode gescannt: exakte Packungswerte aus Open Food Facts, ganz ohne Schätzung. */
+    fun scanned(code: String) {
+        analysis = Analysis.Running("Ich suche den Barcode $code …")
+        viewModelScope.launch {
+            val item = withContext(Dispatchers.IO) { de.healthbuddy.app.ai.OpenFoodFacts.byBarcode(code) }
+            analysis = if (item == null) {
+                Analysis.Failed("Diesen Barcode kennt Open Food Facts noch nicht (oder kein Netz). Mach einfach ein Foto oder sag, was es ist.", false, null)
+            } else {
+                Analysis.Result(FoodAnalysis(true, item.name, listOf(item), "Barcode $code · Open Food Facts"), false, null)
+            }
+        }
+    }
+
+    fun analyzePhoto(bitmap: Bitmap, ignoreLimit: Boolean = false, hint: String? = null) {
+        analysis = Analysis.Running(if (hint == null) "Ich schaue mir das Foto an …" else "Foto plus „$hint“ …", spoken = hint)
         viewModelScope.launch {
             analysis = try {
-                Analysis.Result(ai.analyzePhoto(bitmap, null, ignoreLimit), false, bitmap)
+                Analysis.Result(ai.analyzePhoto(bitmap, hint, ignoreLimit), false, bitmap)
             } catch (e: Exception) {
-                failure(e) { analyzePhoto(bitmap, ignoreLimit = true) }
+                failure(e) { analyzePhoto(bitmap, ignoreLimit = true, hint = hint) }
             }
             refreshCosts()
         }

@@ -74,6 +74,8 @@ internal enum class Manual { None, Food, Workout, Weight }
 fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     var manual by remember { mutableStateOf(Manual.None) }
     var quickMeal by remember { mutableStateOf<Int?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var review by remember { mutableStateOf(false) }
     var editFood by remember { mutableStateOf<de.healthbuddy.app.FoodEntry?>(null) }
     var manualMeal by remember { mutableStateOf<Int?>(null) }
     var manualName by remember { mutableStateOf("") }
@@ -124,6 +126,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onEditFood = { editFood = it },
                 onCloseAdjust = vm::adjustSeen,
                 yesterdayFoods = vm.yesterdayFoods,
+                toReview = vm.toReview,
+                onReview = { review = true },
                 onResync = { vm.resync(actions.requestHealthPermissions) },
                 readiness = vm.readiness,
                 illness = vm.illness,
@@ -166,6 +170,10 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             onPhoto = { vm.pendingMealType = meal; quickMeal = null; actions.camera() },
             onManual = { manualName = ""; manualMeal = meal; quickMeal = null; manual = Manual.Food },
             onDismiss = { quickMeal = null },
+            onBarcode = {
+                vm.pendingMealType = meal; quickMeal = null
+                startBarcodeScan(context) { code -> vm.scanned(code) }
+            },
         )
     }
 
@@ -176,6 +184,12 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             onDismiss = { pickTemplate = null },
             onSave = { vm.saveFood(it); pickTemplate = null },
         )
+    }
+
+    if (review) {
+        val list = vm.toReview
+        if (list.isEmpty()) review = false
+        else ReviewDialog(list, onOk = { vm.confirmReview(it) }, onEdit = { editFood = it }, onDismiss = { review = false })
     }
 
     editFood?.let { f ->
@@ -318,6 +332,9 @@ internal fun DayContent(
     onOpenWeek: () -> Unit = {},
     /** 0 = bisher, 1 = Essen oben + wischbare Zeile, 2 = Essen oben + Raster. */
     layout: Int = 2,
+    /** KI-geschätzte Einträge von heute, abends zum kurzen Prüfen. */
+    toReview: List<de.healthbuddy.app.FoodEntry> = emptyList(),
+    onReview: () -> Unit = {},
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -367,6 +384,7 @@ internal fun DayContent(
             if (layout == 0) week?.let { w -> item { WeekHomeCard(w, home.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, onOpenWeek) } }
             if (layout == 0) illness?.let { w -> item { IllnessCard(w, onOpenRecovery) } }
             if (layout != 0) {
+                if (toReview.isNotEmpty() && hour >= 18) item { ReviewBanner(toReview.size, onReview) }
                 item {
                     MealsCard(
                         s, budget, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,

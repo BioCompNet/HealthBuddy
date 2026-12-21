@@ -45,12 +45,27 @@ internal object Plausibility {
 
     fun fix(a: FoodAnalysis): FoodAnalysis = a.copy(items = a.items.map { fix(it) })
 
-    /** Hinweis für den Dialog, wenn eine Zeile unrealistisch wirkt, sonst null. */
-    fun warning(name: String, grams: Double?, kcal: Double?): String? {
+    /**
+     * Sanfte Rückfrage für den Dialog, wenn eine Zeile ungewöhnlich wirkt, sonst null.
+     * [typical100]: kcal pro 100 g laut Tabelle, falls bekannt.
+     */
+    fun warning(name: String, grams: Double?, kcal: Double?, typical100: Double? = null): String? {
         if (grams == null || kcal == null || kcal <= 0) return null
-        if (grams > 0 && kcal / grams * 100 > maxDensity(name) * 1.05) return "Mehr als ${maxDensity(name).toInt()} kcal pro 100 ${Units.short(name)} gibt es kaum. Bitte prüfen."
-        if (kcal > 1500) return "Über 1500 kcal für ein Lebensmittel ist sehr viel. Bitte prüfen."
-        if (grams > 2500) return "Über 2,5 kg bzw. 2,5 Liter ist ungewöhnlich viel. Bitte prüfen."
+        val k = kcal.toInt()
+        val u = Units.short(name)
+        val what = name.trim().ifBlank { "das" }
+        if (grams > 0 && kcal / grams * 100 > maxDensity(name) * 1.05) return "$k kcal für ${grams.toInt()} $u $what, stimmt das? Mehr als ${maxDensity(name).toInt()} kcal pro 100 $u gibt es kaum."
+        if (kcal > 1500) return "$k kcal für $what, stimmt das? Das ist so viel wie zwei Hauptgerichte."
+        if (grams > 2500) return "${grams.toInt()} $u $what, stimmt das? Das ist ungewöhnlich viel."
+        if (typical100 != null && typical100 > 0 && grams > 0) {
+            val usual = typical100 * grams / 100
+            if ((kcal > usual * 2.5 || kcal < usual * 0.4) && kotlin.math.abs(kcal - usual) > 60)
+                return "$k kcal für ${grams.toInt()} $u $what? Üblich wären etwa ${usual.toInt()} kcal."
+        }
         return null
     }
+
+    /** Rückfrage zur ganzen Mahlzeit. */
+    fun mealWarning(total: Double): String? =
+        if (total > 2000) "${total.toInt()} kcal für eine Mahlzeit, stimmt das? Das ist fast ein ganzer Tagesbedarf." else null
 }

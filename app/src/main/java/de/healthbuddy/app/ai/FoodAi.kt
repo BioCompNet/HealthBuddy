@@ -45,7 +45,11 @@ class FoodAi(context: Context, private val prefs: Prefs) {
         return run(
             local = { nano.analyzePhoto(bitmap, hint) },
             remote = { cloud.analyzePhoto(bitmap, hint, ignoreLimit) },
-        ).let { a -> Plausibility.fix(a.copy(items = a.items.map { Bls.apply(it) })) }
+        ).let { a ->
+            // Foto + Satz: der Satz sagt, was es ist und wie viel gesagt wurde, das Foto zeigt den Rest
+            if (!hint.isNullOrBlank() && a.items.isNotEmpty()) finish(a.copy(isFood = true, items = brands(a.items)), hint)
+            else Plausibility.fix(a.copy(items = a.items.map { Bls.apply(it) }))
+        }
     }
 
     /** Markenprodukte bei Open Food Facts nachschlagen (nur mit Netz, sonst bleibt alles). */

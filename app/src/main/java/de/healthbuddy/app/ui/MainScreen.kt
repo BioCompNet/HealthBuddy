@@ -113,6 +113,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             onSave = { a2, meal, time -> vm.saveAnalysis(a2, meal, time) },
             initialMeal = vm.pendingMealType,
             onDismiss = { vm.dismissAnalysis() },
+            onRefine = a.photo?.let { bmp -> { hint: String -> vm.analyzePhoto(bmp, hint = hint) } },
         )
         is Analysis.Failed -> FailedDialog(a, onDismiss = { vm.dismissAnalysis() })
     }

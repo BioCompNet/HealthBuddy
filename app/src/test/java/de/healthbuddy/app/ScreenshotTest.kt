@@ -579,7 +579,46 @@ class ScreenshotTest {
                             FoodEntry("y2", "Cappuccino", 90.0, today(7, 35), MealType.MEAL_TYPE_BREAKFAST, true),
                         ),
                         onTemplate = {}, onPick = {}, onQuick = {}, onToggleFavorite = {}, onCopyYesterday = {}, onSpeak = {}, onPhoto = {}, onManual = {}, onDismiss = {},
+                        onBarcode = {},
                     )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun ki_foto_hinweis() = paparazzi.snapshot {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        val bmp = android.graphics.Bitmap.createBitmap(600, 260, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            val c = android.graphics.Canvas(this)
+            c.drawColor(0xFF7FB069.toInt())
+            val p = android.graphics.Paint().apply { color = 0xFFE9F5DB.toInt() }
+            c.drawCircle(300f, 130f, 110f, p)
+            p.color = 0xFFD64545.toInt(); c.drawCircle(250f, 110f, 22f, p); c.drawCircle(345f, 150f, 20f, p)
+        }
+        // Salat mit absichtlich falschen 1.200 kcal: sanfte Rückfrage; Gramm-Modus mit Alltagsmaßen
+        val items = listOf(FoodItem("Salat", 350.0, 1200.0, search = "Gemischter Salat"))
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 24.dp)) {
+                    AnalysisCard(Analysis.Result(FoodAnalysis(true, "Salat", items, "Gemini Nano (lokal)"), fromVoice = false, photo = bmp))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun abend_rueckblick() = paparazzi.snapshot {
+        val list = listOf(
+            FoodEntry("a", "Linsensuppe, 350 ml", 320.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true),
+            FoodEntry("b", "Hamburger Bowl, 450 g", 690.0, today(19, 0), MealType.MEAL_TYPE_DINNER, true),
+            FoodEntry("c", "Zimtsterne, 24 g", 110.0, today(16, 0), MealType.MEAL_TYPE_SNACK, true),
+        )
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp, start = 16.dp, end = 16.dp)) {
+                    de.healthbuddy.app.ui.ReviewBanner(3) {}
+                    Box(Modifier.padding(top = 24.dp)) { de.healthbuddy.app.ui.ReviewCard(list, {}, {}, {}) }
                 }
             }
         }

@@ -276,6 +276,11 @@ class Prefs(context: Context) {
         get() = sp.getString("water_log", "") ?: ""
         set(value) = sp.edit().putString("water_log", value).apply()
 
+    /** Von der KI geschätzte, gespeicherte Einträge, die abends geprüft werden sollen: [{n, t}]. */
+    var toReview: String
+        get() = sp.getString("to_review", "") ?: ""
+        set(value) = sp.edit().putString("to_review", value).apply()
+
     /** Aus Korrekturen gelernte Lebensmittel (food/Learned). */
     var learnedFoods: String
         get() = sp.getString("learned_foods", "") ?: ""

@@ -80,11 +80,12 @@ fun QuickAddDialog(
     onPhoto: () -> Unit,
     onManual: () -> Unit,
     onDismiss: () -> Unit,
+    onBarcode: (() -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         QuickAddCard(
             mealType, mealLabel, favorites, recent, yesterday, onTemplate, onPick, onQuick, onToggleFavorite,
-            onCopyYesterday, onSpeak, onPhoto, onManual, onDismiss, Modifier.padding(horizontal = 14.dp),
+            onCopyYesterday, onSpeak, onPhoto, onManual, onDismiss, Modifier.padding(horizontal = 14.dp), onBarcode,
         )
     }
 }
@@ -106,6 +107,7 @@ internal fun QuickAddCard(
     onManual: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onBarcode: (() -> Unit)? = null,
 ) {
     val look = mealLook(mealType)
     val favKeys = favorites.map { it.key }.toSet()
@@ -136,6 +138,7 @@ internal fun QuickAddCard(
                     BigAction("🎙️", "Sagen", Brush.linearGradient(listOf(Color(0xFF4FC6B3), Color(0xFF86A8F0))), Modifier.weight(1f), onSpeak)
                     BigAction("📷", "Foto", Brush.linearGradient(listOf(Color(0xFFFFB38A), Color(0xFFFF8A70))), Modifier.weight(1f), onPhoto)
                     BigAction("✍️", "Von Hand", Brush.linearGradient(listOf(Color(0xFFB48CF0), Color(0xFF8E7BEF))), Modifier.weight(1f), onManual)
+                    onBarcode?.let { BigAction("🏷️", "Barcode", Brush.linearGradient(listOf(Color(0xFF6CC48A), Color(0xFF3FA6A0))), Modifier.weight(1f), it) }
                 }
                 if (yesterday.isNotEmpty()) {
                     val kcal = yesterday.sumOf { it.kcal }.roundToInt()

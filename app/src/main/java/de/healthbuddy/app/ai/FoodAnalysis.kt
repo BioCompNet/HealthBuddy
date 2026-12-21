@@ -98,7 +98,7 @@ Mahlzeit: "$text"
 Du bist ein Ernährungsassistent. Prüfe, ob auf dem Foto Essen oder ein Getränk zu sehen ist.
 Wenn ja, erkenne die einzelnen Bestandteile und schätze Menge und Nährwerte der sichtbaren Portion.
 Wenn nein, setze "is_food" auf false und "items" auf [].
-${if (!hint.isNullOrBlank()) "Hinweis des Nutzers: \"$hint\"" else ""}
+${if (!hint.isNullOrBlank()) "Der Nutzer sagt dazu: \"$hint\". Das ist verlässlich: Er sagt, WAS es ist (Gericht, Sorte, Marke) und manchmal wie viel. Übernimm seine Namen und genannten Mengen; schätze nur, was er nicht sagt, aus dem Foto (Portionsgröße, Beilagen, Soßen). Dann ist \"is_food\" true." else ""}
 $JSON_FORMAT
 """.trimIndent()
 

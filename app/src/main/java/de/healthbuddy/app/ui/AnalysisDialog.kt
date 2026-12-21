@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -56,6 +57,8 @@ private class EditableItem(item: FoodItem) {
     val ref: String? get() = bls?.takeIf { name == refName }
     /** Rückfrage-Knöpfe, wenn der Name zu allgemein ist („Brötchen“). */
     val clarify: List<String> get() = de.healthbuddy.app.food.Clarify.options(name)
+    /** Rückfrage zur Plausibilität mit „Ja, stimmt“ bestätigt. */
+    var warnOk by mutableStateOf(false)
     /** Menge selbst in Gramm korrigiert (zum Lernen). */
     var gramsEdited = false
         private set
@@ -75,7 +78,7 @@ private class EditableItem(item: FoodItem) {
     )
         private set
     /** Stück statt Gramm, wenn das Essen zählbar ist oder eine Stückzahl gesagt wurde. */
-    var countMode by mutableStateOf(knownUnit != null || item.count != null)
+    var countMode by mutableStateOf((knownUnit != null || item.count != null) && item.ref?.startsWith(YESTERDAY_REF) != true)
     val unit: de.healthbuddy.app.food.PortionUnit get() {
         val g = parsePortionGrams(pieceG)?.takeIf { it >= 0.5 } ?: knownUnit?.grams ?: 30.0
         return (knownUnit ?: de.healthbuddy.app.food.PortionUnit("Stück", "Stück", g)).copy(grams = g)
@@ -143,10 +146,11 @@ private class EditableItem(item: FoodItem) {
         val g = parsePortionGrams(grams) ?: original.grams
         val k = parseKcal(kcal) ?: original.kcal
         val p = per
-        if (p != null && !kcalTouched) return FoodItem(name.trim(), g, k, p.protein * g / 100, p.carbs * g / 100, p.fat * g / 100)
+        if (p != null && !kcalTouched) return FoodItem(name.trim(), g, k, p.protein * g / 100, p.carbs * g / 100, p.fat * g / 100, ref = ref)
         // Makros anteilig mitskalieren, wenn die kcal geändert wurden
         val f = if (original.kcal > 0) k / original.kcal else 1.0
-        return FoodItem(name.trim(), g, k, original.proteinG * f, original.carbsG * f, original.fatG * f)
+        // selbst geänderte kcal gelten als geprüft
+        return FoodItem(name.trim(), g, k, original.proteinG * f, original.carbsG * f, original.fatG * f, ref = ref ?: if (kcalTouched) "Selbst eingetragen" else null)
     }
 }
 
@@ -156,8 +160,11 @@ fun AnalysisDialog(
     onSave: (FoodAnalysis, Int, java.time.Instant) -> Unit,
     onDismiss: () -> Unit,
     initialMeal: Int? = null,
+    /** Foto + Satz: mit Hinweis neu schätzen. */
+    onRefine: ((String) -> Unit)? = null,
 ) {
     val state = rememberAnalysisState(result.analysis, initialMeal)
+    state.onRefine = onRefine
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -214,6 +221,8 @@ private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?) {
     var title by mutableStateOf(analysis.title)
     val items = mutableStateListOf<EditableItem>().apply { addAll(analysis.items.map { EditableItem(it) }) }
     var meal by mutableStateOf(initialMeal ?: de.healthbuddy.app.HealthConnectManager.guessMealType())
+    var onRefine: ((String) -> Unit)? = null
+    var hint by mutableStateOf("")
     var yesterday by mutableStateOf(false)
     var time by mutableStateOf(nowHm())
     val canSave: Boolean get() = items.any { it.name.isNotBlank() } && items.all { it.name.isBlank() || it.valid } &&
@@ -251,6 +260,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                 modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)),
             )
             Spacer(Modifier.height(8.dp))
+            PhotoHint(state)
         }
         if (!a.isFood) {
             Text(if (result.photo != null) "Auf dem Foto sehe ich kein Essen. Du kannst trotzdem etwas eintragen." else "Das konnte ich nicht als Essen erkennen. Du kannst es trotzdem eintragen.")
@@ -294,10 +304,11 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
-                if (!gramMode) PieceWeightRow(it)
-                de.healthbuddy.app.ai.Plausibility.warning(it.name, parsePortionGrams(it.grams), parseKcal(it.kcal))?.let { w ->
-                    Text("⚠️ $w", color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, end = 6.dp))
-                }
+                if (!gramMode) PieceWeightRow(it) else HandPortions(it)
+                // sanfte Rückfrage statt rotem Fehler; „Ja, stimmt“ blendet sie aus
+                val typical = remember(it.name) { if (it.name.length >= 3) de.healthbuddy.app.ai.Bls.lookup(it.name)?.kcal else null }
+                de.healthbuddy.app.ai.Plausibility.warning(it.name, parsePortionGrams(it.grams), parseKcal(it.kcal), typical)
+                    ?.takeIf { _ -> !it.warnOk }?.let { w -> GentleQuestion(w) { it.warnOk = true } }
             }
         }
         TextButton(onClick = { items.add(EditableItem(FoodItem("", 0.0, 0.0))) }) {
@@ -305,6 +316,8 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             Text(" Lebensmittel hinzufügen")
         }
         Text("Gesamt: ${total.roundToInt()} kcal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        var mealOk by remember { mutableStateOf(false) }
+        de.healthbuddy.app.ai.Plausibility.mealWarning(total)?.takeIf { !mealOk }?.let { w -> GentleQuestion(w) { mealOk = true } }
         Text(
             "Schätzung, etwa ${(total * 0.8).roundToInt()}–${(total * 1.2).roundToInt()} kcal. Öl, Soße oder Getränk vergessen? Einfach oben ergänzen.",
             style = MaterialTheme.typography.bodySmall,
@@ -359,6 +372,76 @@ private fun VariantPicker(item: EditableItem) {
                 )
             }
         }
+    }
+}
+
+/** Foto + Sprache: ein Satz dazu macht die Schätzung genauer („Linsensuppe mit Würstchen“). */
+@Composable
+private fun PhotoHint(state: AnalysisState) {
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFFEAF2FF)).padding(10.dp),
+    ) {
+        Text("🎙️ Sag oder schreib dazu, was es ist. Das Foto zeigt die Menge.", fontSize = 12.5.sp, color = Color(0xFF2E5C9A), fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                state.hint, { state.hint = it }, singleLine = true, placeholder = { Text("z. B. Linsensuppe mit 2 Würstchen") },
+                shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (state.hint.isNotBlank() && state.onRefine != null) Color(0xFF2E6FB8) else Color(0xFFB9C7DA))
+                    .clickable(enabled = state.hint.isNotBlank() && state.onRefine != null, onClickLabel = "Neu schätzen") { state.onRefine?.invoke(state.hint.trim()) },
+                contentAlignment = Alignment.Center,
+            ) { Text("🔄", fontSize = 20.sp) }
+        }
+    }
+}
+
+/** Mengen-Hilfe: Alltagsmaße zum Antippen statt in Gramm zu denken. */
+private val SOLID_MEASURES = listOf(Triple("🥄", "1 Esslöffel", 15), Triple("🤏", "Handvoll", 30), Triple("✊", "Faust", 150), Triple("🍽️", "Teller", 300))
+private val LIQUID_MEASURES = listOf(Triple("🥄", "1 Esslöffel", 15), Triple("☕", "Tasse", 200), Triple("🥛", "Glas", 250), Triple("🍶", "Flasche", 500))
+
+@Composable
+private fun HandPortions(item: EditableItem) {
+    val liquid = de.healthbuddy.app.food.Units.isLiquid(item.name)
+    val u = de.healthbuddy.app.food.Units.short(item.name)
+    val current = parsePortionGrams(item.grams)?.roundToInt()
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp, end = 6.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+    ) {
+        (if (liquid) LIQUID_MEASURES else SOLID_MEASURES).forEach { (icon, label, g) ->
+            val sel = current == g
+            Column(
+                Modifier.width(74.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (sel) Palette.Food else Color(0xFFFFE9DC))
+                    .clickable(onClickLabel = label) { item.userGrams(g.toString()) }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(icon, fontSize = 20.sp)
+                Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = if (sel) Color.White else Color(0xFF8A5A3C), maxLines = 1)
+                Text("$g $u", fontSize = 10.sp, color = if (sel) Color.White else Color(0xFF8A5A3C))
+            }
+        }
+    }
+}
+
+/** Freundliche Nachfrage („… stimmt das?“) mit „Ja, stimmt“. */
+@Composable
+private fun GentleQuestion(text: String, onOk: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp, end = 6.dp).clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFFFFF4D6)).padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("🧐", fontSize = 14.sp)
+        Spacer(Modifier.width(8.dp))
+        Text(text, fontSize = 12.5.sp, lineHeight = 16.sp, color = Color(0xFF7A5A00), modifier = Modifier.weight(1f))
+        TextButton(onClick = onOk) { Text("Ja, stimmt", fontSize = 12.5.sp) }
     }
 }
 

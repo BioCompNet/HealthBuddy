@@ -45,6 +45,50 @@ object OpenFoodFacts {
         return result
     }
 
+    /**
+     * Produkt per Barcode (EAN); blockierend. Gibt den Eintrag mit Packungs-Portion zurück
+     * (Portionsangabe, sonst ganze Packung bis 250 g, sonst 100 g), oder null ohne Treffer.
+     */
+    fun byBarcode(code: String): FoodItem? {
+        val clean = code.filter { it.isDigit() }.ifEmpty { return null }
+        val url = "https://world.openfoodfacts.org/api/v2/product/$clean.json" +
+            "?fields=product_name,product_name_de,brands,nutriments,serving_quantity,product_quantity"
+        return runCatching {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 5000
+            c.readTimeout = 7000
+            c.setRequestProperty("User-Agent", UA)
+            try {
+                if (c.responseCode != 200) return@runCatching null
+                parseProduct(JSONObject(c.inputStream.bufferedReader().readText()))
+            } finally {
+                c.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    internal fun parseProduct(json: JSONObject): FoodItem? {
+        if (json.optInt("status", 0) != 1) return null
+        val o = json.optJSONObject("product") ?: return null
+        val n = o.optJSONObject("nutriments") ?: return null
+        fun d(k: String) = n.optDouble(k, Double.NaN).let { if (it.isNaN() || it < 0) 0.0 else it }
+        val kcal = n.optDouble("energy-kcal_100g", Double.NaN).takeIf { !it.isNaN() && it >= 0 }
+            ?: n.optDouble("energy_100g", Double.NaN).takeIf { !it.isNaN() && it > 0 }?.div(4.184)
+            ?: return null
+        val brand = o.optString("brands").substringBefore(',').trim()
+        val pname = o.optString("product_name_de").ifBlank { o.optString("product_name") }.trim()
+        val name = when {
+            pname.isBlank() -> brand.ifBlank { return null }
+            brand.isBlank() || pname.contains(brand, ignoreCase = true) -> pname
+            else -> "$brand $pname"
+        }
+        val serving = o.optDouble("serving_quantity", Double.NaN).takeIf { !it.isNaN() && it in 1.0..1000.0 }
+        val pack = o.optDouble("product_quantity", Double.NaN).takeIf { !it.isNaN() && it in 1.0..250.0 }
+        val g = serving ?: pack ?: 100.0
+        val f = g / 100
+        return FoodItem(name, g, kcal * f, d("proteins_100g") * f, d("carbohydrates_100g") * f, d("fat_100g") * f, brand = brand.ifBlank { null }, ref = "Open Food Facts: $name")
+    }
+
     /** Erstes Produkt mit kcal-Angabe, dessen Marke passt; Produkte mit passendem Namen zuerst. */
     internal fun pick(json: JSONObject, brand: String, name: String): Product? {
         val arr = json.optJSONArray("products") ?: return null
