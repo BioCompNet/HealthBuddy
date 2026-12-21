@@ -1,0 +1,41 @@
+# Runde 2: schwierigere Formulierungen
+zum Frühstück zwei Brötchen, eins mit Käse und eins mit Marmelade || Brötchen; Weizenbrötchen; 120; 330 => 120; weizenbrötchen || Käse; Gouda; 50; 180 => 45; gouda || Marmelade; Konfitüre; 30; 75 => 25; konfitüre
+ein Käsebrötchen || Brötchen; Weizenbrötchen; 60; 165 => 60; weizenbrötchen || Käse; Gouda; 30; 110 => 45; gouda
+zwei Nutellabrote || Brot; Roggenmischbrot; 100; 220 => 90; roggenmischbrot || Nutella; Nuss-Nougat-Creme; 40; 210 => 30; nuss
+ein Leberwurstbrot || Brot; Roggenmischbrot; 50; 110 => 50; roggenmischbrot || Leberwurst; Leberwurst; 30; 90 => 20; leberwurst
+eine Scheibe Brot mit Butter und zwei Scheiben Käse || Brot; Roggenmischbrot; 50; 110 => 50; roggen || Butter; Butter; 10; 75 => 7; butter || Käse; Gouda; 50; 180 => 50; gouda
+200g Joghurt mit 30g Haferflocken || Joghurt; Joghurt natur; 150; 100 => 200; || Haferflocken; Haferflocken; 40; 150 => 30; hafer
+250 ml fettarme Milch || fettarme Milch; Milch 1,5 %; 200; 95 => 250; fettarm
+ein Liter Wasser || Wasser; Trinkwasser; 1000; 0 => 1000; wasser
+3 Tassen Kaffee schwarz || Kaffee; Kaffee Getränk; 600; 6 => ; kaffee
+zwei Eier und drei Scheiben Speck || Ei; Hühnerei gekocht; 120; 170 => 120; hühnerei || Speck; Speck gebraten; 45; 240 => ; speck
+ein Ei || Ei; Hühnerei gekocht; 60; 85 => 60; hühnerei
+eine Eiweißwaffel || Eiweißwaffel; Proteinwaffel; 40; 160 => ;
+zehn Mandeln || Mandeln; Mandel; 12; 70 => ; mandel
+ein Apfel, eine Birne und eine Banane || Apfel; Apfel roh; 150; 80 => ; apfel || Birne; Birne roh; 160; 90 => ; birne || Banane; Banane roh; 120; 105 => ; banane
+eine große Portion Spaghetti Carbonara || Spaghetti Carbonara; Spaghetti Carbonara; 450; 800 => ;
+ein halbes Hähnchen mit Pommes || Hähnchen; Brathähnchen; 500; 900 => ; || Pommes; Pommes frites; 200; 580 => ; pommes
+ein Big Mac und kleine Pommes || Big Mac; Big Mac; 220; 510 => ; - || Pommes klein; Pommes frites; 80; 240 => ; pommes
+eine Dose Red Bull || Red Bull; Energydrink; 250; 115 => 250;
+ein Glas Wein || Wein; Weißwein; 200; 140 => 200; wein
+ein Radler || Radler; Radler; 500; 210 => 500;
+ein Aperol Spritz || Aperol Spritz; Aperol Spritz; 200; 160 => ;
+eine Hand voll Gummibärchen || Gummibärchen; Fruchtgummi; 30; 100 => ; fruchtgummi
+eine halbe Tüte Chips || Chips; Kartoffelchips; 75; 400 => 88; chips
+ein Croissant mit Butter || Croissant; Croissant; 60; 250 => 60; croissant || Butter; Butter; 10; 75 => ; butter
+Kaffee mit Hafermilch || Kaffee; Kaffee Getränk; 200; 2 => ; kaffee || Hafermilch; Haferdrink; 50; 23 => 50; haferdrink
+ein Teller Kartoffelsuppe || Kartoffelsuppe; Kartoffelsuppe; 350; 250 => ;
+Tomate Mozzarella || Tomate; Tomate roh; 200; 40 => ; tomate || Mozzarella; Mozzarella; 125; 310 => 125; mozzarella || Olivenöl; Olivenöl; 10; 90 => 10; olivenöl
+Rinderhack mit Reis || Rinderhack; Rinderhackfleisch gebraten; 150; 330 => 150; rinderhack || Reis; Reis gekocht; 200; 260 => 200; reis
+ein Steak mit Salat || Steak; Rindersteak gebraten; 200; 360 => ; rindersteak || Salat; Kopfsalat roh; 100; 15 => ; salat
+Fischstäbchen mit Kartoffelpüree || Fischstäbchen; Fischstäbchen; 150; 300 => ; fischstäbchen || Kartoffelpüree; Kartoffelpüree; 250; 220 => 250; kartoffelpüree
+Schweinebraten mit Knödel und Soße || Schweinebraten; Schweinebraten; 200; 520 => 200; schweinebraten || Knödel; Kartoffelknödel; 200; 260 => ; kloß || Soße; Bratensoße; 100; 40 => 100; bratensoße
+Pfannkuchen mit Nutella || Pfannkuchen; Pfannkuchen; 140; 330 => ; pfannkuchen || Nutella; Nuss-Nougat-Creme; 20; 105 => 20; nuss
+ein Berliner || Berliner; Berliner Pfannkuchen; 70; 250 => 70; berliner
+2 Laugenstangen || Laugenstange; Laugengebäck; 150; 430 => 150; laugen
+ein Stück Erdbeerkuchen || Erdbeerkuchen; Obstkuchen; 120; 230 => 120;
+ein Wiener Schnitzel mit Bratkartoffeln || Wiener Schnitzel; Kalbsschnitzel paniert; 180; 400 => ; schnitzel || Bratkartoffeln; Bratkartoffeln; 250; 450 => 250; bratkartoffeln
+ein Smoothie || Smoothie; Fruchtsmoothie; 250; 150 => 250;
+Rotkohl mit Klößen und Rouladen || Rotkohl; Rotkohl gedünstet; 150; 90 => 150; rotkohl || Klöße; Kartoffelknödel; 200; 260 => ; kloß || Rouladen; Rinderroulade; 200; 400 => 200;
+Erbsensuppe || Erbsensuppe; Erbseneintopf; 400; 330 => 400;
+ein Müller Milchreis || Müller Milchreis; Milchreis; 200; 230 => 200; milchreis

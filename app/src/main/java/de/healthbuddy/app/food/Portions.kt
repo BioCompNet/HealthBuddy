@@ -85,9 +85,9 @@ object Portions {
         listOf("frikadelle", "frikadellen", "bulette", "buletten") to listOf(PortionUnit("Frikadelle", "Frikadellen", 90.0, "🍖")),
         listOf("chips") to listOf(PortionUnit("Handvoll", "Handvoll", 25.0, "✋"), PortionUnit("Tüte", "Tüten", 175.0, "🛍️")),
         listOf("nüsse", "mandeln") to listOf(PortionUnit("Handvoll", "Handvoll", 25.0, "🥜")),
-        listOf("kuchen", "apfelkuchen", "marmorkuchen", "käsekuchen") to listOf(PortionUnit("Stück", "Stück", 100.0, "🍰")),
+        listOf("kuchen", "apfelkuchen", "marmorkuchen", "käsekuchen") to listOf(PortionUnit("Stück", "Stück", 120.0, "🍰")),
         listOf("pfannkuchen", "eierkuchen", "crepe", "crêpe") to listOf(PortionUnit("Pfannkuchen", "Pfannkuchen", 70.0, "🥞")),
-        listOf("eis", "speiseeis", "eiscreme") to listOf(PortionUnit("Kugel", "Kugeln", 60.0, "🍨")),
+        listOf("eis", "speiseeis", "eiscreme", "vanilleeis", "schokoeis", "schokoladeneis", "erdbeereis", "stracciatella", "nusseis", "zitroneneis", "eiskugel", "kugel eis") to listOf(PortionUnit("Kugel", "Kugeln", 60.0, "🍨")),
         listOf("bier") to listOf(PortionUnit("Flasche (0,5 l)", "Flaschen (0,5 l)", 500.0, "🍺"), PortionUnit("Glas (0,3 l)", "Gläser (0,3 l)", 300.0, "🍺")),
         listOf("wein") to listOf(PortionUnit("Glas (0,2 l)", "Gläser (0,2 l)", 200.0, "🍷")),
         listOf("cola") to listOf(PortionUnit("Glas", "Gläser", 250.0, "🥤"), PortionUnit("Flasche (0,5 l)", "Flaschen (0,5 l)", 500.0, "🥤")),
@@ -168,8 +168,28 @@ object Portions {
     private val NUMBER_WORDS = mapOf(
         "ein" to 1.0, "eine" to 1.0, "einen" to 1.0, "einem" to 1.0, "zwei" to 2.0, "drei" to 3.0, "vier" to 4.0,
         "fünf" to 5.0, "sechs" to 6.0, "halb" to 0.5, "halbe" to 0.5, "halbes" to 0.5, "halben" to 0.5,
-        "anderthalb" to 1.5, "eineinhalb" to 1.5,
+        "anderthalb" to 1.5, "eineinhalb" to 1.5, "zweieinhalb" to 2.5, "dreieinhalb" to 3.5,
+        "sieben" to 7.0, "acht" to 8.0, "neun" to 9.0, "zehn" to 10.0, "elf" to 11.0, "zwölf" to 12.0,
+        "fünfzehn" to 15.0, "zwanzig" to 20.0, "dutzend" to 12.0,
     )
+
+    /** Diese Wörter trennen zwei Lebensmittel: „200 g Quark mit Beeren“ – die 200 g gehören nicht zu den Beeren. */
+    private val SEPARATORS = setOf("mit", "und", "oder", "dazu", "sowie", "plus", "ohne")
+
+    /** Passt ein gesprochenes Wort zum Lebensmittel-Wort? Kurze Wörter („Ei“) nur genau oder als Mehrzahl. */
+    private fun wordMatches(tok: String, w: String): Boolean {
+        val t = tok.trimEnd(',', '.', '!', '?')
+        if (w.length < 3) return t == w || t == w + "er" || t == w + "s"
+        if (t.startsWith(w)) return true
+        // zusammengesetzt: „Nutellabrote“ enthält „brot“, „Käsebrötchen“ enthält „brötchen“
+        return w.length >= 4 && (t.endsWith(w) || t.dropLast(1).endsWith(w) || t.dropLast(2).endsWith(w))
+    }
+
+    /** Wörter des Namens, nach denen im Satz gesucht wird (kurze Namen wie „Ei“ zählen mit). */
+    internal fun nameWords(name: String): List<String> {
+        val all = name.lowercase().split(' ', ',', '-').filter { it.isNotBlank() }
+        return all.filter { it.length > 2 }.ifEmpty { all.filter { it.length == 2 } }
+    }
 
     private val AMOUNT_UNITS = mapOf(
         "g" to 1.0, "gr" to 1.0, "gramm" to 1.0, "kg" to 1000.0, "kilo" to 1000.0, "kilogramm" to 1000.0,
@@ -185,10 +205,11 @@ object Portions {
         val tokens = text.lowercase().split(Regex("[\\s;]+")).filter { it.isNotBlank() }
         fun num(s: String?): Double? = s?.let { it.replace(',', '.').toDoubleOrNull() ?: NUMBER_WORDS[it] }
         for (i in tokens.indices) {
-            if (!tokens[i].trimEnd(',').startsWith(w)) continue
+            if (!wordMatches(tokens[i], w)) continue
             // Einheit höchstens zwei Wörter vor dem Lebensmittel („250 ml fettarme Milch“)
             for (back in 1..3) {
                 val tok = tokens.getOrNull(i - back) ?: break
+                if (tok in SEPARATORS || tok.endsWith(',')) break
                 val glued = Regex("^(\\d+(?:[.,]\\d+)?)([a-z]+)$").find(tok)  // „200g“
                 val (n, unit) = if (glued != null) num(glued.groupValues[1]) to glued.groupValues[2]
                 else {
@@ -211,9 +232,10 @@ object Portions {
         val tokens = text.lowercase().split(Regex("[\\s,;]+")).filter { it.isNotBlank() }
         fun num(s: String?) = s?.let { it.replace(',', '.').toDoubleOrNull()?.takeIf { n -> n in 0.25..50.0 } ?: NUMBER_WORDS[it] }
         for (i in tokens.indices) {
-            if (!tokens[i].startsWith(w)) continue
+            if (!wordMatches(tokens[i], w)) continue
             // direkt davor oder mit einem Eigenschaftswort dazwischen („zwei große Brötchen“)
-            return num(tokens.getOrNull(i - 1)) ?: num(tokens.getOrNull(i - 2)) ?: continue
+            val prev = tokens.getOrNull(i - 1)
+            return num(prev) ?: (if (prev in SEPARATORS) null else num(tokens.getOrNull(i - 2))) ?: continue
         }
         return null
     }
@@ -249,8 +271,9 @@ object Portions {
         val t = text.lowercase()
         val tokens = t.split(Regex("[\\s,;]+"))
         for ((w, c) in CARRIER_WORDS) {
-            if (tokens.none { it.startsWith(w) || (c == Carrier.BREAD && it.endsWith(w)) }) continue
-            val n = spokenCount(t, w) ?: tokens.firstOrNull { it.startsWith(w) || it.endsWith(w) }?.let { spokenCount(t, it) } ?: 1.0
+            // auch zusammengesetzt: „Mettbrötchen“, „Käsetoast“, „Nutellabrot“
+            if (tokens.none { wordMatches(it, w) }) continue
+            val n = spokenCount(t, w) ?: 1.0
             return c to n
         }
         return null
@@ -333,14 +356,14 @@ object Portions {
         val t = text.lowercase()
         return fitAll(items, t).map { item ->
             // gesagte Stückzahl merken: daraus schätzt der Dialog das Stückgewicht
-            val n = item.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }.firstNotNullOfOrNull { spokenCount(t, it) }
+            val n = nameWords(item.name).firstNotNullOfOrNull { spokenCount(t, it) }
             if (n != null) item.copy(count = n) else item
         }
     }
 
     private fun fitAll(items: List<de.healthbuddy.app.ai.FoodItem>, t: String): List<de.healthbuddy.app.ai.FoodItem> {
         return items.map { raw ->
-            val nameWords = raw.name.lowercase().split(' ', ',', '-').filter { it.length > 2 }
+            val nameWords = nameWords(raw.name)
             val item = countAsGrams(raw, nameWords, t)
             // Gesagte Menge in g oder ml gilt immer: „300 ml Milch“, „200 g Magerquark“
             nameWords.firstNotNullOfOrNull { spokenAmount(t, it) }?.let { g ->
@@ -350,6 +373,12 @@ object Portions {
                 }
                 return@map item.copy(grams = g)
             }
+            // Gesagte Einheit gewinnt: „eine Tafel Schokolade“, „zwei Stück Pizza“, „zwei Scheiben Käse“
+            if (item.grams > 0 && item.kcal > 0) spokenUnit(t, nameWords, unitsFor(item.name))?.let { (u, n) ->
+                val g = n * u.grams
+                val f = g / item.grams
+                return@map item.copy(grams = g, kcal = item.kcal * f, proteinG = item.proteinG * f, carbsG = item.carbsG * f, fatG = item.fatG * f)
+            }
             // Belag ohne gesagte Menge: übliche Menge pro Scheibe bzw. Brötchen
             toppingGrams(item.name, t)?.let { g ->
                 if (item.grams > 0 && item.kcal > 0) {
@@ -358,20 +387,19 @@ object Portions {
                 }
                 return@map item.copy(grams = g)
             }
-            // Gesagte Einheit gewinnt: „eine Tafel Schokolade“, „zwei Stück Pizza“
-            if (item.grams > 0 && item.kcal > 0) spokenUnit(t, nameWords, unitsFor(item.name))?.let { (u, n) ->
-                val g = n * u.grams
-                val f = g / item.grams
-                return@map item.copy(grams = g, kcal = item.kcal * f, proteinG = item.proteinG * f, carbsG = item.carbsG * f, fatG = item.fatG * f)
-            }
             val unit = countUnit(item.name) ?: return@map item
             if (item.grams <= 0 || item.kcal <= 0) return@map item
             val spoken = nameWords.firstNotNullOfOrNull { spokenCount(t, it) }
+            val measure = unit.singular in MEASURES && !isCarrier(item.name)
+            val mentioned = t.split(Regex("[\\s,;]+")).any { tok -> nameWords.any { wordMatches(tok, it) } }
             val count = when {
+                // „zehn Mandeln“ sind zehn Stück, nicht zehn Handvoll: KI-Menge behalten
+                spoken != null && measure -> return@map item
                 spoken != null -> spoken
-                unit.singular !in MEASURES -> 1.0  // ganze Dinge: ein Brötchen, ein Ei, ein Apfel
-                isCarrier(item.name) -> 1.0  // „Toast mit Butter“ = eine Scheibe
-                else -> countFor(item.grams, unit).coerceAtLeast(0.5)
+                // Zutat, die nicht gesagt wurde (Gurke in der Bowl): die KI-Menge gilt
+                !mentioned -> return@map item
+                !measure -> 1.0  // ganze Dinge: ein Brötchen, ein Ei, ein Apfel; „Toast mit Butter“ = eine Scheibe
+                else -> return@map item  // Glas, Dose, Handvoll … ohne Zahl: KI-Menge nicht auf halbe Einheiten runden
             }
             val g = count * unit.grams
             val f = g / item.grams

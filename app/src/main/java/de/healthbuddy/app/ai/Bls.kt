@@ -82,8 +82,67 @@ object Bls {
         "mett|hackepeter|schweinemett" to "Schwein Hackfleisch, roh",
         "ketchup|tomatenketchup" to "Tomatenketchup",
         "magerquark|quark" to "Speisequark Magerstufe, Magerquark < 10 % Fett i. Tr.",
+        "käsekuchen|quarkkuchen|käsesahnekuchen" to "Käsekuchen/Quarkkuchen (Mürbeteig)",
         "cheddar" to "Chester (Cheddar) mind. 50 % Fett i. Tr.",
-        "apfelschorle|apfelsaftschorle" to "Apfelsaft",
+        "apfelschorle|apfelsaftschorle|fruchtsaftschorle apfel" to "Fruchtsaftschorle Apfel",
+        "orangenschorle|orangensaftschorle" to "Fruchtsaftschorle Orange",
+        "weinschorle|weißweinschorle" to "Weißwein-Schorle mit Mineralwasser",
+        "sekt|prosecco|sekt trocken" to "Qualitätsschaumwein, Sekt, trocken",
+        "vollkorntoast|vollkorntoastbrot|weizenvollkorntoast" to "Weizenvollkorntoastbrot",
+        "margarine|pflanzenmargarine" to "Pflanzenmargarine Vollfett, angereichert mit Vitaminen",
+        "halbfettmargarine|halbfett margarine" to "Pflanzenmargarine Halbfett, angereichert mit Vitaminen",
+        "schinken|kochschinken|gekochter schinken|schinken gekocht" to "Schwein Kochschinken, Kochpökelware",
+        "rohschinken|roher schinken|schwarzwälder schinken|serrano|serranoschinken" to "Schwein Rohschinken, mager, Rohpökelware, geräuchert",
+        "speck|bacon|frühstücksspeck|speck gebraten|bacon gebraten|bauchspeck" to "Schwein Frühstücksspeck, Rohpökelware, geräuchert",
+        "kartoffelpüree|kartoffelbrei|püree|stampfkartoffeln" to "Kartoffelpüree mit Milch 3,5 % Fett",
+        "kroketten|kartoffelkroketten" to "Kartoffelkroketten tiefgefroren, gebacken",
+        "bratkartoffeln" to "Bratkartoffeln aus Pellkartoffeln, mit Zwiebeln",
+        "spätzle|spätzle gekocht|eierspätzle" to "Eierteigwaren gekocht",
+        "käsespätzle" to "Eier-Frischteigwaren Spätzle mit Käse (Käsespätzle)",
+        "knödel|kartoffelknödel|kartoffelklöße|klöße|kloß" to "Kartoffelkloß halb und halb, tiefgefroren, gargezogen",
+        "griechischer joghurt|joghurt griechisch|joghurt griechischer art|sahnejoghurt" to "Sahnejoghurt mind. 10 % Fett",
+        "hüttenkäse|körniger frischkäse|cottage cheese" to "Körniger Frischkäse mind. 20 % Fett i. Tr.",
+        "frischkäse|doppelrahmfrischkäse|philadelphia" to "Frischkäsezubereitung Natur, mind. 60 % Fett i. Tr.",
+        "currywurst" to "Currywurst mit Curryketchup",
+        "currywurst mit pommes" to "Currywurst mit Pommes frites",
+        "steak|rindersteak|rumpsteak|hüftsteak|entrecote|rindersteak gebraten" to "Rindersteak gebraten (mit Fett und Salz)",
+        "fischstäbchen" to "Fischstäbchen (mit Alaska-Seelachs) gebraten",
+        "bratensoße|bratensauce|soße|sauce|braune soße" to "Bratensoße dunkel, Konserve",
+        "tomatensoße|tomatensauce" to "Tomatensauce von heller/weißer Grundsauce",
+        "zartbitterschokolade|zartbitter|halbbitterschokolade|dunkle schokolade" to "Zartbitter-/Halbbitterschokolade",
+        "bitterschokolade" to "Bitterschokolade",
+        "erdnüsse|erdnuss|erdnüsse geröstet|erdnüsse gesalzen" to "Erdnuss geröstet, gesalzen",
+        "erdnussbutter|erdnusscreme" to "Erdnussbutter/Erdnusscreme",
+        "walnüsse|walnuss|walnusskerne" to "Walnuss",
+        "cashews|cashewnüsse|cashewkerne|cashew" to "Cashewkern geröstet mit Fett, gesalzen",
+        "berliner|krapfen|berliner pfannkuchen" to "Berliner/Pfannkuchen/Krapfen (Hefeteig) frittiert, gefüllt mit Pflaumenmus",
+        "muffin|muffins|schokomuffin|schokoladenmuffin" to "Schokoladen-Muffins (Rührmasse)",
+        "blaubeermuffin|heidelbeermuffin" to "Heidelbeer-Muffins (Rührmasse)",
+        "eis|speiseeis|eiscreme|kugel eis|eiskugel" to "Speiseeis (Schoko, Vanille) gemischt",
+        "milchreis" to "Milchreis gesüßt, mit Milch 3,5 % Fett",
+        "pfannkuchen|eierkuchen|crêpes|crepes|pfannkuchen gebraten" to "Pfannkuchen/Eierkuchen, ungesüßt, mit Milch 3,5 % Fett, gebraten",
+        "pizza|pizza margherita|margherita" to "Pizza Margherita (mit Tomatensauce, Mozzarella)",
+        "döner|döner kebab|dönerkebab" to "Döner Kebab, Fladenbrot gefüllt mit Grillfleisch (Kalb/Rind), Rohkost und Sauce",
+        "hähnchendöner|chicken döner" to "Döner Kebab, Fladenbrot gefüllt mit Grillfleisch (Geflügel), Rohkost und Sauce",
+        "lasagne" to "Lasagne al forno, Teigwaren geschichtet mit Bechamel- und Bologneser Sauce, mit Käse überbacken",
+        "kartoffelsalat|kartoffelsalat mit mayo|kartoffelsalat mit mayonnaise" to "Kartoffelsalat mit Mayonnaise",
+        "schwäbischer kartoffelsalat|kartoffelsalat mit essig und öl" to "Kartoffelsalat mit Marinade (Gemüsebrühe)",
+        "linsensuppe|linseneintopf" to "Linsensuppe mit Gemüse",
+        "linsensuppe mit würstchen|linseneintopf mit würstchen" to "Linsensuppe mit Gemüse und Wiener Würstchen",
+        "rosinen|sultaninen" to "Rosine/Sultanine (Weinbeere getrocknet)",
+        "edamame|sojabohnen grün" to "Sojabohnen (Edamame) gedünstet (mit Fett und Salz)",
+        "putenbrust|putenbrustfilet|pute|putenfleisch|putenbrust gebraten|pute brustfilet gebraten" to "Pute Brust, ohne Haut, roh",
+        "putenbrust aufschnitt|putenaufschnitt" to "Putenbrust, Kochpökelware, geräuchert",
+        "hähnchenkeule|hähnchenschenkel|chicken wings|hähnchenflügel" to "Hähnchenschenkel/Hähnchenkeule, gebraten im Ofen",
+        "zwiebeln gebraten|zwiebel gebraten|gebratene zwiebeln|röstzwiebeln" to "Zwiebeln gebraten",
+        "vanillepudding|pudding|schokopudding|schokoladenpudding" to "Vanilleflammeri/Vanillepudding, mit Eigelb",
+        "marmorkuchen|rührkuchen" to "Marmorkuchen (Rührmasse)",
+        "gyros" to "Gyros (Schweinefleisch) gebraten",
+        "tortellini" to "Eierteigwaren Tortellini (Fleischfüllung) getrocknet, gekocht",
+        "ravioli" to "Eier-Frischteigwaren Ravioli (Fleischfüllung) gedämpft",
+        "chicken nuggets|nuggets|hähnchen nuggets|chicken nugget" to "Hähnchenbrustfilet paniert, gebraten",
+        "rotkohl|rotkraut|blaukraut" to "Rotkohl gedünstet",
+        "sauerkraut" to "Sauerkraut gedünstet",
         "apfelsaft" to "Apfelsaft",
         "kaffee|kaffee schwarz" to "Kaffee (Getränk)",
         "kaffee mit milch|milchkaffee" to "Kaffee (Getränk) mit Milch 3,5 % Fett",
@@ -169,6 +228,9 @@ object Bls {
 
     private const val MIN_SCORE = 27.0
 
+    /** Vorsilbe für Werte aus der Sortentabelle (Fettstufen) statt aus dem BLS. */
+    const val TABLE = "Sorte: "
+
     /**
      * Vorschläge beim Tippen („zimt“ → Zimtstern, Zimtschnecke …): jedes getippte Wort muss
      * vorne an ein Wort im Namen passen (oder in einem zusammengesetzten Wort stecken).
@@ -233,8 +295,12 @@ object Bls {
      */
     fun apply(item: FoodItem): FoodItem {
         if (item.grams <= 0 || !isLoaded || item.ref != null) return item
-        // Milch, Quark … haben eigene Fettstufen zum Auswählen
-        if (Variants.forName(item.name).isNotEmpty()) return item
+        // Milch, Quark … haben eigene Fettstufen: eindeutige Sorte aus der Sortentabelle, sonst Auswahl im Dialog
+        if (Variants.forName(item.name).isNotEmpty()) {
+            val v = Variants.matching(item.name) ?: item.search?.let { Variants.matching(it) } ?: return item
+            val g = item.grams / 100
+            return item.copy(kcal = v.per100.kcal * g, proteinG = v.per100.protein * g, carbsG = v.per100.carbs * g, fatG = v.per100.fat * g, ref = "$TABLE${v.name}")
+        }
         val f = lookup(item.name, item.search) ?: return item
         if (item.kcal > 0 && f.kcal > 0) {
             val ratio = (item.kcal / item.grams * 100) / f.kcal

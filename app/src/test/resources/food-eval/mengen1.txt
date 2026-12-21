@@ -1,0 +1,67 @@
+# Satz || KI-Name; bls; KI-Gramm; KI-kcal => erwartete Gramm; erwarteter DB-Treffer (Teilwort, - = KI)
+2 Brötchen mit Salami || Brötchen; Weizenbrötchen; 120; 330 => 120; weizenbrötchen || Salami; Salami; 50; 190 => 50; salami
+ein Brötchen mit Butter und Käse || Brötchen; Weizenbrötchen; 60; 165 => 60; weizenbrötchen || Butter; Butter; 10; 75 => 10; butter || Käse; Gouda; 30; 110 => 45; gouda
+drei Scheiben Toast mit Nutella || Toast; Toastbrot; 75; 200 => 75; toast || Nutella; Nuss-Nougat-Creme; 30; 160 => 36; nuss
+zwei Scheiben Vollkornbrot mit Frischkäse || Vollkornbrot; Vollkornbrot; 100; 210 => 100; vollkornbrot || Frischkäse; Frischkäse; 40; 100 => 40; -
+200 g Magerquark mit Heidelbeeren || Magerquark; Speisequark mager; 250; 170 => 200; magerquark || Heidelbeeren; Heidelbeere roh; 100; 40 => 100; heidelbeere
+einen halben Liter Cola || Cola; Cola; 330; 140 => 500; cola
+0,5 l Apfelschorle || Apfelschorle; Apfelsaftschorle; 400; 100 => 500; schorle
+ein Glas Orangensaft || Orangensaft; Orangensaft; 250; 110 => 200; orangensaft
+zwei Gläser Rotwein || Rotwein; Rotwein; 300; 210 => 400; rotwein
+eine Tasse Kaffee mit Milch || Kaffee mit Milch; Kaffee mit Milch; 200; 30 => ; -
+zwei Kugeln Eis || Eis; Speiseeis; 140; 300 => 120; speiseeis
+drei Kugeln Vanilleeis || Vanilleeis; Vanilleeis; 150; 300 => 180; vanilleeis
+eine Handvoll Erdnüsse || Erdnüsse; Erdnüsse geröstet; 30; 180 => 25; erdnuss
+ein Esslöffel Olivenöl || Olivenöl; Olivenöl; 10; 90 => 10; olivenöl
+zwei Teelöffel Honig || Honig; Honig; 20; 60 => 20; honig
+ein Becher Joghurt || Joghurt; Joghurt; 150; 100 => 150; -
+eine Dose Thunfisch || Thunfisch; Thunfisch in Wasser Konserve; 150; 170 => ; thunfisch
+2 Eier || Ei; Hühnerei gekocht; 120; 170 => 120; hühnerei
+drei Spiegeleier || Spiegelei; Spiegelei; 150; 300 => ; spiegelei
+eine Banane und ein Apfel || Banane; Banane roh; 120; 105 => ; banane || Apfel; Apfel roh; 150; 80 => ; apfel
+5 Erdbeeren || Erdbeeren; Erdbeere roh; 5; 2 => ; erdbeere
+zwölf Weintrauben || Weintrauben; Weintraube roh; 60; 40 => ; traube
+ein paar Nüsse || Nüsse; Nussmischung; 30; 180 => ;
+eine Tafel Schokolade || Schokolade; Vollmilchschokolade; 50; 270 => 100; schokolade
+eine halbe Tafel Zartbitterschokolade || Zartbitterschokolade; Zartbitterschokolade; 100; 540 => 50; zartbitter
+zwei Stück Pizza Salami || Pizza Salami; Pizza Salami; 400; 1000 => ;
+eine Pizza Margherita || Pizza Margherita; Pizza Margherita; 350; 830 => ; pizza
+ein Döner || Döner; Döner Kebab; 400; 750 => ; döner
+eine Portion Pommes mit Ketchup || Pommes; Pommes frites; 200; 580 => 150; pommes || Ketchup; Tomatenketchup; 30; 30 => ; ketchup
+Spaghetti Bolognese || Spaghetti; Spaghetti gekocht; 300; 450 => 300; teigwaren || Bolognese Soße; Bolognese Sauce; 200; 250 => 200;
+Schnitzel mit Pommes und Salat || Schnitzel; Schweineschnitzel paniert gebraten; 180; 420 => 150; schnitzel || Pommes; Pommes frites; 200; 580 => 200; pommes || Salat; Kopfsalat roh; 80; 15 => ; salat || Dressing; Salatdressing; 30; 100 => ;
+Hähnchenbrust mit Reis und Brokkoli || Hähnchenbrust; Hähnchen Brustfilet gebraten; 180; 300 => 180; hähnchen || Reis; Reis gekocht; 200; 260 => 200; reis || Brokkoli; Brokkoli gekocht; 150; 50 => 150; broccoli
+150 g Hähnchenbrust || Hähnchenbrust; Hähnchen Brustfilet gebraten; 200; 330 => 150; hähnchen
+300 ml Milch || Milch; Vollmilch; 250; 160 => 300; vollmilch
+ein großes Glas Milch || Milch; Vollmilch; 300; 190 => ;
+Müsli mit Milch || Müsli; Müsli; 60; 220 => 50; müsli || Milch; Vollmilch; 150; 95 => 150; vollmilch
+Haferflocken mit Banane und Milch || Haferflocken; Haferflocken; 50; 185 => 50; hafer || Banane; Banane roh; 120; 105 => ; banane || Milch; Vollmilch; 200; 130 => 200;
+Rührei aus 3 Eiern || Rührei; Rührei; 180; 350 => ; rührei
+zwei Spiegeleier mit Speck || Spiegelei; Spiegelei; 120; 240 => ; spiegelei || Speck; Speck gebraten; 30; 160 => 30; speck
+eine Brezel mit Butter || Brezel; Laugenbrezel; 80; 220 => 80; laugen || Butter; Butter; 10; 75 => 10; butter
+Mettbrötchen || Brötchen; Weizenbrötchen; 60; 165 => 60; weizenbrötchen || Mett; Schweinemett; 80; 210 => 50; hackfleisch
+Matt Brötchen || Brötchen; Weizenbrötchen; 60; 165 => 60; weizenbrötchen || Mett; Schweinemett; 50; 130 => 50; hackfleisch
+anderthalb Brötchen mit Marmelade || Brötchen; Weizenbrötchen; 90; 250 => 90; weizenbrötchen || Marmelade; Konfitüre; 30; 75 => ; konfitüre
+zwei Zimtsterne || Zimtsterne; Zimtstern; 2; 90 => 20;
+drei Macarons || Macarons; Macaron; 3; 210 => ;
+eine Packung Haribo Goldbären 200 g || Haribo Goldbären; Fruchtgummi; 200; 690 => 200; fruchtgummi
+Kartoffelsalat mit zwei Würstchen || Kartoffelsalat; Kartoffelsalat; 250; 360 => 250; kartoffelsalat || Wiener Würstchen; Wiener Würstchen; 100; 290 => 100; wiener
+Currywurst mit Pommes || Currywurst; Currywurst; 200; 450 => 200; currywurst || Pommes; Pommes frites; 200; 580 => 200; pommes
+zwei Bier || Bier; Pils; 1000; 420 => 1000; bier
+ein Weizen || Weizenbier; Weizenbier; 500; 220 => 500; weizenbier
+eine Flasche Wasser || Wasser; Mineralwasser; 500; 0 => ; wasser
+ein Cappuccino || Cappuccino; Cappuccino; 200; 100 => ; cappuccino
+Latte Macchiato mit Hafermilch || Latte Macchiato; Latte Macchiato; 300; 130 => ;
+ein Stück Käsekuchen || Käsekuchen; Käsekuchen; 120; 330 => 120; käsekuchen/quark
+ein Stück Apfelkuchen mit Sahne || Apfelkuchen; Apfelkuchen; 130; 330 => 120; apfelkuchen || Sahne; Schlagsahne; 30; 90 => 30; schlagsahne
+zwei Pfannkuchen mit Apfelmus || Pfannkuchen; Pfannkuchen; 200; 450 => ; pfannkuchen || Apfelmus; Apfelmus; 100; 70 => 100; apfelmus
+Milchreis mit Zimt und Zucker || Milchreis; Milchreis; 250; 330 => 250; milchreis || Zimt und Zucker; Zucker; 10; 40 => 10;
+ein Snickers || Snickers; Schokoriegel; 50; 245 => 50;
+9 Chicken Nuggets || Chicken Nuggets; Hähnchen Nuggets paniert; 160; 430 => ; hähnchen
+Linsensuppe mit Würstchen || Linsensuppe; Linsensuppe; 350; 300 => 350; linsensuppe || Wiener Würstchen; Wiener Würstchen; 100; 290 => 100; wiener
+eine Gemüsesuppe || Gemüsesuppe; Gemüsesuppe; 350; 120 => 350; gemüsesuppe
+Lachs mit Kartoffeln || Lachs; Lachs gebraten; 150; 300 => 125; lachs || Kartoffeln; Kartoffel gekocht; 250; 180 => 250; kartoffel
+Gyros mit Pommes und Tzatziki || Gyros; Gyros; 200; 460 => 200; gyros || Pommes; Pommes frites; 200; 580 => 200; pommes || Tzatziki; Tzatziki; 80; 100 => 80;
+Bratkartoffeln mit Spiegelei || Bratkartoffeln; Bratkartoffeln; 250; 400 => 250; bratkartoffeln || Spiegelei; Spiegelei; 60; 120 => ; spiegelei
+Frikadelle mit Kartoffelpüree || Frikadelle; Frikadelle; 120; 320 => ; frikadelle || Kartoffelpüree; Kartoffelpüree; 250; 220 => 250; kartoffelpüree
+Käsespätzle || Käsespätzle; Käsespätzle; 400; 900 => 400; käsespätzle || Röstzwiebeln; Röstzwiebeln; 20; 110 => 20;

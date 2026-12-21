@@ -53,6 +53,8 @@ private class EditableItem(item: FoodItem) {
     /** BLS-Name, solange man den Namen nicht ändert und keine Sorte wählt. */
     private val bls = item.ref
     val ref: String? get() = bls?.takeIf { per == null && name == original.name }
+    /** Es gibt Sorten zum Wählen (Milch, Quark …). */
+    val hasVariants: Boolean get() = de.healthbuddy.app.food.Variants.forName(name).isNotEmpty()
     var grams by mutableStateOf(item.grams.roundToInt().toString())
         private set
     var kcal by mutableStateOf(item.kcal.roundToInt().toString())
@@ -235,13 +237,8 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
                 }
                 VariantPicker(it)
-                it.ref?.let { r ->
-                    Text(
-                        if (r.startsWith("Open Food Facts")) "🏷️ $r" else "📗 Nährwerte aus dem BLS: $r", fontSize = 11.5.sp, lineHeight = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
-                        modifier = Modifier.padding(start = 4.dp, end = 8.dp, bottom = 2.dp),
-                    )
-                }
+                // Woher die Zahlen kommen: geprüfte Tabelle oder Schätzung der KI
+                SourceLine(it.ref, it.hasVariants)
                 // Jedes Lebensmittel: in Stück oder in Gramm, wie man mag
                 val unit = it.unit
                 val gramMode = !it.countMode
@@ -432,4 +429,26 @@ fun FailedDialog(failed: Analysis.Failed, onDismiss: () -> Unit) {
             if (failed.retry != null) TextButton(onClick = onDismiss) { Text("Abbrechen") }
         },
     )
+}
+
+
+/** Herkunft der Nährwerte als kleine farbige Zeile, damit man weiß, was geprüft ist und was geschätzt. */
+@Composable
+private fun SourceLine(ref: String?, hasVariants: Boolean) {
+    val (icon, text, color) = when {
+        ref == null && hasVariants -> Triple("🥛", "Sorte oben wählen, dann stimmen die Werte genau", Color(0xFF8A6D00))
+        ref == null -> Triple("🤖", "Von der KI geschätzt, kurz prüfen", Color(0xFFB86E00))
+        ref.startsWith("Open Food Facts") -> Triple("🏷️", ref.removePrefix("Open Food Facts: ") + " · Packungsangabe", Color(0xFF2E7D4F))
+        ref.startsWith(de.healthbuddy.app.ai.Bls.TABLE) -> Triple("✅", ref.removePrefix(de.healthbuddy.app.ai.Bls.TABLE) + " · Werte aus der Tabelle", Color(0xFF2E7D4F))
+        else -> Triple("✅", "$ref · Bundeslebensmittelschlüssel", Color(0xFF2E7D4F))
+    }
+    Row(
+        Modifier.padding(start = 2.dp, end = 8.dp, bottom = 2.dp, top = 2.dp).clip(RoundedCornerShape(10.dp))
+            .background(color.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(icon, fontSize = 12.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(text, fontSize = 11.5.sp, lineHeight = 14.sp, color = color, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
 }

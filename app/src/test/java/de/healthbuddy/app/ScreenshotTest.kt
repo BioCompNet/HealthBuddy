@@ -264,6 +264,25 @@ class ScreenshotTest {
         }
     }
 
+    /** Herkunft der Nährwerte je Zeile: Tabelle, Sorte wählen oder KI-Schätzung. */
+    @Test
+    fun ki_quellen() = paparazzi.snapshot {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        val text = "Müsli mit Milch, eine Banane und ein Proteinriegel"
+        val raw = listOf(
+            FoodItem("Müsli", 60.0, 220.0, search = "Müsli"), FoodItem("Milch", 150.0, 95.0, search = "Vollmilch"),
+            FoodItem("Banane", 120.0, 105.0, search = "Banane roh"), FoodItem("Proteinriegel", 45.0, 170.0, 15.0, 15.0, 6.0),
+        )
+        val items = de.healthbuddy.app.ai.Plausibility.fix(FoodAnalysis(true, "Frühstück", de.healthbuddy.app.food.Portions.fitToSpoken(raw, text).map { de.healthbuddy.app.ai.Bls.apply(it) }, "t")).items
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 24.dp)) {
+                    AnalysisCard(Analysis.Result(FoodAnalysis(true, "Frühstück", items, "Groq (gpt-oss-120b)"), fromVoice = true, photo = null))
+                }
+            }
+        }
+    }
+
     @Test
     fun ki_broetchen() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
