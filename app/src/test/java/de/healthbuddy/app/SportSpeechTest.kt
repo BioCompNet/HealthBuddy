@@ -243,9 +243,10 @@ class BlsTest {
         assertEquals("Weizenbrötchen", r.ref)
         assertEquals(168.0, r.kcal, 0.5)
         // Weicht die KI extrem ab, ist der Treffer vermutlich falsch: KI-Wert bleibt
-        val butter = B.apply(item("Butter", 10.0, 20.0))
-        assertEquals(null, butter.ref)
-        // Milch hat eigene Fettstufen zum Auswählen
+        assertEquals(null, B.apply(item("Banane", 120.0, 600.0)).ref)
+        // Butter ist eine eindeutige Sorte: Tabellenwert statt falscher KI-Schätzung
+        assertEquals(74.0, B.apply(item("Butter", 10.0, 20.0)).kcal, 0.5)
+        // Milch ohne Angabe: Sorte wählt man im Dialog
         assertEquals(null, B.apply(item("Milch", 200.0, 128.0)).ref)
     }
 }
