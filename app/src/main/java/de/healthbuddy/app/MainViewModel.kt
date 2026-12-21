@@ -823,7 +823,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val left = kcalLeft.toInt().coerceAtLeast(0)
                 val pLeft = proteinLeft.toInt()
                 val (sys, user) = de.healthbuddy.app.coach.Menu.prompt(left, pLeft, isGain, isTeen)
-                val r = ai.ask(sys, user, bmp, json = true, kind = "Speisekarte", ignoreLimit = true)
+                val r = ai.ask(sys, user, bmp, json = true, kind = "Speisekarte")
                 val dishes = de.healthbuddy.app.coach.Menu.parse(r.text)
                 if (dishes.isEmpty()) MenuState.Failed("Auf dem Foto habe ich keine Gerichte gefunden. Fotografiere die Karte möglichst gerade und hell.")
                 else MenuState.Done(de.healthbuddy.app.coach.MenuResult(de.healthbuddy.app.coach.Menu.sorted(dishes), left, pLeft, r.source, r.costUsd))
@@ -855,7 +855,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Zutaten-Text mit der Essens-KI und BLS berechnen. */
     suspend fun calcIngredients(text: String): List<de.healthbuddy.app.food.RecipeItem> {
-        val a = ai.analyzeText(text, ignoreLimit = true)
+        val a = ai.analyzeText(text)
         refreshCosts()
         return a.items.filter { it.name.isNotBlank() }.map {
             de.healthbuddy.app.food.RecipeItem(it.name, it.grams, it.kcal, it.proteinG, it.carbsG, it.fatG)

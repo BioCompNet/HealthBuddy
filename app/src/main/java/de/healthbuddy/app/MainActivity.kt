@@ -89,19 +89,22 @@ class MainActivity : ComponentActivity() {
                 ) { uri -> if (uri != null) vm.analyzePhoto(uri) else vm.pendingMealType = null }
 
                 // Speisekarte und Fortschrittsfotos: volle Auflösung über eine Datei im Cache
-                var shot by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Pair<java.io.File, Uri>?>(null) }
-                var shotFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+                // Pfad und Zweck überstehen, wenn Android die App hinter der Kamera beendet
+                var shotPath by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+                var shotFor by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
                 val fullCameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-                    val s = shot
-                    if (ok && s != null) {
-                        if (shotFor == "menu") { vm.analyzeMenu(s.second) } else vm.addProgressPhoto(s.second, deleteAfter = s.first)
-                    } else s?.first?.delete()
+                    val f = shotPath.takeIf { it.isNotEmpty() }?.let { java.io.File(it) }
+                    if (ok && f != null && f.exists()) {
+                        val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                        if (shotFor == "menu") vm.analyzeMenu(uri) else vm.addProgressPhoto(uri, deleteAfter = f)
+                    } else f?.delete()
+                    shotPath = ""
                 }
                 val menuGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.analyzeMenu(uri) }
                 val photoGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.addProgressPhoto(uri) }
                 fun fullCamera(forWhat: String) = runCatching {
                     val target = vm.progressPhotos.cameraTarget()
-                    shot = target
+                    shotPath = target.first.absolutePath
                     shotFor = forWhat
                     fullCameraLauncher.launch(target.second)
                 }

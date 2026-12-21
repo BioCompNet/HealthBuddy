@@ -334,8 +334,9 @@ internal fun RecipeEditorCard(
             OutlinedButton(
                 onClick = {
                     busy = true; err = null
+                    val submitted = text
                     scope.launch {
-                        try { items = calc(text); calcedFor = text; if (items.isEmpty()) err = "Keine Zutaten erkannt." }
+                        try { items = calc(submitted); calcedFor = submitted; if (items.isEmpty()) err = "Keine Zutaten erkannt." }
                         catch (e: Exception) { err = e.message ?: e.toString() }
                         finally { busy = false }
                     }

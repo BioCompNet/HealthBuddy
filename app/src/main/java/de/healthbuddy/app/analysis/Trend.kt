@@ -97,18 +97,20 @@ object TrendAnalysis {
         if (tgt != null && !reached && direction != GoalDirection.HOLD && towards && slope != null) {
             val rest = abs(now - tgt)
             val rate = abs(slope)
-            forecast = today.plusDays((rest / rate).roundToInt().toLong().coerceAtMost(3 * 365))
+            forecast = today.plusDays((rest / rate).roundToInt().toLong())
             // Spanne aus der Unsicherheit der Steigung (mind. ±15 %)
             val rel = (slopeError(window)?.div(rate) ?: 0.25).coerceIn(0.15, 0.6)
             earliest = today.plusDays((rest / (rate * (1 + rel))).roundToInt().toLong())
-            latest = today.plusDays((rest / (rate * (1 - rel))).roundToInt().toLong().coerceAtMost(3 * 365))
+            latest = today.plusDays((rest / (rate * (1 - rel))).roundToInt().toLong())
+            // über 3 Jahre ist keine seriöse Prognose: dann wie „kein klares Tempo“ behandeln
+            if (forecast.isAfter(today.plusYears(3))) { forecast = null; earliest = null; latest = null }
         }
         return TrendReport(
             points = points, trendKg = now, perWeek = perWeek,
             tdee = tdee?.roundToInt(), tdeeDays = complete.size, avgIntake = avgIntake?.roundToInt(),
             plannedTdee = (kcalGoal - plannedAdjustment).takeIf { kcalGoal > 0 },
             target = tgt, forecast = forecast, earliest = earliest, latest = latest,
-            reached = reached, stalled = tgt != null && !reached && direction != GoalDirection.HOLD && perWeek != null && !towards,
+            reached = reached, stalled = tgt != null && !reached && direction != GoalDirection.HOLD && perWeek != null && (!towards || forecast == null),
         )
     }
 
