@@ -81,8 +81,6 @@ internal fun MealProtein(proteinG: Double, target: Double?) {
     }
 }
 
-private val PageText = Color(0xFF2E2850)
-private val PageSoft = Color(0xFF6E6890)
 
 private data class PageMeal(val icon: String, val label: String, val color: Color, val types: Set<Int>)
 
@@ -100,7 +98,7 @@ internal fun ProteinContent(foods: List<FoodEntry>, totalG: Double, goalG: Int, 
     FeaturePage("Eiweiß heute", null, Color(0xFFB87400), Color(0xFFE09A1A), onBack) {
         PageCard(null) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("${totalG.roundToInt()}", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = PageText)
+                Text("${totalG.roundToInt()}", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = PageInk)
                 Text(" von $goalG g", fontSize = 14.sp, color = PageSoft, modifier = Modifier.padding(bottom = 6.dp).weight(1f))
                 Text(
                     if (left > 0) "noch $left g" else "Ziel erreicht ✓", fontSize = 13.sp, fontWeight = FontWeight.Bold,
@@ -119,7 +117,7 @@ internal fun ProteinContent(foods: List<FoodEntry>, totalG: Double, goalG: Int, 
                 meals.forEachIndexed { i, m ->
                     if (sums[i] > 0) Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(m.color))
-                        Text(" ${m.icon} ${sums[i].roundToInt()} g", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PageText)
+                        Text(" ${m.icon} ${sums[i].roundToInt()} g", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PageInk)
                     }
                 }
             }
@@ -146,7 +144,7 @@ internal fun ProteinContent(foods: List<FoodEntry>, totalG: Double, goalG: Int, 
             Text(
                 "Am meisten zählt die Menge über den ganzen Tag. Drei eiweißreiche Mahlzeiten mit je etwa " +
                     "${Protein.mealTarget(goalG).roundToInt()} g machen es leicht, dein Ziel zu erreichen.",
-                fontSize = 12.5.sp, lineHeight = 17.sp, color = PageText, modifier = Modifier.padding(top = 8.dp),
+                fontSize = 12.5.sp, lineHeight = 17.sp, color = PageInk, modifier = Modifier.padding(top = 8.dp),
             )
         }
     }
@@ -157,12 +155,12 @@ private fun ProteinRow(icon: String, name: String, sub: String?, kcal: Double, p
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(icon, fontSize = 15.sp, modifier = Modifier.width(26.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, fontSize = 13.sp, lineHeight = 17.sp, color = PageText, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(name, fontSize = 13.sp, lineHeight = 17.sp, color = PageInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, fontSize = 11.sp, color = PageSoft)
         }
         ProteinPill(kcal, proteinG, Modifier.padding(start = 8.dp), dark = false)
         Text(
-            "${proteinG.roundToInt()} g", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PageText,
+            "${proteinG.roundToInt()} g", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PageInk,
             textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(42.dp),
         )
     }
