@@ -1001,19 +1001,22 @@ class ScreenshotTest {
         HealthBuddyTheme(dark = false, dynamic = false) {
             androidx.compose.material3.Surface {
                 val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) de.healthbuddy.app.ui.AvatarBases.WOMEN else de.healthbuddy.app.ui.AvatarBases.MEN
-                // je BMI-Gruppe eine Person; Umfänge leicht über der Grundfigur, damit man sieht, dass kein Bauch dazukommt
+                // je Stufe eine Person; der BMI liegt bewusst etwas über der Stufe (abgerundet)
                 val cases = listOf(
-                    17.5 to ("Untergewicht" to list[0]), 22.0 to ("Normalgewicht" to list[1]),
-                    23.0 to ("Normal, viel Muskeln" to list[2]), 27.0 to ("Übergewicht" to list[3]),
-                    32.0 to ("Adipositas I" to list[4]), 37.0 to ("Adipositas II" to list[5]),
-                )
+                    17.5 to "Untergewicht", 21.0 to "Normal", 23.0 to "Normal, viel Muskeln",
+                    26.0 to "Übergewicht", 28.5 to "Übergewicht", 31.0 to "Adipositas I",
+                    33.5 to "Adipositas I", 36.0 to "Adipositas II", 39.0 to "Adipositas II",
+                ).map { (bmi, label) ->
+                    val base = if (label.contains("Muskeln")) list.first { it.muscular } else de.healthbuddy.app.ui.AvatarBases.stageFor(list, bmi)
+                    bmi to (label to base)
+                }
                 Column(Modifier.padding(8.dp)) {
                     cases.chunked(3).forEach { row ->
                         androidx.compose.foundation.layout.Row {
                             row.forEach { (bmi, info) ->
                                 val (label, base) = info
                                 // Normalgewicht: Bauch 8 % über der schlanken Figur (früher hätte das schon „etwas mehr“ ergeben)
-                                val g = base.girths.mapValues { (p, v) -> if (p == BodyPart.WAIST && bmi in 18.5..23.0 && !base.muscular) v * 1.08 else v }
+                                val g = base.girths
                                 androidx.compose.foundation.layout.Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                     androidx.compose.runtime.CompositionLocalProvider(
                                         de.healthbuddy.app.ui.LocalAvatarProfile provides de.healthbuddy.app.ui.AvatarProfile(sex, bmi),
@@ -1021,7 +1024,7 @@ class ScreenshotTest {
                                         de.healthbuddy.app.ui.AvatarFigure(g, null, Modifier.fillMaxWidth().aspectRatio(0.8f))
                                     }
                                     Text("BMI ${bmi.toString().replace('.', ',')}", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                    Text(label, fontSize = 12.sp)
+                                    Text(if (base.muscular) label else "$label · Stufe ${base.bmi.toString().replace(".0", "").replace('.', ',')}", fontSize = 11.sp)
                                 }
                             }
                         }

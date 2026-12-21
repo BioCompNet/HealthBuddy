@@ -256,12 +256,14 @@ internal fun WeekCard(streak: Streak) {
 }
 
 @Composable
-internal fun SoftCard(content: @Composable () -> Unit) {
+internal fun SoftCard(accent: Color? = null, content: @Composable () -> Unit) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 1.dp,
+        // mit Akzent: farbiger Rand und mehr Schatten, damit sich die Karte klar vom Rest abhebt
+        shadowElevation = if (accent != null) 6.dp else 1.dp,
+        border = accent?.let { androidx.compose.foundation.BorderStroke(2.dp, it.copy(alpha = 0.55f)) },
     ) { Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { content() } }
 }
 

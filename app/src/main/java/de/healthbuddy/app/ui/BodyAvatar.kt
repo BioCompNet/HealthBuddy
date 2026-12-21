@@ -197,8 +197,10 @@ private fun partColor(p: BodyPart) = when (p) {
 
 private fun de(fmt: String, v: Double) = String.format(java.util.Locale.GERMANY, fmt, v)
 
-/** Eine Grundfigur und die Umfänge (cm), die sie ungefähr zeigt. */
-internal data class AvatarBase(val res: Int, val name: String, val girths: Map<BodyPart, Double>, val muscular: Boolean = false)
+/** Eine Grundfigur, die Umfänge (cm), die sie ungefähr zeigt, und ihre BMI-Stufe. */
+internal data class AvatarBase(
+    val res: Int, val name: String, val girths: Map<BodyPart, Double>, val muscular: Boolean = false, val bmi: Double = 0.0,
+)
 
 internal object AvatarBases {
     private fun g(neck: Double, chest: Double, arm: Double, waist: Double, hips: Double, thigh: Double, calf: Double) = mapOf(
@@ -206,21 +208,28 @@ internal object AvatarBases {
         BodyPart.HIPS to hips, BodyPart.THIGH to thigh, BodyPart.CALF to calf,
     )
 
+    /** Von dünn nach kräftig; die mit „b“ sind die Zwischenstufen (BMI 25, 30, 35). */
     val MEN = listOf(
-        AvatarBase(R.drawable.avatar_m1, "sehr dünn", g(35.0, 88.0, 26.0, 72.0, 86.0, 46.0, 33.0)),
-        AvatarBase(R.drawable.avatar_m2, "schlank", g(38.0, 98.0, 31.0, 86.0, 97.0, 55.0, 37.0)),
-        AvatarBase(R.drawable.avatar_m3, "muskulös", g(42.0, 112.0, 40.0, 84.0, 100.0, 60.0, 40.0), muscular = true),
-        AvatarBase(R.drawable.avatar_m4, "etwas mehr", g(41.0, 108.0, 34.0, 100.0, 104.0, 60.0, 39.0)),
-        AvatarBase(R.drawable.avatar_m5, "kräftig", g(43.0, 116.0, 36.0, 112.0, 112.0, 64.0, 41.0)),
-        AvatarBase(R.drawable.avatar_m6, "sehr kräftig", g(46.0, 126.0, 39.0, 126.0, 122.0, 70.0, 44.0)),
+        AvatarBase(R.drawable.avatar_m1, "sehr dünn", g(35.0, 88.0, 26.0, 72.0, 86.0, 46.0, 33.0), bmi = 17.0),
+        AvatarBase(R.drawable.avatar_m2, "schlank", g(38.0, 98.0, 31.0, 86.0, 97.0, 55.0, 37.0), bmi = 21.5),
+        AvatarBase(R.drawable.avatar_m3, "muskulös", g(42.0, 112.0, 40.0, 84.0, 100.0, 60.0, 40.0), muscular = true, bmi = 24.0),
+        AvatarBase(R.drawable.avatar_m2b, "leicht mehr", g(39.5, 103.0, 32.5, 93.0, 100.5, 57.5, 38.0), bmi = 25.0),
+        AvatarBase(R.drawable.avatar_m4, "etwas mehr", g(41.0, 108.0, 34.0, 100.0, 104.0, 60.0, 39.0), bmi = 27.5),
+        AvatarBase(R.drawable.avatar_m4b, "mehr", g(42.0, 112.0, 35.0, 106.0, 108.0, 62.0, 40.0), bmi = 30.0),
+        AvatarBase(R.drawable.avatar_m5, "kräftig", g(43.0, 116.0, 36.0, 112.0, 112.0, 64.0, 41.0), bmi = 32.5),
+        AvatarBase(R.drawable.avatar_m5b, "sehr kräftig", g(44.5, 121.0, 37.5, 119.0, 117.0, 67.0, 42.5), bmi = 35.0),
+        AvatarBase(R.drawable.avatar_m6, "am kräftigsten", g(46.0, 126.0, 39.0, 126.0, 122.0, 70.0, 44.0), bmi = 38.0),
     )
     val WOMEN = listOf(
-        AvatarBase(R.drawable.avatar_w1, "sehr dünn", g(30.0, 80.0, 23.0, 64.0, 86.0, 47.0, 32.0)),
-        AvatarBase(R.drawable.avatar_w2, "schlank", g(32.0, 90.0, 27.0, 74.0, 98.0, 56.0, 35.0)),
-        AvatarBase(R.drawable.avatar_w3, "sportlich", g(33.0, 92.0, 30.0, 72.0, 98.0, 58.0, 36.0), muscular = true),
-        AvatarBase(R.drawable.avatar_w4, "etwas mehr", g(35.0, 104.0, 32.0, 90.0, 110.0, 64.0, 38.0)),
-        AvatarBase(R.drawable.avatar_w5, "kräftig", g(37.0, 112.0, 35.0, 100.0, 118.0, 70.0, 41.0)),
-        AvatarBase(R.drawable.avatar_w6, "sehr kräftig", g(39.0, 124.0, 39.0, 115.0, 128.0, 76.0, 44.0)),
+        AvatarBase(R.drawable.avatar_w1, "sehr dünn", g(30.0, 80.0, 23.0, 64.0, 86.0, 47.0, 32.0), bmi = 17.0),
+        AvatarBase(R.drawable.avatar_w2, "schlank", g(32.0, 90.0, 27.0, 74.0, 98.0, 56.0, 35.0), bmi = 21.5),
+        AvatarBase(R.drawable.avatar_w3, "sportlich", g(33.0, 92.0, 30.0, 72.0, 98.0, 58.0, 36.0), muscular = true, bmi = 23.0),
+        AvatarBase(R.drawable.avatar_w2b, "leicht mehr", g(33.5, 97.0, 29.5, 82.0, 104.0, 60.0, 36.5), bmi = 25.0),
+        AvatarBase(R.drawable.avatar_w4, "etwas mehr", g(35.0, 104.0, 32.0, 90.0, 110.0, 64.0, 38.0), bmi = 27.5),
+        AvatarBase(R.drawable.avatar_w4b, "mehr", g(36.0, 108.0, 33.5, 95.0, 114.0, 67.0, 39.5), bmi = 30.0),
+        AvatarBase(R.drawable.avatar_w5, "kräftig", g(37.0, 112.0, 35.0, 100.0, 118.0, 70.0, 41.0), bmi = 32.5),
+        AvatarBase(R.drawable.avatar_w5b, "sehr kräftig", g(38.0, 118.0, 37.0, 107.5, 123.0, 73.0, 42.5), bmi = 35.0),
+        AvatarBase(R.drawable.avatar_w6, "am kräftigsten", g(39.0, 124.0, 39.0, 115.0, 128.0, 76.0, 44.0), bmi = 38.0),
     )
 
     /** Wie stark eine Stelle bei der Wahl zählt: der Bauch am meisten, Muskeln am Oberarm deutlich. */
@@ -230,40 +239,43 @@ internal object AvatarBases {
     )
 
     /**
-     * Passendste Grundfigur. Der BMI legt die Gruppe fest (WHO: unter 18,5 Untergewicht,
-     * bis 25 Normalgewicht, bis 30 Übergewicht, bis 35 Adipositas Grad I, darüber Grad II+),
-     * damit Normalgewichtige nie eine Figur mit Bauch bekommen. Innerhalb der Gruppe
-     * entscheiden die gemessenen Umfänge (schlank oder muskulös). Ohne BMI zählen nur die Umfänge.
+     * Passendste Grundfigur. Der BMI wählt die Stufe und wird dabei immer abgerundet
+     * (BMI 26 zeigt die Figur der Stufe 25), damit die Figur eher freundlich aussieht.
+     * Unter 21,5 gibt es nur „sehr dünn“ (unter 18,5) oder „schlank“. Bis BMI 30 darf bei
+     * passenden Umfängen (kräftige Arme, schmaler Bauch) die muskulöse Figur stehen.
+     * Ohne BMI zählen nur die Umfänge.
      */
     fun pick(sex: de.healthbuddy.app.goal.Sex, g: Girths, bmi: Double?): AvatarBase {
         val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) WOMEN else MEN
-        val group = bmiGroup(list, bmi) ?: list
-        if (group.size == 1) return group[0]
-        if (g.isEmpty()) return group[0]
-        return group.minBy { b ->
-            // muskulös nur bei deutlich kräftigeren Armen, nicht schon nach dem Abnehmen
-            (if (b.muscular) 0.04 else 0.0) + g.entries.sumOf { (p, cm) ->
-                val d = (cm - b.girths.getValue(p)) / b.girths.getValue(p)
-                WEIGHT.getValue(p) * d * d
-            }
+        if (bmi == null || bmi < 10 || bmi > 80) {
+            if (g.isEmpty()) return list[4]
+            return list.minBy { distance(it, g) }
         }
+        val stage = stageFor(list, bmi)
+        val muscular = list.first { it.muscular }
+        if (g.isNotEmpty() && bmi >= 21.5 && bmi < 30.0 && distance(muscular, g) < distance(stage, g)) return muscular
+        return stage
     }
+
+    /** Stufe zum BMI, abgerundet (größte Stufe, die nicht über dem BMI liegt). */
+    fun stageFor(list: List<AvatarBase>, bmi: Double): AvatarBase {
+        val ladder = list.filter { !it.muscular }
+        if (bmi < 18.5) return ladder[0]
+        return ladder.last { it.bmi <= bmi.coerceAtLeast(ladder[1].bmi) }
+    }
+
+    private fun distance(b: AvatarBase, g: Girths): Double =
+        // muskulös nur bei deutlich kräftigeren Armen, nicht schon nach dem Abnehmen
+        (if (b.muscular) 0.04 else 0.0) + g.entries.sumOf { (p, cm) ->
+            val d = (cm - b.girths.getValue(p)) / b.girths.getValue(p)
+            WEIGHT.getValue(p) * d * d
+        }
 
     /** Grundfigur einer früheren Messung: nach Umfängen, aber nicht schlanker als [now]. */
     fun pickBefore(sex: de.healthbuddy.app.goal.Sex, g: Girths, now: AvatarBase): AvatarBase {
         val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) WOMEN else MEN
         val byGirth = pick(sex, g, null)
         return if (list.indexOf(byGirth) < list.indexOf(now)) now else byGirth
-    }
-
-    /** Figuren, die zum BMI passen; die erste ist die übliche. Null, wenn der BMI fehlt. */
-    fun bmiGroup(list: List<AvatarBase>, bmi: Double?): List<AvatarBase>? = when {
-        bmi == null || bmi < 10 || bmi > 80 -> null
-        bmi < 18.5 -> listOf(list[0])
-        bmi < 25.0 -> listOf(list[1], list[2]) // schlank oder muskulös
-        bmi < 30.0 -> listOf(list[3], list[2]) // etwas mehr, bei viel Muskeln muskulös
-        bmi < 35.0 -> listOf(list[4])
-        else -> listOf(list[5])
     }
 
     /** Wie weit die Umfänge die Grundfigur verformen dürfen (mit BMI enger, damit kein Bauch entsteht). */

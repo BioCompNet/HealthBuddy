@@ -515,13 +515,14 @@ internal fun MealsCard(
     val defaultOpen = openMeal ?: s.foods.maxByOrNull { it.time }?.mealType?.let(slotOf)
         ?: de.healthbuddy.app.HealthConnectManager.guessMealType()
     var open by remember(defaultOpen) { mutableStateOf(setOf(defaultOpen)) }
-    SoftCard {
+    SoftCard(accent = AppTheme.colors.kcal) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp))
+                .background(AppTheme.colors.kcal.copy(alpha = 0.12f)).padding(start = 10.dp)
                 .clickable(onClickLabel = if (collapsed) "Mahlzeiten aufklappen" else "Mahlzeiten zuklappen") { onCollapsed(!collapsed) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Mahlzeiten", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("🍽️  Mahlzeiten", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
             Text(
                 String.format(Locale.GERMANY, "  %,.0f / %,.0f kcal", s.eatenKcal, budget), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
