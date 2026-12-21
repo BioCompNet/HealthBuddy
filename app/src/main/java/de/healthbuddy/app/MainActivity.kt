@@ -32,14 +32,12 @@ private sealed interface StartAction {
 class MainActivity : ComponentActivity() {
 
     private val vm: MainViewModel by viewModels()
-    private lateinit var speaker: Speaker
 
     private var startAction by mutableStateOf<StartAction?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        speaker = Speaker(this)
 
         if (savedInstanceState == null) {
             startAction = actionFor(intent) ?: if (vm.prefs.listenOnOpen && vm.prefs.planDone) StartAction.Listen else null
@@ -60,27 +58,6 @@ class MainActivity : ComponentActivity() {
                 val permissionLauncher = rememberLauncherForActivityResult(
                     PermissionController.createRequestPermissionResultContract()
                 ) { vm.refresh() }
-
-                // Ja/Nein nach dem Vorlesen
-                val confirmLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.StartActivityForResult()
-                ) { result ->
-                    val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-                    val current = vm.analysis
-                    if (text != null && current is Analysis.Result) {
-                        when (Speaker.parseYesNo(text)) {
-                            true -> {
-                                vm.saveAnalysis(current.analysis)
-                                speaker.speak("Eingetragen.")
-                            }
-                            false -> {
-                                vm.dismissAnalysis()
-                                speaker.speak("Okay, nicht eingetragen.")
-                            }
-                            null -> Unit // Dialog bleibt offen, man kann tippen
-                        }
-                    }
-                }
 
                 val speechLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult()
@@ -119,20 +96,6 @@ class MainActivity : ComponentActivity() {
                         StartAction.Listen -> listen()
                         StartAction.Camera -> camera()
                         is StartAction.Photo -> vm.analyzePhoto(action.uri)
-                    }
-                }
-
-                // Bei Spracheingabe: Ergebnis vorlesen und per Sprache bestätigen lassen
-                LaunchedEffect(vm.analysis) {
-                    val a = vm.analysis
-                    // nach dem Drehen nicht noch einmal vorlesen
-                    if (a is Analysis.Result && a.fromVoice && vm.prefs.voiceConfirm && vm.spokenFor !== a) {
-                        vm.spokenFor = a
-                        speaker.speak(a.analysis.spokenSummary()) {
-                            if (a.analysis.isFood && a.analysis.items.isNotEmpty() && a.analysis.totalKcal > 0) {
-                                runCatching { confirmLauncher.launch(recognizerIntent("Ja oder Nein?")) }
-                            }
-                        }
                     }
                 }
 
@@ -176,11 +139,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refresh()
-    }
-
-    override fun onDestroy() {
-        speaker.shutdown()
-        super.onDestroy()
     }
 
     private fun actionFor(intent: Intent?): StartAction? = when (intent?.action) {

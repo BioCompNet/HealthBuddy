@@ -87,7 +87,6 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
     var strengthGoal by remember(pv) { mutableStateOf(p.strengthPerWeek.toString()) }
     var target by remember(pv) { mutableStateOf(if (p.targetWeightKg > 0) p.targetWeightKg.show() else "") }
     var listen by remember { mutableStateOf(p.listenOnOpen) }
-    var confirm by remember { mutableStateOf(p.voiceConfirm) }
     var watch by remember { mutableStateOf(p.watchPhotos) }
     var provider by remember { mutableStateOf(p.aiProvider) }
     var apiKey by remember { mutableStateOf(p.geminiApiKey) }
@@ -206,7 +205,6 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             }
         }
         p.listenOnOpen = listen
-        p.voiceConfirm = confirm
         p.aiProvider = provider
         p.geminiApiKey = apiKey
         p.groqApiKey = groqKey
@@ -305,10 +303,9 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
         item {
             SectionCard("Sprache", Icons.Default.Mic, Palette.Voice) {
                 SwitchRow("Beim Öffnen sofort zuhören", listen) { listen = it; saved = false }
-                SwitchRow("Ergebnis vorlesen und mit Ja/Nein bestätigen", confirm) { confirm = it; saved = false }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Freihändig: „Hey Google, öffne HealthBuddy“, dann sagen, was du gegessen hast, dann „Ja“.\n" +
+                    "Freihändig: „Hey Google, öffne HealthBuddy“, dann sagen, was du gegessen hast, prüfen und auf „Eintragen“ tippen.\n" +
                         "Schneller Zugriff: Widget auf dem Startbildschirm (lange drücken → Widgets → HealthBuddy) oder " +
                         "Schnellkachel „Essen eintragen“ (Schnelleinstellungen → Bearbeiten).",
                     style = MaterialTheme.typography.bodySmall,
