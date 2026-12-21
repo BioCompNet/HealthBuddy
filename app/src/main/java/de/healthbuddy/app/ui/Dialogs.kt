@@ -317,6 +317,7 @@ internal fun FoodSheet(
                 Spacer(Modifier.width(8.dp))
                 OutlinedTextField(protein, { protein = it }, label = { Text("🥚 Eiweiß g") }, isError = parseGrams(protein) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
             }
+            ProteinPill(kcalValue ?: 0.0, if (kcalValue != null) parseGrams(protein) ?: 0.0 else 0.0, Modifier.padding(top = 6.dp).align(Alignment.End))
             if (more) {
                 Row(Modifier.padding(top = 4.dp)) {
                     OutlinedTextField(carbs, { carbs = it }, label = { Text("🍞 Kohlenh. g") }, isError = parseGrams(carbs) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
@@ -387,7 +388,7 @@ private fun FoodSuggestions(
             .background(Color(0xFFFFF6F0)).padding(vertical = 4.dp),
     ) {
         @Composable
-        fun row(icon: String, title: String, sub: String, onClick: () -> Unit) {
+        fun row(icon: String, title: String, sub: String, kcal: Double = 0.0, protein: Double = 0.0, per: String = "", onClick: () -> Unit) {
             Row(
                 Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -399,16 +400,23 @@ private fun FoodSuggestions(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text(sub, fontSize = 11.5.sp, color = Color(0xFF8A5A3C), maxLines = 1)
+                    Text(sub, fontSize = 11.5.sp, color = Color(0xFF8A5A3C), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                // Eiweiß der üblichen Portion mit Ampel, damit man schon beim Aussuchen sieht, was viel bringt
+                if (protein > 0) Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+                    ProteinPill(kcal, protein, dark = false)
+                    Text("🥚 ${protein.roundToInt()} g$per", fontSize = 11.sp, color = Color(0xFF8A5A3C), maxLines = 1)
                 }
             }
         }
         own.forEach { t ->
-            row("★", t.name, "${t.kcal.roundToInt()} kcal · schon mal gegessen") { onTemplate(t) }
+            row("★", t.name, "${t.kcal.roundToInt()} kcal · schon mal gegessen", t.kcal, t.proteinG) { onTemplate(t) }
         }
         found.forEach { f ->
             val emoji = de.healthbuddy.app.food.Portions.unitsFor(f.name).firstOrNull()?.emoji?.takeIf { it.isNotBlank() } ?: "🍽️"
-            row(emoji, f.name, "${f.kcal.roundToInt()} kcal je 100 ${de.healthbuddy.app.food.Units.short(f.name)} · BLS") { onFood(f) }
+            val g = remember(f.code) { de.healthbuddy.app.food.Protein.usualGrams(f.name) }
+            val u = de.healthbuddy.app.food.Units.short(f.name)
+            row(emoji, f.name, "${f.kcal.roundToInt()} kcal je 100 $u · BLS", f.kcal * g / 100, f.protein * g / 100, " je ${g.roundToInt()} $u") { onFood(f) }
         }
         if (onAskAi != null) {
             row("✨", "„$query“ von der KI ausrechnen", "Gerichte, Marken, mehrere Sachen auf einmal") { onAskAi(query) }

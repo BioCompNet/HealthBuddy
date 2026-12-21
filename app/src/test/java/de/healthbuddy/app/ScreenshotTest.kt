@@ -71,11 +71,11 @@ class ScreenshotTest {
         totalBurnedKcal = 2380.0,
         activeBurnedKcal = 410.0,
         sleepMinutes = 410,
-        proteinG = 93.0,
+        proteinG = 48.5,
         foods = listOf(
-            FoodEntry("1", "2 Brötchen mit Salami", 520.0, today(7, 45), MealType.MEAL_TYPE_BREAKFAST, true),
-            FoodEntry("2", "Apfel", 80.0, today(10, 15), MealType.MEAL_TYPE_SNACK, true),
-            FoodEntry("3", "Spaghetti Bolognese", 640.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true),
+            FoodEntry("1", "2 Brötchen mit Salami", 520.0, today(7, 45), MealType.MEAL_TYPE_BREAKFAST, true, 19.0),
+            FoodEntry("2", "Apfel", 80.0, today(10, 15), MealType.MEAL_TYPE_SNACK, true, 0.5),
+            FoodEntry("3", "Spaghetti Bolognese", 640.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true, 29.0),
         ),
         workouts = listOf(
             WorkoutEntry("w1", "Laufband", ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL, today(6, 30), today(7, 5), false, kcal = 480.0, kcalEstimated = false),
@@ -1157,6 +1157,54 @@ class ScreenshotTest {
         de.healthbuddy.app.ui.QuickAddCard(
             MealType.MEAL_TYPE_DINNER, "Abendessen", emptyList(), emptyList(), emptyList(), {}, {}, {}, {}, {}, {}, {}, {}, {},
             onBarcode = {}, onRecipes = {}, onMenu = {},
+        )
+    }
+
+    // ================= Eiweiß-Ampel =================
+
+    /** Beispieltag, Nährwerte aus dem BLS. */
+    private val proteinDay = DaySummary(
+        steps = 8432, eatenKcal = 1068.0, totalBurnedKcal = 2380.0, activeBurnedKcal = 410.0, sleepMinutes = 410, proteinG = 79.1,
+        foods = listOf(
+            FoodEntry("p1", "Haferflocken, 60 g", 209.0, today(7, 30), MealType.MEAL_TYPE_BREAKFAST, true, 7.9),
+            FoodEntry("p2", "Milch, 200 ml", 88.0, today(7, 30), MealType.MEAL_TYPE_BREAKFAST, true, 7.0),
+            FoodEntry("p3", "Banane, 100 g", 79.0, today(7, 30), MealType.MEAL_TYPE_BREAKFAST, true, 1.3),
+            FoodEntry("p4", "Hähnchenbrust, 150 g", 164.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true, 34.8),
+            FoodEntry("p5", "Reis, 1 Portion", 246.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true, 5.5),
+            FoodEntry("p6", "Brokkoli, 150 g", 53.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true, 5.4),
+            FoodEntry("p7", "Skyr, 150 g", 96.0, today(15, 30), MealType.MEAL_TYPE_SNACK, true, 15.5),
+            FoodEntry("p8", "Milchschokolade, 25 g", 133.0, today(15, 30), MealType.MEAL_TYPE_SNACK, true, 1.7),
+        ),
+    )
+
+    private fun proteinMeals(open: Int) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface {
+                Box(Modifier.padding(14.dp)) {
+                    de.healthbuddy.app.ui.MealsCard(proteinDay, 2240.0, 16, {}, {}, {}, {}, {}, {}, openMeal = open, proteinGoal = 130)
+                }
+            }
+        }
+    }
+
+    @Test fun eiweiss_mahlzeiten() = proteinMeals(MealType.MEAL_TYPE_LUNCH)
+
+    @Test fun eiweiss_mahlzeiten_dunkel() {
+        de.healthbuddy.app.ui.AppTheme.choice = de.healthbuddy.app.ui.ThemeChoice.NIGHT
+        try { proteinMeals(MealType.MEAL_TYPE_LUNCH) } finally { de.healthbuddy.app.ui.AppTheme.choice = de.healthbuddy.app.ui.ThemeChoice.AUTO }
+    }
+
+    @Test fun eiweiss_seite() = page {
+        val ideas = de.healthbuddy.app.food.Suggest.suggest(1170.0, 51.0, emptyList(), emptyList()).filter { it.template.proteinG >= 12 }.take(3)
+        de.healthbuddy.app.ui.ProteinContent(proteinDay.foods, proteinDay.proteinG, 130, ideas) {}
+    }
+
+    @Test fun eiweiss_suche() = sheet {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ui.FoodSheet(
+            null, MealType.MEAL_TYPE_SNACK, {}, {}, initialName = "Quark",
+            templates = listOf(de.healthbuddy.app.food.FoodTemplate("Quark mit Beeren", 220.0, 31.0)),
+            onAskAi = {}, searchPreview = true,
         )
     }
 }

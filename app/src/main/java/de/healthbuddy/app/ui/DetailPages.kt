@@ -43,6 +43,12 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit)
     }
     val gain = vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN
     when (which) {
+        "protein" -> {
+            val ideas = vm.suggestions().filter { it.template.proteinG >= 12 }
+                .sortedByDescending { it.template.proteinG / it.template.kcal.coerceAtLeast(1.0) }.take(3)
+            ProteinContent(vm.summary.foods, vm.summary.proteinG, vm.prefs.effectiveProteinG, ideas, close)
+            return
+        }
         "trend" -> { TrendContent(vm.trend, gain, close); return }
         "coach" -> {
             CoachContent(

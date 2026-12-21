@@ -139,7 +139,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Detailseite öffnen und ihre Daten (neu) lesen. */
     fun openDetail(which: String) {
         detail = which
-        if (which == "recovery" || which == "week") return
+        if (which == "recovery" || which == "week" || which == "protein") return
         if (!health.isAvailable) return
         viewModelScope.launch {
             detailLoading = true

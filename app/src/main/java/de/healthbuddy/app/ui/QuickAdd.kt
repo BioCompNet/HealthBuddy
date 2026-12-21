@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -228,6 +229,12 @@ private fun QuickTile(emoji: String, name: String, look: MealLook, modifier: Mod
     ) {
         Text(emoji, fontSize = 26.sp)
         Text(name, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = look.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Eiweiß der üblichen Portion, wenn die Tabelle das Lebensmittel sicher kennt
+        val g = remember(name) { de.healthbuddy.app.food.Protein.usualGrams(name) }
+        val per = remember(name) { de.healthbuddy.app.ai.NutritionTable.lookup(name) ?: de.healthbuddy.app.ai.Bls.lookup(name)?.per100 }
+        if (per != null && per.protein > 0) {
+            ProteinPill(per.kcal * g / 100, per.protein * g / 100, Modifier.padding(top = 3.dp), dark = false)
+        }
     }
 }
 
@@ -246,10 +253,13 @@ private fun TemplateRow(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(t.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${t.kcal.roundToInt()} kcal" + (if (t.proteinG > 0) " · ${t.proteinG.roundToInt()} g Eiweiß" else "") + (if (t.count > 1) " · ${t.count}×" else ""),
-                fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProteinPill(t.kcal, t.proteinG, Modifier.padding(end = 6.dp), dark = false)
+                Text(
+                    (if (t.proteinG > 0) "🥚 ${t.proteinG.roundToInt()} g · " else "") + "${t.kcal.roundToInt()} kcal" + (if (t.count > 1) " · ${t.count}×" else ""),
+                    fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Box(
             Modifier.size(44.dp).clip(CircleShape)

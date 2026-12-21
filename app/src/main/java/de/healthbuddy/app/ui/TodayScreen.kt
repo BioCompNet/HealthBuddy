@@ -159,6 +159,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onOpenFasting = { vm.openDetail("fasting") },
                 trendTile = trendTileValue(vm.trend),
                 onOpenTrend = { vm.openDetail("trend") },
+                onOpenProtein = { vm.openDetail("protein") },
             )
             val m = home.milestone
             val due = m != null && vm.prefs.planDone && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
@@ -397,6 +398,7 @@ internal fun DayContent(
     onOpenFasting: () -> Unit = {},
     trendTile: String? = null,
     onOpenTrend: () -> Unit = {},
+    onOpenProtein: () -> Unit = {},
 ) {
     val s = summary
     // Erledigter kleiner Schritt: kurz „Geschafft“ zeigen, dann verschwindet die Karte (auch nach dem Neustart)
@@ -420,6 +422,7 @@ internal fun DayContent(
         when {
             r.label == "Schlaf" && r.onClick == null -> r.copy(onClick = onOpenSleep)
             r.label == "Aktivität" -> r.copy(onClick = onOpenSport)
+            r.label == "Eiweiß" -> r.copy(onClick = onOpenProtein)
             else -> r
         }
     }
@@ -458,7 +461,7 @@ internal fun DayContent(
                     MealsCard(
                         s, budget, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,
                         onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
-                        collapsed = mealsCollapsed, onCollapsed = onMealsCollapsed,
+                        collapsed = mealsCollapsed, onCollapsed = onMealsCollapsed, proteinGoal = proteinGoal,
                     )
                 }
                 suggest?.let { (k, p) -> item { SuggestBanner(k, p, home.simple, onSuggest) } }
@@ -492,7 +495,7 @@ internal fun DayContent(
                 MealsCard(
                     s, budget, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,
                     onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
-                        collapsed = mealsCollapsed, onCollapsed = onMealsCollapsed,
+                        collapsed = mealsCollapsed, onCollapsed = onMealsCollapsed, proteinGoal = proteinGoal,
                 )
             }
             if (layout == 0 && onWater != null) item { WaterCard(waterMl, waterGoalMl, onWater) }
@@ -567,6 +570,7 @@ internal fun MealsCard(
     openMeal: Int? = null,
     collapsed: Boolean = false,
     onCollapsed: (Boolean) -> Unit = {},
+    proteinGoal: Int = 130,
 ) {
     // Offen ist die Mahlzeit, bei der zuletzt eingetragen wurde (sonst die nach Uhrzeit); der Rest ist zugeklappt
     val slotOf = { t: Int -> if (t == MealType.MEAL_TYPE_UNKNOWN) MealType.MEAL_TYPE_SNACK else t }
@@ -616,6 +620,8 @@ internal fun MealsCard(
                 f.mealType == slot.type || (slot.type == MealType.MEAL_TYPE_SNACK && f.mealType == MealType.MEAL_TYPE_UNKNOWN)
             }
             val target = budget * slot.share
+            // Snacks haben keinen eigenen Eiweiß-Richtwert
+            val proteinTarget = if (slot.type == MealType.MEAL_TYPE_SNACK) null else de.healthbuddy.app.food.Protein.mealTarget(proteinGoal)
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(slot.tint), contentAlignment = Alignment.Center) {
                     Text(slot.icon, fontSize = 16.sp)
@@ -625,6 +631,7 @@ internal fun MealsCard(
                     Column(Modifier.weight(1f)) {
                         Text(slot.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         MealBudget(0.0, target, slot.bar)
+                        if (proteinTarget != null) MealProtein(0.0, proteinTarget)
                     }
                     // 48 dp Tippfläche, sichtbar bleibt das kleine Plus
                     Box(
@@ -660,15 +667,19 @@ internal fun MealsCard(
                             ) { Text("+ mehr", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) }
                         }
                         MealBudget(items.sumOf { it.kcal }, target, slot.bar)
+                        MealProtein(items.sumOf { it.proteinG }, proteinTarget)
                         if (isOpen) items.forEach { f ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = if (f.ownEntry) Modifier.clickable { onEdit(f) } else Modifier,
                             ) {
-                                Text(
-                                    "${f.name} · ${timeFmt.format(f.time)}", fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
-                                )
+                                Column(Modifier.weight(1f).padding(vertical = 5.dp)) {
+                                    Text("${f.name} · ${timeFmt.format(f.time)}", fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (f.proteinG > 0) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        ProteinPill(f.kcal, f.proteinG)
+                                        Text("  ${f.proteinG.roundToInt()} g Eiweiß", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                                 Text("${f.kcal.roundToInt()}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (f.ownEntry) {
                                     Box(
@@ -809,8 +820,12 @@ private fun buildInsights(
     }
     if (!home.simple) trendTile?.let { add(Insight("🎯", it, "Ziel-Prognose", Color(0xFFE3F0FF), null, onOpenTrend)) }
     onOpenCoach?.let { add(Insight("💬", "Coach", "Frag mich was", Color(0xFFE3F7EF), null, it)) }
+    // Eiweiß immer zeigen, es öffnet die eigene Seite
+    if (layout == 2) rings.firstOrNull { it.label == "Eiweiß" }?.let {
+        add(Insight(it.icon, it.value, it.label, AppTheme.colors.protein.copy(alpha = 0.16f), null, it.onClick))
+    }
     if (layout == 2) {
-        rings.filter { it.label != "Schlaf" && it.label != "Kalorien" && it.label != "kcal" }.forEach { r ->
+        rings.filter { it.label != "Eiweiß" && it.label != "Schlaf" && it.label != "Kalorien" && it.label != "kcal" }.forEach { r ->
             if (size % 3 != 0 || size < 6) add(Insight(r.icon, r.value.substringBefore(" /"), r.label, AppTheme.colors.tileOther, null, r.onClick))
         }
     }
