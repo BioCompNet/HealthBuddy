@@ -31,6 +31,12 @@ class ScreenActions(
     val speak: () -> Unit,
     val camera: () -> Unit,
     val gallery: () -> Unit,
+    /** Speisekarte fotografieren / aus der Galerie (volle Auflösung). */
+    val menuCamera: () -> Unit = {},
+    val menuGallery: () -> Unit = {},
+    /** Fortschrittsfoto aufnehmen / aus der Galerie. */
+    val photoCamera: () -> Unit = {},
+    val photoGallery: () -> Unit = {},
 )
 
 private data class Tab(val label: String, val icon: ImageVector)
@@ -85,7 +91,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             when (tab) {
                 0 -> TodayScreen(vm, actions)
                 1 -> HistoryScreen(vm)
-                2 -> BodyScreen(vm)
+                2 -> BodyScreen(vm, actions.photoCamera, actions.photoGallery)
                 else -> SettingsScreen(vm, actions.requestHealthPermissions)
             }
         }
@@ -116,6 +122,27 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             onRefine = a.photo?.let { bmp -> { hint: String -> vm.analyzePhoto(bmp, hint = hint) } },
         )
         is Analysis.Failed -> FailedDialog(a, onDismiss = { vm.dismissAnalysis() })
+    }
+
+    // Speisekarte: Lesen, Ergebnis, Fehler
+    var menuPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<de.healthbuddy.app.coach.MenuDish?>(null) }
+    when (val m = vm.menu) {
+        MainViewModel.MenuState.Idle -> Unit
+        MainViewModel.MenuState.Running -> RunningDialog("Ich lese die Speisekarte …")
+        is MainViewModel.MenuState.Done -> MenuDialog(
+            m.result, vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN,
+            onPick = { d -> menuPick = d; vm.menu = MainViewModel.MenuState.Idle },
+            onClose = { vm.menu = MainViewModel.MenuState.Idle },
+        )
+        is MainViewModel.MenuState.Failed -> ErrorDialog(message = m.message, onDismiss = { vm.menu = MainViewModel.MenuState.Idle })
+    }
+    menuPick?.let { d ->
+        FoodDialog(
+            initial = de.healthbuddy.app.FoodEntry("", d.name, d.kcal, java.time.Instant.now(), de.healthbuddy.app.HealthConnectManager.guessMealType(), true, d.proteinG, d.carbsG, d.fatG),
+            mealType = de.healthbuddy.app.HealthConnectManager.guessMealType(),
+            onDismiss = { menuPick = null },
+            onSave = { vm.saveFood(it); menuPick = null },
+        )
     }
 
     vm.spokenSport?.let { sp ->

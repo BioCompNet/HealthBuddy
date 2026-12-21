@@ -50,7 +50,7 @@ private val dFmt = DateTimeFormatter.ofPattern("d. MMM yyyy", Locale.GERMAN)
 enum class CompareWith(val label: String) { FIRST("Start"), MONTH("vor 30 Tagen"), PREVIOUS("letzte") }
 
 @Composable
-fun BodyScreen(vm: MainViewModel) {
+fun BodyScreen(vm: MainViewModel, onPhotoCamera: () -> Unit = {}, onPhotoGallery: () -> Unit = {}) {
     var compare by rememberSaveable { mutableStateOf(CompareWith.FIRST) }
     var measuring by remember { mutableStateOf(false) }
     BodyContent(
@@ -62,6 +62,8 @@ fun BodyScreen(vm: MainViewModel) {
         direction = vm.prefs.direction,
         showPrevious = vm.prefs.showPreviousOutline,
         composition = vm.composition,
+        photos = photoItems(vm),
+        onPhotoCamera = onPhotoCamera, onPhotoGallery = onPhotoGallery, onComparePhotos = { vm.openDetail("photos") },
     )
     if (measuring) {
         MeasureDialog(
@@ -96,6 +98,10 @@ internal fun BodyContent(
     direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
     showPrevious: Boolean = true,
     composition: de.healthbuddy.app.analysis.CompositionReport? = null,
+    photos: List<PhotoItem>? = null,
+    onPhotoCamera: () -> Unit = {},
+    onPhotoGallery: () -> Unit = {},
+    onComparePhotos: () -> Unit = {},
 ) {
     val current = measurements.lastOrNull()
     val reference = pickReference(measurements, compare)
@@ -156,6 +162,8 @@ internal fun BodyContent(
                 }
             }
         }
+
+        photos?.let { list -> item { ProgressPhotoCard(list, java.time.LocalDate.now(), onPhotoCamera, onPhotoGallery, onComparePhotos) } }
 
         item { CompositionCard(composition) }
 

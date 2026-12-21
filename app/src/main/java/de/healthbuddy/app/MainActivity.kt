@@ -88,6 +88,24 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.PickVisualMedia()
                 ) { uri -> if (uri != null) vm.analyzePhoto(uri) else vm.pendingMealType = null }
 
+                // Speisekarte und Fortschrittsfotos: volle Auflösung über eine Datei im Cache
+                var shot by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Pair<java.io.File, Uri>?>(null) }
+                var shotFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+                val fullCameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+                    val s = shot
+                    if (ok && s != null) {
+                        if (shotFor == "menu") { vm.analyzeMenu(s.second) } else vm.addProgressPhoto(s.second, deleteAfter = s.first)
+                    } else s?.first?.delete()
+                }
+                val menuGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.analyzeMenu(uri) }
+                val photoGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.addProgressPhoto(uri) }
+                fun fullCamera(forWhat: String) = runCatching {
+                    val target = vm.progressPhotos.cameraTarget()
+                    shot = target
+                    shotFor = forWhat
+                    fullCameraLauncher.launch(target.second)
+                }
+
                 fun recognizerIntent(prompt: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
@@ -151,6 +169,10 @@ class MainActivity : ComponentActivity() {
                         gallery = {
                             galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
+                        menuCamera = { fullCamera("menu") },
+                        menuGallery = { menuGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        photoCamera = { fullCamera("progress") },
+                        photoGallery = { photoGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     ),
                 )
                 }

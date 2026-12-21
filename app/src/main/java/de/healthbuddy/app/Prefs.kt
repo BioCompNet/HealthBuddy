@@ -295,6 +295,24 @@ class Prefs(context: Context) {
         get() = sp.getString("favorites", "[]") ?: "[]"
         set(value) = sp.edit().putString("favorites", value).apply()
 
+    // ---- Neue Funktionen (Rezepte, Coach, Fasten) ----
+    /** Eigene Rezepte als JSON (food/Recipes). */
+    var recipesJson: String
+        get() = sp.getString("recipes", "[]") ?: "[]"
+        set(value) = sp.edit().putString("recipes", value).apply()
+    /** Verlauf des KI-Coach-Chats (letzte Nachrichten) als JSON. */
+    var coachChat: String
+        get() = sp.getString("coach_chat", "[]") ?: "[]"
+        set(value) = sp.edit().putString("coach_chat", value).apply()
+    /** Fastenfenster-Timer anzeigen (freiwillig, aus = Standard). */
+    var fastingEnabled: Boolean
+        get() = sp.getBoolean("fasting_on", false)
+        set(value) = sp.edit().putBoolean("fasting_on", value).apply()
+    /** Fastenziel in Stunden (12, 14, 16, 18). */
+    var fastingHours: Int
+        get() = sp.getInt("fasting_hours", 16)
+        set(value) = sp.edit().putInt("fasting_hours", value).apply()
+
     companion object {
         const val DEFAULT_TEXT_MODEL = "gemini-flash-lite-latest"
         const val DEFAULT_PHOTO_MODEL = "gemini-flash-latest"

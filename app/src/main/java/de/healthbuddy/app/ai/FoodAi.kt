@@ -9,6 +9,9 @@ import de.healthbuddy.app.Prefs
  * Einstiegspunkt für die Essens-Erkennung. Wählt je nach Einstellung
  * Gemini Nano (lokal) oder Gemini Cloud und fällt bei "Automatisch" auf die Cloud zurück.
  */
+/** Antwort einer freien KI-Anfrage. */
+data class AiReply(val text: String, val source: String, val costUsd: Double = 0.0)
+
 class FoodAi(context: Context, private val prefs: Prefs) {
     private val appContext = context.applicationContext
     val costs = CostTracker(context)
@@ -49,6 +52,38 @@ class FoodAi(context: Context, private val prefs: Prefs) {
             // Foto + Satz: der Satz sagt, was es ist und wie viel gesagt wurde, das Foto zeigt den Rest
             if (!hint.isNullOrBlank() && a.items.isNotEmpty()) finish(a.copy(isFood = true, items = brands(a.items)), hint)
             else Plausibility.fix(a.copy(items = a.items.map { Bls.apply(it) }))
+        }
+    }
+
+    /**
+     * Freie Anfrage (Coach, Speisekarte, Ideen) an die eingestellte KI, mit Rückfall wie beim Essen.
+     * Fotos gehen bevorzugt an Gemini Cloud (liest Schrift viel besser), sonst an Nano.
+     */
+    suspend fun ask(system: String, user: String, image: Bitmap? = null, json: Boolean = false, kind: String = "Coach", ignoreLimit: Boolean = false): AiReply {
+        val prompt = system + "\n\n" + user
+        if (image != null) {
+            val cloudFirst = prefs.aiProvider != AiProvider.NANO && cloud.isConfigured
+            if (cloudFirst) {
+                val (t, c) = cloud.generate(prompt, image, json, kind, ignoreLimit)
+                return AiReply(t, "Gemini Cloud", c)
+            }
+            return AiReply(nano.generate(prompt, image), GeminiNanoAnalyzer.SOURCE)
+        }
+        if (useGroq) {
+            try {
+                return AiReply(groq.chat(system, user, json, kind), "Groq")
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
+        }
+        suspend fun viaCloud(): AiReply { val (t, c) = cloud.generate(prompt, null, json, kind, ignoreLimit); return AiReply(t, "Gemini Cloud", c) }
+        return when (prefs.aiProvider) {
+            AiProvider.CLOUD -> viaCloud()
+            AiProvider.NANO -> AiReply(nano.generate(prompt), GeminiNanoAnalyzer.SOURCE)
+            else -> try {
+                AiReply(nano.generate(prompt), GeminiNanoAnalyzer.SOURCE)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                if (cloud.isConfigured) viaCloud()
+                else throw AiUnavailableException("Lokale KI nicht nutzbar (${e.message}). Mit einem Gemini- oder Groq-Schlüssel (Einstellungen) geht es trotzdem.")
+            }
         }
     }
 

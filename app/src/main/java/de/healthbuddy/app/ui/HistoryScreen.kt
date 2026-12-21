@@ -56,6 +56,7 @@ fun HistoryScreen(vm: MainViewModel) {
         direction = vm.prefs.direction, proteinGoal = vm.prefs.effectiveProteinG,
         plannedPace = vm.prefs.paceKgPerWeek.toDouble(), strength = vm.strengthWeek, endurance = vm.enduranceWeek,
         credit = vm.creditByDay,
+        trend = vm.trend, onOpenTrend = { vm.openDetail("trend") }, onOpenCoach = { vm.openDetail("coach") },
     )
 }
 
@@ -71,6 +72,9 @@ internal fun HistoryContent(
     strength: Int = 0,
     endurance: Int = 0,
     credit: Map<LocalDate, Double> = emptyMap(),
+    trend: de.healthbuddy.app.analysis.TrendReport? = null,
+    onOpenTrend: (() -> Unit)? = null,
+    onOpenCoach: (() -> Unit)? = null,
 ) {
     // eine Quelle für Balken und Text: die letzten 14 Tage
     val days = allDays.takeLast(14)
@@ -85,6 +89,9 @@ internal fun HistoryContent(
         contentPadding = PaddingValues(16.dp),
     ) {
         item { Text("Verlauf", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+
+        onOpenTrend?.let { open -> item { TrendLinkCard(trend, open) } }
+        onOpenCoach?.let { open -> item { CoachLinkCard(open) } }
 
         item { WeekSummary(allDays, weights, direction, proteinGoal, plannedPace, trend, strength, endurance) }
 
@@ -126,7 +133,7 @@ internal fun HistoryContent(
             }
         }
 
-        item {
+        if (onOpenTrend == null) item {
             SectionCard("Zielprognose", Icons.Default.Flag, Palette.Steps) {
                 val latest = weights.lastOrNull()?.kg
                 when {

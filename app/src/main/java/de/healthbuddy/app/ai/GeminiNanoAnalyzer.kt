@@ -59,10 +59,16 @@ class GeminiNanoAnalyzer(private val costs: CostTracker? = null) {
         return NutritionTable.refine(a)
     }
 
-    private suspend fun ask(prompt: String, image: ImagePart? = null): String {
+    /** Freier Text für Coach und Ideen (kleines Modell, kurze Antworten). */
+    suspend fun generate(prompt: String, image: Bitmap? = null): String {
+        ensureReady()
+        return ask(prompt, image?.let { ImagePart(GeminiCloudAnalyzer.scaleDown(it, 1024)) }, temperature = 0.5f)
+    }
+
+    private suspend fun ask(prompt: String, image: ImagePart? = null, temperature: Float = 0.2f): String {
         val text = TextPart(prompt)
         val config: com.google.mlkit.genai.prompt.GenerateContentRequest.Builder.() -> Unit = {
-            temperature = 0.2f
+            this.temperature = temperature
             topK = 10
             candidateCount = 1
             maxOutputTokens = 600

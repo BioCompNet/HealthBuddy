@@ -80,6 +80,11 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     var manualMeal by remember { mutableStateOf<Int?>(null) }
     var manualName by remember { mutableStateOf("") }
     var pickTemplate by remember { mutableStateOf<de.healthbuddy.app.FoodEntry?>(null) }
+    var recipesMeal by remember { mutableStateOf<Int?>(null) }
+    var showRecipes by remember { mutableStateOf(false) }
+    var editRecipe by remember { mutableStateOf<de.healthbuddy.app.food.Recipe?>(null) }
+    var newRecipe by remember { mutableStateOf(false) }
+    var showSuggest by remember { mutableStateOf(false) }
 
     when {
         vm.health.availability != HealthConnectClient.SDK_AVAILABLE -> SetupBox(
@@ -141,6 +146,16 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onOpenWeek = { vm.openDetail("week") },
                 onOpenRecovery = { vm.openDetail("recovery") },
                 syncing = vm.loading,
+                suggest = (vm.kcalLeft to vm.proteinLeft).takeIf {
+                    vm.summary.foods.isNotEmpty() && java.time.LocalTime.now().hour >= 16 &&
+                        (vm.kcalLeft >= 150 || vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN)
+                },
+                onSuggest = { showSuggest = true },
+                onOpenCoach = { vm.openDetail("coach") },
+                fasting = vm.fastingState(),
+                onOpenFasting = { vm.openDetail("fasting") },
+                trendTile = trendTileValue(vm.trend),
+                onOpenTrend = { vm.openDetail("trend") },
             )
             val m = home.milestone
             val due = m != null && vm.prefs.planDone && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
@@ -174,6 +189,39 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 vm.pendingMealType = meal; quickMeal = null
                 startBarcodeScan(context) { code -> vm.scanned(code) }
             },
+            onRecipes = { recipesMeal = meal; quickMeal = null; showRecipes = true },
+            onMenu = { quickMeal = null; actions.menuCamera() },
+        )
+    }
+
+    if (showRecipes) {
+        RecipesDialog(
+            vm.recipes,
+            onAdd = { r, n -> vm.addRecipePortion(r, n, recipesMeal); showRecipes = false },
+            onEdit = { editRecipe = it },
+            onNew = { newRecipe = true },
+            onClose = { showRecipes = false },
+        )
+    }
+    if (newRecipe || editRecipe != null) {
+        RecipeEditorDialog(
+            editRecipe, calc = vm::calcIngredients,
+            onSave = { vm.saveRecipe(it); newRecipe = false; editRecipe = null },
+            onDelete = { vm.deleteRecipe(it); editRecipe = null },
+            onClose = { newRecipe = false; editRecipe = null },
+        )
+    }
+    if (showSuggest) {
+        SuggestDialog(
+            vm.kcalLeft, vm.proteinLeft, vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN,
+            vm.suggestions(), vm.aiIdeas, vm.ideasBusy, vm.ideasError,
+            onAdd = { vm.addTemplate(it, null); showSuggest = false },
+            onPick = { t ->
+                pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG)
+                showSuggest = false
+            },
+            onAskAi = vm::askIdeas,
+            onClose = { showSuggest = false },
         )
     }
 
@@ -335,6 +383,14 @@ internal fun DayContent(
     /** KI-geschätzte Einträge von heute, abends zum kurzen Prüfen. */
     toReview: List<de.healthbuddy.app.FoodEntry> = emptyList(),
     onReview: () -> Unit = {},
+    /** Noch frei (kcal) und fehlendes Eiweiß, wenn abends Ideen angeboten werden. */
+    suggest: Pair<Double, Double>? = null,
+    onSuggest: () -> Unit = {},
+    onOpenCoach: (() -> Unit)? = null,
+    fasting: de.healthbuddy.app.analysis.FastingState? = null,
+    onOpenFasting: () -> Unit = {},
+    trendTile: String? = null,
+    onOpenTrend: () -> Unit = {},
 ) {
     val s = summary
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
@@ -391,10 +447,12 @@ internal fun DayContent(
                         onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
                     )
                 }
+                suggest?.let { (k, p) -> item { SuggestBanner(k, p, home.simple, onSuggest) } }
                 item {
                     val ins = buildInsights(
                         layout, s, rings, readiness, illness, home, week, gain, waterMl, waterGoalMl, onWater,
                         onOpenRecovery, onOpenSleep, onOpenSport, onOpenWeek,
+                        fasting, onOpenFasting, trendTile, onOpenTrend, onOpenCoach,
                     )
                     if (layout == 1) InsightStrip(ins) else InsightGrid(ins)
                 }
@@ -677,6 +735,8 @@ private fun buildInsights(
     home: HomeData, week: de.healthbuddy.app.analysis.WeekReport?, gain: Boolean,
     waterMl: Int, waterGoalMl: Int, onWater: ((Int) -> Unit)?,
     onOpenRecovery: () -> Unit, onOpenSleep: () -> Unit, onOpenSport: () -> Unit, onOpenWeek: () -> Unit,
+    fasting: de.healthbuddy.app.analysis.FastingState? = null, onOpenFasting: () -> Unit = {},
+    trendTile: String? = null, onOpenTrend: () -> Unit = {}, onOpenCoach: (() -> Unit)? = null,
 ): List<Insight> = buildList {
     val red = Color(0xFFD64545); val orange = Color(0xFFE08A1E)
     when {
@@ -694,6 +754,11 @@ private fun buildInsights(
         Color(0xFFE3F6EE), null, onOpenSport))
     week?.let { add(Insight("📊", de.healthbuddy.app.analysis.WeekAnalysis.fatText(it, gain), "Wochenbericht", Color(0xFFEDE9FF), Color(0xFF6B5BE0), onOpenWeek)) }
     home.weightHint?.let { add(Insight("⚖️", "Wasser", "kein Fett", Color(0xFFE6F4FD), orange)) }
+    fasting?.let { f ->
+        add(Insight("⏳", "${f.clock} h", if (f.done) "Fasten geschafft" else "von ${f.goalHours} h fasten", Color(0xFFF1E9FF), if (f.done) Color(0xFF2EB67D) else null, onOpenFasting))
+    }
+    if (!home.simple) trendTile?.let { add(Insight("🎯", it, "Ziel-Prognose", Color(0xFFE3F0FF), null, onOpenTrend)) }
+    onOpenCoach?.let { add(Insight("💬", "Coach", "Frag mich was", Color(0xFFE3F7EF), null, it)) }
     if (layout == 2) {
         rings.filter { it.label != "Schlaf" && it.label != "Kalorien" && it.label != "kcal" }.forEach { r ->
             if (size % 3 != 0 || size < 6) add(Insight(r.icon, r.value.substringBefore(" /"), r.label, Color(0xFFF4F1FA), null, r.onClick))

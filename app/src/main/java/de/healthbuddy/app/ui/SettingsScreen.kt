@@ -288,6 +288,9 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             SectionCard("Darstellung", Icons.Default.AutoAwesome, Palette.Weight) {
                 SwitchRow("Einfach-Modus (nur Kalorien, Mahlzeiten, kleiner Schritt)", simple) { simple = it; saved = false }
                 SwitchRow("Vorher-Umriss am Avatar zeigen", showPrev) { showPrev = it; saved = false }
+                if (vm.prefs.age !in 1..17) androidx.compose.material3.TextButton(onClick = { vm.openDetail("fasting") }) {
+                    Text("⏳ Fastenfenster-Timer: " + (if (vm.prefs.fastingEnabled) "an, ${vm.prefs.fastingHours} h" else "aus") + "  ›")
+                }
             }
         }
 
