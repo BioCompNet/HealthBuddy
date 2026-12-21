@@ -96,7 +96,8 @@ internal object Variants {
 
     private fun group(name: String): Group? {
         val n = name.lowercase()
-        val words = n.split(' ', ',', '-', '/', '(', ')').filter { it.isNotBlank() }
+        // „Kaffee mit Milch“ ist Kaffee, keine Milch: nur der Teil vor „mit“ zählt
+        val words = n.substringBefore(" mit ").split(' ', ',', '-', '/', '(', ')').filter { it.isNotBlank() }
         return groups.firstOrNull { g ->
             g.exclude.none { n.contains(it) } && words.any { w -> g.heads.any { h -> w.endsWith(h) } }
         }

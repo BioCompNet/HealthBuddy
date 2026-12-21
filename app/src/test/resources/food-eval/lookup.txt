@@ -174,3 +174,5 @@ Cheddar|Cheddar|cheddar
 Edamame|Sojabohnen grün gekocht|soja
 Proteinpulver|Molkenproteinpulver|-
 Zucker|Zucker|zucker
+Milchkaffee|Milchkaffee|halb und halb
+Kaffee mit Milch|Kaffee mit Milch|mit milch

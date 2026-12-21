@@ -82,6 +82,11 @@ object Bls {
         "mett|hackepeter|schweinemett" to "Schwein Hackfleisch, roh",
         "ketchup|tomatenketchup" to "Tomatenketchup",
         "magerquark|quark" to "Speisequark Magerstufe, Magerquark < 10 % Fett i. Tr.",
+        "spiegeleier|spiegelei" to "Spiegelei gebraten",
+        "würstchen|wiener|wienerle|wiener würstchen|wiener würstchen gekocht" to "Wiener Würstchen",
+        "bolognese|bolognese sauce|bolognese soße|bolognesesoße|bolognesesauce|bologneser sauce|hackfleischsoße|hackfleischsauce" to "Bologneser Sauce mit Rinderhackfleisch",
+        "salat gemischt|gemischter salat|beilagensalat|blattsalat" to "Gemischter Salat ohne Salatmarinade",
+        "weizen|hefeweizen bier" to "Weizenbier kristallklar",
         "käsekuchen|quarkkuchen|käsesahnekuchen" to "Käsekuchen/Quarkkuchen (Mürbeteig)",
         "cheddar" to "Chester (Cheddar) mind. 50 % Fett i. Tr.",
         "apfelschorle|apfelsaftschorle|fruchtsaftschorle apfel" to "Fruchtsaftschorle Apfel",
@@ -145,7 +150,9 @@ object Bls {
         "sauerkraut" to "Sauerkraut gedünstet",
         "apfelsaft" to "Apfelsaft",
         "kaffee|kaffee schwarz" to "Kaffee (Getränk)",
-        "kaffee mit milch|milchkaffee" to "Kaffee (Getränk) mit Milch 3,5 % Fett",
+        "kaffee mit milch|kaffee mit schuss milch" to "Kaffee (Getränk) mit Milch 3,5 % Fett",
+        "milchkaffee|café au lait|cafe au lait" to "Kaffee (Getränk) halb und halb, mit Milch 3,5 % Fett",
+        "tee mit milch|schwarztee mit milch" to "Schwarztee (Getränk) mit Milch 3,5 % Fett",
         "cappuccino" to "Cappuccino (Getränk) mit Milch 3,5 % Fett",
         "latte macchiato" to "Latte macchiato (Getränk) mit Milch 3,5 % Fett",
         "weißbrot|baguette" to "Weizenbrot/Weißbrot",
@@ -270,13 +277,21 @@ object Bls {
     }
 
     /** Sicherer BLS-Treffer für einen Lebensmittelnamen oder null. */
-    fun lookup(name: String, search: String? = null): Food? {
+    fun lookup(name: String, search: String? = null): Food? = exact(name, search) ?: scored(name, search)
+
+    /** Treffer über die Alltagswörter-Liste oder den genauen Namen: sicher, auch wenn die KI weit daneben liegt. */
+    private fun exact(name: String, search: String?): Food? {
         if (!isLoaded) return null
         for (q in listOfNotNull(search, name)) {
             val n = q.lowercase().trim().replace(Regex("\\s+"), " ")
             ALIASES[n]?.let { byName[it.lowercase()] }?.let { return it }
             byName[n]?.let { return it }
         }
+        return null
+    }
+
+    private fun scored(name: String, search: String?): Food? {
+        if (!isLoaded) return null
         for (q in listOfNotNull(search, name)) {
             var best: Food? = null; var bs = -99.0
             val qt = tokens(q)
@@ -301,10 +316,16 @@ object Bls {
             val g = item.grams / 100
             return item.copy(kcal = v.per100.kcal * g, proteinG = v.per100.protein * g, carbsG = v.per100.carbs * g, fatG = v.per100.fat * g, ref = "$TABLE${v.name}")
         }
-        val f = lookup(item.name, item.search) ?: return item
+        val sure = exact(item.name, item.search)
+        val f = sure ?: scored(item.name, item.search) ?: return item
         if (item.kcal > 0 && f.kcal > 0) {
-            val ratio = (item.kcal / item.grams * 100) / f.kcal
-            if (ratio < 0.4 || ratio > 2.5) return item
+            // ungefährer Treffer und KI weit weg: vermutlich falsches Lebensmittel; sicherer Treffer: nur bei Extremen
+            val ai100 = item.kcal / item.grams * 100
+            val ratio = ai100 / f.kcal
+            val (lo, hi) = if (sure != null) 0.15 to 6.0 else 0.4 to 2.5
+            // sicherer Treffer mit kleinem absolutem Abstand (Kaffee 3 vs. KI 40 kcal/100 ml) zählt trotzdem
+            val small = sure != null && kotlin.math.abs(ai100 - f.kcal) < 40
+            if ((ratio < lo || ratio > hi) && !small) return item
         }
         if (f.kcal == 0.0 && item.kcal / item.grams * 100 > 15) return item
         val g = item.grams / 100

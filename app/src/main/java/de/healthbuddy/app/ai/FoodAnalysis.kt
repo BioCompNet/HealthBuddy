@@ -63,7 +63,10 @@ immer das gekochte Gewicht (125 g trockene Nudeln = etwa 300 g gekocht). kcal is
 Vergiss versteckte Kalorien nicht: Bratfett oder Öl beim Gebratenen, Butter oder Aufstrich,
 Soßen und Dressings als eigene Einträge, wenn sie üblich sind. Getränke (z. B. Saft, Bier, Wein)
 ebenfalls als eigenen Eintrag, wenn sie genannt oder zu sehen sind.
-Gerichtnamen sind EIN Gericht: "Hamburger Bowl", "Burrito Bowl", "Toast Hawaii", "Pizza Salami"
+Fertige Gerichte, die man als Ganzes kennt, bleiben EIN Eintrag mit dem Gerichtnamen: "Pizza Margherita"
+(ganze Pizza etwa 400 g), "Döner", "Lasagne", "Currywurst", "Käsespätzle", "Kartoffelsalat", "Big Mac".
+Getränke-Kurzwörter: "ein Weizen" = Weizenbier 500 ml, "ein Radler" = 500 ml, "ein Pils" = 330 ml.
+Phantasie-Gerichtnamen ohne festes Rezept: "Hamburger Bowl", "Burrito Bowl", "Toast Hawaii", "Pizza Salami"
 werden in ihre echten Zutaten zerlegt (z. B. Hamburger Bowl = Rinderhack, Reis oder Salat, Cheddar,
 Gurke, Tomate, Burgersoße), nie in Einträge wie "Hamburger" und "Bowl".
 Übliche Portionen (deutsch, satt machend): Hauptgericht 600–1000 kcal; Fleisch 150–200 g; Pommes 200 g;

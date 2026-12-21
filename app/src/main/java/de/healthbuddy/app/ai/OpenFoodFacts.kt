@@ -16,14 +16,16 @@ object OpenFoodFacts {
 
     data class Product(val name: String, val brand: String, val kcal: Double, val protein: Double, val carbs: Double, val fat: Double)
 
-    private val cache = java.util.concurrent.ConcurrentHashMap<String, Product?>()
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Product>()
+    /** Suchen ohne Treffer (ConcurrentHashMap kann kein null speichern). */
+    private val misses = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** Sucht ein Produkt; blockierend, also nur im Hintergrund aufrufen. */
     fun search(brand: String, name: String): Product? {
         val q = (if (name.contains(brand, ignoreCase = true)) name else "$brand $name").trim()
         val key = q.lowercase()
         cache[key]?.let { return it }
-        if (cache.containsKey(key)) return null
+        if (key in misses) return null
         val url = "https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=10" +
             "&tagtype_0=countries&tag_contains_0=contains&tag_0=germany" +
             "&fields=product_name,product_name_de,brands,nutriments&search_terms=" + URLEncoder.encode(q, "UTF-8")
@@ -39,7 +41,7 @@ object OpenFoodFacts {
                 c.disconnect()
             }
         }.getOrNull()
-        cache[key] = result
+        if (result != null) cache[key] = result else misses += key
         return result
     }
 

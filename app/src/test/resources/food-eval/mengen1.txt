@@ -8,7 +8,7 @@ einen halben Liter Cola || Cola; Cola; 330; 140 => 500; cola
 0,5 l Apfelschorle || Apfelschorle; Apfelsaftschorle; 400; 100 => 500; schorle
 ein Glas Orangensaft || Orangensaft; Orangensaft; 250; 110 => 200; orangensaft
 zwei Gläser Rotwein || Rotwein; Rotwein; 300; 210 => 400; rotwein
-eine Tasse Kaffee mit Milch || Kaffee mit Milch; Kaffee mit Milch; 200; 30 => ; -
+eine Tasse Kaffee mit Milch || Kaffee mit Milch; Kaffee mit Milch; 200; 30 => ; kaffee
 zwei Kugeln Eis || Eis; Speiseeis; 140; 300 => 120; speiseeis
 drei Kugeln Vanilleeis || Vanilleeis; Vanilleeis; 150; 300 => 180; vanilleeis
 eine Handvoll Erdnüsse || Erdnüsse; Erdnüsse geröstet; 30; 180 => 25; erdnuss
@@ -27,9 +27,9 @@ eine halbe Tafel Zartbitterschokolade || Zartbitterschokolade; Zartbitterschokol
 zwei Stück Pizza Salami || Pizza Salami; Pizza Salami; 400; 1000 => ;
 eine Pizza Margherita || Pizza Margherita; Pizza Margherita; 350; 830 => ; pizza
 ein Döner || Döner; Döner Kebab; 400; 750 => ; döner
-eine Portion Pommes mit Ketchup || Pommes; Pommes frites; 200; 580 => 150; pommes || Ketchup; Tomatenketchup; 30; 30 => ; ketchup
+eine Portion Pommes mit Ketchup || Pommes; Pommes frites; 200; 580 => 180; pommes || Ketchup; Tomatenketchup; 30; 30 => ; ketchup
 Spaghetti Bolognese || Spaghetti; Spaghetti gekocht; 300; 450 => 300; teigwaren || Bolognese Soße; Bolognese Sauce; 200; 250 => 200;
-Schnitzel mit Pommes und Salat || Schnitzel; Schweineschnitzel paniert gebraten; 180; 420 => 150; schnitzel || Pommes; Pommes frites; 200; 580 => 200; pommes || Salat; Kopfsalat roh; 80; 15 => ; salat || Dressing; Salatdressing; 30; 100 => ;
+Schnitzel mit Pommes und Salat || Schnitzel; Schweineschnitzel paniert gebraten; 180; 420 => 180; schnitzel || Pommes; Pommes frites; 200; 580 => 200; pommes || Salat; Kopfsalat roh; 80; 15 => ; salat || Dressing; Salatdressing; 30; 100 => ;
 Hähnchenbrust mit Reis und Brokkoli || Hähnchenbrust; Hähnchen Brustfilet gebraten; 180; 300 => 180; hähnchen || Reis; Reis gekocht; 200; 260 => 200; reis || Brokkoli; Brokkoli gekocht; 150; 50 => 150; broccoli
 150 g Hähnchenbrust || Hähnchenbrust; Hähnchen Brustfilet gebraten; 200; 330 => 150; hähnchen
 300 ml Milch || Milch; Vollmilch; 250; 160 => 300; vollmilch
@@ -60,7 +60,7 @@ ein Snickers || Snickers; Schokoriegel; 50; 245 => 50;
 9 Chicken Nuggets || Chicken Nuggets; Hähnchen Nuggets paniert; 160; 430 => ; hähnchen
 Linsensuppe mit Würstchen || Linsensuppe; Linsensuppe; 350; 300 => 350; linsensuppe || Wiener Würstchen; Wiener Würstchen; 100; 290 => 100; wiener
 eine Gemüsesuppe || Gemüsesuppe; Gemüsesuppe; 350; 120 => 350; gemüsesuppe
-Lachs mit Kartoffeln || Lachs; Lachs gebraten; 150; 300 => 125; lachs || Kartoffeln; Kartoffel gekocht; 250; 180 => 250; kartoffel
+Lachs mit Kartoffeln || Lachs; Lachs gebraten; 150; 300 => 150; lachs || Kartoffeln; Kartoffel gekocht; 250; 180 => 250; kartoffel
 Gyros mit Pommes und Tzatziki || Gyros; Gyros; 200; 460 => 200; gyros || Pommes; Pommes frites; 200; 580 => 200; pommes || Tzatziki; Tzatziki; 80; 100 => 80;
 Bratkartoffeln mit Spiegelei || Bratkartoffeln; Bratkartoffeln; 250; 400 => 250; bratkartoffeln || Spiegelei; Spiegelei; 60; 120 => ; spiegelei
 Frikadelle mit Kartoffelpüree || Frikadelle; Frikadelle; 120; 320 => ; frikadelle || Kartoffelpüree; Kartoffelpüree; 250; 220 => 250; kartoffelpüree

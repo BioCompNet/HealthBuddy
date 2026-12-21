@@ -39,3 +39,6 @@ ein Smoothie || Smoothie; Fruchtsmoothie; 250; 150 => 250;
 Rotkohl mit Klößen und Rouladen || Rotkohl; Rotkohl gedünstet; 150; 90 => 150; rotkohl || Klöße; Kartoffelknödel; 200; 260 => ; kloß || Rouladen; Rinderroulade; 200; 400 => 200;
 Erbsensuppe || Erbsensuppe; Erbseneintopf; 400; 330 => 400;
 ein Müller Milchreis || Müller Milchreis; Milchreis; 200; 230 => 200; milchreis
+Kaffee mit Milch || Kaffee mit Milch; Kaffee mit Milch; 200; 80 => 200; kaffee
+Linsensuppe mit zwei Würstchen || Linsensuppe; Linsensuppe; 350; 290 => 350; linsensuppe || Würstchen; Wiener Würstchen; 150; 450 => 100; wiener
+zwei Spiegeleier || Spiegeleier; Spiegelei; 120; 185 => ; spiegelei

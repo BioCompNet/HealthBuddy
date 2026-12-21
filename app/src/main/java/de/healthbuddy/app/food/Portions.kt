@@ -45,12 +45,13 @@ object Portions {
         listOf("nudeln", "pasta", "spaghetti") to listOf(PortionUnit("Teller", "Teller", 250.0, "🍝")),
         listOf("reis", "basmatireis", "jasminreis", "milchreis") to listOf(PortionUnit("Portion", "Portionen", 200.0, "🍚")),
         listOf("kartoffel") to listOf(PortionUnit("Kartoffel", "Kartoffeln", 80.0, "🥔")),
-        listOf("pommes") to listOf(PortionUnit("Portion", "Portionen", 150.0, "🍟")),
+        listOf("pommes") to listOf(PortionUnit("Portion", "Portionen", 180.0, "🍟")),
         listOf("bratwurst") to listOf(PortionUnit("Wurst", "Würste", 120.0, "🌭")),
+        listOf("würstchen", "wiener", "wienerle", "frankfurter", "wiener würstchen") to listOf(PortionUnit("Würstchen", "Würstchen", 50.0, "🌭")),
         listOf("currywurst") to listOf(PortionUnit("Portion", "Portionen", 250.0, "🌭")),
-        listOf("schnitzel") to listOf(PortionUnit("Schnitzel", "Schnitzel", 150.0, "🍖")),
+        listOf("schnitzel") to listOf(PortionUnit("Schnitzel", "Schnitzel", 180.0, "🍖")),
         listOf("hähnchen", "huhn", "hühnchen", "chicken") to listOf(PortionUnit("Portion", "Portionen", 150.0, "🍗")),
-        listOf("lachs") to listOf(PortionUnit("Filet", "Filets", 125.0, "🐟")),
+        listOf("lachs") to listOf(PortionUnit("Filet", "Filets", 150.0, "🐟")),
         listOf("thunfisch") to listOf(PortionUnit("Dose", "Dosen", 150.0, "🥫")),
         listOf("pizza") to listOf(PortionUnit("ganze Pizza", "ganze Pizzen", 450.0, "🍕"), PortionUnit("Stück", "Stück", 75.0, "🍕")),
         listOf("döner") to listOf(PortionUnit("Döner", "Döner", 350.0, "🥙")),
@@ -398,7 +399,9 @@ object Portions {
                 spoken != null -> spoken
                 // Zutat, die nicht gesagt wurde (Gurke in der Bowl): die KI-Menge gilt
                 !mentioned -> return@map item
-                !measure -> 1.0  // ganze Dinge: ein Brötchen, ein Ei, ein Apfel; „Toast mit Butter“ = eine Scheibe
+                // „Würstchen“, „Brötchen“: Einzahl und Mehrzahl gleich, dann zählt die KI-Menge in ganzen Stück
+                !measure && unit.singular == unit.plural && !isCarrier(item.name) -> countFor(item.grams, unit).let { Math.round(it).toDouble() }.coerceAtLeast(1.0)
+                !measure -> 1.0  // ganze Dinge: ein Ei, ein Apfel; „Toast mit Butter“ = eine Scheibe
                 else -> return@map item  // Glas, Dose, Handvoll … ohne Zahl: KI-Menge nicht auf halbe Einheiten runden
             }
             val g = count * unit.grams
