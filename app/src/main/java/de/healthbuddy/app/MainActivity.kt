@@ -48,14 +48,14 @@ class MainActivity : ComponentActivity() {
 
         de.healthbuddy.app.ui.AppTheme.choice =
             runCatching { de.healthbuddy.app.ui.ThemeChoice.valueOf(vm.prefs.themeChoice) }.getOrDefault(de.healthbuddy.app.ui.ThemeChoice.AUTO)
-        // „Mitternacht“ ist immer dunkel: helle Symbole in der Statusleiste
-        if (de.healthbuddy.app.ui.AppTheme.choice == de.healthbuddy.app.ui.ThemeChoice.NIGHT) {
-            enableEdgeToEdge(
-                androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-                androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            )
-        }
         setContent {
+            // „Mitternacht“ ist immer dunkel: Statusleiste bei jedem Wechsel des Schemas anpassen
+            val night = de.healthbuddy.app.ui.AppTheme.choice == de.healthbuddy.app.ui.ThemeChoice.NIGHT
+            LaunchedEffect(night) {
+                val t = android.graphics.Color.TRANSPARENT
+                if (night) enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(t), androidx.activity.SystemBarStyle.dark(t))
+                else enableEdgeToEdge()
+            }
             HealthBuddyTheme {
                 val permissionLauncher = rememberLauncherForActivityResult(
                     PermissionController.createRequestPermissionResultContract()

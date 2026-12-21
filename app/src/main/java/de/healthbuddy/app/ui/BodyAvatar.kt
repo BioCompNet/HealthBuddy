@@ -93,8 +93,8 @@ fun AvatarFigure(
     val current = if (previousRaw != null) previousRaw + currentRaw else currentRaw
     val previous = previousRaw?.let { currentRaw + it }
     val baseNow = remember(current, profile) { AvatarBases.pick(profile.sex, current, profile.bmi) }
-    // früher: nach den damaligen Umfängen (der BMI von damals ist hier nicht bekannt), nie schlanker als heute
-    val basePrev = remember(previous, profile, baseNow) { previous?.let { AvatarBases.pickBefore(profile.sex, it, baseNow) } }
+    // früher: so viele Stufen kräftiger, wie die damaligen Umfänge es zeigen (gleiche Maße = gleiche Figur)
+    val basePrev = remember(previous, current, profile, baseNow) { previous?.let { AvatarBases.pickBefore(profile.sex, it, current, baseNow) } }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val image = ImageBitmap.imageResource(baseNow.res)
     val prevImage = basePrev?.let { ImageBitmap.imageResource(it.res) }
@@ -103,7 +103,7 @@ fun AvatarFigure(
     val mesh = remember(scalesNow) { AvatarWarp.mesh(scalesNow) }
     // Die frühere Figur steht blass dahinter (ein gestrichelter Umriss mit Armen wäre unruhig)
     val ghostMesh = remember(previous, basePrev, profile) {
-        if (previous == null || basePrev == null) null else AvatarWarp.mesh(AvatarWarp.Scales(previous, basePrev.girths))
+        if (previous == null || basePrev == null) null else AvatarWarp.mesh(AvatarWarp.Scales(previous, basePrev.girths, AvatarBases.maxStretch(profile.bmi)))
     }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     val ghostPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 72 } }
@@ -271,11 +271,21 @@ internal object AvatarBases {
             WEIGHT.getValue(p) * d * d
         }
 
-    /** Grundfigur einer früheren Messung: nach Umfängen, aber nicht schlanker als [now]. */
-    fun pickBefore(sex: de.healthbuddy.app.goal.Sex, g: Girths, now: AvatarBase): AvatarBase {
+    /**
+     * Grundfigur einer früheren Messung: die heutige Figur, um so viele Stufen verschoben,
+     * wie sich die Umfänge-Wahl zwischen damals und heute unterscheidet (gleiche Maße ergeben
+     * dieselbe Figur, nie schlanker als heute).
+     */
+    fun pickBefore(sex: de.healthbuddy.app.goal.Sex, before: Girths, now: Girths, baseNow: AvatarBase): AvatarBase {
+        if (before == now) return baseNow
         val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) WOMEN else MEN
-        val byGirth = pick(sex, g, null)
-        return if (list.indexOf(byGirth) < list.indexOf(now)) now else byGirth
+        val ladder = list.filter { !it.muscular }
+        val iBefore = ladder.indexOf(ladder.minBy { distance(it, before) })
+        val iNow = ladder.indexOf(ladder.minBy { distance(it, now) })
+        val shift = (iBefore - iNow).coerceAtLeast(0)
+        if (shift == 0) return baseNow
+        val start = if (baseNow.muscular) ladder.indexOfFirst { it.bmi > baseNow.bmi } - 1 else ladder.indexOf(baseNow)
+        return ladder[(start + shift).coerceIn(0, ladder.lastIndex)]
     }
 
     /** Wie weit die Umfänge die Grundfigur verformen dürfen (mit BMI enger, damit kein Bauch entsteht). */
