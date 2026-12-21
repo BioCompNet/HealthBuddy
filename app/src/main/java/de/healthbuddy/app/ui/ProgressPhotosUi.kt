@@ -72,7 +72,7 @@ internal fun ProgressPhotoCard(photos: List<PhotoItem>, today: LocalDate, onCame
             )
         } else {
             val shown = if (photos.size >= 2) listOf(photos.first(), photos.last()) else listOf(photos.last())
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp).clickable(enabled = photos.size >= 2, onClick = onCompare), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp).clickable(onClick = onCompare), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 shown.forEach { p -> PhotoTile(p, Modifier.weight(1f)) }
             }
             if (photos.size >= 2) {
@@ -91,7 +91,9 @@ internal fun ProgressPhotoCard(photos: List<PhotoItem>, today: LocalDate, onCame
             Button(onClick = onCamera, modifier = Modifier.weight(1f)) { Text("📷 Foto machen", maxLines = 1) }
             OutlinedButton(onClick = onGallery, modifier = Modifier.weight(1f)) { Text("🖼️ Aus Galerie", maxLines = 1) }
         }
-        if (photos.size >= 2) TextButton(onClick = onCompare, modifier = Modifier.fillMaxWidth()) { Text("Alle Fotos vergleichen ›") }
+        if (photos.isNotEmpty()) TextButton(onClick = onCompare, modifier = Modifier.fillMaxWidth()) {
+            Text(if (photos.size >= 2) "Alle Fotos vergleichen ›" else "Foto ansehen oder löschen ›")
+        }
     }
 }
 
@@ -120,12 +122,13 @@ internal fun PhotoCompareContent(photos: List<PhotoItem>, onDelete: (String) -> 
     var pickLeft by remember { mutableStateOf(false) }
     val a = photos.firstOrNull { it.id == left }
     val b = photos.firstOrNull { it.id == right }
-    FeaturePage("Vorher · Nachher", "${photos.size} Fotos", PhotoTop, PhotoBottom, onBack) {
+    FeaturePage("Vorher · Nachher", if (photos.size == 1) "1 Foto" else "${photos.size} Fotos", PhotoTop, PhotoBottom, onBack) {
         if (a == null || b == null) {
             PageCard { Text("Noch keine Fotos.", color = PageSoft) }
             return@FeaturePage
         }
-        PageCard {
+        // mit einem einzigen Foto gibt es nichts zu vergleichen, nur ansehen und löschen
+        if (photos.size >= 2) PageCard {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PhotoTile(a, Modifier.weight(1f), selected = pickLeft) { pickLeft = true }
                 PhotoTile(b, Modifier.weight(1f), selected = !pickLeft) { pickLeft = false }

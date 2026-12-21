@@ -194,7 +194,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 startBarcodeScan(context) { code -> vm.scanned(code) }
             },
             onRecipes = { recipesMeal = meal; quickMeal = null; showRecipes = true },
-            onMenu = { quickMeal = null; actions.menuCamera() },
+            onMenu = { vm.menuMeal = meal; quickMeal = null; actions.menuCamera() },
         )
     }
 

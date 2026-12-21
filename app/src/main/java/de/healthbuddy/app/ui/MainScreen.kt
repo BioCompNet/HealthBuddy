@@ -137,9 +137,10 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
         is MainViewModel.MenuState.Failed -> ErrorDialog(message = m.message, onDismiss = { vm.menu = MainViewModel.MenuState.Idle })
     }
     menuPick?.let { d ->
+        val meal = vm.menuMeal ?: de.healthbuddy.app.HealthConnectManager.guessMealType()
         FoodDialog(
-            initial = de.healthbuddy.app.FoodEntry("", d.name, d.kcal, java.time.Instant.now(), de.healthbuddy.app.HealthConnectManager.guessMealType(), true, d.proteinG, d.carbsG, d.fatG),
-            mealType = de.healthbuddy.app.HealthConnectManager.guessMealType(),
+            initial = de.healthbuddy.app.FoodEntry("", d.name, d.kcal, java.time.Instant.now(), meal, true, d.proteinG, d.carbsG, d.fatG),
+            mealType = meal,
             onDismiss = { menuPick = null },
             onSave = { vm.saveFood(it); menuPick = null },
         )

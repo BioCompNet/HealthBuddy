@@ -813,6 +813,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         data class Done(val result: de.healthbuddy.app.coach.MenuResult) : MenuState
         data class Failed(val message: String) : MenuState
     }
+    /** Mahlzeit, aus der die Speisekarte geöffnet wurde. */
+    var menuMeal: Int? = null
     var menu by mutableStateOf<MenuState>(MenuState.Idle)
 
     fun analyzeMenu(uri: Uri) {
