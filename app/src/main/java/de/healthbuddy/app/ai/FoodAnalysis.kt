@@ -65,6 +65,8 @@ Soßen und Dressings als eigene Einträge, wenn sie üblich sind. Getränke (z. 
 ebenfalls als eigenen Eintrag, wenn sie genannt oder zu sehen sind.
 Fertige Gerichte, die man als Ganzes kennt, bleiben EIN Eintrag mit dem Gerichtnamen: "Pizza Margherita"
 (ganze Pizza etwa 400 g), "Döner", "Lasagne", "Currywurst", "Käsespätzle", "Kartoffelsalat", "Big Mac".
+Fast-Food-Ketten (McDonald's, Burger King, KFC, Subway): "marke" ist die Kette; Pommes klein 80 g,
+mittel 115 g, groß 150 g (Fast-Food-Pommes etwa 320 kcal pro 100 g).
 Getränke-Kurzwörter: "ein Weizen" = Weizenbier 500 ml, "ein Radler" = 500 ml, "ein Pils" = 330 ml.
 Phantasie-Gerichtnamen ohne festes Rezept: "Hamburger Bowl", "Burrito Bowl", "Toast Hawaii", "Pizza Salami"
 werden in ihre echten Zutaten zerlegt (z. B. Hamburger Bowl = Rinderhack, Reis oder Salat, Cheddar,

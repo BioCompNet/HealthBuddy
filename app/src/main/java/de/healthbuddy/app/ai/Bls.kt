@@ -156,6 +156,7 @@ object Bls {
         "cappuccino" to "Cappuccino (Getränk) mit Milch 3,5 % Fett",
         "latte macchiato" to "Latte macchiato (Getränk) mit Milch 3,5 % Fett",
         "weißbrot|baguette" to "Weizenbrot/Weißbrot",
+        "spaghetti bolognese|spaghetti bolognaise|nudeln mit bolognese|nudeln bolognese|pasta bolognese" to "Eierteigwaren mit Bologneser Sauce",
         "laugenbrötchen|laugenstange" to "Laugengebäck (Hagelsalz entfernt)",
         "weiße schokolade" to "Schokolade weiß",
         "vollkornreis|naturreis" to "Reis unpoliert, gekocht",
@@ -332,7 +333,9 @@ object Bls {
             val ratio = ai100 / f.kcal
             val (lo, hi) = if (sure != null) 0.15 to 6.0 else 0.4 to 2.5
             // sicherer Treffer mit kleinem absolutem Abstand (Kaffee 3 vs. KI 40 kcal/100 ml) zählt trotzdem
-            val small = sure != null && kotlin.math.abs(ai100 - f.kcal) < 40
+            // Alltagsname steht wörtlich in unserer Zuordnung („Kaffee mit Milch“): dann gilt die Tabelle
+            val named = ALIASES.containsKey(item.name.lowercase().trim().replace(Regex("\\s+"), " "))
+            val small = sure != null && (named || kotlin.math.abs(ai100 - f.kcal) < 40)
             if ((ratio < lo || ratio > hi) && !small) return item
         }
         if (f.kcal == 0.0 && item.kcal / item.grams * 100 > 15) return item

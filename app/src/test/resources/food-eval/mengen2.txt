@@ -42,3 +42,5 @@ ein Müller Milchreis || Müller Milchreis; Milchreis; 200; 230 => 200; milchrei
 Kaffee mit Milch || Kaffee mit Milch; Kaffee mit Milch; 200; 80 => 200; kaffee
 Linsensuppe mit zwei Würstchen || Linsensuppe; Linsensuppe; 350; 290 => 350; linsensuppe || Würstchen; Wiener Würstchen; 150; 450 => 100; wiener
 zwei Spiegeleier || Spiegeleier; Spiegelei; 120; 185 => ; spiegelei
+Kaffee mit Milch || Kaffee mit Milch; ; 200; 130 => 200; kaffee
+Spaghetti Bolognese || Spaghetti Bolognese; ; 550; 540 => 550; bologneser
