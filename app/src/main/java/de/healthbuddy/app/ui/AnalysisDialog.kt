@@ -288,7 +288,11 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
 private fun VariantPicker(item: EditableItem) {
     val variants = remember(item.name) { de.healthbuddy.app.food.Variants.forName(item.name) }
     if (variants.isEmpty()) return
-    val chosen = remember(item.name) { de.healthbuddy.app.food.Variants.matching(item.name) }
+    // eindeutig genannt („Magerquark“) oder schon aus dem Suchnamen der KI erkannt („Vollmilch“)
+    val chosen = remember(item.name, item.ref) {
+        de.healthbuddy.app.food.Variants.matching(item.name)
+            ?: variants.firstOrNull { item.ref == de.healthbuddy.app.ai.Bls.TABLE + it.name }
+    }
     var open by remember { mutableStateOf(false) }
     Box(Modifier.padding(top = 8.dp, end = 6.dp)) {
         Row(
