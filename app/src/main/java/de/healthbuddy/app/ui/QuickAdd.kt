@@ -233,7 +233,7 @@ private fun QuickTile(emoji: String, name: String, look: MealLook, modifier: Mod
         val g = remember(name) { de.healthbuddy.app.food.Protein.usualGrams(name) }
         val per = remember(name) { de.healthbuddy.app.ai.NutritionTable.lookup(name) ?: de.healthbuddy.app.ai.Bls.lookup(name)?.per100 }
         if (per != null && per.protein > 0) {
-            ProteinPill(per.kcal * g / 100, per.protein * g / 100, Modifier.padding(top = 3.dp), dark = false)
+            ProteinPill(per.kcal * g / 100, per.protein * g / 100, Modifier.padding(top = 3.dp), dark = false, text = "${(per.protein * g / 100).roundToInt()} g")
         }
     }
 }

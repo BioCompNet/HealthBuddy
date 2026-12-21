@@ -36,9 +36,7 @@ object Protein {
 
     /** Übliche Portion in Gramm für die Suche (Becher, Stück, Scheibe …), sonst 100 g. */
     fun usualGrams(name: String): Double {
-        // Nur das Hauptwort zählt: „Nusskranz (Quark-Öl-Teig)“ ist kein Becher Quark
-        val head = name.substringBefore('(').substringBefore(" mit ").trim()
-        val units = Portions.unitsFor(head).filter { it.grams > 1.0 }
+        val units = Portions.unitsFor(name).filter { it.grams > 1.0 }
         val first = units.firstOrNull() ?: return 100.0
         return if (first.singular in SPREADS) (units.firstOrNull { it.singular !in SPREADS } ?: first).grams else first.grams
     }

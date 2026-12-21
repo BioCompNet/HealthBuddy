@@ -51,6 +51,8 @@ private fun LevelDots(level: ProteinLevel, color: Color) {
 internal fun ProteinPill(
     kcal: Double, proteinG: Double, modifier: Modifier = Modifier,
     dark: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.4f,
+    /** Kurztext statt „viel/etwas/wenig“, wo wenig Platz ist (z. B. „8 g“). */
+    text: String? = null,
 ) {
     val level = Protein.level(kcal, proteinG) ?: return
     val (bg, fg) = levelColors(level, dark)
@@ -59,7 +61,7 @@ internal fun ProteinPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LevelDots(level, fg)
-        Text(level.label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
+        Text(text ?: level.label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
     }
 }
 
@@ -171,11 +173,11 @@ private fun LegendRow(level: ProteinLevel, text: String) {
     val (bg, fg) = levelColors(level, dark = false)
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.width(66.dp).clip(RoundedCornerShape(9.dp)).background(bg).padding(horizontal = 7.dp, vertical = 2.dp),
+            Modifier.width(76.dp).clip(RoundedCornerShape(9.dp)).background(bg).padding(horizontal = 7.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LevelDots(level, fg)
-            Text(level.label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = fg, modifier = Modifier.padding(start = 5.dp))
+            Text(level.label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
         }
         Text(text, fontSize = 12.sp, lineHeight = 16.sp, color = PageSoft, modifier = Modifier.padding(start = 10.dp))
     }

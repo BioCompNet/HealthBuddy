@@ -31,6 +31,7 @@ class ProteinTest {
     fun usualPortionUsesTheMainWord() {
         assertEquals(250.0, Protein.usualGrams("Speisequark Magerstufe, Magerquark < 10 % Fett i. Tr."), 0.0)
         assertEquals(100.0, Protein.usualGrams("Nusskranz (Quark-Öl-Teig)"), 0.0)
+        assertEquals(100.0, Protein.usualGrams("Quark-Plunder"), 0.0)
         assertEquals(60.0, Protein.usualGrams("Weizenbrötchen mit Quark"), 0.0)
         assertEquals(200.0, Protein.usualGrams("Körniger Frischkäse"), 0.0)
     }
