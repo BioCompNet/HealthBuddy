@@ -93,14 +93,16 @@ data class HomeData(
     val adjustOldKcal: Int = 0,
 )
 
-private val Ink = Color(0xFF2E2850)
-private val Muted = Color(0xFF7A7399)
-private val Good = Color(0xFF2E8A5E)
-private val Mint = Color(0xFF4FC6B3)
-private val Sky = Color(0xFF86A8F0)
-private val Lilac = Color(0xFFB48CF0)
-private val Coral = Color(0xFFFF9A7A)
-private val Amber = Color(0xFFF2A93B)
+private val Ink: Color get() = AppTheme.colors.ink
+private val Muted: Color get() = AppTheme.colors.muted
+private val Good: Color get() = AppTheme.colors.good
+private val Mint: Color get() = AppTheme.colors.mint
+private val Sky: Color get() = AppTheme.colors.sky
+private val Lilac: Color get() = AppTheme.colors.lilac
+private val Coral: Color get() = AppTheme.colors.coral
+private val Amber: Color get() = AppTheme.colors.amber
+/** Dunkle Fläche für Leiste und Knöpfe (bei „Mitternacht“ etwas heller als der Hintergrund). */
+private val Dock: Color get() = if (AppTheme.choice == ThemeChoice.NIGHT) Color(0xFF2E3160) else Ink
 
 @Composable
 private fun isDark() = MaterialTheme.colorScheme.surface.luminance() < 0.4f
@@ -148,13 +150,13 @@ internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing:
         Column(
             Modifier
                 .clip(RoundedCornerShape(20.dp))
-                .background(if (isDark()) Color(0xFF4A3426) else Color(0xFFFFF1E6))
+                .background(if (isDark()) Color(0xFF4A3426) else AppTheme.colors.warmBg)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 if (s.days > 0) "🔥 ${s.days} ${if (s.days == 1) "Tag" else "Tage"} dabei" else "🌱 Neu starten",
-                color = Color(0xFFD0611A), fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                color = AppTheme.colors.warmText, fontWeight = FontWeight.Bold, fontSize = 13.sp,
             )
             Text(
                 if (s.jokersLeft > 0) "1 Joker übrig" else "Joker eingesetzt",
@@ -192,17 +194,17 @@ internal fun SmallStepCard(step: String, done: Boolean, onDone: () -> Unit, onOt
             .clip(RoundedCornerShape(24.dp))
             .background(
                 if (dark) Brush.linearGradient(listOf(Color(0xFF3D2C2A), Color(0xFF3A2834)))
-                else Brush.linearGradient(listOf(Color(0xFFFFF4EC), Color(0xFFFFE9F0))),
+                else Brush.linearGradient(listOf(AppTheme.colors.warmBg, AppTheme.colors.warmBg2)),
             )
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Text("DEIN KLEINER SCHRITT HEUTE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD0611A), letterSpacing = 0.4.sp)
+        Text("DEIN KLEINER SCHRITT HEUTE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppTheme.colors.warmText, letterSpacing = 0.4.sp)
         Text(step, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
         if (done) {
             Text("Geschafft! Genau solche Schritte machen den Unterschied. 🎉", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (dark) Color(0xFF7FD8A8) else Good)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White)) { Text("Erledigt ✓") }
+                Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = Dock, contentColor = Color.White)) { Text("Erledigt ✓") }
                 Spacer(Modifier.width(6.dp))
                 TextButton(onClick = onOther) { Text("Anderer Vorschlag") }
             }
@@ -284,13 +286,13 @@ internal fun dayRings(
         else -> de("%,.0f über Plan", -free)
     }
     return listOf(
-        DayRing(if (budget > 0) (eaten / budget).toFloat() else 0f, Color(0xFFFF8A70), "🍽️", kcalText, "Kalorien"),
-        DayRing((proteinG / proteinGoal).toFloat(), Color(0xFFF4B400), "🥚",
+        DayRing(if (budget > 0) (eaten / budget).toFloat() else 0f, AppTheme.colors.kcal, "🍽️", kcalText, "Kalorien"),
+        DayRing((proteinG / proteinGoal).toFloat(), AppTheme.colors.protein, "🥚",
             de("%.0f", proteinG) + " / $proteinGoal g", "Eiweiß"),
-        DayRing(steps.toFloat() / stepGoal, Color(0xFF4CB782), "👟", String.format(Locale.GERMANY, "%,d / %,d", steps, stepGoal), "Schritte"),
-        DayRing((active / activeGoal).toFloat(), Color(0xFF42A5F5), "🔥", de("%,.0f", active) + " / " + String.format(Locale.GERMANY, "%,d kcal", activeGoal), "Aktivität"),
-        if (sleepMinutes == null) DayRing(0f, Color(0xFFA77FF0), "🌙", "Erlauben", "Schlaf", onAllowSleep)
-        else DayRing(sleepMinutes / (sleepGoalH * 60f), Color(0xFFA77FF0), "🌙",
+        DayRing(steps.toFloat() / stepGoal, AppTheme.colors.steps, "👟", String.format(Locale.GERMANY, "%,d / %,d", steps, stepGoal), "Schritte"),
+        DayRing((active / activeGoal).toFloat(), AppTheme.colors.active, "🔥", de("%,.0f", active) + " / " + String.format(Locale.GERMANY, "%,d kcal", activeGoal), "Aktivität"),
+        if (sleepMinutes == null) DayRing(0f, AppTheme.colors.sleep, "🌙", "Erlauben", "Schlaf", onAllowSleep)
+        else DayRing(sleepMinutes / (sleepGoalH * 60f), AppTheme.colors.sleep, "🌙",
             "${sleepMinutes / 60}:" + "%02d".format(sleepMinutes % 60) + " / " + de("%.0f h", sleepGoalH.toDouble()), "Schlaf"),
     )
 }
@@ -436,7 +438,7 @@ internal fun ActionPill(onPhoto: () -> Unit, onSpeak: () -> Unit, onSport: () ->
         modifier
             .shadow(12.dp, RoundedCornerShape(30.dp))
             .clip(RoundedCornerShape(30.dp))
-            .background(Ink)
+            .background(Dock)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -511,7 +513,7 @@ internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
             )
             Button(
                 onClick = onDismiss, modifier = Modifier.padding(top = 14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = Dock, contentColor = Color.White),
             ) { Text("Weiter so", fontSize = 15.sp) }
         }
     }

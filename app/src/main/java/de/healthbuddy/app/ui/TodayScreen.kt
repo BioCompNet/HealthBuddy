@@ -103,7 +103,10 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 camera = { vm.pendingMealType = null; actions.camera() },
                 gallery = { vm.pendingMealType = null; actions.gallery() },
             )
+            var mealsCollapsed by remember { mutableStateOf(vm.prefs.mealsCollapsed) }
             DayContent(
+                mealsCollapsed = mealsCollapsed,
+                onMealsCollapsed = { mealsCollapsed = it; vm.prefs.mealsCollapsed = it },
                 onOpenSleep = { vm.openDetail("sleep") },
                 onOpenSport = { vm.openDetail("sport") },
                 home = home,
@@ -335,8 +338,18 @@ internal fun DayContent(
     /** KI-geschätzte Einträge von heute, abends zum kurzen Prüfen. */
     toReview: List<de.healthbuddy.app.FoodEntry> = emptyList(),
     onReview: () -> Unit = {},
+    /** Mahlzeiten-Karte ganz zugeklappt (nur Kopfzeile mit Summe). */
+    mealsCollapsed: Boolean = false,
+    onMealsCollapsed: (Boolean) -> Unit = {},
 ) {
     val s = summary
+    // Erledigter kleiner Schritt: kurz „Geschafft“ zeigen, dann verschwindet die Karte (auch nach dem Neustart)
+    var stepCheer by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(stepCheer) {
+        if (stepCheer) { kotlinx.coroutines.delay(2500); stepCheer = false }
+    }
+    val showStep = !home.stepDone || stepCheer
+    val stepDone = { stepCheer = true; onStepDone() }
     // Sport zählt nicht im Grundbedarf: an Trainingstagen gibt es einen Teil der gemessenen Sport-kcal dazu
     val credit = s.workoutKcal * sportCreditPct / 100.0
     val budget = goal + credit
@@ -389,6 +402,7 @@ internal fun DayContent(
                     MealsCard(
                         s, budget, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,
                         onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
+                        collapsed = mealsCollapsed, onCollapsed = onMealsCollapsed,
                     )
                 }
                 item {
@@ -399,7 +413,7 @@ internal fun DayContent(
                     if (layout == 1) InsightStrip(ins) else InsightGrid(ins)
                 }
                 if (layout == 1 && !home.simple) item { RingLegend(rings) }
-                item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }
+                if (showStep) item { SmallStepCard(home.step, home.stepDone, stepDone, onOtherStep) }
                 if (!home.simple) item { WeekCard(home.streak) }
             }
             if (layout == 0) readiness?.let { r -> item { RecoveryHomeCard(r, onOpenRecovery) } }
@@ -420,6 +434,7 @@ internal fun DayContent(
                 MealsCard(
                     s, budget, hour, onAdd = onQuickAdd, onManual = { onManual(Manual.Food) }, onGallery = actions.gallery,
                     onWeight = { onManual(Manual.Weight) }, onDelete = onDeleteFood, onEdit = onEditFood,
+                        collapsed = mealsCollapsed, onCollapsed = onMealsCollapsed,
                 )
             }
             if (layout == 0 && onWater != null) item { WaterCard(waterMl, waterGoalMl, onWater) }
@@ -440,7 +455,7 @@ internal fun DayContent(
                     androidx.compose.material3.TextButton(onClick = onOpenSport) { Text("Pulszonen und Fortschritt ansehen ›") }
                 }
             }
-            if (layout == 0) item { SmallStepCard(home.step, home.stepDone, onStepDone, onOtherStep) }
+            if (layout == 0 && showStep) item { SmallStepCard(home.step, home.stepDone, stepDone, onOtherStep) }
             if (layout == 0 && !home.simple) item { WeekCard(home.streak) }
         }
         ActionPill(
@@ -457,12 +472,16 @@ internal fun DayContent(
  */
 private data class MealSlot(val type: Int, val label: String, val icon: String, val tint: Color, val share: Double, val bar: Color)
 
-private val mealSlots = listOf(
-    MealSlot(MealType.MEAL_TYPE_BREAKFAST, "Frühstück", "🥐", Color(0xFFFFF1E6), 0.25, Color(0xFFFFA45B)),
-    MealSlot(MealType.MEAL_TYPE_LUNCH, "Mittag", "🍝", Color(0xFFFDEEF0), 0.35, Color(0xFFF06A86)),
-    MealSlot(MealType.MEAL_TYPE_DINNER, "Abendessen", "🍲", Color(0xFFEDEBFB), 0.30, Color(0xFF8C7BEA)),
-    MealSlot(MealType.MEAL_TYPE_SNACK, "Snacks", "🍎", Color(0xFFEEF9F5), 0.10, Color(0xFF3DBE9A)),
-)
+private val mealSlots: List<MealSlot>
+    get() {
+        val c = AppTheme.colors
+        return listOf(
+            MealSlot(MealType.MEAL_TYPE_BREAKFAST, "Frühstück", "🥐", c.mealTints[0], 0.25, c.mealBars[0]),
+            MealSlot(MealType.MEAL_TYPE_LUNCH, "Mittag", "🍝", c.mealTints[1], 0.35, c.mealBars[1]),
+            MealSlot(MealType.MEAL_TYPE_DINNER, "Abendessen", "🍲", c.mealTints[2], 0.30, c.mealBars[2]),
+            MealSlot(MealType.MEAL_TYPE_SNACK, "Snacks", "🍎", c.mealTints[3], 0.10, c.mealBars[3]),
+        )
+    }
 
 /** „520 / 540 kcal“ mit dünnem Balken; drüber wird es bernsteinfarben, nie rot. */
 @Composable
@@ -488,6 +507,8 @@ internal fun MealsCard(
     s: DaySummary, budget: Double, hour: Int, onAdd: (Int) -> Unit, onManual: () -> Unit, onGallery: () -> Unit, onWeight: () -> Unit,
     onDelete: (de.healthbuddy.app.FoodEntry) -> Unit, onEdit: (de.healthbuddy.app.FoodEntry) -> Unit,
     openMeal: Int? = null,
+    collapsed: Boolean = false,
+    onCollapsed: (Boolean) -> Unit = {},
 ) {
     // Offen ist die Mahlzeit, bei der zuletzt eingetragen wurde (sonst die nach Uhrzeit); der Rest ist zugeklappt
     val slotOf = { t: Int -> if (t == MealType.MEAL_TYPE_UNKNOWN) MealType.MEAL_TYPE_SNACK else t }
@@ -495,9 +516,37 @@ internal fun MealsCard(
         ?: de.healthbuddy.app.HealthConnectManager.guessMealType()
     var open by remember(defaultOpen) { mutableStateOf(setOf(defaultOpen)) }
     SoftCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Mahlzeiten", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(String.format(Locale.GERMANY, "%,.0f / %,.0f kcal", s.eatenKcal, budget), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = if (collapsed) "Mahlzeiten aufklappen" else "Mahlzeiten zuklappen") { onCollapsed(!collapsed) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Mahlzeiten", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(
+                String.format(Locale.GERMANY, "  %,.0f / %,.0f kcal", s.eatenKcal, budget), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+            )
+            Text(if (collapsed) "▾" else "▴", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp))
+        }
+        if (collapsed) {
+            // zugeklappt: eine Zeile mit den vier Mahlzeiten, Tippen öffnet direkt die Eingabe
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                mealSlots.forEach { slot ->
+                    val kcal = s.foods.filter { f -> f.mealType == slot.type || (slot.type == MealType.MEAL_TYPE_SNACK && f.mealType == MealType.MEAL_TYPE_UNKNOWN) }.sumOf { it.kcal }
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).background(slot.tint)
+                            .clickable(onClickLabel = "${slot.label} eintragen") { onAdd(slot.type) }.padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(slot.icon, fontSize = 13.sp)
+                        Text(
+                            if (kcal > 0) " ${kcal.roundToInt()}" else " +", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            color = if (kcal > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            return@SoftCard
         }
         Text(
             "Empfohlene Aufteilung: Frühstück 25 %, Mittag 35 %, Abend 30 %, Snacks 10 %",
@@ -685,18 +734,18 @@ private fun buildInsights(
     }
     val sleepRing = rings.firstOrNull { it.label == "Schlaf" }
     add(Insight("🌙", sleepRing?.value?.substringBefore(" /") ?: "–", if (home.hungerHint != null) "Kurz: mehr Hunger" else "Schlaf",
-        Color(0xFFF1EBFD), if (home.hungerHint != null) orange else null, onOpenSleep))
+        AppTheme.colors.tileSleep, if (home.hungerHint != null) orange else null, onOpenSleep))
     add(Insight("💧", String.format(java.util.Locale.GERMANY, "%.2f l", waterMl / 1000.0).replace(",00", ",0"),
-        String.format(java.util.Locale.GERMANY, "von %.1f l", waterGoalMl / 1000.0), Color(0xFFE6F4FD), null, null,
+        String.format(java.util.Locale.GERMANY, "von %.1f l", waterGoalMl / 1000.0), AppTheme.colors.tileWater, null, null,
         onWater?.let { w -> { w(de.healthbuddy.app.analysis.Hydration.GLASS_ML) } }))
     val sportKcal = s.workouts.sumOf { it.kcal }
     add(Insight("🏃", if (s.workouts.isEmpty()) "Noch nix" else "${s.workouts.size}× · ${sportKcal.roundToInt()}", if (s.workouts.isEmpty()) "Sport" else "Sport · kcal",
-        Color(0xFFE3F6EE), null, onOpenSport))
-    week?.let { add(Insight("📊", de.healthbuddy.app.analysis.WeekAnalysis.fatText(it, gain), "Wochenbericht", Color(0xFFEDE9FF), Color(0xFF6B5BE0), onOpenWeek)) }
+        AppTheme.colors.tileSport, null, onOpenSport))
+    week?.let { add(Insight("📊", de.healthbuddy.app.analysis.WeekAnalysis.fatText(it, gain), "Wochenbericht", AppTheme.colors.tileWeek, Color(0xFF6B5BE0), onOpenWeek)) }
     home.weightHint?.let { add(Insight("⚖️", "Wasser", "kein Fett", Color(0xFFE6F4FD), orange)) }
     if (layout == 2) {
         rings.filter { it.label != "Schlaf" && it.label != "Kalorien" && it.label != "kcal" }.forEach { r ->
-            if (size % 3 != 0 || size < 6) add(Insight(r.icon, r.value.substringBefore(" /"), r.label, Color(0xFFF4F1FA), null, r.onClick))
+            if (size % 3 != 0 || size < 6) add(Insight(r.icon, r.value.substringBefore(" /"), r.label, AppTheme.colors.tileOther, null, r.onClick))
         }
     }
 }

@@ -26,6 +26,7 @@ import androidx.health.connect.client.records.MealType
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.healthbuddy.app.ai.FoodAnalysis
 import de.healthbuddy.app.ai.FoodItem
 import de.healthbuddy.app.body.BodyMeasurement
@@ -960,4 +961,76 @@ class ScreenshotTest {
             Frame(0) { DayContent(simpleHome, summary, 2200, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150) }
         }
     }
+
+    // ---- Farbschemas, zugeklappte Mahlzeiten, Figur nach BMI ----
+
+    private fun themed(choice: de.healthbuddy.app.ui.ThemeChoice, collapsed: Boolean = false) {
+        de.healthbuddy.app.ui.AppTheme.choice = choice
+        try {
+            paparazzi.snapshot {
+                HealthBuddyTheme(dark = false, dynamic = false) {
+                    Frame(0) {
+                        DayContent(
+                            home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {},
+                            waterMl = 1250, waterGoalMl = 2000, onWater = {}, week = demoWeek(), mealsCollapsed = collapsed,
+                        )
+                    }
+                }
+            }
+        } finally {
+            de.healthbuddy.app.ui.AppTheme.choice = de.healthbuddy.app.ui.ThemeChoice.AUTO
+        }
+    }
+
+    @Test fun farbe_0_klassisch() = themed(de.healthbuddy.app.ui.ThemeChoice.AUTO)
+    @Test fun farbe_1_ozean() = themed(de.healthbuddy.app.ui.ThemeChoice.OCEAN)
+    @Test fun farbe_2_sonnenuntergang() = themed(de.healthbuddy.app.ui.ThemeChoice.SUNSET)
+    @Test fun farbe_3_mitternacht() = themed(de.healthbuddy.app.ui.ThemeChoice.NIGHT)
+    @Test fun mahlzeiten_zugeklappt() = themed(de.healthbuddy.app.ui.ThemeChoice.AUTO, collapsed = true)
+
+    @Test fun farbschema_auswahl() = sheet {
+        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Farbschema")
+                de.healthbuddy.app.ui.ThemePicker(de.healthbuddy.app.ui.ThemeChoice.OCEAN) {}
+            }
+        }
+    }
+
+    private fun bmiGalerie(sex: de.healthbuddy.app.goal.Sex) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface {
+                val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) de.healthbuddy.app.ui.AvatarBases.WOMEN else de.healthbuddy.app.ui.AvatarBases.MEN
+                // je BMI-Gruppe eine Person; Umfänge leicht über der Grundfigur, damit man sieht, dass kein Bauch dazukommt
+                val cases = listOf(
+                    17.5 to ("Untergewicht" to list[0]), 22.0 to ("Normalgewicht" to list[1]),
+                    23.0 to ("Normal, viel Muskeln" to list[2]), 27.0 to ("Übergewicht" to list[3]),
+                    32.0 to ("Adipositas I" to list[4]), 37.0 to ("Adipositas II" to list[5]),
+                )
+                Column(Modifier.padding(8.dp)) {
+                    cases.chunked(3).forEach { row ->
+                        androidx.compose.foundation.layout.Row {
+                            row.forEach { (bmi, info) ->
+                                val (label, base) = info
+                                // Normalgewicht: Bauch 8 % über der schlanken Figur (früher hätte das schon „etwas mehr“ ergeben)
+                                val g = base.girths.mapValues { (p, v) -> if (p == BodyPart.WAIST && bmi in 18.5..23.0 && !base.muscular) v * 1.08 else v }
+                                androidx.compose.foundation.layout.Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                    androidx.compose.runtime.CompositionLocalProvider(
+                                        de.healthbuddy.app.ui.LocalAvatarProfile provides de.healthbuddy.app.ui.AvatarProfile(sex, bmi),
+                                    ) {
+                                        de.healthbuddy.app.ui.AvatarFigure(g, null, Modifier.fillMaxWidth().aspectRatio(0.8f))
+                                    }
+                                    Text("BMI ${bmi.toString().replace('.', ',')}", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                    Text(label, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun figur_bmi_maenner() = bmiGalerie(de.healthbuddy.app.goal.Sex.MALE)
+    @Test fun figur_bmi_frauen() = bmiGalerie(de.healthbuddy.app.goal.Sex.FEMALE)
 }

@@ -46,6 +46,15 @@ class MainActivity : ComponentActivity() {
         }
         if (vm.prefs.watchPhotos) PhotoWatchWorker.schedule(this)
 
+        de.healthbuddy.app.ui.AppTheme.choice =
+            runCatching { de.healthbuddy.app.ui.ThemeChoice.valueOf(vm.prefs.themeChoice) }.getOrDefault(de.healthbuddy.app.ui.ThemeChoice.AUTO)
+        // „Mitternacht“ ist immer dunkel: helle Symbole in der Statusleiste
+        if (de.healthbuddy.app.ui.AppTheme.choice == de.healthbuddy.app.ui.ThemeChoice.NIGHT) {
+            enableEdgeToEdge(
+                androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            )
+        }
         setContent {
             HealthBuddyTheme {
                 val permissionLauncher = rememberLauncherForActivityResult(

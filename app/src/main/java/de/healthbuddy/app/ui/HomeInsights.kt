@@ -34,8 +34,8 @@ internal data class Insight(
     val alert: Color? = null, val onClick: (() -> Unit)? = null, val onPlus: (() -> Unit)? = null,
 )
 
-private val Ink = Color(0xFF2E2850)
-private val Soft = Color(0xFF6E6890)
+private val Ink: Color get() = AppTheme.colors.ink
+private val Soft: Color get() = AppTheme.colors.muted
 
 @Composable
 private fun InsightTile(i: Insight, modifier: Modifier) {

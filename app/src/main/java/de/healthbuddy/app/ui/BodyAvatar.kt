@@ -67,7 +67,7 @@ fun BodyAvatar(
     }
 }
 
-/** Wer abgebildet wird: Geschlecht aus dem Profil und BMI (wenn keine Umfänge gemessen sind). */
+/** Wer abgebildet wird: Geschlecht aus dem Profil und BMI (legt die Figurengruppe fest). */
 data class AvatarProfile(val sex: de.healthbuddy.app.goal.Sex = de.healthbuddy.app.goal.Sex.MALE, val bmi: Double? = null)
 
 val LocalAvatarProfile = androidx.compose.runtime.compositionLocalOf { AvatarProfile() }
@@ -93,15 +93,16 @@ fun AvatarFigure(
     val current = if (previousRaw != null) previousRaw + currentRaw else currentRaw
     val previous = previousRaw?.let { currentRaw + it }
     val baseNow = remember(current, profile) { AvatarBases.pick(profile.sex, current, profile.bmi) }
-    val basePrev = remember(previous, profile) { previous?.let { AvatarBases.pick(profile.sex, it, profile.bmi) } }
+    // früher: nach den damaligen Umfängen (der BMI von damals ist hier nicht bekannt), nie schlanker als heute
+    val basePrev = remember(previous, profile, baseNow) { previous?.let { AvatarBases.pickBefore(profile.sex, it, baseNow) } }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val image = ImageBitmap.imageResource(baseNow.res)
     val prevImage = basePrev?.let { ImageBitmap.imageResource(it.res) }
     val edgesNow = remember(baseNow) { AvatarWarp.edges(image) }
-    val scalesNow = remember(current, baseNow) { AvatarWarp.Scales(current, baseNow.girths) }
+    val scalesNow = remember(current, baseNow, profile) { AvatarWarp.Scales(current, baseNow.girths, AvatarBases.maxStretch(profile.bmi)) }
     val mesh = remember(scalesNow) { AvatarWarp.mesh(scalesNow) }
     // Die frühere Figur steht blass dahinter (ein gestrichelter Umriss mit Armen wäre unruhig)
-    val ghostMesh = remember(previous, basePrev) {
+    val ghostMesh = remember(previous, basePrev, profile) {
         if (previous == null || basePrev == null) null else AvatarWarp.mesh(AvatarWarp.Scales(previous, basePrev.girths))
     }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
@@ -229,30 +230,44 @@ internal object AvatarBases {
     )
 
     /**
-     * Passendste Grundfigur: nach den gemessenen Umfängen (relativ), sonst nach dem BMI,
-     * sonst die mittlere Figur.
+     * Passendste Grundfigur. Der BMI legt die Gruppe fest (WHO: unter 18,5 Untergewicht,
+     * bis 25 Normalgewicht, bis 30 Übergewicht, bis 35 Adipositas Grad I, darüber Grad II+),
+     * damit Normalgewichtige nie eine Figur mit Bauch bekommen. Innerhalb der Gruppe
+     * entscheiden die gemessenen Umfänge (schlank oder muskulös). Ohne BMI zählen nur die Umfänge.
      */
     fun pick(sex: de.healthbuddy.app.goal.Sex, g: Girths, bmi: Double?): AvatarBase {
         val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) WOMEN else MEN
-        if (g.isNotEmpty()) {
-            return list.minBy { b ->
-                // muskulös nur bei deutlich kräftigeren Armen, nicht schon nach dem Abnehmen
-                (if (b.muscular) 0.04 else 0.0) + g.entries.sumOf { (p, cm) ->
-                    val d = (cm - b.girths.getValue(p)) / b.girths.getValue(p)
-                    WEIGHT.getValue(p) * d * d
-                }
+        val group = bmiGroup(list, bmi) ?: list
+        if (group.size == 1) return group[0]
+        if (g.isEmpty()) return group[0]
+        return group.minBy { b ->
+            // muskulös nur bei deutlich kräftigeren Armen, nicht schon nach dem Abnehmen
+            (if (b.muscular) 0.04 else 0.0) + g.entries.sumOf { (p, cm) ->
+                val d = (cm - b.girths.getValue(p)) / b.girths.getValue(p)
+                WEIGHT.getValue(p) * d * d
             }
         }
-        val i = when {
-            bmi == null -> 3
-            bmi < 18.5 -> 0
-            bmi < 23.5 -> 1
-            bmi < 28.0 -> 3
-            bmi < 33.0 -> 4
-            else -> 5
-        }
-        return list[i]
     }
+
+    /** Grundfigur einer früheren Messung: nach Umfängen, aber nicht schlanker als [now]. */
+    fun pickBefore(sex: de.healthbuddy.app.goal.Sex, g: Girths, now: AvatarBase): AvatarBase {
+        val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) WOMEN else MEN
+        val byGirth = pick(sex, g, null)
+        return if (list.indexOf(byGirth) < list.indexOf(now)) now else byGirth
+    }
+
+    /** Figuren, die zum BMI passen; die erste ist die übliche. Null, wenn der BMI fehlt. */
+    fun bmiGroup(list: List<AvatarBase>, bmi: Double?): List<AvatarBase>? = when {
+        bmi == null || bmi < 10 || bmi > 80 -> null
+        bmi < 18.5 -> listOf(list[0])
+        bmi < 25.0 -> listOf(list[1], list[2]) // schlank oder muskulös
+        bmi < 30.0 -> listOf(list[3], list[2]) // etwas mehr, bei viel Muskeln muskulös
+        bmi < 35.0 -> listOf(list[4])
+        else -> listOf(list[5])
+    }
+
+    /** Wie weit die Umfänge die Grundfigur verformen dürfen (mit BMI enger, damit kein Bauch entsteht). */
+    fun maxStretch(bmi: Double?) = if (bmi == null) 1.16f else 1.06f
 }
 
 /**
@@ -283,10 +298,10 @@ internal object AvatarWarp {
     private fun yOf(f: Float) = TOP + f * FIG_H
 
     /** Kleine Unterschiede etwas verstärkt, große begrenzt (die Grundfigur ist schon nah dran). */
-    class Scales(g: Girths, ref: Map<BodyPart, Double>) {
+    class Scales(g: Girths, ref: Map<BodyPart, Double>, maxStretch: Float = 1.16f) {
         private val s = BodyPart.entries.associateWith { p ->
             val cm = g[p] ?: return@associateWith 1f
-            (1 + (cm / ref.getValue(p) - 1) * 1.3).toFloat().coerceIn(0.86f, 1.16f)
+            (1 + (cm / ref.getValue(p) - 1) * 1.3).toFloat().coerceIn(0.86f, maxStretch)
         }
         operator fun get(p: BodyPart) = s.getValue(p)
     }

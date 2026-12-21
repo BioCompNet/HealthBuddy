@@ -253,6 +253,14 @@ class Prefs(context: Context) {
     var simpleMode: Boolean
         get() = sp.getBoolean("simple_mode", false)
         set(value) = sp.edit().putBoolean("simple_mode", value).apply()
+    /** Mahlzeiten-Karte auf der Startseite ganz zugeklappt. */
+    var mealsCollapsed: Boolean
+        get() = sp.getBoolean("meals_collapsed", false)
+        set(value) = sp.edit().putBoolean("meals_collapsed", value).apply()
+    /** Farbschema (Name aus ThemeChoice). */
+    var themeChoice: String
+        get() = sp.getString("theme_choice", "AUTO") ?: "AUTO"
+        set(value) = sp.edit().putString("theme_choice", value).apply()
     /** Gestrichelten Vorher-Umriss am Avatar zeigen. */
     var showPreviousOutline: Boolean
         get() = sp.getBoolean("show_prev_outline", true)

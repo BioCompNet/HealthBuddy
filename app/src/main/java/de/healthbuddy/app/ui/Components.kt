@@ -36,16 +36,16 @@ import androidx.compose.ui.unit.sp
 
 /** Farben je Bereich, damit man sofort sieht, worum es geht. */
 object Palette {
-    val Food = Color(0xFFFF7043)
-    val FoodDark = Color(0xFFE64A19)
-    val Sport = Color(0xFF42A5F5)
-    val SportDark = Color(0xFF1565C0)
-    val Weight = Color(0xFFAB47BC)
-    val WeightDark = Color(0xFF6A1B9A)
-    val Steps = Color(0xFF66BB6A)
-    val StepsDark = Color(0xFF2E7D32)
-    val Voice = Color(0xFF26A69A)
-    val VoiceDark = Color(0xFF00695C)
+    val Food get() = AppTheme.colors.food
+    val FoodDark get() = AppTheme.colors.foodDark
+    val Sport get() = AppTheme.colors.sport
+    val SportDark get() = AppTheme.colors.sportDark
+    val Weight get() = AppTheme.colors.weight
+    val WeightDark get() = AppTheme.colors.weightDark
+    val Steps get() = AppTheme.colors.stepsP
+    val StepsDark get() = AppTheme.colors.stepsDark
+    val Voice get() = AppTheme.colors.voice
+    val VoiceDark get() = AppTheme.colors.voiceDark
     val Money = Color(0xFFFFCA28)
     val MoneyDark = Color(0xFFF57F17)
     val Over = Color(0xFFE53935)
