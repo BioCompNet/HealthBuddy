@@ -1047,17 +1047,6 @@ class ScreenshotTest {
         de.healthbuddy.app.ui.SuggestCard(640.0, 42.0, false, local, ai, false, null, {}, {}, {}, {})
     }
 
-    @Test fun neu_6_startseite() = paparazzi.snapshot {
-        HealthBuddyTheme(dark = false, dynamic = false) {
-            val fast = de.healthbuddy.app.analysis.FastingState(Instant.now().minus(Duration.ofMinutes(13 * 60 + 20)), Duration.ofMinutes(13 * 60 + 20), 16)
-            Frame(0) {
-                DayContent(
-                    home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, waterMl = 1250, waterGoalMl = 2000, onWater = {},
-                    suggest = 640.0 to 42.0, onOpenCoach = {}, fasting = fast, trendTile = "12. Apr.",
-                )
-            }
-        }
-    }
 
     @Test fun neu_7_fasten() = page {
         val fast = de.healthbuddy.app.analysis.FastingState(Instant.now().minus(Duration.ofMinutes(13 * 60 + 20)), Duration.ofMinutes(13 * 60 + 20), 16)

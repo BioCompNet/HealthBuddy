@@ -62,7 +62,9 @@ class HomeFullTest {
     @Test fun variante_b_1() = part(0, 2)
     @Test fun variante_b_2() = part(1, 2)
 
-    private fun part(k: Int, layout: Int = 2) {
+    @Test fun neu_startseite_unten() = part(1, extra = true)
+
+    private fun part(k: Int, layout: Int = 2, extra: Boolean = false) {
         val s = ScreenshotTest()
         val today = LocalDate.now()
         val nights = (0..20).map { b ->
@@ -83,6 +85,10 @@ class HomeFullTest {
                         home, s.summary, 2000, s.noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {},
                         readiness = s.demoReadiness(36.0, 61, 5.5), illness = ill,
                         waterMl = 1250, waterGoalMl = 2000, onWater = {}, week = s.demoWeek(), layout = layout,
+                        suggest = if (extra) 640.0 to 42.0 else null,
+                        onOpenCoach = if (extra) ({}) else null,
+                        fasting = if (extra) de.healthbuddy.app.analysis.FastingState(java.time.Instant.now().minusSeconds(48000), java.time.Duration.ofMinutes(800), 16) else null,
+                        trendTile = if (extra) "5. März" else null,
                     )
                   }
                 }
