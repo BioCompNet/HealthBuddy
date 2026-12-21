@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.health.connect.client.PermissionController
-import de.healthbuddy.app.photos.PhotoWatchWorker
 import de.healthbuddy.app.ui.HealthBuddyTheme
 import de.healthbuddy.app.ui.MainScreen
 import de.healthbuddy.app.ui.ScreenActions
@@ -44,7 +43,12 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             startAction = actionFor(intent) ?: if (vm.prefs.listenOnOpen && vm.prefs.planDone) StartAction.Listen else null
         }
-        if (vm.prefs.watchPhotos) PhotoWatchWorker.schedule(this)
+        // Die automatische Foto-Nachfrage gibt es nicht mehr: alte Überwachung und Benachrichtigungen abräumen
+        if (vm.prefs.watchPhotos) {
+            vm.prefs.watchPhotos = false
+            androidx.work.WorkManager.getInstance(this).cancelUniqueWork("photo-watch")
+            getSystemService(android.app.NotificationManager::class.java)?.deleteNotificationChannel("food-photos")
+        }
 
         setContent {
             HealthBuddyTheme {

@@ -1,7 +1,5 @@
 package de.healthbuddy.app.ui
 
-import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +49,6 @@ import androidx.compose.ui.unit.sp
 import de.healthbuddy.app.AiProvider
 import de.healthbuddy.app.MainViewModel
 import de.healthbuddy.app.ai.NanoState
-import de.healthbuddy.app.photos.PhotoWatchWorker
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -80,7 +77,6 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
     var target by remember(pv) { mutableStateOf(if (p.targetWeightKg > 0) p.targetWeightKg.show() else "") }
     var listen by remember { mutableStateOf(p.listenOnOpen) }
     var confirm by remember { mutableStateOf(p.voiceConfirm) }
-    var watch by remember { mutableStateOf(p.watchPhotos) }
     var provider by remember { mutableStateOf(p.aiProvider) }
     var apiKey by remember { mutableStateOf(p.geminiApiKey) }
     var groqKey by remember { mutableStateOf(p.groqApiKey) }
@@ -104,7 +100,6 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
     var modelInfo by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
     var saveNote by remember { mutableStateOf<String?>(null) }
-    var photoNote by remember { mutableStateOf<String?>(null) }
 
     var backupNote by remember { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -115,23 +110,6 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
         if (uri != null) runCatching { de.healthbuddy.app.DataBackup.read(context, uri) }
             .onSuccess { (context as? android.app.Activity)?.recreate() }
             .onFailure { backupNote = "Einlesen hat nicht geklappt: ${it.message}" }
-    }
-
-    val photoPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        val ok = PhotoWatchWorker.hasReadPermission(context)
-        val notify = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
-        photoNote = when {
-            !ok && Build.VERSION.SDK_INT >= 34 -> "Für die automatische Prüfung bitte „Alle Fotos erlauben“ wählen, „Fotos auswählen“ reicht dafür nicht."
-            !ok -> "Ohne Zugriff auf Fotos kann ich neue Essensfotos nicht erkennen."
-            !notify -> "Benachrichtigungen sind aus: Ich erkenne Essensfotos, kann aber nicht nachfragen. Bitte in den App-Einstellungen erlauben."
-            else -> null
-        }
-        watch = ok
-        p.watchPhotos = ok
-        if (ok) {
-            p.lastPhotoCheckMs = System.currentTimeMillis()
-            PhotoWatchWorker.schedule(context)
-        }
     }
 
     fun save() {
@@ -307,26 +285,12 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
 
         item {
             SectionCard("Essensfotos", Icons.Default.CameraAlt, Palette.Food) {
-                SwitchRow("Neue Kamerafotos automatisch prüfen", watch) { on ->
-                    if (on) {
-                        val perms = buildList {
-                            add(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE)
-                            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        photoPerms.launch(perms.toTypedArray())
-                    } else {
-                        watch = false
-                        p.watchPhotos = false
-                        PhotoWatchWorker.cancel(context)
-                    }
-                }
                 Text(
-                    "Neue Fotos werden direkt auf dem Handy auf Essen geprüft (ohne Internet). Nur wenn Essen drauf ist, " +
-                        "kommt eine Benachrichtigung; erst beim Antippen schätzt die KI die Kalorien. " +
-                        "Ältere Bilder: in Google Fotos auf „Teilen → HealthBuddy“.",
+                    "Essen fotografieren: Foto-Knopf unten auf der Startseite. " +
+                        "Fotos aus der Galerie: in Google Fotos auf „Teilen → HealthBuddy“. " +
+                        "Die App fragt nicht mehr von selbst nach, wenn du ein Foto machst.",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                photoNote?.let { Text(it, color = warnColor(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
             }
         }
 
