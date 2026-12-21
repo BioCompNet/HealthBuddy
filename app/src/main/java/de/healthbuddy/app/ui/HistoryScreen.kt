@@ -56,7 +56,7 @@ fun HistoryScreen(vm: MainViewModel) {
         direction = vm.prefs.direction, proteinGoal = vm.prefs.effectiveProteinG,
         plannedPace = vm.prefs.paceKgPerWeek.toDouble(), strength = vm.strengthWeek, endurance = vm.enduranceWeek,
         credit = vm.creditByDay,
-        trend = vm.trend, onOpenTrend = { vm.openDetail("trend") }, onOpenCoach = { vm.openDetail("coach") },
+        trendReport = vm.trend, onOpenTrend = { vm.openDetail("trend") }, onOpenCoach = { vm.openDetail("coach") },
     )
 }
 
@@ -72,7 +72,7 @@ internal fun HistoryContent(
     strength: Int = 0,
     endurance: Int = 0,
     credit: Map<LocalDate, Double> = emptyMap(),
-    trend: de.healthbuddy.app.analysis.TrendReport? = null,
+    trendReport: de.healthbuddy.app.analysis.TrendReport? = null,
     onOpenTrend: (() -> Unit)? = null,
     onOpenCoach: (() -> Unit)? = null,
 ) {
@@ -90,7 +90,7 @@ internal fun HistoryContent(
     ) {
         item { Text("Verlauf", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
 
-        onOpenTrend?.let { open -> item { TrendLinkCard(trend, open) } }
+        onOpenTrend?.let { open -> item { TrendLinkCard(trendReport, open) } }
         onOpenCoach?.let { open -> item { CoachLinkCard(open) } }
 
         item { WeekSummary(allDays, weights, direction, proteinGoal, plannedPace, trend, strength, endurance) }

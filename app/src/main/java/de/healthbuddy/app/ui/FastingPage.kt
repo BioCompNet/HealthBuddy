@@ -38,7 +38,7 @@ import java.time.format.DateTimeFormatter
 private val FastTop = Color(0xFF8E2DE2)
 private val FastBottom = Color(0xFF4A00E0)
 private val FastRing = Color(0xFFFFC857)
-private val hm = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
+private val fastHm = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 private val dayHm = DateTimeFormatter.ofPattern("EE HH:mm", java.util.Locale.GERMAN).withZone(ZoneId.systemDefault())
 
 /** Fastenfenster: Ring seit der letzten Mahlzeit, Ziel wählbar, Phasen kurz erklärt. */
@@ -65,7 +65,7 @@ internal fun FastingContent(
                     }
                 }
                 Text(
-                    if (state.done) "🎉 Ziel geschafft! Iss, wenn du Hunger hast." else "Ziel um ${hm.format(state.goalAt)} Uhr",
+                    if (state.done) "🎉 Ziel geschafft! Iss, wenn du Hunger hast." else "Ziel um ${fastHm.format(state.goalAt)} Uhr",
                     color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp,
                 )
             }

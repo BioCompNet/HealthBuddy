@@ -976,7 +976,7 @@ class ScreenshotTest {
 
     @Test fun neu_1_verlauf() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
-            Frame(1) { HistoryContent(2000, history, weights, 85.0, trend = demoTrend(), onOpenTrend = {}, onOpenCoach = {}) }
+            Frame(1) { HistoryContent(2000, history, weights, 85.0, trendReport = demoTrend(), onOpenTrend = {}, onOpenCoach = {}) }
         }
     }
 
