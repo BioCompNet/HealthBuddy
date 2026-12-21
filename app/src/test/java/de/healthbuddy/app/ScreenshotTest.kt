@@ -284,6 +284,48 @@ class ScreenshotTest {
     }
 
     @Test
+    fun ki_rueckfrage() = paparazzi.snapshot {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        // vorher einmal korrigiert: „Müsli“ ist bei mir Knuspermüsli, 80 g
+        de.healthbuddy.app.food.Learned.remember(
+            FoodItem("Müsli", 60.0, 226.0), FoodItem("Knuspermüsli", 80.0, 333.0, 7.0, 50.0, 12.0), gramsCorrected = true,
+        )
+        val text = "Zwei Brötchen mit Butter und mein Müsli"
+        val raw = listOf(
+            FoodItem("Brötchen", 120.0, 330.0, search = "Weizenbrötchen"), FoodItem("Müsli", 60.0, 220.0, search = "Müsli"),
+            FoodItem("Butter", 10.0, 74.0, search = "Butter"),
+        )
+        val items = de.healthbuddy.app.ai.FoodAi.finish(FoodAnalysis(true, "Frühstück", raw, "t"), text).items
+        de.healthbuddy.app.food.Learned.forgetAll()
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 24.dp)) {
+                    AnalysisCard(Analysis.Result(FoodAnalysis(true, "Frühstück", items, "Groq (gpt-oss-120b)"), fromVoice = true, photo = null))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun ki_wie_gestern() = paparazzi.snapshot {
+        val b = androidx.health.connect.client.records.MealType.MEAL_TYPE_BREAKFAST
+        val t = java.time.Instant.parse("2026-12-20T07:30:00Z")
+        val foods = listOf(
+            FoodEntry("1", "Haferflocken, 60 g", 209.0, t, b, true, 8.0, 35.0, 4.0),
+            FoodEntry("2", "Milch, 200 ml", 128.0, t.plusMillis(1), b, true, 7.0, 10.0, 7.0),
+            FoodEntry("3", "Banane, 120 g", 113.0, t.plusMillis(2), b, true, 1.0, 26.0, 0.0),
+        )
+        val a = de.healthbuddy.app.food.Yesterday.analysis(foods, b)!!
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 24.dp)) {
+                    AnalysisCard(Analysis.Result(a, fromVoice = true, photo = null), initialMeal = b)
+                }
+            }
+        }
+    }
+
+    @Test
     fun ki_broetchen() = paparazzi.snapshot {
         HealthBuddyTheme(dark = false, dynamic = false) {
             androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {

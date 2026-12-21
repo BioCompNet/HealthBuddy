@@ -276,6 +276,11 @@ class Prefs(context: Context) {
         get() = sp.getString("water_log", "") ?: ""
         set(value) = sp.edit().putString("water_log", value).apply()
 
+    /** Aus Korrekturen gelernte Lebensmittel (food/Learned). */
+    var learnedFoods: String
+        get() = sp.getString("learned_foods", "") ?: ""
+        set(value) = sp.edit().putString("learned_foods", value).apply()
+
     var customPieces: String
         get() = sp.getString("custom_pieces", "") ?: ""
         set(value) = sp.edit().putString("custom_pieces", value).apply()

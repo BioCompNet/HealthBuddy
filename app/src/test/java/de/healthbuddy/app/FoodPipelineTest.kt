@@ -61,6 +61,29 @@ class FoodPipelineTest {
         assertTrue("Abweichungen:\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 
+    /** Jede Antwort der Rückfrage-Knöpfe muss sicher in der Tabelle stehen. */
+    @Test fun rueckfrageKnoepfeHabenWerte() {
+        val missing = de.healthbuddy.app.food.Clarify.allOptions().filter { Bls.lookup(it) == null }
+        assertTrue("ohne Tabellenwert: $missing", missing.isEmpty())
+        assertTrue(de.healthbuddy.app.food.Clarify.options("2 Brötchen").size >= 2)
+        assertTrue(de.healthbuddy.app.food.Clarify.options("Vollkornbrötchen").isEmpty())
+    }
+
+    /** Gelerntes wird angewandt, gesagte Mengen gewinnen trotzdem. */
+    @Test fun lerntAusKorrekturen() {
+        val L = de.healthbuddy.app.food.Learned
+        L.forgetAll()
+        L.remember(FoodItem("Müsli", 60.0, 226.0), FoodItem("Knuspermüsli", 80.0, 333.0), gramsCorrected = true)
+        val a = L.apply(FoodItem("Müsli", 60.0, 220.0), "mein Müsli")
+        assertTrue(a.toString(), a.name == "Knuspermüsli" && a.grams == 80.0 && abs(a.kcal - 333.0) < 1)
+        val b = L.apply(FoodItem("Müsli", 100.0, 370.0), "100 g Müsli")
+        assertTrue(b.toString(), b.grams == 100.0 && abs(b.kcal - 416.25) < 1)
+        // nur Stückzahl geändert: nichts lernen
+        L.remember(FoodItem("Apfel", 150.0, 80.0), FoodItem("Apfel", 300.0, 160.0), gramsCorrected = false)
+        assertTrue(L.apply(FoodItem("Apfel", 150.0, 80.0), "ein Apfel").ref == null)
+        L.forgetAll()
+    }
+
     @Test fun mengenEinfach() = run("mengen1.txt")
     @Test fun mengenSchwierig() = run("mengen2.txt")
     @Test fun gerichteMitZutaten() = run("gerichte.txt")

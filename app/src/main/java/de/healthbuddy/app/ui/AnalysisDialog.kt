@@ -50,16 +50,22 @@ import kotlin.math.roundToInt
 /** Bearbeitbare Zeile im Bestätigungsdialog. */
 private class EditableItem(item: FoodItem) {
     var name by mutableStateOf(item.name)
-    /** BLS-Name, solange man den Namen nicht ändert und keine Sorte wählt. */
-    private val bls = item.ref
-    val ref: String? get() = bls?.takeIf { per == null && name == original.name }
+    /** Quelle der Werte (BLS-Name, Sorte, Gelerntes), solange man den Namen nicht von Hand ändert. */
+    private var bls = item.ref
+    private var refName = item.name
+    val ref: String? get() = bls?.takeIf { name == refName }
+    /** Rückfrage-Knöpfe, wenn der Name zu allgemein ist („Brötchen“). */
+    val clarify: List<String> get() = de.healthbuddy.app.food.Clarify.options(name)
+    /** Menge selbst in Gramm korrigiert (zum Lernen). */
+    var gramsEdited = false
+        private set
     /** Es gibt Sorten zum Wählen (Milch, Quark …). */
     val hasVariants: Boolean get() = de.healthbuddy.app.food.Variants.forName(name).isNotEmpty()
     var grams by mutableStateOf(item.grams.roundToInt().toString())
         private set
     var kcal by mutableStateOf(item.kcal.roundToInt().toString())
         private set
-    private val original = item
+    val original = item
 
     /** Zählbare Einheit: bekannt (Brötchen, Macaron …) oder „Stück“ mit geschätztem Gewicht. */
     private val knownUnit = de.healthbuddy.app.food.Portions.countUnit(item.name)
@@ -100,8 +106,26 @@ private class EditableItem(item: FoodItem) {
         else if (original.grams > 0) kcal = (original.kcal * g / original.grams).roundToInt().toString()
     }
 
+    /** Antwort auf die Rückfrage: genaue Sorte mit Werten aus der Tabelle. */
+    fun applyFood(label: String) {
+        val f = de.healthbuddy.app.ai.Bls.lookup(label) ?: return
+        name = label
+        refName = label
+        bls = f.name
+        per = f.per100
+        kcalTouched = false
+        setGramsText(grams)
+    }
+
+    fun userGrams(v: String) {
+        if (original.count == null) gramsEdited = true
+        setGramsText(v)
+    }
+
     fun applyVariant(v: de.healthbuddy.app.food.Variant) {
         name = v.name
+        refName = v.name
+        bls = de.healthbuddy.app.ai.Bls.TABLE + v.name
         per = v.per100
         kcalTouched = false
         setGramsText(grams)
@@ -138,7 +162,7 @@ fun AnalysisDialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        AnalysisSheet(result, state, { onSave(state.toAnalysis(), state.meal, state.instant()) }, onDismiss, Modifier.padding(horizontal = 12.dp))
+        AnalysisSheet(result, state, { state.learn(); onSave(state.toAnalysis(), state.meal, state.instant()) }, onDismiss, Modifier.padding(horizontal = 12.dp))
     }
 }
 
@@ -180,6 +204,10 @@ private fun AnalysisSheet(result: Analysis.Result, state: AnalysisState, onSave:
     }
 }
 
+/** Quelle für „wie gestern“ (nichts lernen, eigenes Schild). */
+internal const val YESTERDAY_SOURCE = "Von gestern übernommen"
+internal const val YESTERDAY_REF = "Gestern: "
+
 private fun dialogTitle(a: FoodAnalysis) = if (a.isFood) "Soll ich das eintragen?" else "Kein Essen erkannt"
 
 private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?) {
@@ -193,6 +221,13 @@ private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?) {
     fun instant(): java.time.Instant {
         return mealInstant(yesterday, parseTime(time) ?: java.time.LocalTime.now())
     }
+    /** Korrekturen merken, damit es beim nächsten Mal gleich stimmt. */
+    fun learn() {
+        if (analysis.source == YESTERDAY_SOURCE) return
+        items.filter { it.name.isNotBlank() && it.original.name.isNotBlank() && it.valid }
+            .forEach { de.healthbuddy.app.food.Learned.remember(it.original, it.toItem(), it.gramsEdited) }
+    }
+
     fun toAnalysis() = analysis.copy(
         isFood = true,
         title = title.trim(),
@@ -237,6 +272,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
                 }
                 VariantPicker(it)
+                ClarifyChips(it)
                 // Woher die Zahlen kommen: geprüfte Tabelle oder Schätzung der KI
                 SourceLine(it.ref, it.hasVariants)
                 // Jedes Lebensmittel: in Stück oder in Gramm, wie man mag
@@ -253,7 +289,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     if (!gramMode) {
                         CountField(it, unit, Modifier.weight(1.25f))
                     } else {
-                        OutlinedTextField(it.grams, { v -> it.setGramsText(v) }, isError = parsePortionGrams(it.grams) == null, label = { Text(de.healthbuddy.app.food.Units.long(it.name)) }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                        OutlinedTextField(it.grams, { v -> it.userGrams(v) }, isError = parsePortionGrams(it.grams) == null, label = { Text(de.healthbuddy.app.food.Units.long(it.name)) }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                     }
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
@@ -321,6 +357,33 @@ private fun VariantPicker(item: EditableItem) {
                     },
                     onClick = { item.applyVariant(v); open = false },
                 )
+            }
+        }
+    }
+}
+
+/** Rückfrage statt Raten: „Welches genau?“ mit 2–4 Knöpfen. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ClarifyChips(item: EditableItem) {
+    val opts = item.clarify
+    if (opts.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp, end = 6.dp).clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFFFF3E0)).padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Text("🤔  Welches genau?", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8A5A3C))
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        ) {
+            opts.forEach { o ->
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White)
+                        .clickable(onClickLabel = o) { item.applyFood(o) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                ) { Text(o, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.Food) }
             }
         }
     }
@@ -442,6 +505,8 @@ private fun SourceLine(ref: String?, hasVariants: Boolean) {
     val (icon, text, color) = when {
         ref == null && hasVariants -> Triple("🥛", "Sorte oben wählen, dann stimmen die Werte genau", Color(0xFF8A6D00))
         ref == null -> Triple("🤖", "Von der KI geschätzt, kurz prüfen", Color(0xFFB86E00))
+        ref.startsWith(de.healthbuddy.app.food.Learned.REF) -> Triple("🧠", "So wie du es zuletzt korrigiert hast", Color(0xFF6A4BC4))
+        ref.startsWith(YESTERDAY_REF) -> Triple("📅", "Wie gestern eingetragen", Color(0xFF2E6FB8))
         ref.startsWith("Open Food Facts") -> Triple("🏷️", ref.removePrefix("Open Food Facts: ") + " · Packungsangabe", Color(0xFF2E7D4F))
         ref.startsWith(de.healthbuddy.app.ai.Bls.TABLE) -> Triple("✅", ref.removePrefix(de.healthbuddy.app.ai.Bls.TABLE) + " · Werte aus der Tabelle", Color(0xFF2E7D4F))
         else -> Triple("✅", "$ref · Bundeslebensmittelschlüssel", Color(0xFF2E7D4F))

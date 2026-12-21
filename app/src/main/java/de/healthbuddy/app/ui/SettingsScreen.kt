@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -336,6 +337,16 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                         RadioButton(selected = provider == ap, onClick = { provider = ap; saved = false })
                         Text(ap.label)
                     }
+                }
+                // Aus Korrekturen gelernt: anzeigen und bei Bedarf vergessen
+                var learned by remember { mutableStateOf(de.healthbuddy.app.food.Learned.size) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (learned == 0) "🧠 Noch nichts gelernt. Änderst du Sorte, Gramm oder kcal, merke ich es mir."
+                        else "🧠 Aus deinen Korrekturen gelernt: $learned Lebensmittel",
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+                    )
+                    if (learned > 0) TextButton(onClick = { de.healthbuddy.app.food.Learned.forgetAll(); learned = 0 }) { Text("Vergessen") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("Gemini Nano (lokal, kostenlos): ${vm.nanoState.label}", fontWeight = FontWeight.SemiBold)

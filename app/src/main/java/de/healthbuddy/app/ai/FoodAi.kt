@@ -56,7 +56,8 @@ class FoodAi(context: Context, private val prefs: Prefs) {
     companion object {
         /** Gemeinsamer Abschluss (auch für den KI-Test): Mengen nach dem Gesagten, BLS-Nährwerte, Plausibilität. */
         fun finish(a: FoodAnalysis, text: String): FoodAnalysis =
-            Plausibility.fix(a.copy(items = de.healthbuddy.app.food.Portions.fitToSpoken(a.items, text).map { Bls.apply(it) }))
+            Plausibility.fix(a.copy(items = de.healthbuddy.app.food.Portions.fitToSpoken(a.items, text).map { Bls.apply(it) }
+                .map { de.healthbuddy.app.food.Learned.apply(it, text) }))
     }
 
     private suspend fun run(

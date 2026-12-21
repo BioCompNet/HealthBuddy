@@ -173,6 +173,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         de.healthbuddy.app.food.Portions.loadCustom(prefs.customPieces)
         de.healthbuddy.app.food.Portions.onCustomChanged = { prefs.customPieces = it }
+        de.healthbuddy.app.food.Learned.load(prefs.learnedFoods)
+        de.healthbuddy.app.food.Learned.onChanged = { prefs.learnedFoods = it }
     }
 
     var favorites by mutableStateOf(de.healthbuddy.app.food.FoodTemplates.fromJson(prefs.favoritesJson))
@@ -546,6 +548,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var spokenSport by mutableStateOf<de.healthbuddy.app.sport.SpokenSport?>(null)
 
     fun analyzeText(text: String, fromVoice: Boolean, ignoreLimit: Boolean = false) {
+        // „Frühstück wie gestern“: ohne KI, zum Bestätigen im gleichen Dialog
+        de.healthbuddy.app.food.Yesterday.request(text)?.let { ask ->
+            val m = ask.meal ?: pendingMealType ?: HealthConnectManager.guessMealType()
+            val a = de.healthbuddy.app.food.Yesterday.analysis(yesterdayFoods, m)
+            if (a == null) {
+                analysis = Analysis.Failed("Gestern gab es zu dieser Mahlzeit keinen Eintrag. Sag einfach, was du gegessen hast.", false, null)
+            } else {
+                pendingMealType = m
+                analysis = Analysis.Result(a, fromVoice, null)
+            }
+            return
+        }
         // Sport erkennen wir lokal und ohne KI („30 Minuten geschwommen“)
         de.healthbuddy.app.sport.SportSpeech.detect(text)?.let {
             spokenSport = it
