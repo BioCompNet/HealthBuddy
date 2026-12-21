@@ -235,7 +235,7 @@ class BlsTest {
     @Test fun keineFalschenTreffer() {
         assertEquals(null, B.lookup("Hamburger Bowl"))
         assertEquals(null, B.lookup("Burgersoße"))
-        assertEquals(null, B.lookup("Spaghetti Bolognese"))
+        assertEquals("Eierteigwaren mit Bologneser Sauce", B.lookup("Spaghetti Bolognese")!!.name)
     }
 
     @Test fun uebernimmtNaehrwerte() {

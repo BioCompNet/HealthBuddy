@@ -333,8 +333,8 @@ object Bls {
             val ratio = ai100 / f.kcal
             val (lo, hi) = if (sure != null) 0.15 to 6.0 else 0.4 to 2.5
             // sicherer Treffer mit kleinem absolutem Abstand (Kaffee 3 vs. KI 40 kcal/100 ml) zählt trotzdem
-            // Alltagsname steht wörtlich in unserer Zuordnung („Kaffee mit Milch“): dann gilt die Tabelle
-            val named = ALIASES.containsKey(item.name.lowercase().trim().replace(Regex("\\s+"), " "))
+            // Getränk, dessen Alltagsname wörtlich in unserer Zuordnung steht („Kaffee mit Milch“): dann gilt die Tabelle
+            val named = de.healthbuddy.app.food.Units.isLiquid(item.name) && ALIASES.containsKey(item.name.lowercase().trim().replace(Regex("\\s+"), " "))
             val small = sure != null && (named || kotlin.math.abs(ai100 - f.kcal) < 40)
             if ((ratio < lo || ratio > hi) && !small) return item
         }
