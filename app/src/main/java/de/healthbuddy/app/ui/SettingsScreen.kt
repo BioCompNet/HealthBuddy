@@ -297,6 +297,9 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                 Spacer(Modifier.height(10.dp))
                 Text("Farbschema", fontWeight = FontWeight.SemiBold)
                 ThemePicker(AppTheme.choice) { AppTheme.choice = it; p.themeChoice = it.name }
+                if (vm.prefs.age !in 1..17) androidx.compose.material3.TextButton(onClick = { vm.openDetail("fasting") }) {
+                    Text("⏳ Fastenfenster-Timer: " + (if (vm.prefs.fastingEnabled) "an, ${vm.prefs.fastingHours} h" else "aus") + "  ›")
+                }
             }
         }
 
