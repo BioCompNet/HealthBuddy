@@ -32,46 +32,32 @@ private sealed interface StartAction {
 class MainActivity : ComponentActivity() {
 
     private val vm: MainViewModel by viewModels()
-    private lateinit var speaker: Speaker
 
     private var startAction by mutableStateOf<StartAction?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        speaker = Speaker(this)
 
         if (savedInstanceState == null) {
             startAction = actionFor(intent) ?: if (vm.prefs.listenOnOpen && vm.prefs.planDone) StartAction.Listen else null
         }
         if (vm.prefs.watchPhotos) PhotoWatchWorker.schedule(this)
 
+        de.healthbuddy.app.ui.AppTheme.choice =
+            runCatching { de.healthbuddy.app.ui.ThemeChoice.valueOf(vm.prefs.themeChoice) }.getOrDefault(de.healthbuddy.app.ui.ThemeChoice.AUTO)
         setContent {
+            // „Mitternacht“ ist immer dunkel: Statusleiste bei jedem Wechsel des Schemas anpassen
+            val night = de.healthbuddy.app.ui.AppTheme.choice == de.healthbuddy.app.ui.ThemeChoice.NIGHT
+            LaunchedEffect(night) {
+                val t = android.graphics.Color.TRANSPARENT
+                if (night) enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(t), androidx.activity.SystemBarStyle.dark(t))
+                else enableEdgeToEdge()
+            }
             HealthBuddyTheme {
                 val permissionLauncher = rememberLauncherForActivityResult(
                     PermissionController.createRequestPermissionResultContract()
                 ) { vm.refresh() }
-
-                // Ja/Nein nach dem Vorlesen
-                val confirmLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.StartActivityForResult()
-                ) { result ->
-                    val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-                    val current = vm.analysis
-                    if (text != null && current is Analysis.Result) {
-                        when (Speaker.parseYesNo(text)) {
-                            true -> {
-                                vm.saveAnalysis(current.analysis)
-                                speaker.speak("Eingetragen.")
-                            }
-                            false -> {
-                                vm.dismissAnalysis()
-                                speaker.speak("Okay, nicht eingetragen.")
-                            }
-                            null -> Unit // Dialog bleibt offen, man kann tippen
-                        }
-                    }
-                }
 
                 val speechLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult()
@@ -87,6 +73,27 @@ class MainActivity : ComponentActivity() {
                 val galleryLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.PickVisualMedia()
                 ) { uri -> if (uri != null) vm.analyzePhoto(uri) else vm.pendingMealType = null }
+
+                // Speisekarte und Fortschrittsfotos: volle Auflösung über eine Datei im Cache
+                // Pfad und Zweck überstehen, wenn Android die App hinter der Kamera beendet
+                var shotPath by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+                var shotFor by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+                val fullCameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+                    val f = shotPath.takeIf { it.isNotEmpty() }?.let { java.io.File(it) }
+                    if (ok && f != null && f.exists()) {
+                        val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                        if (shotFor == "menu") vm.analyzeMenu(uri) else vm.addProgressPhoto(uri, deleteAfter = f)
+                    } else f?.delete()
+                    shotPath = ""
+                }
+                val menuGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.analyzeMenu(uri) }
+                val photoGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.addProgressPhoto(uri) }
+                fun fullCamera(forWhat: String) = runCatching {
+                    val target = vm.progressPhotos.cameraTarget()
+                    shotPath = target.first.absolutePath
+                    shotFor = forWhat
+                    fullCameraLauncher.launch(target.second)
+                }
 
                 fun recognizerIntent(prompt: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -110,20 +117,6 @@ class MainActivity : ComponentActivity() {
                         StartAction.Listen -> listen()
                         StartAction.Camera -> camera()
                         is StartAction.Photo -> vm.analyzePhoto(action.uri)
-                    }
-                }
-
-                // Bei Spracheingabe: Ergebnis vorlesen und per Sprache bestätigen lassen
-                LaunchedEffect(vm.analysis) {
-                    val a = vm.analysis
-                    // nach dem Drehen nicht noch einmal vorlesen
-                    if (a is Analysis.Result && a.fromVoice && vm.prefs.voiceConfirm && vm.spokenFor !== a) {
-                        vm.spokenFor = a
-                        speaker.speak(a.analysis.spokenSummary()) {
-                            if (a.analysis.isFood && a.analysis.items.isNotEmpty() && a.analysis.totalKcal > 0) {
-                                runCatching { confirmLauncher.launch(recognizerIntent("Ja oder Nein?")) }
-                            }
-                        }
                     }
                 }
 
@@ -151,6 +144,10 @@ class MainActivity : ComponentActivity() {
                         gallery = {
                             galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
+                        menuCamera = { fullCamera("menu") },
+                        menuGallery = { menuGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        photoCamera = { fullCamera("progress") },
+                        photoGallery = { photoGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     ),
                 )
                 }
@@ -167,11 +164,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refresh()
-    }
-
-    override fun onDestroy() {
-        speaker.shutdown()
-        super.onDestroy()
     }
 
     private fun actionFor(intent: Intent?): StartAction? = when (intent?.action) {

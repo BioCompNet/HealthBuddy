@@ -253,6 +253,14 @@ class Prefs(context: Context) {
     var simpleMode: Boolean
         get() = sp.getBoolean("simple_mode", false)
         set(value) = sp.edit().putBoolean("simple_mode", value).apply()
+    /** Mahlzeiten-Karte auf der Startseite ganz zugeklappt. */
+    var mealsCollapsed: Boolean
+        get() = sp.getBoolean("meals_collapsed", false)
+        set(value) = sp.edit().putBoolean("meals_collapsed", value).apply()
+    /** Farbschema (Name aus ThemeChoice). */
+    var themeChoice: String
+        get() = sp.getString("theme_choice", "AUTO") ?: "AUTO"
+        set(value) = sp.edit().putString("theme_choice", value).apply()
     /** Gestrichelten Vorher-Umriss am Avatar zeigen. */
     var showPreviousOutline: Boolean
         get() = sp.getBoolean("show_prev_outline", true)
@@ -294,6 +302,24 @@ class Prefs(context: Context) {
     var favoritesJson: String
         get() = sp.getString("favorites", "[]") ?: "[]"
         set(value) = sp.edit().putString("favorites", value).apply()
+
+    // ---- Neue Funktionen (Rezepte, Coach, Fasten) ----
+    /** Eigene Rezepte als JSON (food/Recipes). */
+    var recipesJson: String
+        get() = sp.getString("recipes", "[]") ?: "[]"
+        set(value) = sp.edit().putString("recipes", value).apply()
+    /** Verlauf des KI-Coach-Chats (letzte Nachrichten) als JSON. */
+    var coachChat: String
+        get() = sp.getString("coach_chat", "[]") ?: "[]"
+        set(value) = sp.edit().putString("coach_chat", value).apply()
+    /** Fastenfenster-Timer anzeigen (freiwillig, aus = Standard). */
+    var fastingEnabled: Boolean
+        get() = sp.getBoolean("fasting_on", false)
+        set(value) = sp.edit().putBoolean("fasting_on", value).apply()
+    /** Fastenziel in Stunden (12, 14, 16, 18). */
+    var fastingHours: Int
+        get() = sp.getInt("fasting_hours", 16)
+        set(value) = sp.edit().putInt("fasting_hours", value).apply()
 
     companion object {
         const val DEFAULT_TEXT_MODEL = "gemini-flash-lite-latest"

@@ -65,7 +65,7 @@ internal fun WeekHomeCard(r: WeekReport, gain: Boolean, onOpen: () -> Unit) {
 }
 
 @Composable
-internal fun WeekContent(r: WeekReport, gain: Boolean, onBack: () -> Unit = {}) {
+internal fun WeekContent(r: WeekReport, gain: Boolean, onBack: () -> Unit = {}, onTile: (String) -> Unit = {}, onWeight: () -> Unit = {}) {
     val fmt = DateTimeFormatter.ofPattern("d. MMM", Locale.GERMAN)
     Column(Modifier.fillMaxWidth().background(Color(0xFFF7F5FB))) {
         Column(
@@ -84,7 +84,8 @@ internal fun WeekContent(r: WeekReport, gain: Boolean, onBack: () -> Unit = {}) 
             r.weightChange?.let {
                 Text(
                     String.format(Locale.GERMANY, "Waage im Wochenschnitt: %+.1f kg", it),
-                    color = Color.White.copy(alpha = 0.9f), fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp),
+                    color = Color.White.copy(alpha = 0.9f), fontSize = 12.5.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Gewicht öffnen", onClick = onWeight).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
             Text(r.praise, color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 19.sp,
@@ -93,7 +94,7 @@ internal fun WeekContent(r: WeekReport, gain: Boolean, onBack: () -> Unit = {}) 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             r.tiles.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { Tile(it, Modifier.weight(1f)) }
+                    row.forEach { t -> Tile(t, Modifier.weight(1f)) { onTile(t.label) } }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
@@ -112,9 +113,9 @@ internal fun WeekContent(r: WeekReport, gain: Boolean, onBack: () -> Unit = {}) 
 }
 
 @Composable
-private fun Tile(t: WeekTile, modifier: Modifier) {
+private fun Tile(t: WeekTile, modifier: Modifier, onClick: () -> Unit) {
     val col = when (t.good) { true -> Good; false -> Warn; null -> Color(0xFFB5B0CC) }
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).padding(12.dp)) {
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).clickable(onClickLabel = "${t.label} öffnen", onClick = onClick).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t.emoji, fontSize = 18.sp)
             Spacer(Modifier.width(6.dp))
@@ -127,9 +128,9 @@ private fun Tile(t: WeekTile, modifier: Modifier) {
 }
 
 @Composable
-internal fun WeekPage(r: WeekReport?, gain: Boolean, onBack: () -> Unit) {
+internal fun WeekPage(r: WeekReport?, gain: Boolean, onBack: () -> Unit, onTile: (String) -> Unit = {}, onWeight: () -> Unit = {}) {
     Box(Modifier.fillMaxSize().background(Color(0xFFF7F5FB))) {
-        if (r != null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { WeekContent(r, gain, onBack) }
+        if (r != null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { WeekContent(r, gain, onBack, onTile, onWeight) }
         else Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text("📊", fontSize = 56.sp)
             Text("Noch zu wenig für einen Bericht", fontWeight = FontWeight.Bold, fontSize = 20.sp)

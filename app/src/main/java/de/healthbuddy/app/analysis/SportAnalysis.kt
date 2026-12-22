@@ -16,6 +16,8 @@ data class Workout(
     val recoveryDrop1Min: Int? = null,   // Pulsabfall in der ersten Minute nach dem Ende
     val strength: Boolean = false,
     val distanceKm: Double? = null,
+    /** Zugehöriger Eintrag in Health Connect (zum Löschen eigener Einträge), null in Beispieldaten. */
+    val entry: de.healthbuddy.app.WorkoutEntry? = null,
 ) {
     val avgHr: Int? get() = hrPerMin.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
     val maxHr: Int? get() = hrPerMin.maxOrNull()

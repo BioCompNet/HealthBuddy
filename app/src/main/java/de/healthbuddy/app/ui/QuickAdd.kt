@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -81,11 +82,13 @@ fun QuickAddDialog(
     onManual: () -> Unit,
     onDismiss: () -> Unit,
     onBarcode: (() -> Unit)? = null,
+    onRecipes: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         QuickAddCard(
             mealType, mealLabel, favorites, recent, yesterday, onTemplate, onPick, onQuick, onToggleFavorite,
-            onCopyYesterday, onSpeak, onPhoto, onManual, onDismiss, Modifier.padding(horizontal = 14.dp), onBarcode,
+            onCopyYesterday, onSpeak, onPhoto, onManual, onDismiss, Modifier.padding(horizontal = 14.dp), onBarcode, onRecipes, onMenu,
         )
     }
 }
@@ -108,6 +111,8 @@ internal fun QuickAddCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onBarcode: (() -> Unit)? = null,
+    onRecipes: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
 ) {
     val look = mealLook(mealType)
     val favKeys = favorites.map { it.key }.toSet()
@@ -139,6 +144,12 @@ internal fun QuickAddCard(
                     BigAction("📷", "Foto", Brush.linearGradient(listOf(Color(0xFFFFB38A), Color(0xFFFF8A70))), Modifier.weight(1f), onPhoto)
                     BigAction("✍️", "Von Hand", Brush.linearGradient(listOf(Color(0xFFB48CF0), Color(0xFF8E7BEF))), Modifier.weight(1f), onManual)
                     onBarcode?.let { BigAction("🏷️", "Barcode", Brush.linearGradient(listOf(Color(0xFF6CC48A), Color(0xFF3FA6A0))), Modifier.weight(1f), it) }
+                }
+                if (onRecipes != null || onMenu != null) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        onRecipes?.let { SmallAction("📖", "Meine Rezepte", Color(0xFFEAF6E4), Color(0xFF2E6B1F), Modifier.weight(1f), it) }
+                        onMenu?.let { SmallAction("📋", "Speisekarte", Color(0xFFEEEAFB), Color(0xFF4B3A9C), Modifier.weight(1f), it) }
+                    }
                 }
                 if (yesterday.isNotEmpty()) {
                     val kcal = yesterday.sumOf { it.kcal }.roundToInt()
@@ -198,6 +209,18 @@ private fun BigAction(icon: String, label: String, bg: Brush, modifier: Modifier
 }
 
 @Composable
+private fun SmallAction(icon: String, label: String, bg: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.clip(RoundedCornerShape(16.dp)).background(bg).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(icon, fontSize = 18.sp)
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+    }
+}
+
+@Composable
 private fun QuickTile(emoji: String, name: String, look: MealLook, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier.clip(RoundedCornerShape(18.dp)).background(look.soft).clickable(onClickLabel = "$name eintragen", onClick = onClick)
@@ -206,6 +229,12 @@ private fun QuickTile(emoji: String, name: String, look: MealLook, modifier: Mod
     ) {
         Text(emoji, fontSize = 26.sp)
         Text(name, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = look.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Eiweiß der üblichen Portion, wenn die Tabelle das Lebensmittel sicher kennt
+        val g = remember(name) { de.healthbuddy.app.food.Protein.usualGrams(name) }
+        val per = remember(name) { de.healthbuddy.app.ai.NutritionTable.lookup(name) ?: de.healthbuddy.app.ai.Bls.lookup(name)?.per100 }
+        if (per != null && per.protein > 0) {
+            ProteinPill(per.kcal * g / 100, per.protein * g / 100, Modifier.padding(top = 3.dp), dark = false, text = "${(per.protein * g / 100).roundToInt()} g")
+        }
     }
 }
 
@@ -224,10 +253,13 @@ private fun TemplateRow(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(t.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${t.kcal.roundToInt()} kcal" + (if (t.proteinG > 0) " · ${t.proteinG.roundToInt()} g Eiweiß" else "") + (if (t.count > 1) " · ${t.count}×" else ""),
-                fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProteinPill(t.kcal, t.proteinG, Modifier.padding(end = 6.dp), dark = false)
+                Text(
+                    (if (t.proteinG > 0) "🥚 ${t.proteinG.roundToInt()} g · " else "") + "${t.kcal.roundToInt()} kcal" + (if (t.count > 1) " · ${t.count}×" else ""),
+                    fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Box(
             Modifier.size(44.dp).clip(CircleShape)

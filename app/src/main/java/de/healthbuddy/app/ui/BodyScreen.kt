@@ -1,5 +1,6 @@
 package de.healthbuddy.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
@@ -35,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.MainViewModel
@@ -43,6 +46,7 @@ import de.healthbuddy.app.body.BodyPart
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private val dFmt = DateTimeFormatter.ofPattern("d. MMM yyyy", Locale.GERMAN)
 
@@ -50,9 +54,11 @@ private val dFmt = DateTimeFormatter.ofPattern("d. MMM yyyy", Locale.GERMAN)
 enum class CompareWith(val label: String) { FIRST("Start"), MONTH("vor 30 Tagen"), PREVIOUS("letzte") }
 
 @Composable
-fun BodyScreen(vm: MainViewModel) {
+fun BodyScreen(vm: MainViewModel, onPhotoCamera: () -> Unit = {}, onPhotoGallery: () -> Unit = {}) {
     var compare by rememberSaveable { mutableStateOf(CompareWith.FIRST) }
     var measuring by remember { mutableStateOf(false) }
+    var part by remember { mutableStateOf<BodyPart?>(null) }
+    var editing by remember { mutableStateOf<BodyMeasurement?>(null) }
     BodyContent(
         measurements = vm.body,
         compare = compare,
@@ -62,7 +68,22 @@ fun BodyScreen(vm: MainViewModel) {
         direction = vm.prefs.direction,
         showPrevious = vm.prefs.showPreviousOutline,
         composition = vm.composition,
+        photos = photoItems(vm),
+        onPhotoCamera = onPhotoCamera, onPhotoGallery = onPhotoGallery, onComparePhotos = { vm.openDetail("photos") },
+        onPart = { part = it }, onEdit = { editing = it },
     )
+    part?.let { p ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { part = null }) {
+            GirthWindow(p, vm.body, onClose = { part = null }, onMeasure = { part = null; measuring = true })
+        }
+    }
+    editing?.let { m ->
+        MeasureDialog(
+            last = m, title = "Messung vom ${m.date.format(dFmt)}",
+            onDismiss = { editing = null },
+            onSave = { vm.updateBody(m, it); editing = null },
+        )
+    }
     if (measuring) {
         MeasureDialog(
             last = vm.body.lastOrNull(),
@@ -96,12 +117,21 @@ internal fun BodyContent(
     direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
     showPrevious: Boolean = true,
     composition: de.healthbuddy.app.analysis.CompositionReport? = null,
+    photos: List<PhotoItem>? = null,
+    onPhotoCamera: () -> Unit = {},
+    onPhotoGallery: () -> Unit = {},
+    onComparePhotos: () -> Unit = {},
+    onPart: (BodyPart) -> Unit = {},
+    onEdit: (BodyMeasurement) -> Unit = {},
 ) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val current = measurements.lastOrNull()
     val reference = pickReference(measurements, compare)
 
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = list,
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(16.dp),
     ) {
@@ -112,14 +142,14 @@ internal fun BodyContent(
                 if (current == null) {
                     Text("Miss deine Umfänge mit einem Maßband, dann entsteht hier deine Figur. Bei jeder neuen Messung siehst du dahinter, wie es vorher war.")
                     Spacer(Modifier.height(8.dp))
-                    BodyAvatar(current = emptyMap(), previous = null)
+                    BodyAvatar(current = emptyMap(), previous = null, onPart = onPart)
                 } else {
                     Text(
                         if (reference == null) "Stand ${current.date.format(dFmt)}"
                         else "Farbig: ${current.date.format(dFmt)}  ·  dahinter: ${reference.date.format(dFmt)}",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    BodyAvatar(current = current.values, previous = reference?.values, direction = direction, showPrevious = showPrevious)
+                    BodyAvatar(current = current.values, previous = reference?.values, direction = direction, showPrevious = showPrevious, onPart = onPart)
                     if (measurements.size >= 2) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Vergleich:", style = MaterialTheme.typography.bodySmall)
@@ -146,6 +176,10 @@ internal fun BodyContent(
                                 else -> String.format(Locale.GERMANY, "Zusammen %+.1f cm. Umfänge ändern sich langsam, bleib dran.", total)
                             },
                             fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                // „Messungen“ ist immer die letzte Karte
+                                .clickable(onClickLabel = "Alle Messungen ansehen") { scope.launch { list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) } }
+                                .padding(vertical = 6.dp),
                         )
                     }
                 }
@@ -157,6 +191,8 @@ internal fun BodyContent(
             }
         }
 
+        photos?.let { shots -> item { ProgressPhotoCard(shots, java.time.LocalDate.now(), onPhotoCamera, onPhotoGallery, onComparePhotos) } }
+
         item { CompositionCard(composition) }
 
         if (measurements.isNotEmpty()) {
@@ -164,7 +200,10 @@ internal fun BodyContent(
                 SectionCard("Messungen", Icons.Default.History, Palette.Weight) {
                     measurements.reversed().forEach { m ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                    .clickable(onClickLabel = "Messung korrigieren") { onEdit(m) }.padding(vertical = 6.dp),
+                            ) {
                                 Text(m.date.format(dFmt), fontWeight = FontWeight.SemiBold)
                                 Text(
                                     BodyPart.entries.mapNotNull { p -> m.values[p]?.let { "${p.label} " + String.format(Locale.GERMANY, "%.1f", it) } }.joinToString(" · "),
@@ -181,7 +220,7 @@ internal fun BodyContent(
 }
 
 @Composable
-private fun MeasureDialog(last: BodyMeasurement?, onDismiss: () -> Unit, onSave: (Map<BodyPart, Double>) -> Unit) {
+private fun MeasureDialog(last: BodyMeasurement?, onDismiss: () -> Unit, title: String = "Umfänge messen (cm)", onSave: (Map<BodyPart, Double>) -> Unit) {
     val fields = remember {
         mutableStateMapOf<BodyPart, String>().apply {
             BodyPart.entries.forEach { p -> put(p, last?.values?.get(p)?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "") }
@@ -192,7 +231,7 @@ private fun MeasureDialog(last: BodyMeasurement?, onDismiss: () -> Unit, onSave:
     val bad = fields.filter { (p, v) -> v.isNotBlank() && p !in parsed }.keys
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Umfänge messen (cm)") },
+        title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Maßband waagerecht, eng anliegend aber nicht einschnüren. Leere Felder werden übersprungen.", style = MaterialTheme.typography.bodySmall)

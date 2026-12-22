@@ -26,6 +26,7 @@ import androidx.health.connect.client.records.MealType
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.healthbuddy.app.ai.FoodAnalysis
 import de.healthbuddy.app.ai.FoodItem
 import de.healthbuddy.app.body.BodyMeasurement
@@ -70,11 +71,11 @@ class ScreenshotTest {
         totalBurnedKcal = 2380.0,
         activeBurnedKcal = 410.0,
         sleepMinutes = 410,
-        proteinG = 93.0,
+        proteinG = 48.5,
         foods = listOf(
-            FoodEntry("1", "2 Brötchen mit Salami", 520.0, today(7, 45), MealType.MEAL_TYPE_BREAKFAST, true),
-            FoodEntry("2", "Apfel", 80.0, today(10, 15), MealType.MEAL_TYPE_SNACK, true),
-            FoodEntry("3", "Spaghetti Bolognese", 640.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true),
+            FoodEntry("1", "2 Brötchen mit Salami", 520.0, today(7, 45), MealType.MEAL_TYPE_BREAKFAST, true, 19.0),
+            FoodEntry("2", "Apfel", 80.0, today(10, 15), MealType.MEAL_TYPE_SNACK, true, 0.5),
+            FoodEntry("3", "Spaghetti Bolognese", 640.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true, 29.0),
         ),
         workouts = listOf(
             WorkoutEntry("w1", "Laufband", ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL, today(6, 30), today(7, 5), false, kcal = 480.0, kcalEstimated = false),
@@ -958,6 +959,308 @@ class ScreenshotTest {
                 adjustOfferKcal = 2050, adjustOldKcal = 2200,
             )
             Frame(0) { DayContent(simpleHome, summary, 2200, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150) }
+        }
+    }
+
+    // ---- Farbschemas, zugeklappte Mahlzeiten, Figur nach BMI ----
+
+    private fun themed(choice: de.healthbuddy.app.ui.ThemeChoice, collapsed: Boolean = false) {
+        de.healthbuddy.app.ui.AppTheme.choice = choice
+        try {
+            paparazzi.snapshot {
+                HealthBuddyTheme(dark = false, dynamic = false) {
+                    Frame(0) {
+                        DayContent(
+                            home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {},
+                            waterMl = 1250, waterGoalMl = 2000, onWater = {}, week = demoWeek(), mealsCollapsed = collapsed,
+                        )
+                    }
+                }
+            }
+        } finally {
+            de.healthbuddy.app.ui.AppTheme.choice = de.healthbuddy.app.ui.ThemeChoice.AUTO
+        }
+    }
+
+    @Test fun farbe_0_klassisch() = themed(de.healthbuddy.app.ui.ThemeChoice.AUTO)
+    @Test fun farbe_1_ozean() = themed(de.healthbuddy.app.ui.ThemeChoice.OCEAN)
+    @Test fun farbe_2_sonnenuntergang() = themed(de.healthbuddy.app.ui.ThemeChoice.SUNSET)
+    @Test fun farbe_3_mitternacht() = themed(de.healthbuddy.app.ui.ThemeChoice.NIGHT)
+    @Test fun mahlzeiten_zugeklappt() = themed(de.healthbuddy.app.ui.ThemeChoice.AUTO, collapsed = true)
+
+    @Test fun farbschema_auswahl() = sheet {
+        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Farbschema")
+                de.healthbuddy.app.ui.ThemePicker(de.healthbuddy.app.ui.ThemeChoice.OCEAN) {}
+            }
+        }
+    }
+
+    private fun bmiGalerie(sex: de.healthbuddy.app.goal.Sex) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface {
+                val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) de.healthbuddy.app.ui.AvatarBases.WOMEN else de.healthbuddy.app.ui.AvatarBases.MEN
+                // je Stufe eine Person; der BMI liegt bewusst etwas über der Stufe (abgerundet)
+                val cases = listOf(
+                    17.5 to "Untergewicht", 21.0 to "Normal", 23.0 to "Normal, viel Muskeln",
+                    26.0 to "Übergewicht", 28.5 to "Übergewicht", 31.0 to "Adipositas I",
+                    33.5 to "Adipositas I", 36.0 to "Adipositas II", 39.0 to "Adipositas II",
+                ).map { (bmi, label) ->
+                    val base = if (label.contains("Muskeln")) list.first { it.muscular } else de.healthbuddy.app.ui.AvatarBases.stageFor(list, bmi)
+                    bmi to (label to base)
+                }
+                Column(Modifier.padding(8.dp)) {
+                    cases.chunked(3).forEach { row ->
+                        androidx.compose.foundation.layout.Row {
+                            row.forEach { (bmi, info) ->
+                                val (label, base) = info
+                                // Normalgewicht: Bauch 8 % über der schlanken Figur (früher hätte das schon „etwas mehr“ ergeben)
+                                val g = base.girths
+                                androidx.compose.foundation.layout.Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                    androidx.compose.runtime.CompositionLocalProvider(
+                                        de.healthbuddy.app.ui.LocalAvatarProfile provides de.healthbuddy.app.ui.AvatarProfile(sex, bmi),
+                                    ) {
+                                        de.healthbuddy.app.ui.AvatarFigure(g, null, Modifier.fillMaxWidth().aspectRatio(0.8f))
+                                    }
+                                    Text("BMI ${bmi.toString().replace('.', ',')}", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                    Text(if (base.muscular) label else "$label · Stufe ${base.bmi.toString().replace(".0", "").replace('.', ',')}", fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun figur_bmi_maenner() = bmiGalerie(de.healthbuddy.app.goal.Sex.MALE)
+    @Test fun figur_bmi_frauen() = bmiGalerie(de.healthbuddy.app.goal.Sex.FEMALE)
+    // ================= Neue Funktionen 1–8 =================
+
+    private fun demoTrend(): de.healthbuddy.app.analysis.TrendReport {
+        val today = LocalDate.now()
+        val w = (0..55).filter { it % 2 == 0 || it % 7 == 3 }.map { i ->
+            today.minusDays((55 - i).toLong()) to 94.0 - i * 0.075 + listOf(0.6, -0.4, 0.2, 0.9, -0.7, 0.1, -0.2)[i % 7]
+        }
+        val intake = (1..28).associate { today.minusDays(it.toLong()) to 2050.0 + (it * 97 % 300) }
+        return de.healthbuddy.app.analysis.TrendAnalysis.build(w, intake, emptyMap(), 2100, -500, 85.0, de.healthbuddy.app.goal.GoalDirection.LOSE, today)!!
+    }
+
+    @Test fun neu_1_prognose() = page { de.healthbuddy.app.ui.TrendContent(demoTrend(), false, {}) }
+
+    @Test fun neu_1_verlauf() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            Frame(1) { HistoryContent(2000, history, weights, 85.0, trendReport = demoTrend(), onOpenTrend = {}, onOpenCoach = {}) }
+        }
+    }
+
+    @Test fun neu_3_coach() = page {
+        val now = System.currentTimeMillis()
+        de.healthbuddy.app.ui.CoachContent(
+            listOf(
+                de.healthbuddy.app.coach.ChatMessage(true, "Warum nehme ich diese Woche nicht ab?", now),
+                de.healthbuddy.app.coach.ChatMessage(
+                    false,
+                    "Dein geglätteter Trend liegt bei −0,45 kg pro Woche, du bist also gut im Plan. Dass die Waage seit Montag " +
+                        "0,8 kg höher zeigt, ist sehr wahrscheinlich Wasser: Am Sonntag hattest du 2.900 kcal mit Pizza (viel Salz und " +
+                        "Kohlenhydrate) und Dienstag Krafttraining.\n\n• Bleib einfach bei deinem Tagesziel, das zieht sich in 2–3 Tagen raus.\n" +
+                        "• Dein Eiweiß lag nur bei 96 g von 150 g: ein Skyr am Abend hilft beim Sattsein.",
+                    now, "Groq",
+                ),
+            ),
+            busy = false, starters = de.healthbuddy.app.coach.Coach.STARTERS, provider = "Groq",
+            onAsk = {}, onClear = {}, onBack = {},
+        )
+    }
+
+    private val demoMenu = de.healthbuddy.app.coach.MenuResult(
+        de.healthbuddy.app.coach.Menu.sorted(
+            listOf(
+                de.healthbuddy.app.coach.MenuDish("Gegrillte Hähnchenbrust mit Ofengemüse", 520.0, 48.0, 2, "Soße extra, dann bestimmst du die Menge"),
+                de.healthbuddy.app.coach.MenuDish("Lachsfilet mit Blattspinat und Kartoffeln", 640.0, 38.0, 2, "Kartoffeln statt Kroketten"),
+                de.healthbuddy.app.coach.MenuDish("Caesar Salad mit Hähnchen", 610.0, 35.0, 1, "Dressing extra, Croutons weglassen"),
+                de.healthbuddy.app.coach.MenuDish("Spaghetti Carbonara", 980.0, 32.0, 0, "Halbe Portion oder teilen"),
+                de.healthbuddy.app.coach.MenuDish("Schnitzel Wiener Art mit Pommes", 1150.0, 42.0, 0, "Salat statt Pommes"),
+                de.healthbuddy.app.coach.MenuDish("Gemüse-Curry mit Reis", 720.0, 16.0, 1, "Mit Tofu oder Hähnchen für mehr Eiweiß"),
+            ),
+        ),
+        kcalLeft = 780, proteinLeft = 45, source = "Gemini Cloud", costUsd = 0.0012,
+    )
+
+    @Test fun neu_4_speisekarte() = sheet { de.healthbuddy.app.ui.MenuCard(demoMenu, false, {}, {}) }
+
+    private val demoRecipes = listOf(
+        de.healthbuddy.app.food.Recipe(
+            1, "Chili con Carne", 4.0,
+            listOf(
+                de.healthbuddy.app.food.RecipeItem("Rinderhackfleisch", 500.0, 1085.0, 100.0, 0.0, 75.0),
+                de.healthbuddy.app.food.RecipeItem("Kidneybohnen", 250.0, 255.0, 18.0, 38.0, 1.0),
+                de.healthbuddy.app.food.RecipeItem("Mais", 140.0, 120.0, 4.0, 22.0, 2.0),
+                de.healthbuddy.app.food.RecipeItem("passierte Tomaten", 400.0, 140.0, 6.0, 24.0, 1.0),
+                de.healthbuddy.app.food.RecipeItem("Zwiebeln", 160.0, 45.0, 2.0, 8.0, 0.0),
+                de.healthbuddy.app.food.RecipeItem("Olivenöl", 10.0, 90.0, 0.0, 0.0, 10.0),
+            ),
+            "🍲",
+        ),
+        de.healthbuddy.app.food.Recipe(2, "Overnight Oats", 1.0, listOf(de.healthbuddy.app.food.RecipeItem("Haferflocken", 60.0, 225.0, 8.0, 35.0, 4.0), de.healthbuddy.app.food.RecipeItem("Skyr", 150.0, 95.0, 16.0, 6.0, 0.3)), "🥣"),
+        de.healthbuddy.app.food.Recipe(3, "Lasagne", 6.0, listOf(de.healthbuddy.app.food.RecipeItem("Lasagne gesamt", 2400.0, 3600.0, 190.0, 300.0, 170.0)), "🍝"),
+    )
+
+    @Test fun neu_5_rezepte() = sheet { de.healthbuddy.app.ui.RecipesCard(demoRecipes, { _, _ -> }, {}, {}, {}, initialOpen = 1) }
+    @Test fun neu_5_rezept_anlegen() = sheet { de.healthbuddy.app.ui.RecipeEditorCard(demoRecipes.first(), { emptyList() }, {}, {}, {}) }
+
+    @Test fun neu_6_was_noch() = sheet {
+        val own = listOf(
+            de.healthbuddy.app.food.FoodTemplate("Skyr Natur, 250 g", 160.0, 27.0, 10.0, 0.5),
+            de.healthbuddy.app.food.FoodTemplate("Vollkornbrot mit Käse", 280.0, 14.0, 26.0, 13.0),
+        )
+        val local = de.healthbuddy.app.food.Suggest.suggest(640.0, 42.0, own, demoRecipes, false)
+        val ai = listOf(
+            de.healthbuddy.app.food.Suggestion("🍳", de.healthbuddy.app.food.FoodTemplate("Rührei aus 3 Eiern mit Spinat und 1 Scheibe Vollkornbrot", 380.0, 26.0, 20.0, 20.0), "ki", "schnell, viel Eiweiß"),
+        )
+        de.healthbuddy.app.ui.SuggestCard(640.0, 42.0, false, local, ai, false, null, {}, {}, {}, {})
+    }
+
+
+    @Test fun neu_7_fasten() = page {
+        val fast = de.healthbuddy.app.analysis.FastingState(Instant.now().minus(Duration.ofMinutes(13 * 60 + 20)), Duration.ofMinutes(13 * 60 + 20), 16)
+        de.healthbuddy.app.ui.FastingContent(fast, true, 16, false, {}, {}, {})
+    }
+
+    private fun fakePhoto(seed: Int): androidx.compose.ui.graphics.ImageBitmap {
+        val w = 300; val h = 400
+        val bmp = androidx.compose.ui.graphics.ImageBitmap(w, h)
+        val c = androidx.compose.ui.graphics.Canvas(bmp)
+        val paint = androidx.compose.ui.graphics.Paint()
+        paint.color = androidx.compose.ui.graphics.Color(0xFFE9E4EF); c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        paint.color = androidx.compose.ui.graphics.Color(0xFF9C8FB5)
+        val waist = 70f - seed * 9f
+        c.drawCircle(androidx.compose.ui.geometry.Offset(150f, 80f), 34f, paint)
+        c.drawRect(150f - waist, 125f, 150f + waist, 290f, paint)
+        c.drawRect(150f - waist + 8f, 290f, 145f, 395f, paint)
+        c.drawRect(155f, 290f, 150f + waist - 8f, 395f, paint)
+        return bmp
+    }
+
+    private val demoPhotos = listOf(
+        de.healthbuddy.app.ui.PhotoItem("a", LocalDate.now().minusDays(92), 94.1) { fakePhoto(0) },
+        de.healthbuddy.app.ui.PhotoItem("b", LocalDate.now().minusDays(61), 92.3) { fakePhoto(1) },
+        de.healthbuddy.app.ui.PhotoItem("c", LocalDate.now().minusDays(31), 90.6) { fakePhoto(2) },
+        de.healthbuddy.app.ui.PhotoItem("d", LocalDate.now().minusDays(1), 89.2) { fakePhoto(3) },
+    )
+
+    @Test fun neu_8_fotos_karte() = sheet { de.healthbuddy.app.ui.ProgressPhotoCard(demoPhotos, LocalDate.now(), {}, {}, {}) }
+    @Test fun neu_8_vergleich() = page { de.healthbuddy.app.ui.PhotoCompareContent(demoPhotos, {}, {}) }
+
+    @Test fun neu_schnell_eintragen() = sheet {
+        de.healthbuddy.app.ui.QuickAddCard(
+            MealType.MEAL_TYPE_DINNER, "Abendessen", emptyList(), emptyList(), emptyList(), {}, {}, {}, {}, {}, {}, {}, {}, {},
+            onBarcode = {}, onRecipes = {}, onMenu = {},
+        )
+    }
+
+    // ================= Eiweiß-Ampel =================
+
+    /** Beispieltag, Nährwerte aus dem BLS. */
+    private val proteinDay = DaySummary(
+        steps = 8432, eatenKcal = 1068.0, totalBurnedKcal = 2380.0, activeBurnedKcal = 410.0, sleepMinutes = 410, proteinG = 79.1,
+        foods = listOf(
+            FoodEntry("p1", "Haferflocken, 60 g", 209.0, today(7, 30), MealType.MEAL_TYPE_BREAKFAST, true, 7.9),
+            FoodEntry("p2", "Milch, 200 ml", 88.0, today(7, 30), MealType.MEAL_TYPE_BREAKFAST, true, 7.0),
+            FoodEntry("p3", "Banane, 100 g", 79.0, today(7, 30), MealType.MEAL_TYPE_BREAKFAST, true, 1.3),
+            FoodEntry("p4", "Hähnchenbrust, 150 g", 164.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true, 34.8),
+            FoodEntry("p5", "Reis, 1 Portion", 246.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true, 5.5),
+            FoodEntry("p6", "Brokkoli, 150 g", 53.0, today(12, 30), MealType.MEAL_TYPE_LUNCH, true, 5.4),
+            FoodEntry("p7", "Skyr, 150 g", 96.0, today(15, 30), MealType.MEAL_TYPE_SNACK, true, 15.5),
+            FoodEntry("p8", "Milchschokolade, 25 g", 133.0, today(15, 30), MealType.MEAL_TYPE_SNACK, true, 1.7),
+        ),
+    )
+
+    private fun proteinMeals(open: Int) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface {
+                Box(Modifier.padding(14.dp)) {
+                    de.healthbuddy.app.ui.MealsCard(proteinDay, 2240.0, 16, {}, {}, {}, {}, {}, {}, openMeal = open, proteinGoal = 130)
+                }
+            }
+        }
+    }
+
+    @Test fun eiweiss_mahlzeiten() = proteinMeals(MealType.MEAL_TYPE_LUNCH)
+
+    @Test fun eiweiss_mahlzeiten_dunkel() {
+        de.healthbuddy.app.ui.AppTheme.choice = de.healthbuddy.app.ui.ThemeChoice.NIGHT
+        try { proteinMeals(MealType.MEAL_TYPE_LUNCH) } finally { de.healthbuddy.app.ui.AppTheme.choice = de.healthbuddy.app.ui.ThemeChoice.AUTO }
+    }
+
+    @Test fun eiweiss_seite() = page {
+        val ideas = de.healthbuddy.app.food.Suggest.suggest(1170.0, 51.0, emptyList(), emptyList()).filter { it.template.proteinG >= 12 }.take(3)
+        de.healthbuddy.app.ui.ProteinContent(proteinDay.foods, proteinDay.proteinG, 130, ideas, onBack = {})
+    }
+
+    @Test fun eiweiss_suche() = sheet {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ui.FoodSheet(
+            null, MealType.MEAL_TYPE_SNACK, {}, {}, initialName = "Quark",
+            templates = listOf(de.healthbuddy.app.food.FoodTemplate("Quark mit Beeren", 220.0, 31.0)),
+            onAskAi = {}, searchPreview = true,
+        )
+    }
+
+    // ---- Kleine Fenster beim Antippen ----
+    private fun windows(dark: Boolean = false, content: @Composable () -> Unit) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = dark, dynamic = false) {
+            Column(
+                Modifier.background(if (dark) androidx.compose.ui.graphics.Color(0xFF05060F) else androidx.compose.ui.graphics.Color(0xFF8C8A99)).fillMaxWidth().padding(24.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp),
+            ) { content() }
+        }
+    }
+
+    private val lose = de.healthbuddy.app.goal.GoalDirection.LOSE
+
+    @Composable
+    private fun WeightAndDay() {
+        de.healthbuddy.app.ui.WeightWindow(weights, 96.0, 85.0, lose, {}, {}, {})
+        de.healthbuddy.app.ui.TodayWindow(summary, 2000, 50, 150, 10000, false, {}, {}, {}, {}, {})
+    }
+
+    @Test fun fenster_1_gewicht_tag() = windows { WeightAndDay() }
+    @Test fun fenster_1_dunkel() = windows(dark = true) { WeightAndDay() }
+
+    @Test fun fenster_2_tag_trinken() = windows {
+        de.healthbuddy.app.ui.DayWindow(LocalDate.now().minusDays(2), summary, 2000, 50, {}, onFood = {}, onSport = {})
+        de.healthbuddy.app.ui.WaterWindow(1250, 0, 2000, {}, {})
+    }
+
+    @Test fun fenster_3_schritte_medaille() = windows {
+        de.healthbuddy.app.ui.StepsWindow(history.takeLast(7).map { it.date to it.steps }, 10000, {}, {})
+        de.healthbuddy.app.ui.MedalWindow(home.milestone!!, 80.0, {}, {})
+        de.healthbuddy.app.ui.ExplainWindow(
+            de.healthbuddy.app.ui.InfoWindow.Explain("🌙", "Effizienz", "Anteil der Zeit im Bett, in der du wirklich geschlafen hast. Ab 85 % ist es gut.", "91 %"), {},
+        )
+    }
+
+    @Test fun fenster_4_umfang_einheit() = windows {
+        de.healthbuddy.app.ui.GirthWindow(BodyPart.WAIST, bodyHistory, {}, {})
+        de.healthbuddy.app.ui.SessionWindow(sportReport.recent.first(), sportReport.zones, {}, {})
+    }
+
+    /** Karten, die bisher auf der Startseite fehlten: Zielvorschlag, Gestern, Training heute. */
+    @Test fun heute_karten_zurueck() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            Frame(0) {
+                DayContent(
+                    home.copy(
+                        adjustNote = "In den letzten 2 Wochen hast du etwas schneller abgenommen als geplant. Du darfst mehr essen.",
+                        adjustOfferKcal = 2100, adjustOldKcal = 2000, stepDone = true,
+                        sleepHint = "Drei Nächte unter 7 Stunden. Heute lieber früher ins Bett.",
+                    ),
+                    summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 15, proteinGoal = 150, onResync = {}, waterMl = 1250, onWater = {},
+                    mealsCollapsed = true, yesterdayFoods = summary.foods,
+                )
+            }
         }
     }
 }

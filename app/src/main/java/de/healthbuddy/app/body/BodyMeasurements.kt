@@ -58,7 +58,10 @@ class BodyStore(context: Context) {
     fun delete(id: Long) = save(all().filterNot { it.id == id })
 
     /** Eine gelöschte Messung unverändert zurückholen (Rückgängig). */
-    fun restore(m: BodyMeasurement) = save((all() + m).sortedBy { it.date })
+    fun restore(m: BodyMeasurement) = save((all() + m).sortedWith(compareBy({ it.date }, { it.id })))
+
+    /** Werte korrigieren; die Reihenfolge bleibt, auch bei mehreren Messungen am selben Tag. */
+    fun update(m: BodyMeasurement) = save(all().map { if (it.id == m.id) m else it })
 
     private fun save(list: List<BodyMeasurement>) {
         val arr = JSONArray()

@@ -304,6 +304,11 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
+                val now = it.toItem()
+                if (now.proteinG > 0) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ProteinPill(now.kcal, now.proteinG)
+                    Text("  🥚 ${now.proteinG.roundToInt()} g Eiweiß", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (!gramMode) PieceWeightRow(it) else HandPortions(it)
                 // sanfte Rückfrage statt rotem Fehler; „Ja, stimmt“ blendet sie aus
                 val typical = remember(it.name) { if (it.name.length >= 3) de.healthbuddy.app.ai.Bls.lookup(it.name)?.kcal else null }
@@ -316,6 +321,11 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             Text(" Lebensmittel hinzufügen")
         }
         Text("Gesamt: ${total.roundToInt()} kcal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        val totalProtein = items.filter { it.name.isNotBlank() }.sumOf { it.toItem().proteinG }
+        if (totalProtein > 0) Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProteinPill(total, totalProtein)
+            Text("  🥚 ${totalProtein.roundToInt()} g Eiweiß", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        }
         var mealOk by remember { mutableStateOf(false) }
         de.healthbuddy.app.ai.Plausibility.mealWarning(total)?.takeIf { !mealOk }?.let { w -> GentleQuestion(w) { mealOk = true } }
         Text(

@@ -93,14 +93,16 @@ data class HomeData(
     val adjustOldKcal: Int = 0,
 )
 
-private val Ink = Color(0xFF2E2850)
-private val Muted = Color(0xFF7A7399)
-private val Good = Color(0xFF2E8A5E)
-private val Mint = Color(0xFF4FC6B3)
-private val Sky = Color(0xFF86A8F0)
-private val Lilac = Color(0xFFB48CF0)
-private val Coral = Color(0xFFFF9A7A)
-private val Amber = Color(0xFFF2A93B)
+private val Ink: Color get() = AppTheme.colors.ink
+private val Muted: Color get() = AppTheme.colors.muted
+private val Good: Color get() = AppTheme.colors.good
+private val Mint: Color get() = AppTheme.colors.mint
+private val Sky: Color get() = AppTheme.colors.sky
+private val Lilac: Color get() = AppTheme.colors.lilac
+private val Coral: Color get() = AppTheme.colors.coral
+private val Amber: Color get() = AppTheme.colors.amber
+/** Dunkle Fläche für Leiste und Knöpfe (bei „Mitternacht“ etwas heller als der Hintergrund). */
+private val Dock: Color get() = if (AppTheme.choice == ThemeChoice.NIGHT) Color(0xFF2E3160) else Ink
 
 @Composable
 private fun isDark() = MaterialTheme.colorScheme.surface.luminance() < 0.4f
@@ -116,7 +118,7 @@ internal fun girthChange(first: Girths?, now: Girths?): Double? {
 }
 
 @Composable
-internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing: Boolean = false) {
+internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing: Boolean = false, onStreak: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -148,13 +150,14 @@ internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing:
         Column(
             Modifier
                 .clip(RoundedCornerShape(20.dp))
-                .background(if (isDark()) Color(0xFF4A3426) else Color(0xFFFFF1E6))
+                .background(if (isDark()) Color(0xFF4A3426) else AppTheme.colors.warmBg)
+                .clickable(onClickLabel = "Deine Woche ansehen", onClick = onStreak)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 if (s.days > 0) "🔥 ${s.days} ${if (s.days == 1) "Tag" else "Tage"} dabei" else "🌱 Neu starten",
-                color = Color(0xFFD0611A), fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                color = AppTheme.colors.warmText, fontWeight = FontWeight.Bold, fontSize = 13.sp,
             )
             Text(
                 if (s.jokersLeft > 0) "1 Joker übrig" else "Joker eingesetzt",
@@ -165,13 +168,14 @@ internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing:
 }
 
 @Composable
-private fun Chip(label: String, value: String, good: Boolean, sub: String? = null) {
+private fun Chip(label: String, value: String, good: Boolean, sub: String? = null, onClickLabel: String, onClick: () -> Unit) {
     val dark = isDark()
     Column(
         Modifier
             .shadow(6.dp, RoundedCornerShape(16.dp), clip = false, ambientColor = Color(0x22463282), spotColor = Color(0x22463282))
             .clip(RoundedCornerShape(16.dp))
             .background(if (dark) Color(0xFF2A2540) else Color.White)
+            .clickable(onClickLabel = onClickLabel, onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 7.dp),
     ) {
         Text(label, fontSize = 11.sp, color = if (dark) Color(0xFFB9B2D6) else Muted)
@@ -192,17 +196,17 @@ internal fun SmallStepCard(step: String, done: Boolean, onDone: () -> Unit, onOt
             .clip(RoundedCornerShape(24.dp))
             .background(
                 if (dark) Brush.linearGradient(listOf(Color(0xFF3D2C2A), Color(0xFF3A2834)))
-                else Brush.linearGradient(listOf(Color(0xFFFFF4EC), Color(0xFFFFE9F0))),
+                else Brush.linearGradient(listOf(AppTheme.colors.warmBg, AppTheme.colors.warmBg2)),
             )
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Text("DEIN KLEINER SCHRITT HEUTE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD0611A), letterSpacing = 0.4.sp)
+        Text("DEIN KLEINER SCHRITT HEUTE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppTheme.colors.warmText, letterSpacing = 0.4.sp)
         Text(step, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
         if (done) {
             Text("Geschafft! Genau solche Schritte machen den Unterschied. 🎉", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (dark) Color(0xFF7FD8A8) else Good)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White)) { Text("Erledigt ✓") }
+                Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = Dock, contentColor = Color.White)) { Text("Erledigt ✓") }
                 Spacer(Modifier.width(6.dp))
                 TextButton(onClick = onOther) { Text("Anderer Vorschlag") }
             }
@@ -211,12 +215,16 @@ internal fun SmallStepCard(step: String, done: Boolean, onDone: () -> Unit, onOt
 }
 
 @Composable
-internal fun WeekCard(streak: Streak) {
+internal fun WeekCard(streak: Streak, onDay: (java.time.LocalDate) -> Unit = {}) {
     SoftCard {
         Text("Diese Woche", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             streak.week.forEach { (day, mark) ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = mark != DayMark.FUTURE, onClickLabel = "Tag ansehen") { onDay(day) }.padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     val (bg, fg, label) = when (mark) {
                         DayMark.DONE -> Triple(Mint, Color.White, "✓")
                         DayMark.JOKER -> Triple(Color(0xFFFFE7C2), Color(0xFFB5794D), "🃏")
@@ -254,12 +262,14 @@ internal fun WeekCard(streak: Streak) {
 }
 
 @Composable
-internal fun SoftCard(content: @Composable () -> Unit) {
+internal fun SoftCard(accent: Color? = null, content: @Composable () -> Unit) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 1.dp,
+        // mit Akzent: farbiger Rand und mehr Schatten, damit sich die Karte klar vom Rest abhebt
+        shadowElevation = if (accent != null) 6.dp else 1.dp,
+        border = accent?.let { androidx.compose.foundation.BorderStroke(2.dp, it.copy(alpha = 0.55f)) },
     ) { Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { content() } }
 }
 
@@ -284,25 +294,34 @@ internal fun dayRings(
         else -> de("%,.0f über Plan", -free)
     }
     return listOf(
-        DayRing(if (budget > 0) (eaten / budget).toFloat() else 0f, Color(0xFFFF8A70), "🍽️", kcalText, "Kalorien"),
-        DayRing((proteinG / proteinGoal).toFloat(), Color(0xFFF4B400), "🥚",
+        DayRing(if (budget > 0) (eaten / budget).toFloat() else 0f, AppTheme.colors.kcal, "🍽️", kcalText, "Kalorien"),
+        DayRing((proteinG / proteinGoal).toFloat(), AppTheme.colors.protein, "🥚",
             de("%.0f", proteinG) + " / $proteinGoal g", "Eiweiß"),
-        DayRing(steps.toFloat() / stepGoal, Color(0xFF4CB782), "👟", String.format(Locale.GERMANY, "%,d / %,d", steps, stepGoal), "Schritte"),
-        DayRing((active / activeGoal).toFloat(), Color(0xFF42A5F5), "🔥", de("%,.0f", active) + " / " + String.format(Locale.GERMANY, "%,d kcal", activeGoal), "Aktivität"),
-        if (sleepMinutes == null) DayRing(0f, Color(0xFFA77FF0), "🌙", "Erlauben", "Schlaf", onAllowSleep)
-        else DayRing(sleepMinutes / (sleepGoalH * 60f), Color(0xFFA77FF0), "🌙",
+        DayRing(steps.toFloat() / stepGoal, AppTheme.colors.steps, "👟", String.format(Locale.GERMANY, "%,d / %,d", steps, stepGoal), "Schritte"),
+        DayRing((active / activeGoal).toFloat(), AppTheme.colors.active, "🔥", de("%,.0f", active) + " / " + String.format(Locale.GERMANY, "%,d kcal", activeGoal), "Aktivität"),
+        if (sleepMinutes == null) DayRing(0f, AppTheme.colors.sleep, "🌙", "Erlauben", "Schlaf", onAllowSleep)
+        else DayRing(sleepMinutes / (sleepGoalH * 60f), AppTheme.colors.sleep, "🌙",
             "${sleepMinutes / 60}:" + "%02d".format(sleepMinutes % 60) + " / " + de("%.0f h", sleepGoalH.toDouble()), "Schlaf"),
     )
 }
 
 /** Avatar in der Mitte, die Tagesringe als Bögen drumherum, Abnahme direkt am Körper. */
 @Composable
-internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: String, centerLabel: String) {
+internal fun HeroRings(
+    home: HomeData, allRings: List<DayRing>, centerValue: String, centerLabel: String,
+    onDay: () -> Unit = {}, onBody: () -> Unit = {}, onSport: () -> Unit = {}, onWeight: () -> Unit = {}, onMedal: () -> Unit = {},
+) {
     val rings = if (home.simple) allRings.take(1) else allRings.take(3)
     val dark = isDark()
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val iconBg = if (dark) Color(0xFF2A2540) else Color.White
-    Box(Modifier.fillMaxWidth().height(366.dp)) {
+    // Ringe und „kcal frei“ öffnen die Tagesrechnung; Figur, Schilder und Pille liegen als eigene Tippflächen darüber
+    Box(
+        Modifier.fillMaxWidth().height(366.dp).clickable(
+            interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null, onClickLabel = "Tagesrechnung ansehen", onClick = onDay,
+        ),
+    ) {
         Canvas(Modifier.fillMaxWidth().height(352.dp)) {
             val c = Offset(size.width / 2, 172.dp.toPx())
             // ruhiger Hintergrund hinter der Figur
@@ -351,6 +370,10 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
             Modifier.align(Alignment.TopCenter).padding(top = 52.dp).height(254.dp).aspectRatio(0.86f),
             shadow = false, tags = tags,
         )
+        Box(
+            Modifier.align(Alignment.TopCenter).padding(top = 54.dp).size(236.dp).clip(CircleShape)
+                .clickable(onClickLabel = "Körper öffnen", onClick = onBody),
+        )
         Row(Modifier.align(Alignment.TopCenter).padding(top = 304.dp), verticalAlignment = Alignment.Bottom) {
             Text(centerValue, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Text(" $centerLabel", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
@@ -362,6 +385,7 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
                     .padding(top = 336.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (dark) Color(0xFF33294A) else Color(0xFFF1EEFF))
+                    .clickable(onClickLabel = "Sport öffnen", onClick = onSport)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -388,13 +412,14 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
             if (m != null) Chip(
                 "⚖️ Gewicht", de("%.1f kg", m.currentKg), good = false,
                 sub = if (m.doneKg >= 0.1) m.sign + de("%.1f", m.doneKg) + " seit Start" else null,
+                onClickLabel = "Gewicht eintragen", onClick = onWeight,
             )
-            else if (now == null) Chip("Tipp", "Miss dich im\nKörper-Tab", good = false)
+            else if (now == null) Chip("Tipp", "Miss dich im\nKörper-Tab", good = false, onClickLabel = "Körper öffnen", onClick = onBody)
         }
         if (m != null && m.goalReached) {
-            Box(Modifier.align(Alignment.TopEnd)) { Chip("🎯 Ziel", "erreicht ✓", good = true) }
+            Box(Modifier.align(Alignment.TopEnd)) { Chip("🎯 Ziel", "erreicht ✓", good = true, onClickLabel = "Ziel ansehen", onClick = onMedal) }
         } else if (m != null) {
-            Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 ${m.sign}${m.nextText} kg", "${(m.progress * 100).roundToInt()} %", good = false) }
+            Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 ${m.sign}${m.nextText} kg", "${(m.progress * 100).roundToInt()} %", good = false, onClickLabel = "Nächste Medaille ansehen", onClick = onMedal) }
         }
     }
 }
@@ -436,7 +461,7 @@ internal fun ActionPill(onPhoto: () -> Unit, onSpeak: () -> Unit, onSport: () ->
         modifier
             .shadow(12.dp, RoundedCornerShape(30.dp))
             .clip(RoundedCornerShape(30.dp))
-            .background(Ink)
+            .background(Dock)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -511,7 +536,7 @@ internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
             )
             Button(
                 onClick = onDismiss, modifier = Modifier.padding(top = 14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = Dock, contentColor = Color.White),
             ) { Text("Weiter so", fontSize = 15.sp) }
         }
     }

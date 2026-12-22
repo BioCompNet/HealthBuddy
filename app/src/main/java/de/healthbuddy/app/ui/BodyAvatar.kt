@@ -3,6 +3,8 @@ package de.healthbuddy.app.ui
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,9 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -53,21 +58,22 @@ fun BodyAvatar(
     modifier: Modifier = Modifier,
     direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
     showPrevious: Boolean = true,
+    onPart: ((BodyPart) -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth()) {
-        AvatarFigure(current, previous?.takeIf { showPrevious }, Modifier.fillMaxWidth().aspectRatio(0.86f))
+        AvatarFigure(current, previous?.takeIf { showPrevious }, Modifier.fillMaxWidth().aspectRatio(0.86f), onPart = onPart)
         Spacer(Modifier.padding(top = 6.dp))
         val parts = BodyPart.entries
         parts.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { p -> ValueTile(p, current[p], previous?.get(p), Modifier.weight(1f), direction) }
+                row.forEach { p -> ValueTile(p, current[p], previous?.get(p), Modifier.weight(1f), direction, onPart?.let { { it(p) } }) }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
-/** Wer abgebildet wird: Geschlecht aus dem Profil und BMI (wenn keine Umfänge gemessen sind). */
+/** Wer abgebildet wird: Geschlecht aus dem Profil und BMI (legt die Figurengruppe fest). */
 data class AvatarProfile(val sex: de.healthbuddy.app.goal.Sex = de.healthbuddy.app.goal.Sex.MALE, val bmi: Double? = null)
 
 val LocalAvatarProfile = androidx.compose.runtime.compositionLocalOf { AvatarProfile() }
@@ -86,6 +92,8 @@ fun AvatarFigure(
     shadow: Boolean = true,
     /** Kleine Schildchen direkt am Körper, z. B. "Bauch −10". */
     tags: List<Pair<BodyPart, String>> = emptyList(),
+    /** Antippen einer Körperstelle. */
+    onPart: ((BodyPart) -> Unit)? = null,
 ) {
     val profile = LocalAvatarProfile.current
     // fehlt eine Stelle in einer der beiden Messungen, den bekannten Wert der anderen nehmen,
@@ -93,20 +101,30 @@ fun AvatarFigure(
     val current = if (previousRaw != null) previousRaw + currentRaw else currentRaw
     val previous = previousRaw?.let { currentRaw + it }
     val baseNow = remember(current, profile) { AvatarBases.pick(profile.sex, current, profile.bmi) }
-    val basePrev = remember(previous, profile) { previous?.let { AvatarBases.pick(profile.sex, it, profile.bmi) } }
+    // früher: so viele Stufen kräftiger, wie die damaligen Umfänge es zeigen (gleiche Maße = gleiche Figur)
+    val basePrev = remember(previous, current, profile, baseNow) { previous?.let { AvatarBases.pickBefore(profile.sex, it, current, baseNow) } }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val image = ImageBitmap.imageResource(baseNow.res)
     val prevImage = basePrev?.let { ImageBitmap.imageResource(it.res) }
     val edgesNow = remember(baseNow) { AvatarWarp.edges(image) }
-    val scalesNow = remember(current, baseNow) { AvatarWarp.Scales(current, baseNow.girths) }
+    val scalesNow = remember(current, baseNow, profile) { AvatarWarp.Scales(current, baseNow.girths, AvatarBases.maxStretch(profile.bmi)) }
     val mesh = remember(scalesNow) { AvatarWarp.mesh(scalesNow) }
     // Die frühere Figur steht blass dahinter (ein gestrichelter Umriss mit Armen wäre unruhig)
-    val ghostMesh = remember(previous, basePrev) {
-        if (previous == null || basePrev == null) null else AvatarWarp.mesh(AvatarWarp.Scales(previous, basePrev.girths))
+    val ghostMesh = remember(previous, basePrev, profile) {
+        if (previous == null || basePrev == null) null else AvatarWarp.mesh(AvatarWarp.Scales(previous, basePrev.girths, AvatarBases.maxStretch(profile.bmi)))
     }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     val ghostPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 72 } }
-    Canvas(modifier) {
+    val tapPart by androidx.compose.runtime.rememberUpdatedState(onPart)
+    val taps = if (onPart == null) Modifier else Modifier.pointerInput(edgesNow) {
+        detectTapGestures { p ->
+            val k = min(size.width / AvatarWarp.BMP_W, size.height / AvatarWarp.BMP_H)
+            val x = (p.x - (size.width - AvatarWarp.BMP_W * k) / 2) / k
+            val y = (p.y - (size.height - AvatarWarp.BMP_H * k) / 2) / k
+            AvatarWarp.partAt(x, y, edgesNow)?.let { tapPart?.invoke(it) }
+        }
+    }
+    Canvas(modifier.then(taps)) {
         val boxW = AvatarWarp.BMP_W
         val k = min(size.width / boxW, size.height / AvatarWarp.BMP_H)
         val dx = (size.width - AvatarWarp.BMP_W * k) / 2
@@ -157,11 +175,14 @@ fun AvatarFigure(
 private fun ValueTile(
     part: BodyPart, now: Double?, before: Double?, modifier: Modifier,
     direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
+    onClick: (() -> Unit)? = null,
 ) {
     val diff = if (now != null && before != null) now - before else null
     Row(
         modifier
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = "${part.label}: alle Messungen", onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -196,8 +217,10 @@ private fun partColor(p: BodyPart) = when (p) {
 
 private fun de(fmt: String, v: Double) = String.format(java.util.Locale.GERMANY, fmt, v)
 
-/** Eine Grundfigur und die Umfänge (cm), die sie ungefähr zeigt. */
-internal data class AvatarBase(val res: Int, val name: String, val girths: Map<BodyPart, Double>, val muscular: Boolean = false)
+/** Eine Grundfigur, die Umfänge (cm), die sie ungefähr zeigt, und ihre BMI-Stufe. */
+internal data class AvatarBase(
+    val res: Int, val name: String, val girths: Map<BodyPart, Double>, val muscular: Boolean = false, val bmi: Double = 0.0,
+)
 
 internal object AvatarBases {
     private fun g(neck: Double, chest: Double, arm: Double, waist: Double, hips: Double, thigh: Double, calf: Double) = mapOf(
@@ -205,21 +228,28 @@ internal object AvatarBases {
         BodyPart.HIPS to hips, BodyPart.THIGH to thigh, BodyPart.CALF to calf,
     )
 
+    /** Von dünn nach kräftig; die mit „b“ sind die Zwischenstufen (BMI 25, 30, 35). */
     val MEN = listOf(
-        AvatarBase(R.drawable.avatar_m1, "sehr dünn", g(35.0, 88.0, 26.0, 72.0, 86.0, 46.0, 33.0)),
-        AvatarBase(R.drawable.avatar_m2, "schlank", g(38.0, 98.0, 31.0, 86.0, 97.0, 55.0, 37.0)),
-        AvatarBase(R.drawable.avatar_m3, "muskulös", g(42.0, 112.0, 40.0, 84.0, 100.0, 60.0, 40.0), muscular = true),
-        AvatarBase(R.drawable.avatar_m4, "etwas mehr", g(41.0, 108.0, 34.0, 100.0, 104.0, 60.0, 39.0)),
-        AvatarBase(R.drawable.avatar_m5, "kräftig", g(43.0, 116.0, 36.0, 112.0, 112.0, 64.0, 41.0)),
-        AvatarBase(R.drawable.avatar_m6, "sehr kräftig", g(46.0, 126.0, 39.0, 126.0, 122.0, 70.0, 44.0)),
+        AvatarBase(R.drawable.avatar_m1, "sehr dünn", g(35.0, 88.0, 26.0, 72.0, 86.0, 46.0, 33.0), bmi = 17.0),
+        AvatarBase(R.drawable.avatar_m2, "schlank", g(38.0, 98.0, 31.0, 86.0, 97.0, 55.0, 37.0), bmi = 21.5),
+        AvatarBase(R.drawable.avatar_m3, "muskulös", g(42.0, 112.0, 40.0, 84.0, 100.0, 60.0, 40.0), muscular = true, bmi = 24.0),
+        AvatarBase(R.drawable.avatar_m2b, "leicht mehr", g(39.5, 103.0, 32.5, 93.0, 100.5, 57.5, 38.0), bmi = 25.0),
+        AvatarBase(R.drawable.avatar_m4, "etwas mehr", g(41.0, 108.0, 34.0, 100.0, 104.0, 60.0, 39.0), bmi = 27.5),
+        AvatarBase(R.drawable.avatar_m4b, "mehr", g(42.0, 112.0, 35.0, 106.0, 108.0, 62.0, 40.0), bmi = 30.0),
+        AvatarBase(R.drawable.avatar_m5, "kräftig", g(43.0, 116.0, 36.0, 112.0, 112.0, 64.0, 41.0), bmi = 32.5),
+        AvatarBase(R.drawable.avatar_m5b, "sehr kräftig", g(44.5, 121.0, 37.5, 119.0, 117.0, 67.0, 42.5), bmi = 35.0),
+        AvatarBase(R.drawable.avatar_m6, "am kräftigsten", g(46.0, 126.0, 39.0, 126.0, 122.0, 70.0, 44.0), bmi = 38.0),
     )
     val WOMEN = listOf(
-        AvatarBase(R.drawable.avatar_w1, "sehr dünn", g(30.0, 80.0, 23.0, 64.0, 86.0, 47.0, 32.0)),
-        AvatarBase(R.drawable.avatar_w2, "schlank", g(32.0, 90.0, 27.0, 74.0, 98.0, 56.0, 35.0)),
-        AvatarBase(R.drawable.avatar_w3, "sportlich", g(33.0, 92.0, 30.0, 72.0, 98.0, 58.0, 36.0), muscular = true),
-        AvatarBase(R.drawable.avatar_w4, "etwas mehr", g(35.0, 104.0, 32.0, 90.0, 110.0, 64.0, 38.0)),
-        AvatarBase(R.drawable.avatar_w5, "kräftig", g(37.0, 112.0, 35.0, 100.0, 118.0, 70.0, 41.0)),
-        AvatarBase(R.drawable.avatar_w6, "sehr kräftig", g(39.0, 124.0, 39.0, 115.0, 128.0, 76.0, 44.0)),
+        AvatarBase(R.drawable.avatar_w1, "sehr dünn", g(30.0, 80.0, 23.0, 64.0, 86.0, 47.0, 32.0), bmi = 17.0),
+        AvatarBase(R.drawable.avatar_w2, "schlank", g(32.0, 90.0, 27.0, 74.0, 98.0, 56.0, 35.0), bmi = 21.5),
+        AvatarBase(R.drawable.avatar_w3, "sportlich", g(33.0, 92.0, 30.0, 72.0, 98.0, 58.0, 36.0), muscular = true, bmi = 23.0),
+        AvatarBase(R.drawable.avatar_w2b, "leicht mehr", g(33.5, 97.0, 29.5, 82.0, 104.0, 60.0, 36.5), bmi = 25.0),
+        AvatarBase(R.drawable.avatar_w4, "etwas mehr", g(35.0, 104.0, 32.0, 90.0, 110.0, 64.0, 38.0), bmi = 27.5),
+        AvatarBase(R.drawable.avatar_w4b, "mehr", g(36.0, 108.0, 33.5, 95.0, 114.0, 67.0, 39.5), bmi = 30.0),
+        AvatarBase(R.drawable.avatar_w5, "kräftig", g(37.0, 112.0, 35.0, 100.0, 118.0, 70.0, 41.0), bmi = 32.5),
+        AvatarBase(R.drawable.avatar_w5b, "sehr kräftig", g(38.0, 118.0, 37.0, 107.5, 123.0, 73.0, 42.5), bmi = 35.0),
+        AvatarBase(R.drawable.avatar_w6, "am kräftigsten", g(39.0, 124.0, 39.0, 115.0, 128.0, 76.0, 44.0), bmi = 38.0),
     )
 
     /** Wie stark eine Stelle bei der Wahl zählt: der Bauch am meisten, Muskeln am Oberarm deutlich. */
@@ -229,30 +259,57 @@ internal object AvatarBases {
     )
 
     /**
-     * Passendste Grundfigur: nach den gemessenen Umfängen (relativ), sonst nach dem BMI,
-     * sonst die mittlere Figur.
+     * Passendste Grundfigur. Der BMI wählt die Stufe und wird dabei immer abgerundet
+     * (BMI 26 zeigt die Figur der Stufe 25), damit die Figur eher freundlich aussieht.
+     * Unter 21,5 gibt es nur „sehr dünn“ (unter 18,5) oder „schlank“. Bis BMI 30 darf bei
+     * passenden Umfängen (kräftige Arme, schmaler Bauch) die muskulöse Figur stehen.
+     * Ohne BMI zählen nur die Umfänge.
      */
     fun pick(sex: de.healthbuddy.app.goal.Sex, g: Girths, bmi: Double?): AvatarBase {
         val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) WOMEN else MEN
-        if (g.isNotEmpty()) {
-            return list.minBy { b ->
-                // muskulös nur bei deutlich kräftigeren Armen, nicht schon nach dem Abnehmen
-                (if (b.muscular) 0.04 else 0.0) + g.entries.sumOf { (p, cm) ->
-                    val d = (cm - b.girths.getValue(p)) / b.girths.getValue(p)
-                    WEIGHT.getValue(p) * d * d
-                }
-            }
+        if (bmi == null || bmi < 10 || bmi > 80) {
+            if (g.isEmpty()) return list[4]
+            return list.minBy { distance(it, g) }
         }
-        val i = when {
-            bmi == null -> 3
-            bmi < 18.5 -> 0
-            bmi < 23.5 -> 1
-            bmi < 28.0 -> 3
-            bmi < 33.0 -> 4
-            else -> 5
-        }
-        return list[i]
+        val stage = stageFor(list, bmi)
+        val muscular = list.first { it.muscular }
+        if (g.isNotEmpty() && bmi >= 21.5 && bmi < 30.0 && distance(muscular, g) < distance(stage, g)) return muscular
+        return stage
     }
+
+    /** Stufe zum BMI, abgerundet (größte Stufe, die nicht über dem BMI liegt). */
+    fun stageFor(list: List<AvatarBase>, bmi: Double): AvatarBase {
+        val ladder = list.filter { !it.muscular }
+        if (bmi < 18.5) return ladder[0]
+        return ladder.last { it.bmi <= bmi.coerceAtLeast(ladder[1].bmi) }
+    }
+
+    private fun distance(b: AvatarBase, g: Girths): Double =
+        // muskulös nur bei deutlich kräftigeren Armen, nicht schon nach dem Abnehmen
+        (if (b.muscular) 0.04 else 0.0) + g.entries.sumOf { (p, cm) ->
+            val d = (cm - b.girths.getValue(p)) / b.girths.getValue(p)
+            WEIGHT.getValue(p) * d * d
+        }
+
+    /**
+     * Grundfigur einer früheren Messung: die heutige Figur, um so viele Stufen verschoben,
+     * wie sich die Umfänge-Wahl zwischen damals und heute unterscheidet (gleiche Maße ergeben
+     * dieselbe Figur, nie schlanker als heute).
+     */
+    fun pickBefore(sex: de.healthbuddy.app.goal.Sex, before: Girths, now: Girths, baseNow: AvatarBase): AvatarBase {
+        if (before == now) return baseNow
+        val list = if (sex == de.healthbuddy.app.goal.Sex.FEMALE) WOMEN else MEN
+        val ladder = list.filter { !it.muscular }
+        val iBefore = ladder.indexOf(ladder.minBy { distance(it, before) })
+        val iNow = ladder.indexOf(ladder.minBy { distance(it, now) })
+        val shift = (iBefore - iNow).coerceAtLeast(0)
+        if (shift == 0) return baseNow
+        val start = if (baseNow.muscular) ladder.indexOfFirst { it.bmi > baseNow.bmi } - 1 else ladder.indexOf(baseNow)
+        return ladder[(start + shift).coerceIn(0, ladder.lastIndex)]
+    }
+
+    /** Wie weit die Umfänge die Grundfigur verformen dürfen (mit BMI enger, damit kein Bauch entsteht). */
+    fun maxStretch(bmi: Double?) = if (bmi == null) 1.16f else 1.06f
 }
 
 /**
@@ -283,10 +340,10 @@ internal object AvatarWarp {
     private fun yOf(f: Float) = TOP + f * FIG_H
 
     /** Kleine Unterschiede etwas verstärkt, große begrenzt (die Grundfigur ist schon nah dran). */
-    class Scales(g: Girths, ref: Map<BodyPart, Double>) {
+    class Scales(g: Girths, ref: Map<BodyPart, Double>, maxStretch: Float = 1.16f) {
         private val s = BodyPart.entries.associateWith { p ->
             val cm = g[p] ?: return@associateWith 1f
-            (1 + (cm / ref.getValue(p) - 1) * 1.3).toFloat().coerceIn(0.86f, 1.16f)
+            (1 + (cm / ref.getValue(p) - 1) * 1.3).toFloat().coerceIn(0.86f, maxStretch)
         }
         operator fun get(p: BodyPart) = s.getValue(p)
     }
@@ -356,6 +413,19 @@ internal object AvatarWarp {
     }
 
     /** Stelle (x, y) in der Vorlage, an der ein Schildchen für die Körperstelle sitzt. */
+    /** Körperstelle unter einem Tipp (Bild-Koordinaten); null neben der Figur. */
+    fun partAt(x: Float, y: Float, e: Edges): BodyPart? {
+        val f = (y - TOP) / FIG_H
+        if (f !in 0f..1f) return null
+        val i = e.ys.indices.minByOrNull { abs(e.ys[it] - y) } ?: return null
+        val half = (e.right[i] - CX).coerceAtLeast(20f)
+        val off = abs(x - CX)
+        if (off > half + 30f) return null
+        // auf Höhe von Brust und Bauch gehört der äußere Rand zum Arm
+        if (f in 0.24f..0.50f && off > half * 0.68f) return BodyPart.UPPER_ARM
+        return BodyPart.entries.filter { it != BodyPart.UPPER_ARM }.minByOrNull { abs(frac(it) - f) }
+    }
+
     fun anchor(p: BodyPart, e: Edges): Pair<Float, Float> {
         val y = yOf(frac(p))
         val i = e.ys.indices.minByOrNull { abs(e.ys[it] - y) } ?: return CX to y

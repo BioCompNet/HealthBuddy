@@ -1,10 +1,23 @@
 package de.healthbuddy.app.ui
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -79,7 +92,6 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
     var strengthGoal by remember(pv) { mutableStateOf(p.strengthPerWeek.toString()) }
     var target by remember(pv) { mutableStateOf(if (p.targetWeightKg > 0) p.targetWeightKg.show() else "") }
     var listen by remember { mutableStateOf(p.listenOnOpen) }
-    var confirm by remember { mutableStateOf(p.voiceConfirm) }
     var watch by remember { mutableStateOf(p.watchPhotos) }
     var provider by remember { mutableStateOf(p.aiProvider) }
     var apiKey by remember { mutableStateOf(p.geminiApiKey) }
@@ -198,7 +210,6 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             }
         }
         p.listenOnOpen = listen
-        p.voiceConfirm = confirm
         p.aiProvider = provider
         p.geminiApiKey = apiKey
         p.groqApiKey = groqKey
@@ -216,8 +227,21 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
         saved = true
     }
 
+    // Sprung von „Bedarf & Prognose“: gleich zum Zielgewicht
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val targetFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(vm.scrollTo) {
+        if (vm.scrollTo == "target") {
+            list.scrollToItem(2)
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { targetFocus.requestFocus() }
+            vm.scrollTo = null
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = list,
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(16.dp),
     ) {
@@ -260,7 +284,7 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                     supportingText = { Text("Mindestens 1.200 kcal. Wird vom Fragebogen und beim Nachjustieren gesetzt.") },
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(target, { target = it; saved = false }, label = { Text("Zielgewicht (kg)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(target, { target = it; saved = false }, label = { Text("Zielgewicht (kg)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth().focusRequester(targetFocus))
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(stepGoal, { stepGoal = it; saved = false }, label = { Text("Schritte") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
@@ -288,16 +312,21 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             SectionCard("Darstellung", Icons.Default.AutoAwesome, Palette.Weight) {
                 SwitchRow("Einfach-Modus (nur Kalorien, Mahlzeiten, kleiner Schritt)", simple) { simple = it; saved = false }
                 SwitchRow("Vorher-Umriss am Avatar zeigen", showPrev) { showPrev = it; saved = false }
+                Spacer(Modifier.height(10.dp))
+                Text("Farbschema", fontWeight = FontWeight.SemiBold)
+                ThemePicker(AppTheme.choice) { AppTheme.choice = it; p.themeChoice = it.name }
+                if (vm.prefs.age !in 1..17) androidx.compose.material3.TextButton(onClick = { vm.openDetail("fasting") }) {
+                    Text("⏳ Fastenfenster-Timer: " + (if (vm.prefs.fastingEnabled) "an, ${vm.prefs.fastingHours} h" else "aus") + "  ›")
+                }
             }
         }
 
         item {
             SectionCard("Sprache", Icons.Default.Mic, Palette.Voice) {
                 SwitchRow("Beim Öffnen sofort zuhören", listen) { listen = it; saved = false }
-                SwitchRow("Ergebnis vorlesen und mit Ja/Nein bestätigen", confirm) { confirm = it; saved = false }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Freihändig: „Hey Google, öffne HealthBuddy“, dann sagen, was du gegessen hast, dann „Ja“.\n" +
+                    "Freihändig: „Hey Google, öffne HealthBuddy“, dann sagen, was du gegessen hast, prüfen und auf „Eintragen“ tippen.\n" +
                         "Schneller Zugriff: Widget auf dem Startbildschirm (lange drücken → Widgets → HealthBuddy) oder " +
                         "Schnellkachel „Essen eintragen“ (Schnelleinstellungen → Bearbeiten).",
                     style = MaterialTheme.typography.bodySmall,
@@ -333,8 +362,12 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
         item {
             SectionCard("KI für die Kalorien-Schätzung", Icons.Default.AutoAwesome, Palette.Sport) {
                 AiProvider.entries.forEach { ap ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = provider == ap, onClick = { provider = ap; saved = false })
+                    // die ganze Zeile wählt aus, nicht nur der Punkt
+                    Row(
+                        Modifier.fillMaxWidth().selectable(selected = provider == ap, role = Role.RadioButton) { provider = ap; saved = false }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = provider == ap, onClick = null, modifier = Modifier.padding(end = 12.dp, start = 4.dp))
                         Text(ap.label)
                     }
                 }
@@ -407,8 +440,11 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                 )
                 val minor = p.age in 1..17
                 if (minor) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(groqParent, { groqParent = it; saved = false })
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(value = groqParent, role = Role.Checkbox) { groqParent = it; saved = false }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(groqParent, null, Modifier.padding(end = 12.dp))
                         Text("Der Schlüssel gehört einem Elternteil (Groq erlaubt Konten erst ab 18)", style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -559,9 +595,13 @@ internal fun BackupCard(note: String?, onExport: () -> Unit, onImport: () -> Uni
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // die ganze Zeile schaltet um, nicht nur der Schalter
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -633,5 +673,40 @@ internal fun HealthDataCard(
             }
         }
         androidx.compose.material3.TextButton(onClick = onLoad, enabled = !loading) { Text(if (loading) "Lese Daten …" else "🔄 Neu einlesen") }
+    }
+}
+
+/** Vier Farbschemas als Kacheln mit Farbtupfern; wirkt sofort. */
+@Composable
+internal fun ThemePicker(selected: ThemeChoice, onPick: (ThemeChoice) -> Unit) {
+    val swatches = mapOf(
+        ThemeChoice.AUTO to listOf(Color(0xFF2E7D5B), Color(0xFFFF8A70), Color(0xFFF4B400)),
+        ThemeChoice.OCEAN to listOf(Color(0xFF1C64C8), Color(0xFF14B8C4), Color(0xFF5B6CF0)),
+        ThemeChoice.SUNSET to listOf(Color(0xFFD12E55), Color(0xFFFF8A3D), Color(0xFFFFB020)),
+        ThemeChoice.NIGHT to listOf(Color(0xFF0B0C1A), Color(0xFFB6F24A), Color(0xFFFF4FD8)),
+    )
+    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ThemeChoice.entries.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { t ->
+                    val sel = t == selected
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (sel) 0.9f else 0.45f))
+                            .then(if (sel) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)) else Modifier)
+                            .clickable(onClickLabel = "Farbschema ${t.label}") { onPick(t) }
+                            .padding(10.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                            swatches.getValue(t).forEach { c ->
+                                Box(Modifier.size(22.dp).clip(CircleShape).background(c).border(2.dp, Color.White, CircleShape))
+                            }
+                        }
+                        Text(t.label + if (sel) " ✓" else "", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                        Text(t.hint, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 14.sp)
+                    }
+                }
+            }
+        }
     }
 }

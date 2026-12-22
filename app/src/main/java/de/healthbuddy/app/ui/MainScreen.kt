@@ -1,6 +1,7 @@
 package de.healthbuddy.app.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
@@ -31,6 +32,12 @@ class ScreenActions(
     val speak: () -> Unit,
     val camera: () -> Unit,
     val gallery: () -> Unit,
+    /** Speisekarte fotografieren / aus der Galerie (volle Auflösung). */
+    val menuCamera: () -> Unit = {},
+    val menuGallery: () -> Unit = {},
+    /** Fortschrittsfoto aufnehmen / aus der Galerie. */
+    val photoCamera: () -> Unit = {},
+    val photoGallery: () -> Unit = {},
 )
 
 private data class Tab(val label: String, val icon: ImageVector)
@@ -44,14 +51,14 @@ private val tabs = listOf(
 
 @Composable
 fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-
-    // Schlaf- oder Sportseite liegt über allem, Zurück schließt sie
-    vm.detail?.let { which ->
-        androidx.activity.compose.BackHandler { vm.detail = null }
-        DetailPage(vm, which, actions.requestHealthPermissions)
-        return
-    }
+    // Reiter übersteht auch, wenn Android die App im Hintergrund beendet
+    var savedTab by rememberSaveable { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (vm.placeId == 0 && savedTab != 0) vm.openTab(savedTab) }
+    androidx.compose.runtime.LaunchedEffect(vm.placeId) { if (vm.placeId != 0) savedTab = vm.tab }
+    val openWindow = androidx.compose.runtime.remember(vm) { { w: InfoWindow -> vm.window = w } }
+    // merkt sich je Ort die Scrollstelle, damit Zurück genau dorthin führt
+    val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    androidx.activity.compose.BackHandler(enabled = vm.canGoBack) { vm.back() }
     val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
 
     // Nach dem Löschen: „Rückgängig“ anbieten
@@ -65,6 +72,20 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
         if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoLast() else vm.dismissUndo()
     }
 
+    InfoWindows(vm)
+    vm.error?.let { msg -> ErrorDialog(message = msg, onDismiss = { vm.clearError() }) }
+
+    // Schlaf-, Sport- und andere Seiten liegen über allem, Zurück führt dorthin, wo man herkam
+    vm.detail?.let { which ->
+        Box(Modifier.fillMaxSize()) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalOpenWindow provides openWindow) {
+                places.SaveableStateProvider("seite ${vm.placeId}") { DetailPage(vm, which, actions.requestHealthPermissions) }
+            }
+            androidx.compose.material3.SnackbarHost(snackbar, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+        }
+        return
+    }
+
     Scaffold(
         // über der Foto/Sagen/Sport-Leiste, damit sie nicht verdeckt wird
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar, Modifier.padding(bottom = 64.dp)) },
@@ -72,8 +93,8 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             NavigationBar {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
+                        selected = vm.tab == i,
+                        onClick = { vm.openTab(i) },
                         icon = { Icon(t.icon, contentDescription = null) },
                         label = { Text(t.label) },
                     )
@@ -82,16 +103,18 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
         },
     ) { padding ->
         Box(Modifier.padding(padding)) {
-            when (tab) {
-                0 -> TodayScreen(vm, actions)
-                1 -> HistoryScreen(vm)
-                2 -> BodyScreen(vm)
-                else -> SettingsScreen(vm, actions.requestHealthPermissions)
+            androidx.compose.runtime.CompositionLocalProvider(LocalOpenWindow provides openWindow) {
+                places.SaveableStateProvider("reiter ${vm.tab}") {
+                    when (vm.tab) {
+                        0 -> TodayScreen(vm, actions)
+                        1 -> HistoryScreen(vm)
+                        2 -> BodyScreen(vm, actions.photoCamera, actions.photoGallery)
+                        else -> SettingsScreen(vm, actions.requestHealthPermissions)
+                    }
+                }
             }
         }
     }
-
-    vm.error?.let { msg -> ErrorDialog(message = msg, onDismiss = { vm.clearError() }) }
 
     // erst öffnen, wenn das Gewicht aus Health Connect gelesen ist (sonst bleibt das Feld leer)
     if (vm.planWizardOpen && vm.hasPermissions && vm.weightsLoaded) {
@@ -116,6 +139,28 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             onRefine = a.photo?.let { bmp -> { hint: String -> vm.analyzePhoto(bmp, hint = hint) } },
         )
         is Analysis.Failed -> FailedDialog(a, onDismiss = { vm.dismissAnalysis() })
+    }
+
+    // Speisekarte: Lesen, Ergebnis, Fehler
+    var menuPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<de.healthbuddy.app.coach.MenuDish?>(null) }
+    when (val m = vm.menu) {
+        MainViewModel.MenuState.Idle -> Unit
+        MainViewModel.MenuState.Running -> RunningDialog("Ich lese die Speisekarte …")
+        is MainViewModel.MenuState.Done -> MenuDialog(
+            m.result, vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN,
+            onPick = { d -> menuPick = d; vm.menu = MainViewModel.MenuState.Idle },
+            onClose = { vm.menu = MainViewModel.MenuState.Idle },
+        )
+        is MainViewModel.MenuState.Failed -> ErrorDialog(message = m.message, onDismiss = { vm.menu = MainViewModel.MenuState.Idle })
+    }
+    menuPick?.let { d ->
+        val meal = vm.menuMeal ?: de.healthbuddy.app.HealthConnectManager.guessMealType()
+        FoodDialog(
+            initial = de.healthbuddy.app.FoodEntry("", d.name, d.kcal, java.time.Instant.now(), meal, true, d.proteinG, d.carbsG, d.fatG),
+            mealType = meal,
+            onDismiss = { menuPick = null },
+            onSave = { vm.saveFood(it); menuPick = null },
+        )
     }
 
     vm.spokenSport?.let { sp ->

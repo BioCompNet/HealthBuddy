@@ -46,6 +46,39 @@ class GroqAnalyzer(private val prefs: Prefs, private val costs: CostTracker) {
         return FoodPrompt.parse(content, source = "Groq ($model)", costUsd = 0.0)
     }
 
+    /** Freier Text mit Systemanweisung (Coach, Ideen). */
+    suspend fun chat(system: String, user: String, json: Boolean = false, kind: String = "Coach"): String {
+        if (!isConfigured) throw AiUnavailableException("Kein Groq-Schlüssel eingetragen (Einstellungen).")
+        val model = prefs.groqModel
+        val request = JSONObject()
+            .put("model", model)
+            .put("temperature", 0.5)
+            .put(
+                "messages", JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", system))
+                    .put(JSONObject().put("role", "user").put("content", user)),
+            )
+        if (json) request.put("response_format", JSONObject().put("type", "json_object"))
+        if (model.startsWith("openai/gpt-oss")) request.put("reasoning_effort", "low")
+        val body = withContext(Dispatchers.IO) {
+            val conn = (URL("$BASE/chat/completions").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 15_000
+                readTimeout = 60_000
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Authorization", "Bearer ${prefs.groqApiKey}")
+            }
+            conn.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
+            readBody(conn)
+        }
+        val obj = JSONObject(body)
+        val usage = obj.optJSONObject("usage")
+        costs.record("groq/$model", kind, usage?.optInt("prompt_tokens") ?: 0, usage?.optInt("completion_tokens") ?: 0, 0.0, 0.0)
+        return obj.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Groq hat keine Antwort geliefert.")
+    }
+
     /** Listet die Textmodelle des Schlüssels (für die Einstellungen). */
     suspend fun listModels(): List<String> = withContext(Dispatchers.IO) {
         val conn = (URL("$BASE/models").openConnection() as HttpURLConnection).apply {
