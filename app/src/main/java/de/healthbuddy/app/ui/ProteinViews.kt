@@ -1,6 +1,7 @@
 package de.healthbuddy.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,7 +89,9 @@ private data class PageMeal(val icon: String, val label: String, val color: Colo
 
 /** Seite hinter der Eiweiß-Kachel: Tagesstand, woher das Eiweiß kam, passende Ideen, kurze Erklärung. */
 @Composable
-internal fun ProteinContent(foods: List<FoodEntry>, totalG: Double, goalG: Int, ideas: List<Suggestion>, onBack: () -> Unit) {
+internal fun ProteinContent(foods: List<FoodEntry>, totalG: Double, goalG: Int, ideas: List<Suggestion>, onBack: () -> Unit,
+    onFood: (FoodEntry) -> Unit = {}, onIdea: (de.healthbuddy.app.food.FoodTemplate) -> Unit = {},
+) {
     val bars = AppTheme.colors.mealBars
     val meals = listOf(
         PageMeal("🥐", "Frühstück", bars[0], setOf(MealType.MEAL_TYPE_BREAKFAST)),
@@ -128,7 +131,7 @@ internal fun ProteinContent(foods: List<FoodEntry>, totalG: Double, goalG: Int, 
         PageCard("Woher kam dein Eiweiß?", "🔎") {
             if (known.isEmpty()) Text("Trag etwas ein, dann siehst du hier, was wie viel Eiweiß gebracht hat.", fontSize = 13.sp, color = PageSoft)
             known.forEach { f ->
-                ProteinRow(meals.firstOrNull { f.mealType in it.types }?.icon ?: "🍎", f.name, null, f.kcal, f.proteinG)
+                ProteinRow(meals.firstOrNull { f.mealType in it.types }?.icon ?: "🍎", f.name, null, f.kcal, f.proteinG, if (f.ownEntry) ({ onFood(f) }) else null)
             }
             val unknown = foods.size - known.size
             if (unknown > 0) Text(
@@ -137,7 +140,7 @@ internal fun ProteinContent(foods: List<FoodEntry>, totalG: Double, goalG: Int, 
             )
         }
         if (left > 0 && ideas.isNotEmpty()) PageCard("Das würde gut passen", "💡") {
-            ideas.forEach { s -> ProteinRow(s.emoji, s.template.name, "${s.template.kcal.roundToInt()} kcal", s.template.kcal, s.template.proteinG) }
+            ideas.forEach { s -> ProteinRow(s.emoji, s.template.name, "${s.template.kcal.roundToInt()} kcal", s.template.kcal, s.template.proteinG) { onIdea(s.template) } }
         }
         PageCard("So liest du die Ampel", "🚦") {
             LegendRow(ProteinLevel.HIGH, "Mindestens 20 % der Kalorien aus Eiweiß und 10 g je Portion")
@@ -153,8 +156,11 @@ internal fun ProteinContent(foods: List<FoodEntry>, totalG: Double, goalG: Int, 
 }
 
 @Composable
-private fun ProteinRow(icon: String, name: String, sub: String?, kcal: Double, proteinG: Double) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ProteinRow(icon: String, name: String, sub: String?, kcal: Double, proteinG: Double, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = if (sub == null) "Eintrag ändern" else "Eintragen", onClick = onClick) else Modifier)
+            .padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(icon, fontSize = 15.sp, modifier = Modifier.width(26.dp))
         Column(Modifier.weight(1f)) {
             Text(name, fontSize = 13.sp, lineHeight = 17.sp, color = PageInk, maxLines = 2, overflow = TextOverflow.Ellipsis)

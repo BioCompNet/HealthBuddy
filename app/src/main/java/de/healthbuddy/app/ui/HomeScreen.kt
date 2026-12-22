@@ -118,7 +118,7 @@ internal fun girthChange(first: Girths?, now: Girths?): Double? {
 }
 
 @Composable
-internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing: Boolean = false) {
+internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing: Boolean = false, onStreak: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,6 +151,7 @@ internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing:
             Modifier
                 .clip(RoundedCornerShape(20.dp))
                 .background(if (isDark()) Color(0xFF4A3426) else AppTheme.colors.warmBg)
+                .clickable(onClickLabel = "Deine Woche ansehen", onClick = onStreak)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -167,13 +168,14 @@ internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing:
 }
 
 @Composable
-private fun Chip(label: String, value: String, good: Boolean, sub: String? = null) {
+private fun Chip(label: String, value: String, good: Boolean, sub: String? = null, onClickLabel: String, onClick: () -> Unit) {
     val dark = isDark()
     Column(
         Modifier
             .shadow(6.dp, RoundedCornerShape(16.dp), clip = false, ambientColor = Color(0x22463282), spotColor = Color(0x22463282))
             .clip(RoundedCornerShape(16.dp))
             .background(if (dark) Color(0xFF2A2540) else Color.White)
+            .clickable(onClickLabel = onClickLabel, onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 7.dp),
     ) {
         Text(label, fontSize = 11.sp, color = if (dark) Color(0xFFB9B2D6) else Muted)
@@ -213,12 +215,16 @@ internal fun SmallStepCard(step: String, done: Boolean, onDone: () -> Unit, onOt
 }
 
 @Composable
-internal fun WeekCard(streak: Streak) {
+internal fun WeekCard(streak: Streak, onDay: (java.time.LocalDate) -> Unit = {}) {
     SoftCard {
         Text("Diese Woche", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             streak.week.forEach { (day, mark) ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = mark != DayMark.FUTURE, onClickLabel = "Tag ansehen") { onDay(day) }.padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     val (bg, fg, label) = when (mark) {
                         DayMark.DONE -> Triple(Mint, Color.White, "✓")
                         DayMark.JOKER -> Triple(Color(0xFFFFE7C2), Color(0xFFB5794D), "🃏")
@@ -301,12 +307,21 @@ internal fun dayRings(
 
 /** Avatar in der Mitte, die Tagesringe als Bögen drumherum, Abnahme direkt am Körper. */
 @Composable
-internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: String, centerLabel: String) {
+internal fun HeroRings(
+    home: HomeData, allRings: List<DayRing>, centerValue: String, centerLabel: String,
+    onDay: () -> Unit = {}, onBody: () -> Unit = {}, onSport: () -> Unit = {}, onWeight: () -> Unit = {}, onMedal: () -> Unit = {},
+) {
     val rings = if (home.simple) allRings.take(1) else allRings.take(3)
     val dark = isDark()
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val iconBg = if (dark) Color(0xFF2A2540) else Color.White
-    Box(Modifier.fillMaxWidth().height(366.dp)) {
+    // Ringe und „kcal frei“ öffnen die Tagesrechnung; Figur, Schilder und Pille liegen als eigene Tippflächen darüber
+    Box(
+        Modifier.fillMaxWidth().height(366.dp).clickable(
+            interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null, onClickLabel = "Tagesrechnung ansehen", onClick = onDay,
+        ),
+    ) {
         Canvas(Modifier.fillMaxWidth().height(352.dp)) {
             val c = Offset(size.width / 2, 172.dp.toPx())
             // ruhiger Hintergrund hinter der Figur
@@ -355,6 +370,10 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
             Modifier.align(Alignment.TopCenter).padding(top = 52.dp).height(254.dp).aspectRatio(0.86f),
             shadow = false, tags = tags,
         )
+        Box(
+            Modifier.align(Alignment.TopCenter).padding(top = 54.dp).size(236.dp).clip(CircleShape)
+                .clickable(onClickLabel = "Körper öffnen", onClick = onBody),
+        )
         Row(Modifier.align(Alignment.TopCenter).padding(top = 304.dp), verticalAlignment = Alignment.Bottom) {
             Text(centerValue, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Text(" $centerLabel", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
@@ -366,6 +385,7 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
                     .padding(top = 336.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (dark) Color(0xFF33294A) else Color(0xFFF1EEFF))
+                    .clickable(onClickLabel = "Sport öffnen", onClick = onSport)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -392,13 +412,14 @@ internal fun HeroRings(home: HomeData, allRings: List<DayRing>, centerValue: Str
             if (m != null) Chip(
                 "⚖️ Gewicht", de("%.1f kg", m.currentKg), good = false,
                 sub = if (m.doneKg >= 0.1) m.sign + de("%.1f", m.doneKg) + " seit Start" else null,
+                onClickLabel = "Gewicht eintragen", onClick = onWeight,
             )
-            else if (now == null) Chip("Tipp", "Miss dich im\nKörper-Tab", good = false)
+            else if (now == null) Chip("Tipp", "Miss dich im\nKörper-Tab", good = false, onClickLabel = "Körper öffnen", onClick = onBody)
         }
         if (m != null && m.goalReached) {
-            Box(Modifier.align(Alignment.TopEnd)) { Chip("🎯 Ziel", "erreicht ✓", good = true) }
+            Box(Modifier.align(Alignment.TopEnd)) { Chip("🎯 Ziel", "erreicht ✓", good = true, onClickLabel = "Ziel ansehen", onClick = onMedal) }
         } else if (m != null) {
-            Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 ${m.sign}${m.nextText} kg", "${(m.progress * 100).roundToInt()} %", good = false) }
+            Box(Modifier.align(Alignment.TopEnd)) { Chip("🏅 ${m.sign}${m.nextText} kg", "${(m.progress * 100).roundToInt()} %", good = false, onClickLabel = "Nächste Medaille ansehen", onClick = onMedal) }
         }
     }
 }

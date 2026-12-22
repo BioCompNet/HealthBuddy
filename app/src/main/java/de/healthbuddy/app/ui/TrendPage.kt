@@ -57,19 +57,32 @@ internal fun trendTileValue(r: TrendReport?): String? = when {
 
 /** Seite „Bedarf & Prognose“: echter Verbrauch, geglättete Kurve mit Prognose, Zieldatum. */
 @Composable
-internal fun TrendContent(r: TrendReport?, gain: Boolean, onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
+internal fun TrendContent(
+    r: TrendReport?, gain: Boolean, onBack: () -> Unit, today: LocalDate = LocalDate.now(),
+    onWeight: () -> Unit = {}, onEaten: () -> Unit = {}, onTarget: () -> Unit = {},
+) {
+    val openWindow = LocalOpenWindow.current
+    val explainBurn = {
+        openWindow(
+            InfoWindow.Explain(
+                "🔥", "Dein echter Verbrauch", "So viel verbrauchst du im Schnitt am Tag, mit Alltag und Sport. Isst du weniger, nimmst du ab, isst du mehr, nimmst du zu.",
+                value = r?.tdee?.let { String.format(Locale.GERMANY, "%,d kcal", it) },
+            ),
+        )
+    }
     FeaturePage(
         "Bedarf & Prognose", "Aus deinem Essen und deiner Waage gelernt", TrendTop, TrendBottom, onBack,
         hero = {
             if (r?.tdee != null) {
                 Spacer(Modifier.height(14.dp))
-                Text(String.format(Locale.GERMANY, "%,d", r.tdee), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold)
+                Text(String.format(Locale.GERMANY, "%,d", r.tdee), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Kurz erklärt", onClick = explainBurn).padding(horizontal = 12.dp))
                 Text("kcal pro Tag verbrauchst du wirklich", color = Color.White.copy(alpha = 0.92f), fontSize = 14.sp)
             }
         },
     ) {
         if (r == null) {
-            PageCard("Noch keine Gewichtswerte", "⚖️") {
+            PageCard("Noch keine Gewichtswerte", "⚖️", onClick = onWeight, onClickLabel = "Gewicht eintragen") {
                 Text("Wieg dich ein paar Mal pro Woche morgens, dann lerne ich deinen echten Bedarf und sage dir, wann du dein Ziel erreichst.", color = PageSoft, fontSize = 13.sp)
             }
             return@FeaturePage
@@ -84,9 +97,9 @@ internal fun TrendContent(r: TrendReport?, gain: Boolean, onBack: () -> Unit, to
                 )
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    TrendStat("Gegessen Ø", r.avgIntake?.let { String.format(Locale.GERMANY, "%,d", it) } ?: "–", Color(0xFFE64A19))
-                    TrendStat("Waage", r.perWeek?.let { String.format(Locale.GERMANY, "%+.2f", it) + " kg/W" } ?: "–", TrendLine)
-                    TrendStat("Verbrauch", String.format(Locale.GERMANY, "%,d", r.tdee), TrendTop)
+                    TrendStat("Gegessen Ø", r.avgIntake?.let { String.format(Locale.GERMANY, "%,d", it) } ?: "–", Color(0xFFE64A19), onEaten)
+                    TrendStat("Waage", r.perWeek?.let { String.format(Locale.GERMANY, "%+.2f", it) + " kg/W" } ?: "–", TrendLine, onWeight)
+                    TrendStat("Verbrauch", String.format(Locale.GERMANY, "%,d", r.tdee), TrendTop, explainBurn)
                 }
                 Spacer(Modifier.height(8.dp))
                 r.plannedTdee?.let { p ->
@@ -109,7 +122,7 @@ internal fun TrendContent(r: TrendReport?, gain: Boolean, onBack: () -> Unit, to
         }
         // 2) Kurve
         PageCard("Gewicht ohne Wasser-Schwankungen", "📉") {
-            TrendChart(r, today)
+            Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Gewicht eintragen", onClick = onWeight)) { TrendChart(r, today) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                 Legend(Color(0xFFB9B3D6), "Waage", dot = true)
                 Legend(TrendLine, "Trend")
@@ -122,7 +135,7 @@ internal fun TrendContent(r: TrendReport?, gain: Boolean, onBack: () -> Unit, to
             )
         }
         // 3) Prognose
-        PageCard("Wann bist du am Ziel?", "🎯") {
+        PageCard("Wann bist du am Ziel?", "🎯", onClick = onTarget, onClickLabel = "Zielgewicht ändern") {
             when {
                 r.target == null -> Text("Setz in den Einstellungen ein Zielgewicht, dann rechne ich das Datum aus.", fontSize = 13.sp, color = PageSoft)
                 r.reached -> Text("🎉 Ziel erreicht! Trend ${kg(r.trendKg)}, Ziel ${kg(r.target)}.", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PageInk)
@@ -150,8 +163,8 @@ internal fun TrendContent(r: TrendReport?, gain: Boolean, onBack: () -> Unit, to
 }
 
 @Composable
-private fun TrendStat(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun TrendStat(label: String, value: String, color: Color, onClick: () -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = color)
         Text(label, fontSize = 11.sp, color = PageSoft)
     }

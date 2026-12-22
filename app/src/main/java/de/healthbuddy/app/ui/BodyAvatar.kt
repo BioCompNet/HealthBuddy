@@ -3,6 +3,8 @@ package de.healthbuddy.app.ui
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,9 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -53,14 +58,15 @@ fun BodyAvatar(
     modifier: Modifier = Modifier,
     direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
     showPrevious: Boolean = true,
+    onPart: ((BodyPart) -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth()) {
-        AvatarFigure(current, previous?.takeIf { showPrevious }, Modifier.fillMaxWidth().aspectRatio(0.86f))
+        AvatarFigure(current, previous?.takeIf { showPrevious }, Modifier.fillMaxWidth().aspectRatio(0.86f), onPart = onPart)
         Spacer(Modifier.padding(top = 6.dp))
         val parts = BodyPart.entries
         parts.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { p -> ValueTile(p, current[p], previous?.get(p), Modifier.weight(1f), direction) }
+                row.forEach { p -> ValueTile(p, current[p], previous?.get(p), Modifier.weight(1f), direction, onPart?.let { { it(p) } }) }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
@@ -86,6 +92,8 @@ fun AvatarFigure(
     shadow: Boolean = true,
     /** Kleine Schildchen direkt am Körper, z. B. "Bauch −10". */
     tags: List<Pair<BodyPart, String>> = emptyList(),
+    /** Antippen einer Körperstelle. */
+    onPart: ((BodyPart) -> Unit)? = null,
 ) {
     val profile = LocalAvatarProfile.current
     // fehlt eine Stelle in einer der beiden Messungen, den bekannten Wert der anderen nehmen,
@@ -107,7 +115,16 @@ fun AvatarFigure(
     }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     val ghostPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 72 } }
-    Canvas(modifier) {
+    val tapPart by androidx.compose.runtime.rememberUpdatedState(onPart)
+    val taps = if (onPart == null) Modifier else Modifier.pointerInput(edgesNow) {
+        detectTapGestures { p ->
+            val k = min(size.width / AvatarWarp.BMP_W, size.height / AvatarWarp.BMP_H)
+            val x = (p.x - (size.width - AvatarWarp.BMP_W * k) / 2) / k
+            val y = (p.y - (size.height - AvatarWarp.BMP_H * k) / 2) / k
+            AvatarWarp.partAt(x, y, edgesNow)?.let { tapPart?.invoke(it) }
+        }
+    }
+    Canvas(modifier.then(taps)) {
         val boxW = AvatarWarp.BMP_W
         val k = min(size.width / boxW, size.height / AvatarWarp.BMP_H)
         val dx = (size.width - AvatarWarp.BMP_W * k) / 2
@@ -158,11 +175,14 @@ fun AvatarFigure(
 private fun ValueTile(
     part: BodyPart, now: Double?, before: Double?, modifier: Modifier,
     direction: de.healthbuddy.app.goal.GoalDirection = de.healthbuddy.app.goal.GoalDirection.LOSE,
+    onClick: (() -> Unit)? = null,
 ) {
     val diff = if (now != null && before != null) now - before else null
     Row(
         modifier
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = "${part.label}: alle Messungen", onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -393,6 +413,19 @@ internal object AvatarWarp {
     }
 
     /** Stelle (x, y) in der Vorlage, an der ein Schildchen für die Körperstelle sitzt. */
+    /** Körperstelle unter einem Tipp (Bild-Koordinaten); null neben der Figur. */
+    fun partAt(x: Float, y: Float, e: Edges): BodyPart? {
+        val f = (y - TOP) / FIG_H
+        if (f !in 0f..1f) return null
+        val i = e.ys.indices.minByOrNull { abs(e.ys[it] - y) } ?: return null
+        val half = (e.right[i] - CX).coerceAtLeast(20f)
+        val off = abs(x - CX)
+        if (off > half + 30f) return null
+        // auf Höhe von Brust und Bauch gehört der äußere Rand zum Arm
+        if (f in 0.24f..0.50f && off > half * 0.68f) return BodyPart.UPPER_ARM
+        return BodyPart.entries.filter { it != BodyPart.UPPER_ARM }.minByOrNull { abs(frac(it) - f) }
+    }
+
     fun anchor(p: BodyPart, e: Edges): Pair<Float, Float> {
         val y = yOf(frac(p))
         val i = e.ys.indices.minByOrNull { abs(e.ys[it] - y) } ?: return CX to y

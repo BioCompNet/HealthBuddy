@@ -1,6 +1,7 @@
 package de.healthbuddy.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -73,8 +74,11 @@ internal fun FeaturePage(
 
 /** Weiße Karte mit Titel. */
 @Composable
-internal fun PageCard(title: String? = null, emoji: String? = null, tint: Color = Color.White, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(tint).padding(16.dp)) {
+internal fun PageCard(title: String? = null, emoji: String? = null, tint: Color = Color.White, onClick: (() -> Unit)? = null, onClickLabel: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(tint)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier).padding(16.dp),
+    ) {
         if (title != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
             emoji?.let { Text(it, fontSize = 18.sp, modifier = Modifier.padding(end = 8.dp)) }
             Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PageInk)

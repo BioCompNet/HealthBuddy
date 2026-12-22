@@ -707,6 +707,10 @@ class HealthConnectManager(private val context: Context) {
                 workoutKcal(WorkoutEntry(s.metadata.id, "", s.exerciseType, s.startTime, s.endTime, false)).kcal.toInt()
             }.getOrNull()?.takeIf { it > 0 }
             val sport = de.healthbuddy.app.sport.SportCatalog.byType(s.exerciseType)
+            val entry = WorkoutEntry(
+                s.metadata.id, s.title ?: sport?.name ?: exerciseName(s.exerciseType), s.exerciseType, s.startTime, s.endTime,
+                ownEntry = s.metadata.dataOrigin.packageName == context.packageName, clientRecordId = s.metadata.clientRecordId,
+            )
             de.healthbuddy.app.analysis.Workout(
                 type = sport?.name ?: exerciseName(s.exerciseType),
                 emoji = sport?.emoji ?: "💪",
@@ -717,6 +721,7 @@ class HealthConnectManager(private val context: Context) {
                 recoveryDrop1Min = if (atEnd != null && after != null && atEnd > 100) (atEnd - after).toInt().takeIf { it in 0..80 } else null,
                 strength = s.exerciseType in STRENGTH_TYPES,
                 distanceKm = if (perMin.size >= minutes / 3 && s.exerciseType !in STRENGTH_TYPES) distanceKm(s.startTime, s.endTime) else null,
+                entry = entry,
             )
         }
     }

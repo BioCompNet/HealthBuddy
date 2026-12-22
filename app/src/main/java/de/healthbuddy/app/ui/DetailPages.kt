@@ -36,9 +36,19 @@ import de.healthbuddy.app.MainViewModel
 /** Ganze Seite für Schlaf oder Sport, mit Laden, „noch keine Daten“ und Hinweis auf fehlende Rechte. */
 @Composable
 fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit) {
-    val close = { vm.detail = null }
+    val close = { vm.back() }
+    val window: (InfoWindow) -> Unit = { vm.window = it }
     if (which == "week") {
-        WeekPage(vm.week, vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, close)
+        WeekPage(vm.week, vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, close, onTile = { label ->
+            when (label) {
+                "Eiweiß" -> vm.openDetail("protein")
+                "Schlaf" -> vm.openDetail("sleep")
+                "Sport" -> vm.openDetail("sport")
+                "Im Plan" -> vm.jumpTo(1, "kcal")
+                "Schritte" -> window(InfoWindow.Steps)
+                "Trinken" -> window(InfoWindow.Water)
+            }
+        }, onWeight = { window(InfoWindow.Weight) })
         return
     }
     val gain = vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN
@@ -46,10 +56,24 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit)
         "protein" -> {
             val ideas = vm.suggestions().filter { it.template.proteinG >= 12 }
                 .sortedByDescending { it.template.proteinG / it.template.kcal.coerceAtLeast(1.0) }.take(3)
-            ProteinContent(vm.summary.foods, vm.summary.proteinG, vm.prefs.effectiveProteinG, ideas, close)
+            ProteinContent(
+                vm.summary.foods, vm.summary.proteinG, vm.prefs.effectiveProteinG, ideas, close,
+                onFood = { vm.foodForm = it },
+                onIdea = { t ->
+                    vm.foodForm = de.healthbuddy.app.FoodEntry(
+                        "", t.name, t.kcal, java.time.Instant.now(), de.healthbuddy.app.HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG,
+                    )
+                },
+            )
             return
         }
-        "trend" -> { TrendContent(vm.trend, gain, close); return }
+        "trend" -> {
+            TrendContent(
+                vm.trend, gain, close,
+                onWeight = { window(InfoWindow.Weight) }, onEaten = { vm.jumpTo(1, "kcal") }, onTarget = { vm.jumpTo(3, "target") },
+            )
+            return
+        }
         "coach" -> {
             CoachContent(
                 vm.coachMessages, vm.coachBusy,
@@ -74,7 +98,7 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit)
         }
     }
     if (which == "recovery") {
-        RecoveryPage(vm.readiness, close, vm.illness)
+        RecoveryPage(vm.readiness, close, vm.illness, onSleep = { vm.openDetail("sleep") }, onSport = { vm.openDetail("sport") })
         return
     }
     val sleep = which == "sleep"

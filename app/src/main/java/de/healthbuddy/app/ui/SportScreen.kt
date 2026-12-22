@@ -2,6 +2,7 @@ package de.healthbuddy.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,6 +45,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 internal object SportColors {
     val Top = Color(0xFF0B2E6B)
@@ -59,16 +63,20 @@ private fun sp(v: Float) = TextUnit(v, TextUnitType.Sp)
 private fun de1(v: Double) = "%.1f".format(Locale.GERMAN, v)
 
 /** Ganze Sportseite: Fitness-Kopf, Wochenziel, Pulszonen, Trainingslast, Ruhepuls, Fortschritt, Einheiten, Tipps. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun SportContent(r: SportReport, onBack: () -> Unit = {}, part: Int = 0) {
     // part 1–4 nur für Vorschaubilder (lange Seite in Stücken), 0 = alles
     fun show(p: Int) = part == 0 || part == p
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val toWeek = androidx.compose.runtime.remember { BringIntoViewRequester() }
+    val toResting = androidx.compose.runtime.remember { BringIntoViewRequester() }
     Column(Modifier.fillMaxWidth().background(SportColors.Page)) {
-        if (show(1)) SportHeader(r, onBack)
+        if (show(1)) SportHeader(r, onBack, onResting = { scope.launch { toResting.bringIntoView() } }, onWeek = { scope.launch { toWeek.bringIntoView() } })
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (show(1)) { r.fitness?.let { FitnessCard(it) }; WeekGoalCard(r) }
+            if (show(1)) { r.fitness?.let { FitnessCard(it) }; Box(Modifier.bringIntoViewRequester(toWeek)) { WeekGoalCard(r) } }
             if (show(2)) { ZonesCard(r); LoadCard(r) }
-            if (show(3)) { RestingCard(r); ProgressCard(r) }
+            if (show(3)) { Box(Modifier.bringIntoViewRequester(toResting)) { RestingCard(r) }; ProgressCard(r) }
             if (show(4)) { RecentCard(r); SportTips(r); SportMethod() }
         }
     }
@@ -85,7 +93,8 @@ private fun SCard(title: String, subtitle: String? = null, content: @Composable 
 }
 
 @Composable
-private fun SportHeader(r: SportReport, onBack: () -> Unit) {
+private fun SportHeader(r: SportReport, onBack: () -> Unit, onResting: () -> Unit, onWeek: () -> Unit) {
+    val openWindow = LocalOpenWindow.current
     Box(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
@@ -110,36 +119,57 @@ private fun SportHeader(r: SportReport, onBack: () -> Unit) {
                 Text("Sport & Fitness", color = Color.White, fontWeight = FontWeight.Bold, fontSize = sp(20f))
             }
             Spacer(Modifier.height(8.dp))
-            Text("Deine Ausdauer (VO₂max)", color = Color.White.copy(alpha = 0.75f), fontSize = sp(13f))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(r.vo2.lastOrNull()?.let { de1(it.value) } ?: "–", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = sp(56f))
-                Spacer(Modifier.width(6.dp))
-                Text("ml/kg/min", color = Color.White.copy(alpha = 0.7f), fontSize = sp(13f), modifier = Modifier.padding(bottom = 12.dp))
+            Column(
+                Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = "VO₂max kurz erklärt") {
+                    openWindow(
+                        InfoWindow.Explain(
+                            "🫁", "VO₂max", "So viel Sauerstoff kann dein Körper bei voller Anstrengung nutzen. Je höher, desto besser deine Ausdauer. " +
+                                "Regelmäßiges Ausdauertraining hebt den Wert über Wochen.",
+                            value = r.vo2.lastOrNull()?.let { de1(it.value) + " ml/kg/min" },
+                        ),
+                    )
+                }.padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Deine Ausdauer (VO₂max)", color = Color.White.copy(alpha = 0.75f), fontSize = sp(13f))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(r.vo2.lastOrNull()?.let { de1(it.value) } ?: "–", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = sp(56f))
+                    Spacer(Modifier.width(6.dp))
+                    Text("ml/kg/min", color = Color.White.copy(alpha = 0.7f), fontSize = sp(13f), modifier = Modifier.padding(bottom = 12.dp))
+                }
+                r.vo2Change?.let { c ->
+                    Text(
+                        (if (c >= 0) "▲ +" else "▼ ") + de1(c) + " seit " + (r.vo2.firstOrNull()?.date?.format(DateTimeFormatter.ofPattern("MMMM", Locale.GERMAN)) ?: ""),
+                        color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = sp(13f),
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background((if (c >= 0) SportColors.Good else SportColors.Warn).copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 3.dp),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Spark(r.vo2.map { it.value }, Modifier.width(240.dp).height(46.dp), Color.White)
+                if (r.vo2Estimated) Text("geschätzt aus Ruhe- und Maximalpuls", color = Color.White.copy(alpha = 0.55f), fontSize = sp(11f))
             }
-            r.vo2Change?.let { c ->
-                Text(
-                    (if (c >= 0) "▲ +" else "▼ ") + de1(c) + " seit " + (r.vo2.firstOrNull()?.date?.format(DateTimeFormatter.ofPattern("MMMM", Locale.GERMAN)) ?: ""),
-                    color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = sp(13f),
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background((if (c >= 0) SportColors.Good else SportColors.Warn).copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 3.dp),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Spark(r.vo2.map { it.value }, Modifier.width(240.dp).height(46.dp), Color.White)
-            if (r.vo2Estimated) Text("geschätzt aus Ruhe- und Maximalpuls", color = Color.White.copy(alpha = 0.55f), fontSize = sp(11f))
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SChip("❤️", "${r.hrRest}", "Ruhepuls")
-                SChip("🔥", "${r.hrMax}", "Maximalpuls")
-                SChip("⚡", "${r.intensityMin}", "Intensitätsmin.")
+                SChip("❤️", "${r.hrRest}", "Ruhepuls", onResting)
+                SChip("🔥", "${r.hrMax}", "Maximalpuls") {
+                    openWindow(
+                        InfoWindow.Explain(
+                            "🔥", "Maximalpuls", "So schnell schlägt dein Herz höchstens. Ich nehme deinen höchsten gemessenen Wert oder rechne ihn aus dem Alter. " +
+                                "Daraus entstehen deine Pulszonen. Ein hoher oder niedriger Wert ist weder gut noch schlecht.",
+                            value = "${r.hrMax} Schläge/min",
+                        ),
+                    )
+                }
+                SChip("⚡", "${r.intensityMin}", "Intensitätsmin.", onWeek)
             }
         }
     }
 }
 
 @Composable
-private fun SChip(icon: String, value: String, label: String) {
+private fun SChip(icon: String, value: String, label: String, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.14f)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("$icon $value", color = Color.White, fontWeight = FontWeight.Bold, fontSize = sp(15f))
@@ -196,9 +226,18 @@ private fun WeekGoalCard(r: SportReport) {
     }
 }
 
+/** Pulszone in zwei Sätzen: wie es sich anfühlt und was es bringt. */
+private fun zoneText(n: Int) = when (n) {
+    1 -> "Ganz locker, du könntest dabei singen. Gut zum Aufwärmen und Erholen."
+    2 -> "Angenehm, du kannst dich gut unterhalten. Hier baust du Ausdauer und Fettstoffwechsel auf."
+    3 -> "Zügig, Reden geht nur noch in kurzen Sätzen. Macht dich auf längeren Strecken schneller."
+    4 -> "Anstrengend, nur noch einzelne Wörter. Verbessert dein Tempo, danach brauchst du Erholung."
+    else -> "Volle Kraft, nur für kurze Abschnitte. Bringt Spitzenleistung, ein- bis zweimal pro Woche reicht."
+}
+
 @Composable
 private fun ZonesCard(r: SportReport) {
-    val total = r.weekZoneMin.sum().coerceAtLeast(1)
+    val openWindow = LocalOpenWindow.current
     SCard("Pulszonen · 7 Tage", "Nach deiner Herzfrequenzreserve (${r.hrRest}–${r.hrMax})") {
         Row(Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(9.dp))) {
             r.weekZoneMin.forEachIndexed { i, m -> if (m > 0) Box(Modifier.weight(m.toFloat()).height(18.dp).background(SportColors.Zones[i])) }
@@ -207,7 +246,12 @@ private fun ZonesCard(r: SportReport) {
         val maxM = r.weekZoneMin.max().coerceAtLeast(1)
         r.zones.reversed().forEach { z ->
             val m = r.weekZoneMin[z.number - 1]
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Zone kurz erklärt") {
+                    openWindow(InfoWindow.Explain("❤️", "Zone ${z.number}: ${z.name}", zoneText(z.number), value = "${z.fromBpm}–${z.toBpm} Schläge/min"))
+                }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(SportColors.Zones[z.number - 1]), contentAlignment = Alignment.Center) {
                     Text("${z.number}", fontWeight = FontWeight.Bold, color = Color.White, fontSize = sp(13f))
                 }
@@ -367,9 +411,14 @@ private fun ProgressCard(r: SportReport) {
 
 @Composable
 private fun RecentCard(r: SportReport) {
+    val openWindow = LocalOpenWindow.current
     SCard("Letzte Einheiten") {
         r.recent.forEach { w ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .clickable(onClickLabel = "Einheit ansehen") { openWindow(InfoWindow.Session(w, r.zones)) }.padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEAF3F8)), contentAlignment = Alignment.Center) { Text(w.emoji, fontSize = sp(22f)) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {

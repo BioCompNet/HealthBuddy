@@ -108,7 +108,7 @@ private fun TrafficLight(l: Light, modifier: Modifier = Modifier) {
 
 /** Ganze Seite: Ampel, Bausteine, Verlauf, Methode. */
 @Composable
-fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}, illness: de.healthbuddy.app.analysis.IllnessWarning? = null) {
+fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}, illness: de.healthbuddy.app.analysis.IllnessWarning? = null, onSleep: () -> Unit = {}, onSport: () -> Unit = {}) {
     val c = RecoveryColors.of(r.light)
     Column(Modifier.fillMaxWidth().background(RecoveryColors.Page)) {
         Column(
@@ -144,7 +144,7 @@ fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}, illness: de.healthbud
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             illness?.let { IllnessCard(it) }
             Text("Woraus sich das ergibt", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = RecoveryColors.Ink)
-            r.factors.forEach { FactorCard(it) }
+            r.factors.forEach { f -> FactorCard(f, if (f.label.startsWith("Training")) onSport else onSleep) }
             if (r.history.size >= 3) HistoryCard(r)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp)) {
                 Text("So rechne ich", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = RecoveryColors.Ink)
@@ -161,9 +161,12 @@ fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}, illness: de.healthbud
 }
 
 @Composable
-private fun FactorCard(f: ReadinessFactor) {
+private fun FactorCard(f: ReadinessFactor, onClick: () -> Unit) {
     val col = f.score?.let { RecoveryColors.ofScore(it) } ?: Color(0xFFB0BAC1)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(14.dp)) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)
+            .clickable(onClickLabel = "${f.label} im Detail", onClick = onClick).padding(14.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(col.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { Text(f.emoji, fontSize = 19.sp) }
             Spacer(Modifier.width(10.dp))
@@ -175,6 +178,7 @@ private fun FactorCard(f: ReadinessFactor) {
                 }
             }
             f.score?.let { Text("$it", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = col) }
+            Text("  ›", fontSize = 20.sp, color = RecoveryColors.Soft)
         }
         f.score?.let { s ->
             Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFEDF1F3))) {
@@ -188,11 +192,22 @@ private fun FactorCard(f: ReadinessFactor) {
 @Composable
 private fun HistoryCard(r: Readiness) {
     val all = r.history + (r.date to r.score)
+    val openWindow = LocalOpenWindow.current
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(14.dp)) {
         Text("Die letzten ${all.size} Tage", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = RecoveryColors.Ink)
         Row(Modifier.fillMaxWidth().height(110.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
             all.forEach { (d, s) ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).clickable(onClickLabel = "Tag ansehen") {
+                        openWindow(
+                            InfoWindow.Explain(
+                                "🚦", d.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)),
+                                "Erholung von 0 bis 100. Ab 70 bist du gut erholt, unter 45 tut ein ruhiger Tag gut.", value = "$s",
+                            ),
+                        )
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Box(Modifier.fillMaxWidth().height((s * 0.65f).coerceAtLeast(4f).dp).clip(RoundedCornerShape(5.dp)).background(RecoveryColors.ofScore(s)))
                     Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale.GERMAN), fontSize = 10.sp, color = RecoveryColors.Soft)
                 }
@@ -203,10 +218,12 @@ private fun HistoryCard(r: Readiness) {
 
 /** Detailseite mit Scrollen; ohne Daten ein freundlicher Hinweis. */
 @Composable
-internal fun RecoveryPage(r: Readiness?, onBack: () -> Unit, illness: de.healthbuddy.app.analysis.IllnessWarning? = null) {
+internal fun RecoveryPage(
+    r: Readiness?, onBack: () -> Unit, illness: de.healthbuddy.app.analysis.IllnessWarning? = null, onSleep: () -> Unit = {}, onSport: () -> Unit = {},
+) {
     Box(Modifier.fillMaxSize().background(RecoveryColors.Page)) {
         if (r != null) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { RecoveryContent(r, onBack, illness) }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { RecoveryContent(r, onBack, illness, onSleep, onSport) }
         } else {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("🚦", fontSize = 56.sp)
