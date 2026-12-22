@@ -63,6 +63,7 @@ class HomeFullTest {
     @Test fun variante_b_2() = part(1, 2)
 
     @Test fun neu_startseite_unten() = part(1, extra = true)
+    @Test fun neu_startseite_ende() = part(2, extra = true)
 
     private fun part(k: Int, layout: Int = 2, extra: Boolean = false) {
         val s = ScreenshotTest()
@@ -89,6 +90,7 @@ class HomeFullTest {
                         onOpenCoach = if (extra) ({}) else null,
                         fasting = if (extra) de.healthbuddy.app.analysis.FastingState(java.time.Instant.now().minusSeconds(48000), java.time.Duration.ofMinutes(800), 16) else null,
                         trendTile = if (extra) "5. März" else null,
+                        yesterdayFoods = if (extra) s.summary.foods else emptyList(),
                     )
                   }
                 }
