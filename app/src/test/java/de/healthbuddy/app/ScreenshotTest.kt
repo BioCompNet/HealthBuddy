@@ -1196,7 +1196,7 @@ class ScreenshotTest {
 
     @Test fun eiweiss_seite() = page {
         val ideas = de.healthbuddy.app.food.Suggest.suggest(1170.0, 51.0, emptyList(), emptyList()).filter { it.template.proteinG >= 12 }.take(3)
-        de.healthbuddy.app.ui.ProteinContent(proteinDay.foods, proteinDay.proteinG, 130, ideas) {}
+        de.healthbuddy.app.ui.ProteinContent(proteinDay.foods, proteinDay.proteinG, 130, ideas, onBack = {})
     }
 
     @Test fun eiweiss_suche() = sheet {
