@@ -34,7 +34,7 @@ internal object Yesterday {
         val items = same.sortedBy { it.time }.map { e ->
             val s = AmountEdit.split(e.name)
             val g = s.number?.takeIf { s.unitWord in setOf("g", "ml") } ?: 0.0
-            FoodItem(s.base, g, e.kcal, e.proteinG, e.carbsG, e.fatG, ref = YESTERDAY_REF + s.base)
+            FoodItem(s.base, g, e.kcal, e.proteinG, e.carbsG, e.fatG, ref = YESTERDAY_REF + s.base, sugarG = e.sugarG)
         }
         val title = when (meal) {
             MealType.MEAL_TYPE_BREAKFAST -> "Frühstück wie gestern"

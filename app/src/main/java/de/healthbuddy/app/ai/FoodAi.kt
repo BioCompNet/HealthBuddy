@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import de.healthbuddy.app.AiProvider
 import de.healthbuddy.app.Prefs
+import de.healthbuddy.app.food.OwnFoods
 
 /**
  * Einstiegspunkt für die Essens-Erkennung. Wählt je nach Einstellung
@@ -25,33 +26,42 @@ class FoodAi(context: Context, private val prefs: Prefs) {
     /** Lädt die Nährwerttabelle (BLS) einmalig im Hintergrund. */
     private suspend fun ensureBls() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Bls.load(appContext) }
 
+    /** Selbst angelegte Lebensmittel, jedes Mal frisch gelesen (auch für die App-Funktionen). */
+    private fun ownFoods() = OwnFoods.fromJson(prefs.ownFoodsJson)
+
     suspend fun analyzeText(text: String, ignoreLimit: Boolean = false): FoodAnalysis {
         ensureBls()
+        val own = ownFoods()
+        val names = OwnFoods.relevantNames(own, text)
         return try {
-            val viaGroq = if (useGroq) try { groq.analyzeText(text) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } else null
+            val viaGroq = if (useGroq) try { groq.analyzeText(text, names) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } else null
             viaGroq ?: run(
-                local = { nano.analyzeText(text) },
-                remote = { cloud.analyzeText(text, ignoreLimit) },
+                local = { nano.analyzeText(text, names) },
+                remote = { cloud.analyzeText(text, ignoreLimit, names) },
             )
         } catch (e: IllegalStateException) {
             // Antwort unlesbar: nicht abbrechen, sondern den Text zum Selbst-Ausfüllen anbieten
             FoodAnalysis(isFood = true, title = text, items = emptyList(), source = "Ohne KI-Schätzung (${e.message})")
         }.let { a ->
             // Gesagtes ist immer Essen; erkennt die KI nichts, bleibt der Text als Eintrag zum Ausfüllen
-            if (a.items.isNotEmpty()) finish(a.copy(isFood = true, items = brands(a.items)), text)
+            val items = a.items.ifEmpty { OwnFoods.fromText(text, own) }
+            if (items.isNotEmpty()) finish(a.copy(isFood = true, items = brands(OwnFoods.recognize(items, text, own))), text, own)
             else a.copy(isFood = true, title = text, items = listOf(FoodItem(text, 0.0, 0.0)))
         }
     }
 
     suspend fun analyzePhoto(bitmap: Bitmap, hint: String? = null, ignoreLimit: Boolean = false): FoodAnalysis {
         ensureBls()
+        val own = ownFoods()
+        // Auf dem Foto kann alles sein: alle Namen mitgeben, höchstens 30
+        val names = own.map { it.name }.take(30)
         return run(
-            local = { nano.analyzePhoto(bitmap, hint) },
-            remote = { cloud.analyzePhoto(bitmap, hint, ignoreLimit) },
+            local = { nano.analyzePhoto(bitmap, hint, names) },
+            remote = { cloud.analyzePhoto(bitmap, hint, ignoreLimit, names) },
         ).let { a ->
             // Foto + Satz: der Satz sagt, was es ist und wie viel gesagt wurde, das Foto zeigt den Rest
-            if (!hint.isNullOrBlank() && a.items.isNotEmpty()) finish(a.copy(isFood = true, items = brands(a.items)), hint)
-            else Plausibility.fix(a.copy(items = a.items.map { Bls.apply(it) }))
+            if (!hint.isNullOrBlank() && a.items.isNotEmpty()) finish(a.copy(isFood = true, items = brands(OwnFoods.recognize(a.items, hint, own))), hint, own)
+            else Plausibility.fix(a.copy(items = OwnFoods.recognize(a.items, null, own).map { OwnFoods.values(Bls.apply(it), own) }))
         }
     }
 
@@ -93,10 +103,14 @@ class FoodAi(context: Context, private val prefs: Prefs) {
         else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { items.map { OpenFoodFacts.apply(it) } }
 
     companion object {
-        /** Gemeinsamer Abschluss (auch für den KI-Test): Mengen nach dem Gesagten, BLS-Nährwerte, Plausibilität. */
-        fun finish(a: FoodAnalysis, text: String): FoodAnalysis =
+        /**
+         * Gemeinsamer Abschluss (auch für den KI-Test): Mengen nach dem Gesagten, BLS-Nährwerte, Gelerntes, Plausibilität.
+         * Eigene Lebensmittel haben Vorrang, auch wenn erst das Gelernte zu ihrem Namen führt.
+         */
+        fun finish(a: FoodAnalysis, text: String, own: List<de.healthbuddy.app.food.OwnFood> = emptyList()): FoodAnalysis =
             Plausibility.fix(a.copy(items = de.healthbuddy.app.food.Portions.fitToSpoken(a.items, text).map { Bls.apply(it) }
-                .map { de.healthbuddy.app.food.Learned.apply(it, text) }))
+                .map { if (OwnFoods.isOwn(it.ref)) it else de.healthbuddy.app.food.Learned.apply(it, text) }
+                .map { OwnFoods.values(it, own) }))
     }
 
     private suspend fun run(

@@ -64,6 +64,7 @@ abstract class BaseHealthBuddyAppFunctionService : AppFunctionService() {
             proteinG = analysis.totalProtein,
             carbsG = analysis.totalCarbs,
             fatG = analysis.totalFat,
+            sugarG = analysis.totalSugar,
         )
         // Eintrag ist gespeichert; ein Lesefehler im Hintergrund darf nicht zu "nochmal eintragen" führen
         val remaining = try {

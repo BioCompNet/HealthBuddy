@@ -21,17 +21,17 @@ class GeminiCloudAnalyzer(
 ) {
     val isConfigured: Boolean get() = prefs.geminiApiKey.isNotBlank()
 
-    suspend fun analyzeText(text: String, ignoreLimit: Boolean = false): FoodAnalysis =
+    suspend fun analyzeText(text: String, ignoreLimit: Boolean = false, own: List<String> = emptyList()): FoodAnalysis =
         call(
             model = prefs.textModel,
             kind = "Text",
-            parts = JSONArray().put(JSONObject().put("text", FoodPrompt.forText(text))),
+            parts = JSONArray().put(JSONObject().put("text", FoodPrompt.forText(text, own))),
             priceIn = prefs.textPriceIn.toDouble(),
             priceOut = prefs.textPriceOut.toDouble(),
             ignoreLimit = ignoreLimit,
         )
 
-    suspend fun analyzePhoto(bitmap: Bitmap, hint: String?, ignoreLimit: Boolean = false): FoodAnalysis {
+    suspend fun analyzePhoto(bitmap: Bitmap, hint: String?, ignoreLimit: Boolean = false, own: List<String> = emptyList()): FoodAnalysis {
         val jpeg = withContext(Dispatchers.Default) {
             val scaled = scaleDown(bitmap, 1024)
             ByteArrayOutputStream().use {
@@ -41,7 +41,7 @@ class GeminiCloudAnalyzer(
         }
         val parts = JSONArray()
             .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", jpeg)))
-            .put(JSONObject().put("text", FoodPrompt.forPhoto(hint)))
+            .put(JSONObject().put("text", FoodPrompt.forPhoto(hint, own)))
         return call(
             model = prefs.photoModel,
             kind = "Foto",
