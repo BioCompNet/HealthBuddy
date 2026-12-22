@@ -1,0 +1,981 @@
+package de.healthbuddy.app
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import de.healthbuddy.app.ai.CostLimitException
+import de.healthbuddy.app.ai.CostSummary
+import de.healthbuddy.app.ai.FoodAi
+import de.healthbuddy.app.ai.FoodAnalysis
+import de.healthbuddy.app.ai.NanoState
+import de.healthbuddy.app.goal.applyPlan
+import de.healthbuddy.app.goal.planInput
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Was gerade mit der KI-Erkennung passiert. */
+sealed interface Analysis {
+    data object Idle : Analysis
+    data class Running(val label: String, val spoken: String? = null) : Analysis
+    data class Result(val analysis: FoodAnalysis, val fromVoice: Boolean, val photo: Bitmap?) : Analysis
+    data class Failed(val message: String, val limitReached: Boolean, val retry: (() -> Unit)?) : Analysis
+}
+
+/** Eine Löschung, die sich zurücknehmen lässt. */
+class UndoInfo(val text: String, val restore: suspend () -> Unit)
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    val health = HealthConnectManager(app)
+    val prefs = Prefs(app)
+    val ai = FoodAi(app, prefs)
+    private val bodyStore = de.healthbuddy.app.body.BodyStore(app)
+
+    var body by mutableStateOf(bodyStore.all())
+        private set
+
+    var hasPermissions by mutableStateOf(false)
+        private set
+    var summary by mutableStateOf(DaySummary())
+        private set
+    /** true, sobald der heutige Tag einmal aus Health Connect gelesen wurde. */
+    var summaryLoaded by mutableStateOf(false)
+        private set
+    /** Zuletzt vorgelesenes Ergebnis (gegen doppeltes Vorlesen nach dem Drehen). */
+    var spokenFor: Any? = null
+    /** Gewichte wurden mindestens einmal gelesen (für den Fragebogen beim ersten Start). */
+    var weightsLoaded by mutableStateOf(false)
+        private set
+    var weights by mutableStateOf<List<WeightPoint>>(emptyList())
+        private set
+    var history by mutableStateOf<List<DayTotals>>(emptyList())
+        private set
+    var strengthWeek by mutableStateOf(0)
+        private set
+    var enduranceWeek by mutableStateOf(0)
+        private set
+    /** Wo man gerade ist (Reiter und darüber liegende Seite) und der Weg dorthin, für „Zurück“. */
+    private var nav by mutableStateOf(de.healthbuddy.app.ui.NavTrail())
+    /** Gewählter Reiter: 0 Heute, 1 Verlauf, 2 Körper, 3 Einstellungen. */
+    val tab: Int get() = nav.here.tab
+    /** Geöffnete Detailseite: "sleep", "sport" oder null. */
+    val detail: String? get() = nav.here.detail
+    /** Eindeutig je Besuch, damit eine neu geöffnete Seite oben anfängt und Zurück die alte Stelle zeigt. */
+    val placeId: Int get() = nav.here.id
+    val canGoBack: Boolean get() = nav.canGoBack
+    /** Stelle, zu der die Zielseite einmal scrollen soll ("kcal", "target"). */
+    var scrollTo by mutableStateOf<String?>(null)
+    /** Kleines Fenster nach einem Tipp auf einen Wert. */
+    var window by mutableStateOf<de.healthbuddy.app.ui.InfoWindow?>(null)
+    /** „Was esse ich noch?“ auf der Startseite öffnen. */
+    var suggestOpen by mutableStateOf(false)
+    /** Essen zum Ändern (mit id) oder vorausgefüllt zum Eintragen (ohne id), von überall aus. */
+    var foodForm by mutableStateOf<FoodEntry?>(null)
+    /** Zählt gespeicherte Änderungen, damit offene Fenster neu lesen. */
+    var writes by mutableStateOf(0)
+        private set
+
+    /** Reiter in der unteren Leiste: ein neuer Anfang, ohne Weg zurück. */
+    fun openTab(tab: Int) { nav = nav.start(tab) }
+    /** Sprung zu einem Reiter (und dort zu [scroll]); Zurück führt wieder hierher. */
+    fun jumpTo(tab: Int, scroll: String? = null) { nav = nav.go(tab, null); scrollTo = scroll }
+    fun back() { nav = nav.back() }
+    /** Ein beliebiger Tag für das Tagesfenster. */
+    suspend fun loadDay(date: java.time.LocalDate): DaySummary? = safely(null) { health.readDay(date) }
+
+    var sleepReport by mutableStateOf<de.healthbuddy.app.analysis.SleepReport?>(null)
+        private set
+    var sportReport by mutableStateOf<de.healthbuddy.app.analysis.SportReport?>(null)
+        private set
+    var detailLoading by mutableStateOf(false)
+        private set
+    var analysisMissingPermissions by mutableStateOf(false)
+        private set
+
+    /** Erholungs-Ampel von heute (null = keine Nachtwerte). */
+    var readiness by mutableStateOf<de.healthbuddy.app.analysis.Readiness?>(null)
+        private set
+    private var readinessAt = 0L
+    /** Krank-Frühwarnung (null = alles im Normalbereich). */
+    /** Selbst eingetragenes Trinken heute (ml) und was andere Apps in Health Connect eintragen. */
+    var waterOwnMl by mutableStateOf(0)
+    var waterOtherMl by mutableStateOf(0)
+
+    fun addWater(ml: Int) {
+        val today = java.time.LocalDate.now()
+        val log = de.healthbuddy.app.analysis.Hydration.parse(prefs.waterLog).toMutableMap()
+        val v = ((log[today] ?: 0) + ml).coerceAtLeast(0)
+        log[today] = v
+        prefs.waterLog = de.healthbuddy.app.analysis.Hydration.format(log, today)
+        waterOwnMl = v
+    }
+
+    var week by mutableStateOf<de.healthbuddy.app.analysis.WeekReport?>(null)
+    var illness by mutableStateOf<de.healthbuddy.app.analysis.IllnessWarning?>(null)
+        private set
+    /** Schlaf & Hunger (null = zu wenig Daten). */
+    var sleepHunger by mutableStateOf<de.healthbuddy.app.analysis.SleepHungerReport?>(null)
+        private set
+    /** Fett oder Muskeln? (null = keine Körperfett-Messungen) */
+    var composition by mutableStateOf<de.healthbuddy.app.analysis.CompositionReport?>(null)
+        private set
+
+    private suspend fun loadReadiness() {
+        val now = System.currentTimeMillis()
+        if (now - readinessAt < 10 * 60_000L) return
+        readinessAt = now
+        val nights = safely(emptyList()) { health.readAnalysisNights(31) }
+        val rest = safely(emptyList()) { health.readRestingSeries(35) }
+        val load = safely(emptyMap()) { health.workoutKcalByDay(30) }
+        readiness = de.healthbuddy.app.analysis.ReadinessAnalysis.compute(
+            nights, rest, load, prefs.sleepGoalHours.toDouble(), java.time.LocalDate.now(),
+        )
+        val (temp, o2) = safely(emptyList<de.healthbuddy.app.analysis.DayValue>() to emptyList()) { health.readTempAndSpo2(35) }
+        illness = de.healthbuddy.app.analysis.IllnessAnalysis.check(nights, rest, temp, o2)
+        sleepHunger = de.healthbuddy.app.analysis.SleepHungerAnalysis.analyze(
+            nights, safely(history) { health.readDailyTotals(31) }.associate { it.date to it.eatenKcal },
+        )
+        val today = java.time.LocalDate.now()
+        val totals = safely(history) { health.readDailyTotals(16) }
+        week = de.healthbuddy.app.analysis.WeekAnalysis.build(
+            today,
+            eaten = totals.associate { it.date to it.eatenKcal },
+            protein = totals.associate { it.date to it.proteinG },
+            steps = totals.associate { it.date to it.steps },
+            sportKcal = load, credit = creditByDay,
+            sleepMin = nights.associate { it.date to it.asleepMin },
+            weights = weights.map { it.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.kg },
+            water = de.healthbuddy.app.analysis.Hydration.parse(prefs.waterLog),
+            kcalGoal = prefs.dailyKcalGoal, proteinGoal = prefs.effectiveProteinG, stepGoal = prefs.stepGoal,
+            sleepGoalH = prefs.sleepGoalHours.toDouble(),
+            waterGoal = de.healthbuddy.app.analysis.Hydration.goalMl(prefs.sex, prefs.age, 0),
+            gain = prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN,
+        )
+        composition = de.healthbuddy.app.analysis.CompositionAnalysis.analyze(
+            safely(emptyList()) { health.readComposition(120) },
+            gain = prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN,
+        )
+    }
+
+    /** Detailseite öffnen und ihre Daten (neu) lesen. */
+    fun openDetail(which: String) {
+        nav = nav.go(nav.here.tab, which)
+        loadDetail(which)
+    }
+
+    private fun loadDetail(which: String) {
+        if (which == "recovery" || which == "week" || which == "protein") return
+        if (!health.isAvailable) return
+        viewModelScope.launch {
+            detailLoading = true
+            try {
+                analysisMissingPermissions = safely(false) { health.missingAnalysisPermissions() }
+                val age = prefs.age.takeIf { it > 0 } ?: 35
+                if (which == "sleep") {
+                    val nights = safely(emptyList()) { health.readAnalysisNights(30) }
+                    val days = safely(emptyList()) { health.readAnalysisWorkouts(30) }.map { it.start.toLocalDate() }.toSet()
+                    sleepReport = de.healthbuddy.app.analysis.SleepAnalysis.analyze(nights, age, days)
+                } else {
+                    val workouts = safely(emptyList()) { health.readAnalysisWorkouts(84) }
+                    val rest = safely(emptyList()) { health.readRestingSeries(90) }
+                    val vo2 = safely(emptyList()) { health.readVo2(180) }
+                    sportReport = if (workouts.isEmpty() && rest.isEmpty()) null
+                        else de.healthbuddy.app.analysis.SportAnalysis.analyze(workouts, rest, vo2, age, java.time.LocalDate.now())
+                }
+            } finally {
+                detailLoading = false
+            }
+        }
+    }
+
+    /** Schlaf der letzten Nächte in Minuten (neueste zuerst). */
+    var sleepNights by mutableStateOf<List<Long>>(emptyList())
+        private set
+    var recentFoods by mutableStateOf<List<de.healthbuddy.app.food.FoodTemplate>>(emptyList())
+        private set
+    var yesterdayFoods by mutableStateOf<List<FoodEntry>>(emptyList())
+        private set
+    init {
+        de.healthbuddy.app.food.Portions.loadCustom(prefs.customPieces)
+        de.healthbuddy.app.food.Portions.onCustomChanged = { prefs.customPieces = it }
+        de.healthbuddy.app.food.Learned.load(prefs.learnedFoods)
+        de.healthbuddy.app.food.Learned.onChanged = { prefs.learnedFoods = it }
+    }
+
+    var favorites by mutableStateOf(de.healthbuddy.app.food.FoodTemplates.fromJson(prefs.favoritesJson))
+        private set
+    /** Bedarfs-Fragebogen offen (beim ersten Start automatisch). */
+    var planWizardOpen by mutableStateOf(!prefs.planDone)
+    /** Mahlzeit, zu der das nächste KI-Ergebnis gehört (null = nach Uhrzeit). */
+    var pendingMealType by mutableStateOf<Int?>(null)
+    var costs by mutableStateOf(ai.costs.summary(prefs.monthlyLimitUsd.toDouble()))
+        private set
+    var nanoState by mutableStateOf(NanoState.UNKNOWN)
+        private set
+    var nanoProgress by mutableStateOf<String?>(null)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var analysis by mutableStateOf<Analysis>(Analysis.Idle)
+        private set
+    /** Letzte Löschung, die man rückgängig machen kann. */
+    var undo by mutableStateOf<UndoInfo?>(null)
+        private set
+    /** Sport-Gutschrift je Tag (kcal), für Verlauf und Nachjustieren. */
+    /** Tage mit Essens-Einträgen im letzten Jahr (Serie, Wiedereinstieg). */
+    var loggedDays by mutableStateOf<Set<java.time.LocalDate>>(emptySet())
+        private set
+    var creditByDay by mutableStateOf<Map<java.time.LocalDate, Double>>(emptyMap())
+        private set
+    /** Wird erhöht, wenn Einstellungen geändert wurden, damit die Oberfläche neu liest. */
+    var settingsVersion by mutableStateOf(0)
+        private set
+    /** Wird erhöht, wenn der Plan (Fragebogen, Vorschlag, Gewichts-Neuberechnung) Ziele ändert. */
+    var planVersion by mutableStateOf(0)
+        private set
+
+    private var refreshJob: kotlinx.coroutines.Job? = null
+    private var creditLoadedAt = 0L
+    /** Zählt Sport-Änderungen; der Cache gilt nur für den Stand, mit dem er geladen wurde. */
+    private var creditWrites = 0
+    private var creditGenLoaded = -1
+    private var creditPctUsed = -1
+
+    /** Übersicht aller Gesundheitsdaten (Einstellungen). */
+    var inventory by mutableStateOf<List<DataStat>?>(null)
+        private set
+    var inventoryLoading by mutableStateOf(false)
+        private set
+    var missingReads by mutableStateOf(0)
+        private set
+
+    fun loadInventory() {
+        if (!health.isAvailable || inventoryLoading) return
+        viewModelScope.launch {
+            inventoryLoading = true
+            try {
+                missingReads = safely(0) { health.missingReadPermissions() }
+                inventory = safely(inventory ?: emptyList()) { health.inventory() }
+            } finally {
+                inventoryLoading = false
+            }
+        }
+    }
+
+    /** „Neu laden“: fehlende Rechte (Gesamt-kcal, Strecke) einmal anfragen, dann alles neu lesen. */
+    fun resync(requestPermissions: () -> Unit) {
+        viewModelScope.launch {
+            if (health.isAvailable && safely(false) { health.missingWorkoutPermissions() } && !prefs.askedWorkoutPerms) {
+                prefs.askedWorkoutPerms = true
+                requestPermissions()
+            }
+            readinessAt = 0L
+            refresh()
+        }
+    }
+
+    fun refresh() {
+        refreshCosts()
+        viewModelScope.launch { nanoState = ai.nano.state() }
+        if (!health.isAvailable) return
+        // nur ein Lesedurchlauf gleichzeitig, der neueste gewinnt
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            loading = true
+            try {
+                hasPermissions = health.hasAllPermissions()
+                if (hasPermissions) {
+                    weights = safely(weights) { health.readWeights() }
+                    weightsLoaded = true
+                    health.weightKg = weights.lastOrNull()?.kg ?: prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 75.0
+                    health.restKcalPerDay = restKcalPerDay()
+                    summary = health.readDay()
+                    waterOwnMl = de.healthbuddy.app.analysis.Hydration.parse(prefs.waterLog)[java.time.LocalDate.now()] ?: 0
+                    waterOtherMl = safely(0) { health.readHydrationMl() }
+                    summaryLoaded = true
+                    // Startgewicht für Meilensteine merken, sobald es den ersten Wert gibt
+                    if (prefs.planDone && prefs.startWeightKg <= 0f) weights.firstOrNull()?.let { prefs.startWeightKg = it.kg.toFloat() }
+                    history = health.readDailyTotals(28)
+                    strengthWeek = safely(0) { health.countStrengthThisWeek() }
+                    enduranceWeek = safely(0) { health.enduranceMinutesThisWeek() }
+                    sleepNights = safely(emptyList()) { health.readSleepNights(3) }
+                    loadReadiness()
+                    recentFoods = safely(emptyList()) { de.healthbuddy.app.food.FoodTemplates.recent(health.readRecentFoods(21)) }
+                    yesterdayFoods = safely(emptyList()) { health.readFoodsOn(java.time.LocalDate.now().minusDays(1)) }
+                    loggedDays = safely(history.filter { it.eatenKcal > 0 }.map { it.date }.toSet()) { health.readLoggedDays(400) }
+                    // viele Einzelabfragen: nur neu lesen, wenn Sport geändert wurde oder es älter als 10 min ist
+                    val now = System.currentTimeMillis()
+                    val gen = creditWrites
+                    val pct = prefs.sportCreditPct
+                    if (gen != creditGenLoaded || now - creditLoadedAt > 10 * 60_000 || creditPctUsed != pct) {
+                        val loaded = safely<Map<java.time.LocalDate, Double>?>(null) {
+                            health.workoutKcalByDay(28).mapValues { it.value * pct / 100.0 }
+                        }
+                        kotlinx.coroutines.yield() // abgebrochen? dann keinen halben Stand merken
+                        if (loaded != null) {
+                            creditByDay = loaded
+                            creditLoadedAt = now
+                            creditGenLoaded = gen
+                            creditPctUsed = pct
+                        }
+                    }
+                    kotlinx.coroutines.yield() // abgebrochen? dann hier aufhören
+                    computeTrend()
+                    maybeRecalcForWeight()
+                    // Vorschlag nur mit gelesener Sport-Gutschrift, sonst wäre er zu hoch
+                    if (creditGenLoaded >= 0 && creditPctUsed == prefs.sportCreditPct) maybeAdjustPlan()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: e.toString()
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    /** Wie runCatching, lässt aber das Abbrechen (CancellationException) durch. */
+    private inline fun <T> safely(default: T, block: () -> T): T =
+        try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { default }
+
+    fun refreshCosts() {
+        costs = ai.costs.summary(prefs.monthlyLimitUsd.toDouble())
+    }
+
+    fun settingsChanged() {
+        settingsVersion++
+        refresh()
+    }
+
+    private fun write(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+                writes++
+                refresh()
+            } catch (e: Exception) {
+                // Fehler bleibt sichtbar, bis man ihn bestätigt
+                error = "Speichern fehlgeschlagen: " + (e.message ?: e.toString())
+            }
+        }
+    }
+
+    fun addFood(name: String, kcal: Double) = write { health.addFood(name, kcal) }
+
+    /** Essen mit allen Angaben speichern; mit [replaceId] wird ein Eintrag ersetzt (Bearbeiten). */
+    fun saveFood(e: FoodEntry, replaceId: String? = null) = write {
+        // bearbeitet heißt: angeschaut, also aus dem Abend-Rückblick nehmen
+        if (replaceId != null) summary.foods.firstOrNull { it.id == replaceId }?.let { confirmReview(it) }
+        health.addFood(e.name, e.kcal, e.proteinG, e.carbsG, e.fatG, e.mealType, e.time)
+        if (replaceId != null) health.deleteFood(replaceId)
+    }
+
+    /** Ein Favorit oder zuletzt gegessenes Essen mit einem Tipp eintragen. */
+    fun addTemplate(t: de.healthbuddy.app.food.FoodTemplate, mealType: Int?) = write {
+        health.addFood(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, mealType ?: HealthConnectManager.guessMealType())
+    }
+
+    /** Die Mahlzeit von gestern noch einmal eintragen. */
+    fun copyYesterday(mealType: Int) = write {
+        val snack = androidx.health.connect.client.records.MealType.MEAL_TYPE_SNACK
+        val unknown = androidx.health.connect.client.records.MealType.MEAL_TYPE_UNKNOWN
+        yesterdayFoods.filter { it.mealType == mealType || (mealType == snack && it.mealType == unknown) }.forEach {
+            health.addFood(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, mealType)
+        }
+    }
+
+    fun toggleFavorite(t: de.healthbuddy.app.food.FoodTemplate) {
+        favorites = de.healthbuddy.app.food.FoodTemplates.toggle(favorites, t)
+        prefs.favoritesJson = de.healthbuddy.app.food.FoodTemplates.toJson(favorites)
+    }
+
+    fun addWorkout(type: Int, minutes: Long, kcal: Double?, start: java.time.Instant? = null) = write {
+        try {
+            if (start != null) health.addWorkout(type, minutes, kcal, start) else health.addWorkout(type, minutes, kcal)
+        } finally {
+            creditWrites++
+        }
+    }
+
+    /** Eigener Ruheumsatz (Mifflin-St Jeor) für Sport-kcal; null, wenn das Profil fehlt oder unter 18. */
+    fun restKcalPerDay(): Double? {
+        val kg = weights.lastOrNull()?.kg ?: prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: return null
+        if (prefs.age < 18 || prefs.heightCm <= 0) return null
+        return de.healthbuddy.app.goal.EnergyCalc.mifflin(prefs.sex, prefs.age, prefs.heightCm.toDouble(), kg)
+    }
+
+    // ---- Bedarf ----
+    fun savePlan(input: de.healthbuddy.app.goal.PlanInput, plan: de.healthbuddy.app.goal.EnergyPlan) {
+        prefs.applyPlan(input, plan)
+        planWizardOpen = false
+        planVersion++
+        settingsChanged()
+    }
+
+    fun adjustSeen() { prefs.adjustSeen = true; settingsVersion++ }
+
+    /** Vorgeschlagenes Tagesziel übernehmen. */
+    fun acceptAdjust() {
+        // nur übernehmen, wenn das Ziel seitdem nicht von Hand geändert wurde; nie unter die Untergrenze
+        val p = prefs.pendingAdjustKcal
+        if (p > 0 && (prefs.pendingAdjustBase == 0 || prefs.pendingAdjustBase == prefs.dailyKcalGoal)) {
+            prefs.dailyKcalGoal = maxOf(p, prefs.planFloorKcal)
+        }
+        prefs.pendingAdjustKcal = 0
+        planVersion++
+        prefs.adjustSeen = true
+        settingsVersion++
+    }
+
+    /** Bisheriges Tagesziel behalten; in 2 Wochen wird wieder geprüft. */
+    fun keepGoal() {
+        prefs.pendingAdjustKcal = 0
+        prefs.adjustSeen = true
+        settingsVersion++
+    }
+
+    /** Nach 5 kg Veränderung Eiweiß und Untergrenze an das neue Gewicht anpassen. */
+    private fun maybeRecalcForWeight() {
+        if (!prefs.planDone) return
+        val kg = weights.lastOrNull()?.kg ?: return
+        val base = prefs.planWeightKg
+        if (base <= 0f) { prefs.planWeightKg = kg.toFloat(); return }
+        if (kotlin.math.abs(kg - base) < 5.0) return
+        val r = de.healthbuddy.app.goal.EnergyCalc.compute(prefs.planInput(kg))
+        if (r is de.healthbuddy.app.goal.PlanResult.Ok) {
+            prefs.planProteinG = r.plan.proteinG
+            prefs.planFloorKcal = r.plan.floorKcal
+            if (prefs.dailyKcalGoal < r.plan.floorKcal) prefs.dailyKcalGoal = r.plan.floorKcal
+            planVersion++
+        }
+        prefs.planWeightKg = kg.toFloat()
+        settingsVersion++
+    }
+
+    /** Alle 2 Wochen den Bedarf mit den echten Daten prüfen und ein neues Ziel vorschlagen. */
+    private suspend fun maybeAdjustPlan() {
+        if (!prefs.planDone) return
+        val last = runCatching { java.time.LocalDate.parse(prefs.lastAdjustDate) }.getOrNull()
+        val today = java.time.LocalDate.now()
+        if (last != null && last.plusDays(14).isAfter(today)) return
+        val intake = history.associate { it.date to it.eatenKcal }
+        val w = weights.map { it.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.kg }
+        // Ziel erreicht: kein Defizit/Überschuss mehr einplanen, nur noch halten
+        val latest = weights.lastOrNull()?.kg
+        val target = prefs.targetWeightKg.toDouble()
+        val reached = latest != null && target > 0 && when (prefs.direction) {
+            de.healthbuddy.app.goal.GoalDirection.LOSE -> latest <= target
+            de.healthbuddy.app.goal.GoalDirection.GAIN -> latest >= target
+            de.healthbuddy.app.goal.GoalDirection.HOLD -> false
+        }
+        val planned = if (reached) 0 else prefs.planAdjustment
+        val adj = de.healthbuddy.app.goal.AdaptiveTdee.evaluate(intake, w, prefs.dailyKcalGoal, planned, prefs.planFloorKcal, today, creditByDay)
+            ?: return
+        prefs.lastAdjustDate = today.toString()
+        prefs.lastAdjustText = adj.reason
+        prefs.pendingAdjustKcal = adj.newKcal
+        prefs.pendingAdjustBase = prefs.dailyKcalGoal
+        prefs.adjustSeen = false
+        settingsVersion++
+    }
+
+    /** Persönliches Schrittziel: eigener 14-Tage-Schnitt + 1.000, gedeckelt nach Alter. */
+    val effectiveStepGoal: Int
+        get() {
+            if (!prefs.stepGoalAuto) return prefs.stepGoal
+            val days = history.takeLast(15).dropLast(1).filter { it.steps > 500 }
+            if (days.size < 5) return prefs.stepGoal
+            val cap = if (prefs.age >= 60) 8000 else 10000
+            val avg = days.map { it.steps }.average()
+            return (((avg + 1000) / 500).toInt() * 500).coerceIn(3000, cap)
+        }
+    fun addWeight(kg: Double) = write { health.addWeight(kg) }
+    fun deleteFood(f: FoodEntry) = write {
+        health.deleteFood(f.id)
+        undo = UndoInfo("„${f.name}“ gelöscht") {
+            health.addFood(f.name, f.kcal, f.proteinG, f.carbsG, f.fatG, f.mealType, f.time)
+        }
+    }
+    fun deleteWorkout(w: WorkoutEntry) = write {
+        val ownKcal = try {
+            health.deleteWorkout(w.id, w.clientRecordId, w.start, w.end)
+        } finally {
+            creditWrites++
+        }
+        val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
+        undo = UndoInfo("„${w.title}“ gelöscht") {
+            health.addWorkout(w.exerciseType, minutes, ownKcal, w.start)
+        }
+        if (detail == "sport") loadDetail("sport")
+    }
+    fun undoLast() {
+        val u = undo ?: return
+        undo = null
+        write {
+            try { u.restore() } finally { creditWrites++ }
+            if (detail == "sport") loadDetail("sport")
+        }
+    }
+    fun dismissUndo() { undo = null }
+    fun clearError() { error = null }
+
+    /** Kleiner Schritt des Tages und Meilensteine (ändern nur Einstellungen). */
+    fun stepDone() { prefs.stepDoneDate = java.time.LocalDate.now().toString(); settingsVersion++ }
+    fun otherStep() { prefs.stepShift = prefs.stepShift + 1; prefs.stepDoneDate = ""; settingsVersion++ }
+    fun celebrated(kg: Int) { prefs.celebratedKg = kg; settingsVersion++ }
+
+    fun addBody(values: Map<de.healthbuddy.app.body.BodyPart, Double>) {
+        bodyStore.add(java.time.LocalDate.now(), values)
+        body = bodyStore.all()
+    }
+
+    /** Eine Messung korrigieren (gleicher Tag, neue Werte). */
+    fun updateBody(m: de.healthbuddy.app.body.BodyMeasurement, values: Map<de.healthbuddy.app.body.BodyPart, Double>) {
+        bodyStore.update(m.copy(values = values))
+        body = bodyStore.all()
+    }
+
+    fun deleteBody(id: Long) {
+        val m = body.firstOrNull { it.id == id }
+        bodyStore.delete(id)
+        body = bodyStore.all()
+        if (m != null) undo = UndoInfo("Messung vom ${m.date.dayOfMonth}.${m.date.monthValue}. gelöscht") {
+            bodyStore.restore(m)
+            body = bodyStore.all()
+        }
+    }
+
+    /** Speichert eine (ggf. bearbeitete) KI-Erkennung als eine Mahlzeit. */
+    fun saveAnalysis(
+        a: FoodAnalysis,
+        meal: Int = pendingMealType ?: HealthConnectManager.guessMealType(),
+        time: java.time.Instant = java.time.Instant.now(),
+    ) {
+        analysis = Analysis.Idle
+        pendingMealType = null
+        // Jedes Lebensmittel als eigener Eintrag, damit es später einzeln bearbeitet werden kann.
+        val items = a.items.filter { it.name.isNotBlank() }
+        // reine KI-Schätzungen abends zum Bestätigen anbieten
+        items.forEachIndexed { i, it -> if (it.ref == null) addReview(savedName(it), time.plusMillis(i.toLong())) }
+        write {
+            if (items.isEmpty()) {
+                health.addFood(a.title, a.totalKcal, a.totalProtein, a.totalCarbs, a.totalFat, meal, time)
+            } else {
+                items.forEachIndexed { i, it ->
+                    health.addFood(
+                        name = savedName(it),
+                        kcal = it.kcal,
+                        proteinG = it.proteinG.takeIf { p -> p > 0 },
+                        carbsG = it.carbsG.takeIf { c -> c > 0 },
+                        fatG = it.fatG.takeIf { f -> f > 0 },
+                        mealType = meal,
+                        // 1 ms Abstand hält die Reihenfolge stabil
+                        time = time.plusMillis(i.toLong()),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Menge mit richtiger Einheit im Namen: „Milchshake, 300 ml“, „Cheeseburger, 200 g“. */
+    private fun savedName(it: de.healthbuddy.app.ai.FoodItem) = it.name.trim().let { n ->
+        if (it.grams >= 1) "$n, ${Math.round(it.grams)} ${de.healthbuddy.app.food.Units.short(n)}" else n
+    }
+
+    // ---- Abendlicher Rückblick: KI-geschätzte Einträge kurz bestätigen ----
+    private data class ReviewKey(val name: String, val time: Long)
+    private var reviewKeys by mutableStateOf(
+        runCatching {
+            val arr = org.json.JSONArray(prefs.toReview.ifBlank { "[]" })
+            val cutoff = System.currentTimeMillis() - 3 * 86_400_000L
+            (0 until arr.length()).map { arr.getJSONObject(it) }.map { ReviewKey(it.getString("n"), it.getLong("t")) }.filter { it.time > cutoff }
+        }.getOrDefault(emptyList()),
+    )
+
+    private fun storeReview(list: List<ReviewKey>) {
+        reviewKeys = list
+        prefs.toReview = org.json.JSONArray(list.map { org.json.JSONObject().put("n", it.name).put("t", it.time) }).toString()
+    }
+
+    private fun addReview(name: String, time: java.time.Instant) = storeReview(reviewKeys + ReviewKey(name, time.toEpochMilli()))
+
+    /** Heutige Einträge, die nur die KI geschätzt hat und die noch niemand bestätigt hat. */
+    val toReview: List<FoodEntry>
+        get() = summary.foods.filter { f -> reviewKeys.any { it.name == f.name && kotlin.math.abs(it.time - f.time.toEpochMilli()) < 2000 } }
+
+    fun confirmReview(f: FoodEntry) =
+        storeReview(reviewKeys.filterNot { it.name == f.name && kotlin.math.abs(it.time - f.time.toEpochMilli()) < 2000 })
+
+    fun dismissAnalysis() { analysis = Analysis.Idle; pendingMealType = null }
+
+    /** Aus der Spracheingabe erkannter Sport; öffnet den Sport-Dialog vorausgefüllt. */
+    var spokenSport by mutableStateOf<de.healthbuddy.app.sport.SpokenSport?>(null)
+
+    fun analyzeText(text: String, fromVoice: Boolean, ignoreLimit: Boolean = false) {
+        // „Frühstück wie gestern“: ohne KI, zum Bestätigen im gleichen Dialog
+        de.healthbuddy.app.food.Yesterday.request(text)?.let { ask ->
+            val m = ask.meal ?: pendingMealType ?: HealthConnectManager.guessMealType()
+            val a = de.healthbuddy.app.food.Yesterday.analysis(yesterdayFoods, m)
+            if (a == null) {
+                analysis = Analysis.Failed("Gestern gab es zu dieser Mahlzeit keinen Eintrag. Sag einfach, was du gegessen hast.", false, null)
+            } else {
+                pendingMealType = m
+                analysis = Analysis.Result(a, fromVoice, null)
+            }
+            return
+        }
+        // „eine Portion Chili“: eigenes Rezept mit exakten Werten, ohne KI
+        de.healthbuddy.app.food.Recipes.match(text, recipes)?.let { (r, n) ->
+            val t = r.template(n)
+            analysis = Analysis.Result(
+                FoodAnalysis(true, t.name, listOf(de.healthbuddy.app.ai.FoodItem(t.name, 0.0, t.kcal, t.proteinG, t.carbsG, t.fatG, ref = "Rezept")), "Dein Rezept „${r.name}“"),
+                fromVoice, null,
+            )
+            return
+        }
+        // Sport erkennen wir lokal und ohne KI („30 Minuten geschwommen“)
+        de.healthbuddy.app.sport.SportSpeech.detect(text)?.let {
+            spokenSport = it
+            pendingMealType = null
+            return
+        }
+        analysis = Analysis.Running("Ich schätze „$text“ …", spoken = text)
+        viewModelScope.launch {
+            analysis = try {
+                Analysis.Result(ai.analyzeText(text, ignoreLimit), fromVoice, null)
+            } catch (e: Exception) {
+                failure(e) { analyzeText(text, fromVoice, ignoreLimit = true) }
+            }
+            refreshCosts()
+        }
+    }
+
+    /** Barcode gescannt: exakte Packungswerte aus Open Food Facts, ganz ohne Schätzung. */
+    fun scanned(code: String) {
+        analysis = Analysis.Running("Ich suche den Barcode $code …")
+        viewModelScope.launch {
+            val item = withContext(Dispatchers.IO) { de.healthbuddy.app.ai.OpenFoodFacts.byBarcode(code) }
+            analysis = if (item == null) {
+                Analysis.Failed("Diesen Barcode kennt Open Food Facts noch nicht (oder kein Netz). Mach einfach ein Foto oder sag, was es ist.", false, null)
+            } else {
+                Analysis.Result(FoodAnalysis(true, item.name, listOf(item), "Barcode $code · Open Food Facts"), false, null)
+            }
+        }
+    }
+
+    fun analyzePhoto(bitmap: Bitmap, ignoreLimit: Boolean = false, hint: String? = null) {
+        analysis = Analysis.Running(if (hint == null) "Ich schaue mir das Foto an …" else "Foto plus „$hint“ …", spoken = hint)
+        viewModelScope.launch {
+            analysis = try {
+                Analysis.Result(ai.analyzePhoto(bitmap, hint, ignoreLimit), false, bitmap)
+            } catch (e: Exception) {
+                failure(e) { analyzePhoto(bitmap, ignoreLimit = true, hint = hint) }
+            }
+            refreshCosts()
+        }
+    }
+
+    fun analyzePhoto(uri: Uri) {
+        analysis = Analysis.Running("Foto wird geladen …")
+        viewModelScope.launch {
+            val bmp = runCatching { loadBitmap(uri) }.getOrNull()
+            if (bmp == null) {
+                analysis = Analysis.Failed("Das Foto konnte nicht geladen werden.", false, null)
+            } else {
+                analyzePhoto(bmp)
+            }
+        }
+    }
+
+    private suspend fun loadBitmap(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+        val src = ImageDecoder.createSource(getApplication<Application>().contentResolver, uri)
+        ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+            val longest = maxOf(info.size.width, info.size.height)
+            if (longest > 1536) {
+                val f = 1536f / longest
+                decoder.setTargetSize((info.size.width * f).toInt(), (info.size.height * f).toInt())
+            }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }
+
+    private fun failure(e: Exception, retryIgnoringLimit: () -> Unit): Analysis.Failed =
+        if (e is CostLimitException) {
+            Analysis.Failed(e.message ?: "Monatslimit erreicht.", true, retryIgnoringLimit)
+        } else {
+            Analysis.Failed(e.message ?: e.toString(), false, null)
+        }
+
+    /** Ergebnis von "KI testen" in den Einstellungen. */
+    var aiTest by mutableStateOf<String?>(null)
+        private set
+
+    /** Prüft die lokale KI mit einem kleinen Beispiel und zeigt klar, was passiert. */
+    fun testAi() {
+        if (prefs.aiProvider == AiProvider.GROQ && prefs.groqAllowed && ai.groq.isConfigured) {
+            aiTest = "Ich teste Groq mit „2 Brötchen mit Butter“ …"
+            viewModelScope.launch {
+                aiTest = try {
+                    val t0 = System.currentTimeMillis()
+                    val a = ai.groq.analyzeText("2 Brötchen mit Butter")
+                    val sec = (System.currentTimeMillis() - t0) / 1000.0
+                    "✓ Groq antwortet in " + "%.1f".format(sec) + " s: " + a.items.joinToString { "${it.name} ${it.kcal.toInt()} kcal" }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "✗ Groq: ${e.message}" }
+                refreshCosts()
+            }
+            return
+        }
+        aiTest = "Ich teste die lokale KI mit „1 Apfel“ …"
+        viewModelScope.launch {
+            val s = ai.nano.state()
+            nanoState = s
+            aiTest = if (s != de.healthbuddy.app.ai.NanoState.AVAILABLE) {
+                "✗ Lokale KI nicht bereit: ${s.label}." + when (s) {
+                    de.healthbuddy.app.ai.NanoState.DOWNLOADABLE -> " Tippe auf „Gemini Nano herunterladen“."
+                    de.healthbuddy.app.ai.NanoState.DOWNLOADING -> " Bitte warten, bis der Download fertig ist (WLAN, Ladekabel hilft)."
+                    else -> " Im Play Store „AICore“ und „Private Compute Services“ aktualisieren und das Handy neu starten."
+                }
+            } else try {
+                val t0 = System.currentTimeMillis()
+                val a = ai.nano.analyzeText("1 Apfel")
+                val sec = (System.currentTimeMillis() - t0) / 1000.0
+                if (a.items.isEmpty()) "✗ Die lokale KI antwortet, hat aber nichts erkannt. Bitte nochmal testen."
+                else "✓ Lokale KI läuft: „${a.title}“ ≈ ${a.totalKcal.toInt()} kcal, in %.1f s.".format(java.util.Locale.GERMANY, sec)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "✗ Fehler der lokalen KI: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+    }
+
+    fun downloadNano() {
+        viewModelScope.launch {
+            try {
+                ai.nano.download { nanoProgress = it }
+            } catch (e: Exception) {
+                nanoProgress = "Fehlgeschlagen: ${e.message}"
+            }
+            nanoState = ai.nano.state()
+        }
+    }
+
+    // ================= Neue Funktionen: Trend, Coach, Speisekarte, Rezepte, Ideen, Fasten, Fotos =================
+
+    /** Gemessener Bedarf und Zielprognose (null = noch kein Gewicht). */
+    var trend by mutableStateOf<de.healthbuddy.app.analysis.TrendReport?>(null)
+        private set
+
+    private fun computeTrend() {
+        trend = de.healthbuddy.app.analysis.TrendAnalysis.build(
+            weights.map { it.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.kg },
+            history.associate { it.date to it.eatenKcal }, creditByDay,
+            prefs.dailyKcalGoal, prefs.planAdjustment, prefs.targetWeightKg.toDouble(), prefs.direction,
+        )
+    }
+
+    /** Was heute noch frei ist (kcal inkl. Sport-Gutschrift) und wie viel Eiweiß fehlt. */
+    val kcalLeft: Double
+        get() = de.healthbuddy.app.goal.dayBudget(prefs.dailyKcalGoal, summary.workoutKcal, prefs.sportCreditPct) - summary.eatenKcal
+    val proteinLeft: Double get() = (prefs.effectiveProteinG - summary.proteinG).coerceAtLeast(0.0)
+    private val isGain get() = prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN
+    private val isTeen get() = prefs.age in 1..17
+
+    // ---- KI-Coach ----
+    var coachMessages by mutableStateOf(de.healthbuddy.app.coach.Coach.fromJson(prefs.coachChat))
+        private set
+    var coachBusy by mutableStateOf(false)
+        private set
+
+    private fun coachData(): de.healthbuddy.app.coach.CoachData {
+        val t = trend
+        val planned = prefs.paceKgPerWeek.toDouble().let { when (prefs.direction) { de.healthbuddy.app.goal.GoalDirection.LOSE -> -it; de.healthbuddy.app.goal.GoalDirection.GAIN -> it; else -> 0.0 } }
+        return de.healthbuddy.app.coach.CoachData(
+            age = prefs.age, sex = prefs.sex.label, heightCm = prefs.heightCm.toInt(),
+            direction = prefs.direction.label,
+            weightNow = t?.trendKg ?: weights.lastOrNull()?.kg,
+            targetKg = prefs.targetWeightKg.toDouble().takeIf { it > 0 },
+            trendPerWeek = t?.perWeek, plannedPerWeek = planned,
+            kcalGoal = prefs.dailyKcalGoal, proteinGoal = prefs.effectiveProteinG,
+            tdeeMeasured = t?.tdee, forecast = t?.forecast,
+            days = history.takeLast(14).map { de.healthbuddy.app.coach.CoachDay(it.date, it.eatenKcal, it.proteinG, it.steps, creditByDay[it.date] ?: 0.0) },
+            todayFoods = summary.foods.map { "${it.name} (${it.kcal.toInt()} kcal)" },
+            sleepHoursAvg = sleepNights.takeIf { it.isNotEmpty() }?.map { it / 60.0 }?.average(),
+            strengthPerWeek = strengthWeek, strengthGoal = prefs.strengthPerWeek, enduranceMin = enduranceWeek,
+            readiness = readiness?.score, fastingHours = prefs.fastingHours.takeIf { prefs.fastingEnabled },
+        )
+    }
+
+    fun askCoach(question: String, ignoreLimit: Boolean = false) {
+        val q = question.trim()
+        if (q.isEmpty() || coachBusy) return
+        val before = coachMessages
+        if (!ignoreLimit) storeCoach(before + de.healthbuddy.app.coach.ChatMessage(true, q))
+        coachBusy = true
+        viewModelScope.launch {
+            val answer = try {
+                val r = ai.ask(
+                    de.healthbuddy.app.coach.Coach.system(isTeen),
+                    de.healthbuddy.app.coach.Coach.user(coachData(), before, q), kind = "Coach", ignoreLimit = ignoreLimit,
+                )
+                de.healthbuddy.app.coach.ChatMessage(false, de.healthbuddy.app.coach.Coach.clean(r.text), source = r.source)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: CostLimitException) {
+                de.healthbuddy.app.coach.ChatMessage(false, "Das Monatslimit für Gemini ist erreicht. In den Einstellungen kannst du es erhöhen oder Groq bzw. die lokale KI wählen.", source = "Hinweis")
+            } catch (e: Exception) {
+                de.healthbuddy.app.coach.ChatMessage(false, "Ich konnte gerade keine KI erreichen: ${e.message ?: e.javaClass.simpleName}", source = "Hinweis")
+            }
+            storeCoach(coachMessages + answer)
+            coachBusy = false
+            refreshCosts()
+        }
+    }
+
+    private fun storeCoach(list: List<de.healthbuddy.app.coach.ChatMessage>) {
+        coachMessages = list.takeLast(de.healthbuddy.app.coach.Coach.MAX_STORED)
+        prefs.coachChat = de.healthbuddy.app.coach.Coach.toJson(coachMessages)
+    }
+
+    fun clearCoach() = storeCoach(emptyList())
+
+    // ---- Speisekarte ----
+    sealed interface MenuState {
+        data object Idle : MenuState
+        data object Running : MenuState
+        data class Done(val result: de.healthbuddy.app.coach.MenuResult) : MenuState
+        data class Failed(val message: String) : MenuState
+    }
+    /** Mahlzeit, aus der die Speisekarte geöffnet wurde. */
+    var menuMeal: Int? = null
+    var menu by mutableStateOf<MenuState>(MenuState.Idle)
+
+    fun analyzeMenu(uri: Uri) {
+        menu = MenuState.Running
+        viewModelScope.launch {
+            menu = try {
+                val bmp = loadBitmap(uri)
+                val left = kcalLeft.toInt().coerceAtLeast(0)
+                val pLeft = proteinLeft.toInt()
+                val (sys, user) = de.healthbuddy.app.coach.Menu.prompt(left, pLeft, isGain, isTeen)
+                val r = ai.ask(sys, user, bmp, json = true, kind = "Speisekarte")
+                val dishes = de.healthbuddy.app.coach.Menu.parse(r.text)
+                if (dishes.isEmpty()) MenuState.Failed("Auf dem Foto habe ich keine Gerichte gefunden. Fotografiere die Karte möglichst gerade und hell.")
+                else MenuState.Done(de.healthbuddy.app.coach.MenuResult(de.healthbuddy.app.coach.Menu.sorted(dishes), left, pLeft, r.source, r.costUsd))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MenuState.Failed(e.message ?: e.toString())
+            }
+            refreshCosts()
+        }
+    }
+
+    // ---- Rezepte ----
+    var recipes by mutableStateOf(de.healthbuddy.app.food.Recipes.fromJson(prefs.recipesJson))
+        private set
+
+    fun saveRecipe(r: de.healthbuddy.app.food.Recipe) {
+        recipes = (recipes.filterNot { it.id == r.id } + r).sortedBy { it.name.lowercase() }
+        prefs.recipesJson = de.healthbuddy.app.food.Recipes.toJson(recipes)
+    }
+
+    fun deleteRecipe(r: de.healthbuddy.app.food.Recipe) {
+        recipes = recipes.filterNot { it.id == r.id }
+        prefs.recipesJson = de.healthbuddy.app.food.Recipes.toJson(recipes)
+        undo = UndoInfo("Rezept „${r.name}“ gelöscht") { saveRecipe(r) }
+    }
+
+    fun addRecipePortion(r: de.healthbuddy.app.food.Recipe, portions: Double, meal: Int?) = addTemplate(r.template(portions), meal)
+
+    /** Zutaten-Text mit der Essens-KI und BLS berechnen. */
+    suspend fun calcIngredients(text: String): List<de.healthbuddy.app.food.RecipeItem> {
+        val a = ai.analyzeText(text)
+        refreshCosts()
+        return a.items.filter { it.name.isNotBlank() }.map {
+            de.healthbuddy.app.food.RecipeItem(it.name, it.grams, it.kcal, it.proteinG, it.carbsG, it.fatG)
+        }
+    }
+
+    // ---- Was esse ich noch? ----
+    fun suggestions(): List<de.healthbuddy.app.food.Suggestion> = de.healthbuddy.app.food.Suggest.suggest(
+        kcalLeft, proteinLeft, favorites + recentFoods, recipes, isGain,
+    )
+    var aiIdeas by mutableStateOf<List<de.healthbuddy.app.food.Suggestion>>(emptyList())
+        private set
+    var ideasBusy by mutableStateOf(false)
+        private set
+    var ideasError by mutableStateOf<String?>(null)
+        private set
+
+    fun askIdeas() {
+        if (ideasBusy) return
+        ideasBusy = true
+        ideasError = null
+        viewModelScope.launch {
+            try {
+                val (sys, user) = de.healthbuddy.app.coach.IdeaPrompt.prompt(
+                    kcalLeft.toInt().coerceAtLeast(0), proteinLeft.toInt(),
+                    (favorites + recentFoods).map { it.name }, isGain, java.time.LocalTime.now().hour,
+                )
+                val r = ai.ask(sys, user, json = true, kind = "Ideen")
+                aiIdeas = de.healthbuddy.app.coach.IdeaPrompt.parse(r.text)
+                if (aiIdeas.isEmpty()) ideasError = "Die KI hat keine brauchbaren Ideen geliefert. Nochmal versuchen?"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ideasError = e.message ?: e.toString()
+            } finally {
+                ideasBusy = false
+                refreshCosts()
+            }
+        }
+    }
+
+    // ---- Fasten ----
+    fun fastingState(now: java.time.Instant = java.time.Instant.now()): de.healthbuddy.app.analysis.FastingState? =
+        if (!prefs.fastingEnabled || isTeen) null
+        else de.healthbuddy.app.analysis.Fasting.state((summary.foods + yesterdayFoods).map { it.time }, prefs.fastingHours, now)
+
+    fun setFasting(enabled: Boolean, hours: Int = prefs.fastingHours) {
+        prefs.fastingEnabled = enabled
+        prefs.fastingHours = hours
+        settingsVersion++
+    }
+
+    // ---- Fortschrittsfotos ----
+    val progressPhotos = de.healthbuddy.app.photos.ProgressPhotos(app)
+    var photos by mutableStateOf(progressPhotos.all())
+        private set
+
+    fun addProgressPhoto(uri: Uri, deleteAfter: java.io.File? = null) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { progressPhotos.add(uri) }
+                photos = progressPhotos.all()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = "Foto konnte nicht gespeichert werden: ${e.message ?: e}"
+            } finally {
+                deleteAfter?.delete()
+            }
+        }
+    }
+
+    fun deleteProgressPhoto(p: de.healthbuddy.app.photos.ProgressPhoto) {
+        progressPhotos.delete(p)
+        photos = progressPhotos.all()
+    }
+
+    fun costSummary(): CostSummary = costs
+}

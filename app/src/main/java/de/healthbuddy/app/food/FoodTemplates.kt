@@ -1,0 +1,53 @@
+package de.healthbuddy.app.food
+
+import de.healthbuddy.app.FoodEntry
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Ein Essen zum schnellen Wiederholen (Favorit oder zuletzt gegessen). */
+data class FoodTemplate(
+    val name: String,
+    val kcal: Double,
+    val proteinG: Double = 0.0,
+    val carbsG: Double = 0.0,
+    val fatG: Double = 0.0,
+    /** Wie oft in den letzten Wochen gegessen. */
+    val count: Int = 1,
+) {
+    val key: String get() = name.trim().lowercase()
+}
+
+fun FoodEntry.toTemplate() = FoodTemplate(name, kcal, proteinG, carbsG, fatG)
+
+object FoodTemplates {
+
+    fun toJson(list: List<FoodTemplate>): String = JSONArray(
+        list.map {
+            JSONObject().put("name", it.name).put("kcal", it.kcal).put("p", it.proteinG).put("c", it.carbsG).put("f", it.fatG)
+        },
+    ).toString()
+
+    fun fromJson(json: String): List<FoodTemplate> = runCatching {
+        val arr = JSONArray(json)
+        (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            FoodTemplate(o.optString("name"), o.optDouble("kcal", 0.0), o.optDouble("p", 0.0), o.optDouble("c", 0.0), o.optDouble("f", 0.0))
+                .takeIf { it.name.isNotBlank() }
+        }
+    }.getOrDefault(emptyList())
+
+    /** Häufigste und jüngste eigene Einträge, ohne Doppelte, neueste Werte gewinnen. */
+    fun recent(entries: List<FoodEntry>, limit: Int = 12): List<FoodTemplate> =
+        entries.filter { it.ownEntry && it.kcal > 0 }
+            .groupBy { it.name.trim().lowercase() }
+            .map { (_, list) ->
+                val last = list.maxBy { it.time }
+                last.toTemplate().copy(count = list.size) to last.time
+            }
+            .sortedWith(compareByDescending<Pair<FoodTemplate, java.time.Instant>> { it.first.count }.thenByDescending { it.second })
+            .map { it.first }
+            .take(limit)
+
+    fun toggle(list: List<FoodTemplate>, t: FoodTemplate): List<FoodTemplate> =
+        if (list.any { it.key == t.key }) list.filterNot { it.key == t.key } else list + t.copy(count = 1)
+}

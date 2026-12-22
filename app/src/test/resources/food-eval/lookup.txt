@@ -1,0 +1,178 @@
+Brötchen|Weizenbrötchen|weizenbrötchen
+Vollkornbrötchen|Vollkornbrötchen|vollkorn&brötchen
+Körnerbrötchen|Mehrkornbrötchen|brötchen
+Laugenbrezel|Laugenbrezel|laugen
+Brezel|Laugenbrezel|laugen
+Toast|Toastbrot|toast
+Vollkorntoast|Vollkorntoastbrot|toast
+Graubrot|Roggenmischbrot|roggenmischbrot
+Vollkornbrot|Vollkornbrot|vollkornbrot
+Butter|Butter|butter
+Margarine|Margarine|margarine
+Salami|Salami|salami
+Schinken|Kochschinken|schinken
+Kochschinken|Kochschinken|kochschinken
+Leberwurst|Leberwurst|leberwurst
+Mett|Schweinemett|hackfleisch
+Gouda|Gouda|gouda
+Käse|Gouda|gouda
+Frischkäse|Frischkäse|frischkäse
+Camembert|Camembert|camembert
+Mozzarella|Mozzarella|mozzarella
+Feta|Feta|feta
+Parmesan|Parmesan|parmesan
+Marmelade|Konfitüre|konfitüre
+Honig|Honig|honig
+Nutella|Nuss-Nougat-Creme|nuss
+Ei|Hühnerei gekocht|ei
+Spiegelei|Spiegelei|spiegelei
+Rührei|Rührei|rührei
+Speck|Speck gebraten|speck
+Banane|Banane roh|banane
+Apfel|Apfel roh|apfel
+Birne|Birne roh|birne
+Orange|Orange roh|orange
+Mandarine|Mandarine roh|mandarine
+Erdbeeren|Erdbeere roh|erdbeere
+Heidelbeeren|Heidelbeere roh|heidelbeere
+Himbeeren|Himbeere roh|himbeere
+Weintrauben|Weintraube roh|traube
+Kiwi|Kiwi roh|kiwi
+Ananas|Ananas roh|ananas
+Mango|Mango roh|mango
+Avocado|Avocado roh|avocado
+Tomate|Tomate roh|tomate
+Gurke|Gurke roh|gurke
+Paprika|Paprika rot roh|paprika
+Karotte|Möhre roh|möhre
+Brokkoli|Brokkoli gekocht|broccoli
+Blumenkohl|Blumenkohl gekocht|blumenkohl
+Salat|Kopfsalat roh|salat
+Eisbergsalat|Eisbergsalat roh|eisberg
+Rucola|Rucola roh|rucola
+Spinat|Spinat gekocht|spinat
+Zucchini|Zucchini gedünstet|zucchini
+Champignons|Champignon gebraten|champignon
+Zwiebeln|Zwiebel gebraten|zwiebel
+Mais|Mais gekocht|mais
+Erbsen|Erbsen gekocht|erbse
+Kartoffeln|Kartoffel gekocht|kartoffel&gekocht
+Salzkartoffeln|Kartoffel gekocht|kartoffel
+Bratkartoffeln|Bratkartoffeln|bratkartoffel
+Kartoffelpüree|Kartoffelpüree|püree
+Pommes|Pommes frites|pommes
+Kroketten|Kroketten|krokette
+Reis|Reis gekocht|reis
+Basmatireis|Reis gekocht|reis
+Nudeln|Teigwaren gekocht|teigwaren
+Spaghetti|Spaghetti gekocht|teigwaren
+Vollkornnudeln|Vollkornteigwaren gekocht|vollkorn
+Spätzle|Spätzle gekocht|eierteigwaren
+Knödel|Kartoffelknödel|kloß
+Semmelknödel|Semmelknödel|knödel
+Couscous|Couscous gekocht|couscous
+Quinoa|Quinoa gekocht|quinoa
+Haferflocken|Haferflocken|hafer
+Müsli|Müsli|müsli
+Cornflakes|Cornflakes|cornflakes
+Milch|Vollmilch|milch
+Hafermilch|Haferdrink|hafer
+Joghurt|Joghurt|joghurt
+Naturjoghurt|Joghurt natur|joghurt
+Griechischer Joghurt|Joghurt griechisch|sahnejoghurt
+Magerquark|Speisequark mager|quark
+Quark|Speisequark|quark
+Skyr|Skyr|skyr
+Hüttenkäse|Hüttenkäse|körniger
+Sahne|Schlagsahne|sahne
+Hähnchenbrust|Hähnchen Brustfilet gebraten|hähnchen
+Hähnchen|Hähnchen gebraten|hähnchen
+Putenbrust|Pute Brustfilet gebraten|pute
+Schnitzel|Schweineschnitzel paniert gebraten|schnitzel
+Wiener Schnitzel|Kalbsschnitzel paniert|schnitzel
+Rinderhack|Rinderhackfleisch gebraten|rind&hack
+Hackfleisch|Hackfleisch gemischt gebraten|hack
+Frikadelle|Frikadelle|frikadelle
+Bratwurst|Bratwurst gebraten|bratwurst
+Wiener Würstchen|Wiener Würstchen|wiener
+Currywurst|Currywurst|curry
+Leberkäse|Leberkäse|leberkäse
+Steak|Rindersteak gebraten|rindersteak
+Gulasch|Rindergulasch|gulasch
+Schweinebraten|Schweinebraten|schwein
+Lachs|Lachs gebraten|lachs
+Räucherlachs|Lachs geräuchert|lachs
+Thunfisch|Thunfisch in Wasser Konserve|thunfisch
+Fischstäbchen|Fischstäbchen|fischstäbchen
+Garnelen|Garnelen gekocht|garnele
+Tofu|Tofu|tofu
+Linsen|Linsen gekocht|linse
+Kichererbsen|Kichererbsen gekocht|kichererbse
+Hummus|Hummus|hummus
+Olivenöl|Olivenöl|olivenöl
+Rapsöl|Rapsöl|raps
+Ketchup|Tomatenketchup|ketchup
+Mayonnaise|Mayonnaise|mayonnaise
+Senf|Senf|senf
+Tzatziki|Tzatziki|-
+Bratensoße|Bratensoße|soße
+Tomatensoße|Tomatensoße|tomat
+Pesto|Pesto|pesto
+Kaffee|Kaffee Getränk|kaffee
+Cappuccino|Cappuccino|cappuccino
+Latte Macchiato|Latte Macchiato|latte
+Tee|Tee|tee
+Orangensaft|Orangensaft|orange
+Apfelsaft|Apfelsaft|apfelsaft
+Apfelschorle|Apfelsaftschorle|schorle
+Cola|Cola|cola
+Cola Zero|Cola light|cola
+Bier|Bier|bier
+Pils|Pils|bier
+Weizen|Weizenbier|weizenbier
+Rotwein|Rotwein|rotwein
+Weißwein|Weißwein|weißwein
+Sekt|Sekt|sekt
+Wasser|Mineralwasser|wasser
+Schokolade|Vollmilchschokolade|schokolade
+Zartbitterschokolade|Zartbitterschokolade|zartbitter
+Gummibärchen|Fruchtgummi|fruchtgummi
+Chips|Kartoffelchips|chips
+Erdnüsse|Erdnüsse geröstet|erdnuss
+Mandeln|Mandeln|mandel
+Walnüsse|Walnüsse|walnuss
+Cashews|Cashewnüsse|cashew
+Käsekuchen|Käsekuchen|käsekuchen
+Apfelkuchen|Apfelkuchen|apfelkuchen
+Croissant|Croissant|croissant
+Berliner|Berliner Pfannkuchen|berliner
+Donut|Donut|donut
+Muffin|Muffin|muffin
+Kekse|Butterkekse|keks
+Eis|Speiseeis|speiseeis
+Vanilleeis|Vanilleeis|eis
+Pudding|Pudding|pudding
+Milchreis|Milchreis|milchreis
+Pfannkuchen|Pfannkuchen|pfannkuchen
+Waffeln|Waffeln|waffel
+Pizza|Pizza Margherita|pizza
+Döner|Döner Kebab|döner
+Lasagne|Lasagne|lasagne
+Kartoffelsalat|Kartoffelsalat|kartoffelsalat
+Nudelsalat|Nudelsalat|-
+Gemüsesuppe|Gemüsesuppe|gemüse
+Linsensuppe|Linsensuppe|linsen
+Tomatensuppe|Tomatensuppe|tomaten
+Apfelmus|Apfelmus|apfelmus
+Rosinen|Rosinen|rosine
+Datteln|Datteln getrocknet|dattel
+Sushi|Sushi|-
+Wrap|Weizentortilla|tortilla
+Tortilla|Weizentortilla|tortilla
+Burger Brötchen|Burgerbrötchen|brötchen
+Cheddar|Cheddar|cheddar
+Edamame|Sojabohnen grün gekocht|soja
+Proteinpulver|Molkenproteinpulver|-
+Zucker|Zucker|zucker
+Milchkaffee|Milchkaffee|halb und halb
+Kaffee mit Milch|Kaffee mit Milch|mit milch

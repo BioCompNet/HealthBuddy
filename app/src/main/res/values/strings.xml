@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HealthBuddy</string>
+    <string name="shortcut_voice_short">Essen sprechen</string>
+    <string name="shortcut_voice_long">Essen per Sprache eintragen</string>
+    <string name="shortcut_photo_short">Essen fotografieren</string>
+    <string name="shortcut_photo_long">Essen per Foto eintragen</string>
+    <string name="widget_description">Essen per Sprache oder Foto eintragen</string>
+    <string name="tile_label">Essen eintragen</string>
+</resources>

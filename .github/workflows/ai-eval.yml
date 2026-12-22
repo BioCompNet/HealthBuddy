@@ -1,0 +1,58 @@
+name: KI-Test
+
+# Testet die Kalorien-Schätzung mit vielen Alltagssätzen gegen Groq.
+# Braucht das Repository-Secret GROQ_API_KEY. Ohne Secret wird nichts getestet.
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "groq oder gemini"
+        required: false
+        default: "groq"
+      filter:
+        description: "Nur Sätze mit diesen Wörtern, getrennt durch | (leer = alle)"
+        required: false
+      limit:
+        description: "Höchstens so viele Sätze (leer = alle)"
+        required: false
+      model:
+        description: "Modell (leer = Standard)"
+        required: false
+  # bewusst kein automatischer Start: der Test teilt sich das Groq-Tageslimit mit der App
+
+concurrency:
+  group: ki-test-${{ github.event.inputs.provider }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: KI-Test
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.GROQAPI }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || secrets.GEMINIAPI }}
+          EVAL_PROVIDER: ${{ github.event.inputs.provider }}
+          EVAL_MODEL: ${{ github.event.inputs.model }}
+          EVAL_FILTER: ${{ github.event.inputs.filter }}
+          EVAL_LIMIT: ${{ github.event.inputs.limit }}
+        run: |
+          if [ "$EVAL_PROVIDER" = "gemini" ] && [ -z "$GEMINI_API_KEY" ]; then echo "::warning::Secret GEMINIAPI fehlt"; exit 0; fi
+          if [ "$EVAL_PROVIDER" != "gemini" ] && [ -z "$GROQ_API_KEY" ]; then echo "::warning::Secret GROQAPI fehlt"; exit 0; fi
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests 'de.healthbuddy.app.FoodEvalTest' -i 2>&1 | grep --line-buffered -E "\| [✓✗⚠] \||ERGEBNIS|ABBRUCH|FAILED|Exception" || true
+          if [ -f app/build/eval/report.md ]; then cat app/build/eval/report.md >> "$GITHUB_STEP_SUMMARY"; cat app/build/eval/report.md; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ki-test-report
+          path: app/build/eval/report.md
+          if-no-files-found: ignore
