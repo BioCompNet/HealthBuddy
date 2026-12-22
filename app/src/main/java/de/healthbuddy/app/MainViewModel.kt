@@ -568,7 +568,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         items.forEachIndexed { i, it -> if (it.ref == null) addReview(savedName(it), time.plusMillis(i.toLong())) }
         write {
             if (items.isEmpty()) {
-                health.addFood(a.title, a.totalKcal, a.totalProtein, a.totalCarbs, a.totalFat, meal, time)
+                health.addFood(a.title, a.totalKcal, a.totalProtein, a.totalCarbs, a.totalFat, meal, time, a.totalSugar)
             } else {
                 items.forEachIndexed { i, it ->
                     health.addFood(
@@ -577,6 +577,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         proteinG = it.proteinG.takeIf { p -> p > 0 },
                         carbsG = it.carbsG.takeIf { c -> c > 0 },
                         fatG = it.fatG.takeIf { f -> f > 0 },
+                        sugarG = it.sugarG,
                         mealType = meal,
                         // 1 ms Abstand hält die Reihenfolge stabil
                         time = time.plusMillis(i.toLong()),

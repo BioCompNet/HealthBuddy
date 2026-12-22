@@ -48,9 +48,9 @@ class GeminiNanoAnalyzer(private val costs: CostTracker? = null) {
         }
     }
 
-    suspend fun analyzeText(text: String): FoodAnalysis {
+    suspend fun analyzeText(text: String, own: List<String> = emptyList()): FoodAnalysis {
         ensureReady()
-        val first = ask(FoodPrompt.forText(text))
+        val first = ask(FoodPrompt.forText(text, own))
         val parsed = runCatching { FoodPrompt.parse(first, SOURCE) }
         // Kleines Modell hat kein JSON geliefert: einmal mit einfachem Zeilenformat nachfragen
         val a = parsed.getOrNull()?.takeIf { it.items.isNotEmpty() }
@@ -82,10 +82,10 @@ class GeminiNanoAnalyzer(private val costs: CostTracker? = null) {
         return out
     }
 
-    suspend fun analyzePhoto(bitmap: Bitmap, hint: String?): FoodAnalysis {
+    suspend fun analyzePhoto(bitmap: Bitmap, hint: String?, own: List<String> = emptyList()): FoodAnalysis {
         ensureReady()
         val scaled = GeminiCloudAnalyzer.scaleDown(bitmap, 768)
-        return NutritionTable.refine(FoodPrompt.parse(ask(FoodPrompt.forPhoto(hint), ImagePart(scaled)), SOURCE))
+        return NutritionTable.refine(FoodPrompt.parse(ask(FoodPrompt.forPhoto(hint, own), ImagePart(scaled)), SOURCE))
     }
 
     private suspend fun ensureReady() {

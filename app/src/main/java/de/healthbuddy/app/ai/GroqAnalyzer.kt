@@ -15,14 +15,14 @@ import java.net.URL
 class GroqAnalyzer(private val prefs: Prefs, private val costs: CostTracker) {
     val isConfigured: Boolean get() = prefs.groqApiKey.isNotBlank()
 
-    suspend fun analyzeText(text: String): FoodAnalysis {
+    suspend fun analyzeText(text: String, own: List<String> = emptyList()): FoodAnalysis {
         if (!isConfigured) throw AiUnavailableException("Kein Groq-Schlüssel eingetragen (Einstellungen).")
         val model = prefs.groqModel
         val request = JSONObject()
             .put("model", model)
             .put("temperature", 0.2)
             .put("response_format", JSONObject().put("type", "json_object"))
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", FoodPrompt.forText(text))))
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", FoodPrompt.forText(text, own))))
         if (model.startsWith("openai/gpt-oss")) request.put("reasoning_effort", "low")
 
         val body = withContext(Dispatchers.IO) {

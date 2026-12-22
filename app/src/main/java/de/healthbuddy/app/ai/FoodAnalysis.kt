@@ -20,6 +20,8 @@ data class FoodItem(
     val ref: String? = null,
     /** Gesagte Stückzahl („2 Zimtsterne“), falls erkannt. */
     val count: Double? = null,
+    /** Davon Zucker, nur bei eigenen Lebensmitteln bekannt. */
+    val sugarG: Double = 0.0,
 )
 
 /** Ergebnis einer Analyse (Text oder Foto). */
@@ -36,6 +38,7 @@ data class FoodAnalysis(
     val totalProtein: Double get() = items.sumOf { it.proteinG }
     val totalCarbs: Double get() = items.sumOf { it.carbsG }
     val totalFat: Double get() = items.sumOf { it.fatG }
+    val totalSugar: Double get() = items.sumOf { it.sugarG }
 
     /** Kurzer Satz zum Vorlesen. */
     fun spokenSummary(): String =
@@ -78,13 +81,17 @@ kcal je 100 g wie in deutschen Nährwerttabellen, eher nicht zu niedrig schätze
 (z. B. Brötchen 270, Pommes 290, Chips 540, Orangensaft 45, paniertes Schnitzel 250, Kartoffelsalat 140).
 """
 
-    fun forText(text: String) = """
+    private fun quoted(names: List<String>) = names.joinToString(", ") { "\"" + it.replace(Regex("[\"\\s]+"), " ").trim().take(40) + "\"" }
+
+    /** [own]: selbst angelegte Lebensmittel, die zum Satz passen könnten. */
+    fun forText(text: String, own: List<String> = emptyList()) = """
 Du bist ein Ernährungsassistent. Zerlege die folgende Beschreibung einer Mahlzeit in einzelne
 Lebensmittel und schätze Menge und Nährwerte. Die Beschreibung kommt oft aus der Spracherkennung
 und kann Hörfehler enthalten: nimm dann das ähnlich klingende Lebensmittel (z. B. "Matt" = Mett,
 "Brezen" = Brezel). Der Nutzer beschreibt immer etwas, das er gegessen oder getrunken hat:
 "is_food" ist also true, und items enthält mindestens einen Eintrag.
 Beschreibung: "$text"
+${if (own.isNotEmpty()) "Der Nutzer hat eigene Lebensmittel angelegt: ${quoted(own)}. Nennt er eines davon, ist es EIN Eintrag, und \"name\" ist genau dieser Name. Sonst beachte die Liste nicht." else ""}
 $JSON_FORMAT
 """.trimIndent()
 
@@ -96,11 +103,12 @@ Nur Zahlen ohne Einheit, keine anderen Wörter. Hörfehler sinnvoll korrigieren 
 Mahlzeit: "$text"
 """.trimIndent()
 
-    fun forPhoto(hint: String?) = """
+    fun forPhoto(hint: String?, own: List<String> = emptyList()) = """
 Du bist ein Ernährungsassistent. Prüfe, ob auf dem Foto Essen oder ein Getränk zu sehen ist.
 Wenn ja, erkenne die einzelnen Bestandteile und schätze Menge und Nährwerte der sichtbaren Portion.
 Wenn nein, setze "is_food" auf false und "items" auf [].
 ${if (!hint.isNullOrBlank()) "Der Nutzer sagt dazu: \"$hint\". Das ist verlässlich: Er sagt, WAS es ist (Gericht, Sorte, Marke) und manchmal wie viel. Übernimm seine Namen und genannten Mengen; schätze nur, was er nicht sagt, aus dem Foto (Portionsgröße, Beilagen, Soßen). Dann ist \"is_food\" true." else ""}
+${if (own.isNotEmpty()) "Der Nutzer hat eigene Lebensmittel angelegt: ${quoted(own)}. Nur wenn eines davon eindeutig zu sehen ist (zum Beispiel an der Packung) oder genannt wird, ist \"name\" genau dieser Name. Im Zweifel nimm den normalen Namen." else ""}
 $JSON_FORMAT
 """.trimIndent()
 

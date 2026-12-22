@@ -285,6 +285,21 @@ class ScreenshotTest {
     }
 
     @Test
+    fun ki_eigenes() = paparazzi.snapshot {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        val text = "200 Gramm Skyr Vanille und eine Banane"
+        val raw = listOf(FoodItem("Skyr", 150.0, 95.0, search = "Skyr"), FoodItem("Banane", 120.0, 105.0, search = "Banane roh"))
+        val a = de.healthbuddy.app.ai.FoodAi.finish(
+            FoodAnalysis(true, "Skyr Vanille mit Banane", de.healthbuddy.app.food.OwnFoods.recognize(raw, text, myFoods), "Gemini Nano (lokal)"), text, myFoods,
+        )
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0x99000000)) {
+                Box(Modifier.padding(top = 24.dp)) { AnalysisCard(Analysis.Result(a, fromVoice = true, photo = null)) }
+            }
+        }
+    }
+
+    @Test
     fun ki_rueckfrage() = paparazzi.snapshot {
         de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
         // vorher einmal korrigiert: „Müsli“ ist bei mir Knuspermüsli, 80 g

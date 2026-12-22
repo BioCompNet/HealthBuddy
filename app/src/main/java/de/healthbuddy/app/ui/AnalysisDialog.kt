@@ -146,11 +146,11 @@ private class EditableItem(item: FoodItem) {
         val g = parsePortionGrams(grams) ?: original.grams
         val k = parseKcal(kcal) ?: original.kcal
         val p = per
-        if (p != null && !kcalTouched) return FoodItem(name.trim(), g, k, p.protein * g / 100, p.carbs * g / 100, p.fat * g / 100, ref = ref)
+        if (p != null && !kcalTouched) return FoodItem(name.trim(), g, k, p.protein * g / 100, p.carbs * g / 100, p.fat * g / 100, ref = ref, sugarG = p.sugar * g / 100)
         // Makros anteilig mitskalieren, wenn die kcal geändert wurden
         val f = if (original.kcal > 0) k / original.kcal else 1.0
         // selbst geänderte kcal gelten als geprüft
-        return FoodItem(name.trim(), g, k, original.proteinG * f, original.carbsG * f, original.fatG * f, ref = ref ?: if (kcalTouched) "Selbst eingetragen" else null)
+        return FoodItem(name.trim(), g, k, original.proteinG * f, original.carbsG * f, original.fatG * f, ref = ref ?: if (kcalTouched) "Selbst eingetragen" else null, sugarG = original.sugarG * f)
     }
 }
 
@@ -281,8 +281,12 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, singleLine = true, modifier = Modifier.weight(1f))
                     IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
                 }
-                VariantPicker(it)
-                ClarifyChips(it)
+                val ownFood = de.healthbuddy.app.food.OwnFoods.isOwn(it.ref)
+                // Eigene Lebensmittel sind eindeutig: keine Sorte wählen, nicht mit der Tabelle vergleichen
+                if (!ownFood) {
+                    VariantPicker(it)
+                    ClarifyChips(it)
+                }
                 // Woher die Zahlen kommen: geprüfte Tabelle oder Schätzung der KI
                 SourceLine(it.ref, it.hasVariants)
                 // Jedes Lebensmittel: in Stück oder in Gramm, wie man mag
@@ -311,7 +315,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                 }
                 if (!gramMode) PieceWeightRow(it) else HandPortions(it)
                 // sanfte Rückfrage statt rotem Fehler; „Ja, stimmt“ blendet sie aus
-                val typical = remember(it.name) { if (it.name.length >= 3) de.healthbuddy.app.ai.Bls.lookup(it.name)?.kcal else null }
+                val typical = remember(it.name, ownFood) { if (it.name.length >= 3 && !ownFood) de.healthbuddy.app.ai.Bls.lookup(it.name)?.kcal else null }
                 de.healthbuddy.app.ai.Plausibility.warning(it.name, parsePortionGrams(it.grams), parseKcal(it.kcal), typical)
                     ?.takeIf { _ -> !it.warnOk }?.let { w -> GentleQuestion(w) { it.warnOk = true } }
             }
@@ -599,6 +603,7 @@ private fun SourceLine(ref: String?, hasVariants: Boolean) {
         ref == null && hasVariants -> Triple("🥛", "Sorte oben wählen, dann stimmen die Werte genau", Color(0xFF8A6D00))
         ref == null -> Triple("🤖", "Von der KI geschätzt, kurz prüfen", Color(0xFFB86E00))
         ref.startsWith(de.healthbuddy.app.food.Learned.REF) -> Triple("🧠", "So wie du es zuletzt korrigiert hast", Color(0xFF6A4BC4))
+        de.healthbuddy.app.food.OwnFoods.isOwn(ref) -> Triple("🥫", "Dein Lebensmittel · genau deine Werte", Color(0xFF1F6F6A))
         ref.startsWith(YESTERDAY_REF) -> Triple("📅", "Wie gestern eingetragen", Color(0xFF2E6FB8))
         ref.startsWith("Open Food Facts") -> Triple("🏷️", ref.removePrefix("Open Food Facts: ") + " · Packungsangabe", Color(0xFF2E7D4F))
         ref.startsWith(de.healthbuddy.app.ai.Bls.TABLE) -> Triple("✅", ref.removePrefix(de.healthbuddy.app.ai.Bls.TABLE) + " · Werte aus der Tabelle", Color(0xFF2E7D4F))
