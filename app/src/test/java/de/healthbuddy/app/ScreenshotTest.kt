@@ -1196,7 +1196,7 @@ class ScreenshotTest {
 
     @Test fun eiweiss_seite() = page {
         val ideas = de.healthbuddy.app.food.Suggest.suggest(1170.0, 51.0, emptyList(), emptyList()).filter { it.template.proteinG >= 12 }.take(3)
-        de.healthbuddy.app.ui.ProteinContent(proteinDay.foods, proteinDay.proteinG, 130, ideas) {}
+        de.healthbuddy.app.ui.ProteinContent(proteinDay.foods, proteinDay.proteinG, 130, ideas, onBack = {})
     }
 
     @Test fun eiweiss_suche() = sheet {
@@ -1206,5 +1206,61 @@ class ScreenshotTest {
             templates = listOf(de.healthbuddy.app.food.FoodTemplate("Quark mit Beeren", 220.0, 31.0)),
             onAskAi = {}, searchPreview = true,
         )
+    }
+
+    // ---- Kleine Fenster beim Antippen ----
+    private fun windows(dark: Boolean = false, content: @Composable () -> Unit) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = dark, dynamic = false) {
+            Column(
+                Modifier.background(if (dark) androidx.compose.ui.graphics.Color(0xFF05060F) else androidx.compose.ui.graphics.Color(0xFF8C8A99)).fillMaxWidth().padding(24.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp),
+            ) { content() }
+        }
+    }
+
+    private val lose = de.healthbuddy.app.goal.GoalDirection.LOSE
+
+    @Composable
+    private fun WeightAndDay() {
+        de.healthbuddy.app.ui.WeightWindow(weights, 96.0, 85.0, lose, {}, {}, {})
+        de.healthbuddy.app.ui.TodayWindow(summary, 2000, 50, 150, 10000, false, {}, {}, {}, {}, {})
+    }
+
+    @Test fun fenster_1_gewicht_tag() = windows { WeightAndDay() }
+    @Test fun fenster_1_dunkel() = windows(dark = true) { WeightAndDay() }
+
+    @Test fun fenster_2_tag_trinken() = windows {
+        de.healthbuddy.app.ui.DayWindow(LocalDate.now().minusDays(2), summary, 2000, 50, {}, onFood = {}, onSport = {})
+        de.healthbuddy.app.ui.WaterWindow(1250, 0, 2000, {}, {})
+    }
+
+    @Test fun fenster_3_schritte_medaille() = windows {
+        de.healthbuddy.app.ui.StepsWindow(history.takeLast(7).map { it.date to it.steps }, 10000, {}, {})
+        de.healthbuddy.app.ui.MedalWindow(home.milestone!!, 80.0, {}, {})
+        de.healthbuddy.app.ui.ExplainWindow(
+            de.healthbuddy.app.ui.InfoWindow.Explain("🌙", "Effizienz", "Anteil der Zeit im Bett, in der du wirklich geschlafen hast. Ab 85 % ist es gut.", "91 %"), {},
+        )
+    }
+
+    @Test fun fenster_4_umfang_einheit() = windows {
+        de.healthbuddy.app.ui.GirthWindow(BodyPart.WAIST, bodyHistory, {}, {})
+        de.healthbuddy.app.ui.SessionWindow(sportReport.recent.first(), sportReport.zones, {}, {})
+    }
+
+    /** Karten, die bisher auf der Startseite fehlten: Zielvorschlag, Gestern, Training heute. */
+    @Test fun heute_karten_zurueck() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            Frame(0) {
+                DayContent(
+                    home.copy(
+                        adjustNote = "In den letzten 2 Wochen hast du etwas schneller abgenommen als geplant. Du darfst mehr essen.",
+                        adjustOfferKcal = 2100, adjustOldKcal = 2000, stepDone = true,
+                        sleepHint = "Drei Nächte unter 7 Stunden. Heute lieber früher ins Bett.",
+                    ),
+                    summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 15, proteinGoal = 150, onResync = {}, waterMl = 1250, onWater = {},
+                    mealsCollapsed = true, yesterdayFoods = summary.foods,
+                )
+            }
+        }
     }
 }

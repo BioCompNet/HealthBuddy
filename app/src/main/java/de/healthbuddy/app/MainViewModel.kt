@@ -60,8 +60,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var enduranceWeek by mutableStateOf(0)
         private set
+    /** Wo man gerade ist (Reiter und darüber liegende Seite) und der Weg dorthin, für „Zurück“. */
+    private var nav by mutableStateOf(de.healthbuddy.app.ui.NavTrail())
+    /** Gewählter Reiter: 0 Heute, 1 Verlauf, 2 Körper, 3 Einstellungen. */
+    val tab: Int get() = nav.here.tab
     /** Geöffnete Detailseite: "sleep", "sport" oder null. */
-    var detail by mutableStateOf<String?>(null)
+    val detail: String? get() = nav.here.detail
+    /** Eindeutig je Besuch, damit eine neu geöffnete Seite oben anfängt und Zurück die alte Stelle zeigt. */
+    val placeId: Int get() = nav.here.id
+    val canGoBack: Boolean get() = nav.canGoBack
+    /** Stelle, zu der die Zielseite einmal scrollen soll ("kcal", "target"). */
+    var scrollTo by mutableStateOf<String?>(null)
+    /** Kleines Fenster nach einem Tipp auf einen Wert. */
+    var window by mutableStateOf<de.healthbuddy.app.ui.InfoWindow?>(null)
+    /** „Was esse ich noch?“ auf der Startseite öffnen. */
+    var suggestOpen by mutableStateOf(false)
+    /** Essen zum Ändern (mit id) oder vorausgefüllt zum Eintragen (ohne id), von überall aus. */
+    var foodForm by mutableStateOf<FoodEntry?>(null)
+    /** Zählt gespeicherte Änderungen, damit offene Fenster neu lesen. */
+    var writes by mutableStateOf(0)
+        private set
+
+    /** Reiter in der unteren Leiste: ein neuer Anfang, ohne Weg zurück. */
+    fun openTab(tab: Int) { nav = nav.start(tab) }
+    /** Sprung zu einem Reiter (und dort zu [scroll]); Zurück führt wieder hierher. */
+    fun jumpTo(tab: Int, scroll: String? = null) { nav = nav.go(tab, null); scrollTo = scroll }
+    fun back() { nav = nav.back() }
+    /** Ein beliebiger Tag für das Tagesfenster. */
+    suspend fun loadDay(date: java.time.LocalDate): DaySummary? = safely(null) { health.readDay(date) }
+
     var sleepReport by mutableStateOf<de.healthbuddy.app.analysis.SleepReport?>(null)
         private set
     var sportReport by mutableStateOf<de.healthbuddy.app.analysis.SportReport?>(null)
@@ -138,7 +165,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Detailseite öffnen und ihre Daten (neu) lesen. */
     fun openDetail(which: String) {
-        detail = which
+        nav = nav.go(nav.here.tab, which)
+        loadDetail(which)
+    }
+
+    private fun loadDetail(which: String) {
         if (which == "recovery" || which == "week" || which == "protein") return
         if (!health.isAvailable) return
         viewModelScope.launch {
@@ -329,6 +360,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 block()
+                writes++
                 refresh()
             } catch (e: Exception) {
                 // Fehler bleibt sichtbar, bis man ihn bestätigt
@@ -483,11 +515,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         undo = UndoInfo("„${w.title}“ gelöscht") {
             health.addWorkout(w.exerciseType, minutes, ownKcal, w.start)
         }
+        if (detail == "sport") loadDetail("sport")
     }
     fun undoLast() {
         val u = undo ?: return
         undo = null
-        write { try { u.restore() } finally { creditWrites++ } }
+        write {
+            try { u.restore() } finally { creditWrites++ }
+            if (detail == "sport") loadDetail("sport")
+        }
     }
     fun dismissUndo() { undo = null }
     fun clearError() { error = null }
@@ -499,6 +535,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addBody(values: Map<de.healthbuddy.app.body.BodyPart, Double>) {
         bodyStore.add(java.time.LocalDate.now(), values)
+        body = bodyStore.all()
+    }
+
+    /** Eine Messung korrigieren (gleicher Tag, neue Werte). */
+    fun updateBody(m: de.healthbuddy.app.body.BodyMeasurement, values: Map<de.healthbuddy.app.body.BodyPart, Double>) {
+        bodyStore.update(m.copy(values = values))
         body = bodyStore.all()
     }
 

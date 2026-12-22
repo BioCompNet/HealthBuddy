@@ -60,6 +60,7 @@ import de.healthbuddy.app.motivation.greeting
 import de.healthbuddy.app.motivation.isWelcomeBack
 import de.healthbuddy.app.motivation.stepFor
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -84,7 +85,6 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     var showRecipes by remember { mutableStateOf(false) }
     var editRecipe by remember { mutableStateOf<de.healthbuddy.app.food.Recipe?>(null) }
     var newRecipe by remember { mutableStateOf(false) }
-    var showSuggest by remember { mutableStateOf(false) }
 
     when {
         vm.health.availability != HealthConnectClient.SDK_AVAILABLE -> SetupBox(
@@ -123,7 +123,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 proteinGoal = vm.prefs.effectiveProteinG,
                 sportCreditPct = vm.prefs.sportCreditPct,
                 actions = dayActions,
-                onManual = { manualMeal = null; manualName = ""; manual = it },
+                onManual = { if (it == Manual.Weight) vm.window = InfoWindow.Weight else { manualMeal = null; manualName = ""; manual = it } },
                 onDeleteFood = { vm.deleteFood(it) },
                 onAcceptAdjust = vm::acceptAdjust,
                 onKeepGoal = vm::keepGoal,
@@ -153,13 +153,14 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                     vm.summary.foods.isNotEmpty() && java.time.LocalTime.now().hour >= 16 &&
                         (vm.kcalLeft >= 150 || vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN)
                 },
-                onSuggest = { showSuggest = true },
+                onSuggest = { vm.suggestOpen = true },
                 onOpenCoach = { vm.openDetail("coach") },
                 fasting = vm.fastingState(),
                 onOpenFasting = { vm.openDetail("fasting") },
                 trendTile = trendTileValue(vm.trend),
                 onOpenTrend = { vm.openDetail("trend") },
                 onOpenProtein = { vm.openDetail("protein") },
+                onOpenBody = { vm.jumpTo(2) },
             )
             val m = home.milestone
             val due = m != null && vm.prefs.planDone && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
@@ -215,17 +216,17 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             onClose = { newRecipe = false; editRecipe = null },
         )
     }
-    if (showSuggest) {
+    if (vm.suggestOpen) {
         SuggestDialog(
             vm.kcalLeft, vm.proteinLeft, vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN,
             vm.suggestions(), vm.aiIdeas, vm.ideasBusy, vm.ideasError,
-            onAdd = { vm.addTemplate(it, null); showSuggest = false },
+            onAdd = { vm.addTemplate(it, null); vm.suggestOpen = false },
             onPick = { t ->
                 pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG)
-                showSuggest = false
+                vm.suggestOpen = false
             },
             onAskAi = vm::askIdeas,
-            onClose = { showSuggest = false },
+            onClose = { vm.suggestOpen = false },
         )
     }
 
@@ -281,11 +282,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             strengthGoal = vm.prefs.strengthPerWeek,
             restKcalPerDay = vm.restKcalPerDay(),
         )
-        Manual.Weight -> WeightDialog(
-            onDismiss = { manual = Manual.None },
-            onSave = { kg -> vm.addWeight(kg); manual = Manual.None },
-        )
-        Manual.None -> Unit
+        // Gewicht öffnet das gemeinsame Fenster (InfoWindows)
+        Manual.Weight, Manual.None -> Unit
     }
 }
 
@@ -399,7 +397,11 @@ internal fun DayContent(
     trendTile: String? = null,
     onOpenTrend: () -> Unit = {},
     onOpenProtein: () -> Unit = {},
+    onOpenBody: () -> Unit = {},
 ) {
+    val openWindow = LocalOpenWindow.current
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val s = summary
     // Erledigter kleiner Schritt: kurz „Geschafft“ zeigen, dann verschwindet die Karte (auch nach dem Neustart)
     var stepCheer by remember { mutableStateOf(false) }
@@ -423,6 +425,7 @@ internal fun DayContent(
             r.label == "Schlaf" && r.onClick == null -> r.copy(onClick = onOpenSleep)
             r.label == "Aktivität" -> r.copy(onClick = onOpenSport)
             r.label == "Eiweiß" -> r.copy(onClick = onOpenProtein)
+            r.label == "Schritte" -> r.copy(onClick = { openWindow(InfoWindow.Steps) })
             else -> r
         }
     }
@@ -430,10 +433,19 @@ internal fun DayContent(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = list,
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 96.dp),
         ) {
-            item { HomeHeader(home, onResync, syncing) }
+            item {
+                HomeHeader(home, onResync, syncing, onStreak = {
+                    // „Diese Woche“ steht ganz unten; im Einfach-Modus gibt es die Karte nicht
+                    if (home.simple) openWindow(
+                        InfoWindow.Explain("🔥", "Deine Serie", "Jeder Tag mit einem Eintrag zählt. Ein Tag Pause pro Woche ist mit dem Joker okay.",
+                            value = "${home.streak.days} ${if (home.streak.days == 1) "Tag" else "Tage"}"),
+                    ) else scope.launch { list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) }
+                })
+            }
             item {
                 HeroRings(
                     home, rings,
@@ -444,17 +456,30 @@ internal fun DayContent(
                         free >= 0 -> "kcal frei"
                         else -> "kcal über Plan"
                     },
+                    onDay = { openWindow(InfoWindow.Today) }, onBody = onOpenBody, onSport = onOpenSport,
+                    onWeight = { openWindow(InfoWindow.Weight) }, onMedal = { openWindow(InfoWindow.Medal) },
                 )
             }
             if (credit >= 1) item {
                 Text(
                     String.format(Locale.GERMANY, "inkl. +%,.0f kcal für dein Training (%d %% der Uhr-Messung)", credit, sportCreditPct),
                     fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .clickable(onClickLabel = "Tagesrechnung ansehen") { openWindow(InfoWindow.Today) }.padding(vertical = 4.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
             if (layout == 0) week?.let { w -> item { WeekHomeCard(w, home.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, onOpenWeek) } }
             if (layout == 0) illness?.let { w -> item { IllnessCard(w, onOpenRecovery) } }
+            if (home.welcomeBack) item {
+                InfoCard("👋", "Schön, dass du wieder da bist", "Pausen gehören dazu. Trag heute einfach eine Mahlzeit ein, das reicht für den Neustart.", Color(0xFFEAF3FF))
+            }
+            home.adjustNote?.let { note ->
+                item {
+                    if (home.adjustOfferKcal > 0) AdjustOfferCard(note, home.adjustOfferKcal, home.adjustOldKcal, onAcceptAdjust, onKeepGoal)
+                    else InfoCard("🔄", "Dein Tagesziel wurde angepasst", note, Color(0xFFF3EEFF), onCloseAdjust)
+                }
+            }
             if (layout != 0) {
                 if (toReview.isNotEmpty() && hour >= 18) item { ReviewBanner(toReview.size, onReview) }
                 item {
@@ -469,27 +494,35 @@ internal fun DayContent(
                     val ins = buildInsights(
                         layout, s, rings, readiness, illness, home, week, gain, waterMl, waterGoalMl, onWater,
                         onOpenRecovery, onOpenSleep, onOpenSport, onOpenWeek,
-                        fasting, onOpenFasting, trendTile, onOpenTrend, onOpenCoach,
+                        fasting, onOpenFasting, trendTile, onOpenTrend, onOpenCoach, openWindow,
                     )
                     if (layout == 1) InsightStrip(ins) else InsightGrid(ins)
                 }
                 if (layout == 1 && !home.simple) item { RingLegend(rings) }
+                home.hungerHint?.let { (t, txt) -> item { InfoCard("🥱", t, txt, Color(0xFFFFF1E0)) } }
+                if (home.hungerHint == null) home.sleepHint?.let { hint -> item { InfoCard("🌙", "Mehr Schlaf hilft", hint, Color(0xFFF1EBFD)) } }
+                if (yesterdayFoods.isNotEmpty()) item { YesterdayCard(yesterdayFoods, onDeleteFood, onEditFood) }
+                if (!home.simple && s.workouts.isNotEmpty()) item {
+                    SoftCard {
+                        Text("Training heute", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        s.workouts.forEach { w ->
+                            val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
+                            EntryRow(
+                                title = w.title,
+                                subtitle = "${timeFmt.format(w.start)} · ${if (w.ownEntry) "eingetragen" else "von der Uhr"}" +
+                                    if (w.kcal >= 1) " · ${if (w.kcalEstimated) "≈ " else ""}${w.kcal.roundToInt()} kcal" else "",
+                                value = "$minutes min",
+                                onDelete = if (w.ownEntry) ({ onDeleteWorkout(w) }) else null,
+                            )
+                        }
+                        androidx.compose.material3.TextButton(onClick = onOpenSport) { Text("Pulszonen und Fortschritt ansehen ›") }
+                    }
+                }
                 if (showStep) item { SmallStepCard(home.step, home.stepDone, stepDone, onOtherStep) }
-                if (!home.simple) item { WeekCard(home.streak) }
+                if (!home.simple) item { WeekCard(home.streak) { openWindow(InfoWindow.Day(it)) } }
             }
             if (layout == 0) readiness?.let { r -> item { RecoveryHomeCard(r, onOpenRecovery) } }
-            if (layout == 0 && home.welcomeBack) item {
-                InfoCard("👋", "Schön, dass du wieder da bist", "Pausen gehören dazu. Trag heute einfach eine Mahlzeit ein, das reicht für den Neustart.", Color(0xFFEAF3FF))
-            }
-            if (layout == 0) home.adjustNote?.let { note ->
-                item {
-                    if (home.adjustOfferKcal > 0) AdjustOfferCard(note, home.adjustOfferKcal, home.adjustOldKcal, onAcceptAdjust, onKeepGoal)
-                    else InfoCard("🔄", "Dein Tagesziel wurde angepasst", note, Color(0xFFF3EEFF), onCloseAdjust)
-                }
-            }
             if (layout == 0) home.weightHint?.let { (t, txt) -> item { InfoCard("💧", t, txt, Color(0xFFE6F4FD)) } }
-            if (layout == 0) home.hungerHint?.let { (t, txt) -> item { InfoCard("🥱", t, txt, Color(0xFFFFF1E0)) } }
-            if (layout == 0 && home.hungerHint == null) home.sleepHint?.let { hint -> item { InfoCard("🌙", "Mehr Schlaf hilft", hint, Color(0xFFF1EBFD)) } }
             if (layout == 0 && !home.simple) item { RingLegend(rings) }
             if (layout == 0) item {
                 MealsCard(
@@ -499,25 +532,8 @@ internal fun DayContent(
                 )
             }
             if (layout == 0 && onWater != null) item { WaterCard(waterMl, waterGoalMl, onWater) }
-            if (layout == 0 && yesterdayFoods.isNotEmpty()) item { YesterdayCard(yesterdayFoods, onDeleteFood, onEditFood) }
-            if (layout == 0 && !home.simple && s.workouts.isNotEmpty()) item {
-                SoftCard {
-                    Text("Training heute", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    s.workouts.forEach { w ->
-                        val minutes = java.time.Duration.between(w.start, w.end).toMinutes()
-                        EntryRow(
-                            title = w.title,
-                            subtitle = "${timeFmt.format(w.start)} · ${if (w.ownEntry) "eingetragen" else "von der Uhr"}" +
-                                if (w.kcal >= 1) " · ${if (w.kcalEstimated) "≈ " else ""}${w.kcal.roundToInt()} kcal" else "",
-                            value = "$minutes min",
-                            onDelete = if (w.ownEntry) ({ onDeleteWorkout(w) }) else null,
-                        )
-                    }
-                    androidx.compose.material3.TextButton(onClick = onOpenSport) { Text("Pulszonen und Fortschritt ansehen ›") }
-                }
-            }
             if (layout == 0 && showStep) item { SmallStepCard(home.step, home.stepDone, stepDone, onOtherStep) }
-            if (layout == 0 && !home.simple) item { WeekCard(home.streak) }
+            if (layout == 0 && !home.simple) item { WeekCard(home.streak) { openWindow(InfoWindow.Day(it)) } }
         }
         ActionPill(
             onPhoto = actions.camera, onSpeak = actions.speak, onSport = { onManual(Manual.Workout) },
@@ -592,13 +608,16 @@ internal fun MealsCard(
             Text(if (collapsed) "▾" else "▴", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp))
         }
         if (collapsed) {
-            // zugeklappt: eine Zeile mit den vier Mahlzeiten, Tippen öffnet direkt die Eingabe
+            // zugeklappt: eine Zeile mit den vier Mahlzeiten; leere öffnen die Eingabe, die anderen zeigen ihre Einträge
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 mealSlots.forEach { slot ->
                     val kcal = s.foods.filter { f -> f.mealType == slot.type || (slot.type == MealType.MEAL_TYPE_SNACK && f.mealType == MealType.MEAL_TYPE_UNKNOWN) }.sumOf { it.kcal }
                     Row(
                         Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).background(slot.tint)
-                            .clickable(onClickLabel = "${slot.label} eintragen") { onAdd(slot.type) }.padding(horizontal = 6.dp),
+                            .clickable(onClickLabel = if (kcal > 0) "${slot.label} ansehen" else "${slot.label} eintragen") {
+                                // mit Einträgen: genau diese Mahlzeit aufklappen
+                                if (kcal > 0) { open = setOf(slot.type); onCollapsed(false) } else onAdd(slot.type)
+                            }.padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
                     ) {
                         Text(slot.icon, fontSize = 13.sp)
@@ -622,7 +641,16 @@ internal fun MealsCard(
             val target = budget * slot.share
             // Snacks haben keinen eigenen Eiweiß-Richtwert
             val proteinTarget = if (slot.type == MealType.MEAL_TYPE_SNACK) null else de.healthbuddy.app.food.Protein.mealTarget(proteinGoal)
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val isOpen = slot.type in open
+            // die ganze Zeile zählt, nicht nur Name oder Plus
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).clickable(
+                    onClickLabel = when { items.isEmpty() -> "${slot.label} eintragen"; isOpen -> "${slot.label} zuklappen"; else -> "${slot.label} aufklappen" },
+                ) {
+                    if (items.isEmpty()) onAdd(slot.type) else open = if (isOpen) open - slot.type else open + slot.type
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(slot.tint), contentAlignment = Alignment.Center) {
                     Text(slot.icon, fontSize = 16.sp)
                 }
@@ -633,9 +661,8 @@ internal fun MealsCard(
                         MealBudget(0.0, target, slot.bar)
                         if (proteinTarget != null) MealProtein(0.0, proteinTarget)
                     }
-                    // 48 dp Tippfläche, sichtbar bleibt das kleine Plus
                     Box(
-                        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "${slot.label} eintragen") { onAdd(slot.type) },
+                        Modifier.size(48.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -644,14 +671,10 @@ internal fun MealsCard(
                         ) { Text("+", fontWeight = FontWeight.ExtraBold) }
                     }
                 } else {
-                    val isOpen = slot.type in open
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Row(
-                                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                                    .clickable(onClickLabel = if (isOpen) "${slot.label} zuklappen" else "${slot.label} aufklappen") {
-                                        open = if (isOpen) open - slot.type else open + slot.type
-                                    },
+                                Modifier.heightIn(min = 48.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(slot.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -798,6 +821,7 @@ private fun buildInsights(
     onOpenRecovery: () -> Unit, onOpenSleep: () -> Unit, onOpenSport: () -> Unit, onOpenWeek: () -> Unit,
     fasting: de.healthbuddy.app.analysis.FastingState? = null, onOpenFasting: () -> Unit = {},
     trendTile: String? = null, onOpenTrend: () -> Unit = {}, onOpenCoach: (() -> Unit)? = null,
+    openWindow: (InfoWindow) -> Unit = {},
 ): List<Insight> = buildList {
     val red = Color(0xFFD64545); val orange = Color(0xFFE08A1E)
     when {
@@ -808,13 +832,15 @@ private fun buildInsights(
     add(Insight("🌙", sleepRing?.value?.substringBefore(" /") ?: "–", if (home.hungerHint != null) "Kurz: mehr Hunger" else "Schlaf",
         AppTheme.colors.tileSleep, if (home.hungerHint != null) orange else null, onOpenSleep))
     add(Insight("💧", String.format(java.util.Locale.GERMANY, "%.2f l", waterMl / 1000.0).replace(",00", ",0"),
-        String.format(java.util.Locale.GERMANY, "von %.1f l", waterGoalMl / 1000.0), AppTheme.colors.tileWater, null, null,
+        String.format(java.util.Locale.GERMANY, "von %.1f l", waterGoalMl / 1000.0), AppTheme.colors.tileWater, null, { openWindow(InfoWindow.Water) },
         onWater?.let { w -> { w(de.healthbuddy.app.analysis.Hydration.GLASS_ML) } }))
     val sportKcal = s.workouts.sumOf { it.kcal }
     add(Insight("🏃", if (s.workouts.isEmpty()) "Noch nix" else "${s.workouts.size}× · ${sportKcal.roundToInt()}", if (s.workouts.isEmpty()) "Sport" else "Sport · kcal",
         AppTheme.colors.tileSport, null, onOpenSport))
     week?.let { add(Insight("📊", de.healthbuddy.app.analysis.WeekAnalysis.fatText(it, gain), "Wochenbericht", AppTheme.colors.tileWeek, Color(0xFF6B5BE0), onOpenWeek)) }
-    home.weightHint?.let { add(Insight("⚖️", "Wasser", "kein Fett", Color(0xFFE6F4FD), orange)) }
+    home.weightHint?.let { (title, text) ->
+        add(Insight("⚖️", "Wasser", "kein Fett", Color(0xFFE6F4FD), orange, { openWindow(InfoWindow.Explain("💧", title, text)) }))
+    }
     fasting?.let { f ->
         add(Insight("⏳", "${f.clock} h", if (f.done) "Fasten geschafft" else "von ${f.goalHours} h fasten", Color(0xFFF1E9FF), if (f.done) Color(0xFF2EB67D) else null, onOpenFasting))
     }

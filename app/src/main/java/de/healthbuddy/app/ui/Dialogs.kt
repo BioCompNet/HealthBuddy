@@ -100,6 +100,8 @@ internal fun MealTimePicker(
     meal: Int, onMeal: (Int) -> Unit,
     yesterday: Boolean, onYesterday: (Boolean) -> Unit,
     time: String, onTime: (String) -> Unit,
+    /** Beim Ändern älterer Einträge steht hier deren Datum. */
+    pastLabel: String = "Gestern",
 ) {
     androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
@@ -111,7 +113,7 @@ internal fun MealTimePicker(
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
         Pill("Heute", selected = !yesterday, color = Palette.Food) { onYesterday(false) }
         Spacer(Modifier.width(6.dp))
-        Pill("Gestern", selected = yesterday, color = Palette.Food) { onYesterday(true) }
+        Pill(pastLabel, selected = yesterday, color = Palette.Food) { onYesterday(true) }
         Spacer(Modifier.width(8.dp))
         val t = parseTime(time)
         OutlinedTextField(
@@ -327,7 +329,10 @@ internal fun FoodSheet(
             } else {
                 TextButton(onClick = { more = true }) { Text("+ Kohlenhydrate und Fett") }
             }
-            MealTimePicker(meal, { meal = it }, yesterday, { yesterday = it }, time, { time = it })
+            MealTimePicker(
+                meal, { meal = it }, yesterday, { yesterday = it }, time, { time = it },
+                pastLabel = startTime?.toLocalDate()?.takeIf { it.isBefore(today.minusDays(1)) }?.let { "${it.dayOfMonth}.${it.monthValue}." } ?: "Gestern",
+            )
             val label = buildString {
                 append(if (isNew) "Eintragen" else "Speichern")
                 kcalValue?.let { append(" · ${it.roundToInt()} kcal") }
@@ -499,32 +504,6 @@ private fun StepButton(t: String, enabled: Boolean, onClick: () -> Unit) {
             .clickable(enabled = enabled, onClickLabel = if (t == "+") "Mehr" else "Weniger", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(t, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold) }
-}
-
-@Composable
-fun WeightDialog(onDismiss: () -> Unit, onSave: (Double) -> Unit) {
-    var kg by remember { mutableStateOf("") }
-    val value = kg.toNumber()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Gewicht eintragen") },
-        text = {
-            OutlinedTextField(
-                value = kg,
-                onValueChange = { kg = it },
-                label = { Text("Gewicht (kg)") },
-                keyboardOptions = numberKeyboard,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            TextButton(
-                enabled = value != null && value in 20.0..400.0,
-                onClick = { onSave(value ?: 0.0) },
-            ) { Text("Eintragen") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
 }
 
 @Composable

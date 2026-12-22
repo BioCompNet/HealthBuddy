@@ -1,5 +1,10 @@
 package de.healthbuddy.app.ui
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -222,8 +227,21 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
         saved = true
     }
 
+    // Sprung von „Bedarf & Prognose“: gleich zum Zielgewicht
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val targetFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(vm.scrollTo) {
+        if (vm.scrollTo == "target") {
+            list.scrollToItem(2)
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { targetFocus.requestFocus() }
+            vm.scrollTo = null
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = list,
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(16.dp),
     ) {
@@ -266,7 +284,7 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                     supportingText = { Text("Mindestens 1.200 kcal. Wird vom Fragebogen und beim Nachjustieren gesetzt.") },
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(target, { target = it; saved = false }, label = { Text("Zielgewicht (kg)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(target, { target = it; saved = false }, label = { Text("Zielgewicht (kg)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth().focusRequester(targetFocus))
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(stepGoal, { stepGoal = it; saved = false }, label = { Text("Schritte") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
@@ -344,8 +362,12 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
         item {
             SectionCard("KI für die Kalorien-Schätzung", Icons.Default.AutoAwesome, Palette.Sport) {
                 AiProvider.entries.forEach { ap ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = provider == ap, onClick = { provider = ap; saved = false })
+                    // die ganze Zeile wählt aus, nicht nur der Punkt
+                    Row(
+                        Modifier.fillMaxWidth().selectable(selected = provider == ap, role = Role.RadioButton) { provider = ap; saved = false }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = provider == ap, onClick = null, modifier = Modifier.padding(end = 12.dp, start = 4.dp))
                         Text(ap.label)
                     }
                 }
@@ -418,8 +440,11 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                 )
                 val minor = p.age in 1..17
                 if (minor) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(groqParent, { groqParent = it; saved = false })
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(value = groqParent, role = Role.Checkbox) { groqParent = it; saved = false }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(groqParent, null, Modifier.padding(end = 12.dp))
                         Text("Der Schlüssel gehört einem Elternteil (Groq erlaubt Konten erst ab 18)", style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -570,9 +595,13 @@ internal fun BackupCard(note: String?, onExport: () -> Unit, onImport: () -> Uni
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // die ganze Zeile schaltet um, nicht nur der Schalter
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null, modifier = Modifier.padding(start = 8.dp))
     }
 }
 

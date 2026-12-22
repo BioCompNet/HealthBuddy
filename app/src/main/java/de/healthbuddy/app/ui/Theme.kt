@@ -175,7 +175,7 @@ fun HealthBuddyTheme(
         ThemeChoice.AUTO -> when {
             dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
                 if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            dark -> darkColorScheme(primary = Green)
+            dark -> darkColorScheme(primary = Color(0xFF6FD39C), onPrimary = Color(0xFF00391F))
             else -> lightColorScheme(primary = Green)
         }
     }
