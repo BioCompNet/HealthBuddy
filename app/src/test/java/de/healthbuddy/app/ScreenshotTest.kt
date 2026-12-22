@@ -937,7 +937,7 @@ class ScreenshotTest {
 
     @Test fun pro100_anlegen() = sheet {
         de.healthbuddy.app.ui.FoodSheet(
-            null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Skyr Vanille", onSaveOwn = {},
+            null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Skyr Vanille", initialCount = 180.0, onSaveOwn = {},
             initialLabel = de.healthbuddy.app.ui.LabelValues("78", "9,4", "0,2", "9,6", "9,1"),
         )
     }

@@ -238,7 +238,7 @@ internal fun FoodSheet(
     val unit = effUnits.getOrNull(unitIndex)
     var count by remember(units) {
         mutableStateOf(
-            amount?.count ?: if (labelOpen) chosenGrams ?: 100.0
+            amount?.count ?: if (labelOpen) chosenGrams ?: initialCount ?: 100.0
             else initialCount ?: if ((units.firstOrNull()?.grams ?: 2.0) <= 1.0) 100.0 else 1.0,
         )
     }
@@ -271,7 +271,9 @@ internal fun FoodSheet(
         color = androidx.compose.material3.MaterialTheme.colorScheme.surface,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(18.dp).heightIn(max = 720.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(18.dp).heightIn(max = 720.dp)) {
+            // Der Knopf zum Eintragen bleibt unten stehen, nur der Rest scrollt
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.layout.Box(
                     Modifier.size(46.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp))
@@ -287,7 +289,7 @@ internal fun FoodSheet(
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 name, { name = it; typing = true; if (amount != null && isNew) amount = null },
-                label = { Text(if (isNew) "Was hast du gegessen? Tippen, ich schlage vor" else "Was hast du gegessen?") }, singleLine = true,
+                label = { Text("Was hast du gegessen?") }, singleLine = true,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
             )
             if (isNew && typing) {
@@ -400,7 +402,7 @@ internal fun FoodSheet(
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(fat, { fat = it }, label = { Text("🧈 Fett g") }, isError = parseGrams(fat) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(sugar, { sugar = it }, label = { Text("🍬 davon Zucker g") }, isError = parseGrams(sugar) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.padding(top = 4.dp).fillMaxWidth(0.5f))
+                OutlinedTextField(sugar, { sugar = it }, label = { Text("🍬 Zucker g") }, isError = parseGrams(sugar) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.padding(top = 4.dp).fillMaxWidth(0.5f))
             } else {
                 TextButton(onClick = { more = true }) { Text("+ Kohlenhydrate, Fett und Zucker") }
             }
@@ -429,12 +431,13 @@ internal fun FoodSheet(
                 }
                 androidx.compose.material3.Switch(keepFood, { keepFood = it })
             }
+            }
             val buttonLabel = buildString {
                 append(if (isNew) "Eintragen" else "Speichern")
                 kcalValue?.let { append(" · ${it.roundToInt()} kcal") }
             }
             androidx.compose.foundation.layout.Box(
-                Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 54.dp)
+                Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 54.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
                     .background(
                         if (ok) androidx.compose.ui.graphics.Brush.linearGradient(listOf(Palette.Food, Color(0xFFFFB38A)))
@@ -517,7 +520,7 @@ private fun FoodSuggestions(
         mine.forEach { f ->
             val g = de.healthbuddy.app.food.Protein.usualGrams(f.name)
             val u = de.healthbuddy.app.food.Units.short(f.name)
-            row("🥫", f.name, "${f.kcal.roundToInt()} kcal je 100 $u · mein Lebensmittel", f.kcal * g / 100, f.proteinG * g / 100, " je ${g.roundToInt()} $u") { onMine(f) }
+            row("🥫", f.name, "Meins · ${f.kcal.roundToInt()} kcal je 100 $u", f.kcal * g / 100, f.proteinG * g / 100, " je ${g.roundToInt()} $u") { onMine(f) }
         }
         own.forEach { t ->
             row("★", t.name, "${t.kcal.roundToInt()} kcal · schon mal gegessen", t.kcal, t.proteinG) { onTemplate(t) }
@@ -580,14 +583,19 @@ internal fun PortionPicker(
                     fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418),
                 )
                 val g = count * unit.grams
-                Text(
-                    (if (isGram || !showGrams) "" else "${g.roundToInt()} $g1 · ") + (detail ?: "${(kcalPer100 * g / 100).roundToInt()} kcal"),
-                    fontSize = 12.5.sp, color = Color(0xFF8A5A3C), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.padding(top = 3.dp),
+                if (detail == null) Text(
+                    (if (isGram || !showGrams) "" else "${g.roundToInt()} $g1 · ") + "${(kcalPer100 * g / 100).roundToInt()} kcal",
+                    fontSize = 12.5.sp, color = Color(0xFF8A5A3C), modifier = Modifier.padding(top = 3.dp),
                 )
             }
             StepButton("+", enabled = count + step <= (if (isGram) 3000.0 else 50.0)) { onCount(count + step) }
         }
+        // Mehrere Werte brauchen die ganze Breite, sonst brechen sie zwischen den Knöpfen um
+        if (detail != null) Text(
+            (if (isGram) "" else "${(count * unit.grams).roundToInt()} $g1 · ") + detail,
+            fontSize = 12.5.sp, color = Color(0xFF8A5A3C), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        )
         if (!isGram && showGrams && onPieceGrams != null) {
             var text by remember(unitIndex) { mutableStateOf(unit.grams.roundToInt().toString()) }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -610,6 +618,7 @@ private fun GramField(count: Double, unit: String, onCount: (Double) -> Unit) {
     var text by remember { mutableStateOf(count.roundToInt().toString()) }
     // Von außen geändert (− / +): neue Zahl zeigen; ein leeres Feld bleibt leer
     val shown = if ((text.toIntOrNull() ?: 0) == count.roundToInt()) text else count.roundToInt().toString()
+    val width = with(androidx.compose.ui.platform.LocalDensity.current) { (12.5f * shown.length.coerceAtLeast(1) + 3f).sp.toDp() }
     androidx.compose.foundation.text.BasicTextField(
         shown,
         { v ->
@@ -626,7 +635,7 @@ private fun GramField(count: Double, unit: String, onCount: (Double) -> Unit) {
                 Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                androidx.compose.foundation.layout.Box(Modifier.width(52.dp)) { inner() }
+                androidx.compose.foundation.layout.Box(Modifier.width(width)) { inner() }
                 Text(" $unit", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418))
             }
         },

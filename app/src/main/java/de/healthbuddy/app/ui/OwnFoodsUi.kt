@@ -121,7 +121,7 @@ internal fun OwnFoodsCard(
     foods: List<OwnFood>, onPick: (OwnFood) -> Unit, onEdit: (OwnFood) -> Unit, onNew: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
 ) {
     SheetSurface(modifier) {
-        SheetHead("🥫", "Meine Lebensmittel", "Einmal anlegen, dann nur noch die Menge", Green, GreenLight, onClose)
+        SheetHead("🥫", "Meine Lebensmittel", "Einmal anlegen, nur Menge wählen", Green, GreenLight, onClose)
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             if (foods.isEmpty()) Text(
                 "Noch nichts angelegt. Tippe einmal die Werte pro 100 g von der Packung ab, danach reicht die Menge.",
