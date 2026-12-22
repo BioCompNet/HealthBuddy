@@ -540,8 +540,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Eine Messung korrigieren (gleicher Tag, neue Werte). */
     fun updateBody(m: de.healthbuddy.app.body.BodyMeasurement, values: Map<de.healthbuddy.app.body.BodyPart, Double>) {
-        bodyStore.delete(m.id)
-        bodyStore.restore(m.copy(values = values))
+        bodyStore.update(m.copy(values = values))
         body = bodyStore.all()
     }
 
