@@ -928,6 +928,34 @@ class ScreenshotTest {
         )
     }
 
+    // ---- Werte pro 100 g ----
+    private val myFoods = listOf(
+        de.healthbuddy.app.food.OwnFood(1, "Brot vom Bäcker", 236.0),
+        de.healthbuddy.app.food.OwnFood(2, "Proteinriegel Nuss", 364.0, 33.0, 30.0, 4.0, 13.0),
+        de.healthbuddy.app.food.OwnFood(3, "Skyr Vanille", 78.0, 9.4, 9.6, 9.1, 0.2),
+    )
+
+    @Test fun pro100_anlegen() = sheet {
+        de.healthbuddy.app.ui.FoodSheet(
+            null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Skyr Vanille", onSaveOwn = {},
+            initialLabel = de.healthbuddy.app.ui.LabelValues("78", "9,4", "0,2", "9,6", "9,1"),
+        )
+    }
+
+    @Test fun pro100_leer() = sheet { de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, onSaveOwn = {}) }
+
+    @Test fun pro100_suche() = sheet {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Sky", ownFoods = myFoods, onSaveOwn = {}, onAskAi = {}, searchPreview = true)
+    }
+
+    @Test fun pro100_menge() = sheet {
+        de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Skyr Vanille", initialCount = 250.0, ownFoods = myFoods, onSaveOwn = {})
+    }
+
+    @Test fun pro100_liste() = sheet { de.healthbuddy.app.ui.OwnFoodsCard(myFoods, {}, {}, {}, {}) }
+    @Test fun pro100_aendern() = sheet { de.healthbuddy.app.ui.OwnFoodEditorCard(myFoods.last(), myFoods, {}, {}, {}) }
+
     @Test fun essen_portion() = sheet {
         de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Käse", initialCount = 2.0)
     }
@@ -1156,7 +1184,7 @@ class ScreenshotTest {
     @Test fun neu_schnell_eintragen() = sheet {
         de.healthbuddy.app.ui.QuickAddCard(
             MealType.MEAL_TYPE_DINNER, "Abendessen", emptyList(), emptyList(), emptyList(), {}, {}, {}, {}, {}, {}, {}, {}, {},
-            onBarcode = {}, onRecipes = {}, onMenu = {},
+            onBarcode = {}, onRecipes = {}, onOwnFoods = {}, onMenu = {},
         )
     }
 

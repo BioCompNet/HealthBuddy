@@ -39,7 +39,7 @@ internal object AmountEdit {
         val realGrams: Boolean,
     )
 
-    fun forEntry(name: String, kcal: Double, protein: Double, carbs: Double, fat: Double, density: NutritionTable.Per100? = null): Amount {
+    fun forEntry(name: String, kcal: Double, protein: Double, carbs: Double, fat: Double, density: NutritionTable.Per100? = null, sugar: Double = 0.0): Amount {
         val s = split(name)
         val word = s.unitWord?.lowercase()
         val units = Portions.unitsFor(s.base).ifEmpty { listOf(Portions.gramUnit(s.base), PIECE) }
@@ -50,7 +50,7 @@ internal object AmountEdit {
         if (s.number != null && word != null) {
             when {
                 word in setOf("g", "gramm", "ml", "milliliter") -> { grams = s.number }
-                word == "portion" || word == "portionen" -> return portions(s.base, s.number, kcal, protein, carbs, fat)
+                word == "portion" || word == "portionen" -> return portions(s.base, s.number, kcal, protein, carbs, fat, sugar)
                 else -> units.forEachIndexed { i, u ->
                     if (idx < 0 && u.grams > 1.0 && (u.singular.equals(word, true) || u.plural.equals(word, true))) {
                         idx = i; count = s.number; grams = s.number * u.grams
@@ -61,7 +61,7 @@ internal object AmountEdit {
         if (grams == null && density != null && density.kcal > 0 && kcal > 0) {
             grams = (kcal * 100 / density.kcal / 5).roundToInt() * 5.0
         }
-        val g = grams?.takeIf { it > 0 } ?: return portions(s.base, s.number?.takeIf { word == null } ?: 1.0, kcal, protein, carbs, fat)
+        val g = grams?.takeIf { it > 0 } ?: return portions(s.base, s.number?.takeIf { word == null } ?: 1.0, kcal, protein, carbs, fat, sugar)
         if (idx < 0) {
             // „Macarons, 45 g“ lieber als 3 Stück zeigen, wenn es glatt aufgeht
             val cu = Portions.countUnit(s.base)
@@ -74,13 +74,13 @@ internal object AmountEdit {
             }
         }
         val f = 100 / g
-        return Amount(s.base, units, idx, count, NutritionTable.Per100(kcal * f, protein * f, carbs * f, fat * f), true)
+        return Amount(s.base, units, idx, count, NutritionTable.Per100(kcal * f, protein * f, carbs * f, fat * f, sugar * f), true)
     }
 
-    private fun portions(base: String, n: Double, kcal: Double, protein: Double, carbs: Double, fat: Double): Amount {
+    private fun portions(base: String, n: Double, kcal: Double, protein: Double, carbs: Double, fat: Double, sugar: Double): Amount {
         val g = n.coerceAtLeast(0.25) * PORTION.grams
         val f = 100 / g
-        return Amount(base, listOf(PORTION), 0, n.coerceAtLeast(0.25), NutritionTable.Per100(kcal * f, protein * f, carbs * f, fat * f), false)
+        return Amount(base, listOf(PORTION), 0, n.coerceAtLeast(0.25), NutritionTable.Per100(kcal * f, protein * f, carbs * f, fat * f, sugar * f), false)
     }
 
     /** Neuer Name mit Menge: „Brötchen, 2 Stück“, „Quark, 250 g“, „Pizza, 1,5 Portionen“. */

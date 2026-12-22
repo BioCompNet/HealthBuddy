@@ -22,8 +22,9 @@ object Bls {
         val protein: Double,
         val fat: Double,
         val carbs: Double,
+        val sugar: Double = 0.0,
     ) {
-        internal val per100 get() = NutritionTable.Per100(kcal, protein, carbs, fat)
+        internal val per100 get() = NutritionTable.Per100(kcal, protein, carbs, fat, sugar)
         internal val toks: List<String> by lazy { tokens(name) }
     }
 
@@ -41,7 +42,7 @@ object Bls {
             val p = l.split('\t')
             if (p.size < 7) return@mapNotNull null
             fun d(i: Int) = p.getOrNull(i)?.toDoubleOrNull() ?: 0.0
-            Food(p[0], p[1], d(3), d(4), d(5), d(6))
+            Food(p[0], p[1], d(3), d(4), d(5), d(6), d(7))
         }.toList()
         byName = list.associateBy { it.name.lowercase() }
         foods = list

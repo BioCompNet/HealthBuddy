@@ -61,7 +61,7 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit)
                 onFood = { vm.foodForm = it },
                 onIdea = { t ->
                     vm.foodForm = de.healthbuddy.app.FoodEntry(
-                        "", t.name, t.kcal, java.time.Instant.now(), de.healthbuddy.app.HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG,
+                        "", t.name, t.kcal, java.time.Instant.now(), de.healthbuddy.app.HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG, t.sugarG,
                     )
                 },
             )

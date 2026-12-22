@@ -71,6 +71,8 @@ data class FoodEntry(
     val proteinG: Double = 0.0,
     val carbsG: Double = 0.0,
     val fatG: Double = 0.0,
+    /** Davon Zucker (Teil der Kohlenhydrate). */
+    val sugarG: Double = 0.0,
 )
 
 data class WorkoutEntry(
@@ -320,6 +322,7 @@ class HealthConnectManager(private val context: Context) {
                     proteinG = it.protein?.inGrams ?: 0.0,
                     carbsG = it.totalCarbohydrate?.inGrams ?: 0.0,
                     fatG = it.totalFat?.inGrams ?: 0.0,
+                    sugarG = it.sugar?.inGrams ?: 0.0,
                 )
             }
             .sortedBy { it.time }
@@ -518,6 +521,7 @@ class HealthConnectManager(private val context: Context) {
         fatG: Double? = null,
         mealType: Int = guessMealType(),
         time: Instant = Instant.now(),
+        sugarG: Double? = null,
     ) {
         val now = time
         val offset = ZoneId.systemDefault().rules.getOffset(time)
@@ -534,6 +538,7 @@ class HealthConnectManager(private val context: Context) {
                     protein = proteinG?.takeIf { it > 0 }?.let { Mass.grams(it) },
                     totalCarbohydrate = carbsG?.takeIf { it > 0 }?.let { Mass.grams(it) },
                     totalFat = fatG?.takeIf { it > 0 }?.let { Mass.grams(it) },
+                    sugar = sugarG?.takeIf { it > 0 }?.let { Mass.grams(it) },
                     mealType = mealType,
                 )
             )

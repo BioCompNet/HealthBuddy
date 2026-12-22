@@ -83,12 +83,13 @@ fun QuickAddDialog(
     onDismiss: () -> Unit,
     onBarcode: (() -> Unit)? = null,
     onRecipes: (() -> Unit)? = null,
+    onOwnFoods: (() -> Unit)? = null,
     onMenu: (() -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         QuickAddCard(
             mealType, mealLabel, favorites, recent, yesterday, onTemplate, onPick, onQuick, onToggleFavorite,
-            onCopyYesterday, onSpeak, onPhoto, onManual, onDismiss, Modifier.padding(horizontal = 14.dp), onBarcode, onRecipes, onMenu,
+            onCopyYesterday, onSpeak, onPhoto, onManual, onDismiss, Modifier.padding(horizontal = 14.dp), onBarcode, onRecipes, onOwnFoods, onMenu,
         )
     }
 }
@@ -112,6 +113,7 @@ internal fun QuickAddCard(
     modifier: Modifier = Modifier,
     onBarcode: (() -> Unit)? = null,
     onRecipes: (() -> Unit)? = null,
+    onOwnFoods: (() -> Unit)? = null,
     onMenu: (() -> Unit)? = null,
 ) {
     val look = mealLook(mealType)
@@ -145,9 +147,10 @@ internal fun QuickAddCard(
                     BigAction("✍️", "Von Hand", Brush.linearGradient(listOf(Color(0xFFB48CF0), Color(0xFF8E7BEF))), Modifier.weight(1f), onManual)
                     onBarcode?.let { BigAction("🏷️", "Barcode", Brush.linearGradient(listOf(Color(0xFF6CC48A), Color(0xFF3FA6A0))), Modifier.weight(1f), it) }
                 }
-                if (onRecipes != null || onMenu != null) {
+                if (onRecipes != null || onOwnFoods != null || onMenu != null) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        onRecipes?.let { SmallAction("📖", "Meine Rezepte", Color(0xFFEAF6E4), Color(0xFF2E6B1F), Modifier.weight(1f), it) }
+                        onOwnFoods?.let { SmallAction("🥫", "Lebensmittel", Color(0xFFE3F5F0), Color(0xFF1F6F6A), Modifier.weight(1f), it) }
+                        onRecipes?.let { SmallAction("📖", "Rezepte", Color(0xFFEAF6E4), Color(0xFF2E6B1F), Modifier.weight(1f), it) }
                         onMenu?.let { SmallAction("📋", "Speisekarte", Color(0xFFEEEAFB), Color(0xFF4B3A9C), Modifier.weight(1f), it) }
                     }
                 }
@@ -210,13 +213,12 @@ private fun BigAction(icon: String, label: String, bg: Brush, modifier: Modifier
 
 @Composable
 private fun SmallAction(icon: String, label: String, bg: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.clip(RoundedCornerShape(16.dp)).background(bg).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(bg).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(icon, fontSize = 18.sp)
-        Spacer(Modifier.width(8.dp))
-        Text(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+        Text(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
     }
 }
 
