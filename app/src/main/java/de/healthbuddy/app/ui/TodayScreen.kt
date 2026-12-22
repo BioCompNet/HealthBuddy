@@ -85,6 +85,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     var showRecipes by remember { mutableStateOf(false) }
     var editRecipe by remember { mutableStateOf<de.healthbuddy.app.food.Recipe?>(null) }
     var newRecipe by remember { mutableStateOf(false) }
+    var showOwnFoods by remember { mutableStateOf(false) }
+    var editOwnFood by remember { mutableStateOf<de.healthbuddy.app.food.OwnFood?>(null) }
+    var newOwnFood by remember { mutableStateOf(false) }
 
     when {
         vm.health.availability != HealthConnectClient.SDK_AVAILABLE -> SetupBox(
@@ -180,7 +183,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             yesterday = vm.yesterdayFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) },
             onTemplate = { vm.addTemplate(it, meal); quickMeal = null },
             onPick = { t ->
-                pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG)
+                pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG)
                 quickMeal = null
             },
             onQuick = { n -> manualName = n; manualMeal = meal; quickMeal = null; manual = Manual.Food },
@@ -194,8 +197,27 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 vm.pendingMealType = meal; quickMeal = null
                 startBarcodeScan(context) { code -> vm.scanned(code) }
             },
+            onOwnFoods = { manualMeal = meal; quickMeal = null; showOwnFoods = true },
             onRecipes = { recipesMeal = meal; quickMeal = null; showRecipes = true },
             onMenu = { vm.menuMeal = meal; quickMeal = null; actions.menuCamera() },
+        )
+    }
+
+    if (showOwnFoods) {
+        OwnFoodsDialog(
+            vm.ownFoods,
+            onPick = { manualName = it.name; showOwnFoods = false; manual = Manual.Food },
+            onEdit = { editOwnFood = it },
+            onNew = { newOwnFood = true },
+            onClose = { showOwnFoods = false },
+        )
+    }
+    if (newOwnFood || editOwnFood != null) {
+        OwnFoodEditorDialog(
+            editOwnFood, vm.ownFoods,
+            onSave = { vm.saveOwnFood(it); newOwnFood = false; editOwnFood = null },
+            onDelete = { vm.deleteOwnFood(it); editOwnFood = null },
+            onClose = { newOwnFood = false; editOwnFood = null },
         )
     }
 
@@ -222,7 +244,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             vm.suggestions(), vm.aiIdeas, vm.ideasBusy, vm.ideasError,
             onAdd = { vm.addTemplate(it, null); vm.suggestOpen = false },
             onPick = { t ->
-                pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG)
+                pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG, t.sugarG)
                 vm.suggestOpen = false
             },
             onAskAi = vm::askIdeas,
@@ -262,6 +284,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             onSave = { vm.saveFood(it); manual = Manual.None; manualName = "" },
             initialName = manualName,
             templates = vm.favorites + vm.recentFoods,
+            ownFoods = vm.ownFoods,
+            onSaveOwn = vm::saveOwnFood,
             onAskAi = { text ->
                 vm.pendingMealType = manualMeal
                 manual = Manual.None; manualName = ""

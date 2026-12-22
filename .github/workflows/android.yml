@@ -29,7 +29,10 @@ jobs:
             echo "::error::${line}"
           done
       - uses: actions/upload-artifact@v4
+        # Bei jedem Push liegt die APK schon am Release; Artefakte füllen nur das Speicherkontingent
+        if: github.event_name != 'push'
         with:
+          retention-days: 3
           name: HealthBuddy-debug-apk
           path: app/build/outputs/apk/debug/*.apk
       - name: Publish APK to release apk-latest

@@ -7,7 +7,7 @@ package de.healthbuddy.app.ai
  */
 object NutritionTable {
 
-    internal data class Per100(val kcal: Double, val protein: Double, val carbs: Double, val fat: Double)
+    internal data class Per100(val kcal: Double, val protein: Double, val carbs: Double, val fat: Double, val sugar: Double = 0.0)
 
     // Schlüsselwörter (klein geschrieben) -> Werte je 100 g. Spezifische Einträge zuerst.
     private val table: List<Pair<List<String>, Per100>> = listOf(

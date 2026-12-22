@@ -63,7 +63,7 @@ private fun p(v: Double) = String.format(Locale.GERMANY, "%.0f g Eiweiß", v)
 
 /** Kopf eines Dialogs in einem Farbverlauf. */
 @Composable
-private fun SheetHead(emoji: String, title: String, subtitle: String, from: Color, to: Color, onClose: () -> Unit) {
+internal fun SheetHead(emoji: String, title: String, subtitle: String, from: Color, to: Color, onClose: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(from, to))).padding(start = 18.dp, end = 6.dp, top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -81,14 +81,14 @@ private fun SheetHead(emoji: String, title: String, subtitle: String, from: Colo
 }
 
 @Composable
-private fun SheetSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun SheetSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.heightIn(max = 740.dp).verticalScroll(rememberScrollState())) { content() }
     }
 }
 
 @Composable
-private fun SheetDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun SheetDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.padding(horizontal = 14.dp)) { content() }
     }

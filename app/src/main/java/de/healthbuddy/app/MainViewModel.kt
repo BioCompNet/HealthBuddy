@@ -375,13 +375,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveFood(e: FoodEntry, replaceId: String? = null) = write {
         // bearbeitet heißt: angeschaut, also aus dem Abend-Rückblick nehmen
         if (replaceId != null) summary.foods.firstOrNull { it.id == replaceId }?.let { confirmReview(it) }
-        health.addFood(e.name, e.kcal, e.proteinG, e.carbsG, e.fatG, e.mealType, e.time)
+        health.addFood(e.name, e.kcal, e.proteinG, e.carbsG, e.fatG, e.mealType, e.time, e.sugarG)
         if (replaceId != null) health.deleteFood(replaceId)
     }
 
     /** Ein Favorit oder zuletzt gegessenes Essen mit einem Tipp eintragen. */
     fun addTemplate(t: de.healthbuddy.app.food.FoodTemplate, mealType: Int?) = write {
-        health.addFood(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, mealType ?: HealthConnectManager.guessMealType())
+        health.addFood(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, mealType ?: HealthConnectManager.guessMealType(), sugarG = t.sugarG)
     }
 
     /** Die Mahlzeit von gestern noch einmal eintragen. */
@@ -389,7 +389,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val snack = androidx.health.connect.client.records.MealType.MEAL_TYPE_SNACK
         val unknown = androidx.health.connect.client.records.MealType.MEAL_TYPE_UNKNOWN
         yesterdayFoods.filter { it.mealType == mealType || (mealType == snack && it.mealType == unknown) }.forEach {
-            health.addFood(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, mealType)
+            health.addFood(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, mealType, sugarG = it.sugarG)
         }
     }
 
@@ -502,7 +502,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteFood(f: FoodEntry) = write {
         health.deleteFood(f.id)
         undo = UndoInfo("„${f.name}“ gelöscht") {
-            health.addFood(f.name, f.kcal, f.proteinG, f.carbsG, f.fatG, f.mealType, f.time)
+            health.addFood(f.name, f.kcal, f.proteinG, f.carbsG, f.fatG, f.mealType, f.time, f.sugarG)
         }
     }
     fun deleteWorkout(w: WorkoutEntry) = write {
@@ -878,6 +878,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             refreshCosts()
         }
+    }
+
+    // ---- Meine Lebensmittel (Werte je 100 g) ----
+    var ownFoods by mutableStateOf(de.healthbuddy.app.food.OwnFoods.fromJson(prefs.ownFoodsJson))
+        private set
+
+    fun saveOwnFood(f: de.healthbuddy.app.food.OwnFood) = storeOwnFoods(de.healthbuddy.app.food.OwnFoods.put(ownFoods, f))
+
+    fun deleteOwnFood(f: de.healthbuddy.app.food.OwnFood) {
+        storeOwnFoods(ownFoods.filterNot { it.id == f.id })
+        undo = UndoInfo("„${f.name}“ gelöscht") { saveOwnFood(f) }
+    }
+
+    private fun storeOwnFoods(list: List<de.healthbuddy.app.food.OwnFood>) {
+        ownFoods = list
+        prefs.ownFoodsJson = de.healthbuddy.app.food.OwnFoods.toJson(list)
     }
 
     // ---- Rezepte ----

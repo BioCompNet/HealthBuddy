@@ -308,6 +308,10 @@ class Prefs(context: Context) {
     var recipesJson: String
         get() = sp.getString("recipes", "[]") ?: "[]"
         set(value) = sp.edit().putString("recipes", value).apply()
+    /** Selbst angelegte Lebensmittel mit Werten je 100 g als JSON (food/OwnFoods). */
+    var ownFoodsJson: String
+        get() = sp.getString("own_foods", "[]") ?: "[]"
+        set(value) = sp.edit().putString("own_foods", value).apply()
     /** Verlauf des KI-Coach-Chats (letzte Nachrichten) als JSON. */
     var coachChat: String
         get() = sp.getString("coach_chat", "[]") ?: "[]"

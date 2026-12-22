@@ -13,17 +13,18 @@ data class FoodTemplate(
     val fatG: Double = 0.0,
     /** Wie oft in den letzten Wochen gegessen. */
     val count: Int = 1,
+    val sugarG: Double = 0.0,
 ) {
     val key: String get() = name.trim().lowercase()
 }
 
-fun FoodEntry.toTemplate() = FoodTemplate(name, kcal, proteinG, carbsG, fatG)
+fun FoodEntry.toTemplate() = FoodTemplate(name, kcal, proteinG, carbsG, fatG, sugarG = sugarG)
 
 object FoodTemplates {
 
     fun toJson(list: List<FoodTemplate>): String = JSONArray(
         list.map {
-            JSONObject().put("name", it.name).put("kcal", it.kcal).put("p", it.proteinG).put("c", it.carbsG).put("f", it.fatG)
+            JSONObject().put("name", it.name).put("kcal", it.kcal).put("p", it.proteinG).put("c", it.carbsG).put("f", it.fatG).put("s", it.sugarG)
         },
     ).toString()
 
@@ -31,7 +32,7 @@ object FoodTemplates {
         val arr = JSONArray(json)
         (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
-            FoodTemplate(o.optString("name"), o.optDouble("kcal", 0.0), o.optDouble("p", 0.0), o.optDouble("c", 0.0), o.optDouble("f", 0.0))
+            FoodTemplate(o.optString("name"), o.optDouble("kcal", 0.0), o.optDouble("p", 0.0), o.optDouble("c", 0.0), o.optDouble("f", 0.0), sugarG = o.optDouble("s", 0.0))
                 .takeIf { it.name.isNotBlank() }
         }
     }.getOrDefault(emptyList())
