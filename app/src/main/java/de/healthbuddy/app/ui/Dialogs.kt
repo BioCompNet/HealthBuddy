@@ -100,6 +100,8 @@ internal fun MealTimePicker(
     meal: Int, onMeal: (Int) -> Unit,
     yesterday: Boolean, onYesterday: (Boolean) -> Unit,
     time: String, onTime: (String) -> Unit,
+    /** Beim Ändern älterer Einträge steht hier deren Datum. */
+    pastLabel: String = "Gestern",
 ) {
     androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
@@ -111,7 +113,7 @@ internal fun MealTimePicker(
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
         Pill("Heute", selected = !yesterday, color = Palette.Food) { onYesterday(false) }
         Spacer(Modifier.width(6.dp))
-        Pill("Gestern", selected = yesterday, color = Palette.Food) { onYesterday(true) }
+        Pill(pastLabel, selected = yesterday, color = Palette.Food) { onYesterday(true) }
         Spacer(Modifier.width(8.dp))
         val t = parseTime(time)
         OutlinedTextField(
@@ -317,6 +319,7 @@ internal fun FoodSheet(
                 Spacer(Modifier.width(8.dp))
                 OutlinedTextField(protein, { protein = it }, label = { Text("🥚 Eiweiß g") }, isError = parseGrams(protein) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
             }
+            ProteinPill(kcalValue ?: 0.0, if (kcalValue != null) parseGrams(protein) ?: 0.0 else 0.0, Modifier.padding(top = 6.dp).align(Alignment.End))
             if (more) {
                 Row(Modifier.padding(top = 4.dp)) {
                     OutlinedTextField(carbs, { carbs = it }, label = { Text("🍞 Kohlenh. g") }, isError = parseGrams(carbs) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
@@ -326,7 +329,10 @@ internal fun FoodSheet(
             } else {
                 TextButton(onClick = { more = true }) { Text("+ Kohlenhydrate und Fett") }
             }
-            MealTimePicker(meal, { meal = it }, yesterday, { yesterday = it }, time, { time = it })
+            MealTimePicker(
+                meal, { meal = it }, yesterday, { yesterday = it }, time, { time = it },
+                pastLabel = startTime?.toLocalDate()?.takeIf { it.isBefore(today.minusDays(1)) }?.let { "${it.dayOfMonth}.${it.monthValue}." } ?: "Gestern",
+            )
             val label = buildString {
                 append(if (isNew) "Eintragen" else "Speichern")
                 kcalValue?.let { append(" · ${it.roundToInt()} kcal") }
@@ -387,7 +393,7 @@ private fun FoodSuggestions(
             .background(Color(0xFFFFF6F0)).padding(vertical = 4.dp),
     ) {
         @Composable
-        fun row(icon: String, title: String, sub: String, onClick: () -> Unit) {
+        fun row(icon: String, title: String, sub: String, kcal: Double = 0.0, protein: Double = 0.0, per: String = "", onClick: () -> Unit) {
             Row(
                 Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -399,16 +405,23 @@ private fun FoodSuggestions(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text(sub, fontSize = 11.5.sp, color = Color(0xFF8A5A3C), maxLines = 1)
+                    Text(sub, fontSize = 11.5.sp, color = Color(0xFF8A5A3C), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                // Eiweiß der üblichen Portion mit Ampel, damit man schon beim Aussuchen sieht, was viel bringt
+                if (protein > 0) Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+                    ProteinPill(kcal, protein, dark = false)
+                    Text("🥚 ${protein.roundToInt()} g$per", fontSize = 11.sp, color = Color(0xFF8A5A3C), maxLines = 1)
                 }
             }
         }
         own.forEach { t ->
-            row("★", t.name, "${t.kcal.roundToInt()} kcal · schon mal gegessen") { onTemplate(t) }
+            row("★", t.name, "${t.kcal.roundToInt()} kcal · schon mal gegessen", t.kcal, t.proteinG) { onTemplate(t) }
         }
         found.forEach { f ->
             val emoji = de.healthbuddy.app.food.Portions.unitsFor(f.name).firstOrNull()?.emoji?.takeIf { it.isNotBlank() } ?: "🍽️"
-            row(emoji, f.name, "${f.kcal.roundToInt()} kcal je 100 ${de.healthbuddy.app.food.Units.short(f.name)} · BLS") { onFood(f) }
+            val g = remember(f.code) { de.healthbuddy.app.food.Protein.usualGrams(f.name) }
+            val u = de.healthbuddy.app.food.Units.short(f.name)
+            row(emoji, f.name, "${f.kcal.roundToInt()} kcal je 100 $u · BLS", f.kcal * g / 100, f.protein * g / 100, " je ${g.roundToInt()} $u") { onFood(f) }
         }
         if (onAskAi != null) {
             row("✨", "„$query“ von der KI ausrechnen", "Gerichte, Marken, mehrere Sachen auf einmal") { onAskAi(query) }
@@ -491,32 +504,6 @@ private fun StepButton(t: String, enabled: Boolean, onClick: () -> Unit) {
             .clickable(enabled = enabled, onClickLabel = if (t == "+") "Mehr" else "Weniger", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(t, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold) }
-}
-
-@Composable
-fun WeightDialog(onDismiss: () -> Unit, onSave: (Double) -> Unit) {
-    var kg by remember { mutableStateOf("") }
-    val value = kg.toNumber()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Gewicht eintragen") },
-        text = {
-            OutlinedTextField(
-                value = kg,
-                onValueChange = { kg = it },
-                label = { Text("Gewicht (kg)") },
-                keyboardOptions = numberKeyboard,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            TextButton(
-                enabled = value != null && value in 20.0..400.0,
-                onClick = { onSave(value ?: 0.0) },
-            ) { Text("Eintragen") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
 }
 
 @Composable

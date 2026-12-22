@@ -2,6 +2,8 @@ package de.healthbuddy.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -106,6 +109,22 @@ private fun SleepHungerCard(h: de.healthbuddy.app.analysis.SleepHungerReport) {
     }
 }
 
+/** Antippen öffnet eine kurze Erklärung zum Wert. */
+@Composable
+private fun Modifier.explains(emoji: String, title: String, text: String, value: String?): Modifier {
+    val openWindow = LocalOpenWindow.current
+    return clickable(onClickLabel = "$title kurz erklärt") { openWindow(InfoWindow.Explain(emoji, title, text, value)) }
+}
+
+/** Dauer und Uhrzeiten einer Nacht. */
+private fun nightWindow(n: de.healthbuddy.app.analysis.SleepNight) = InfoWindow.Explain(
+    "🌙", "Nacht auf " + n.date.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)),
+    "Im Bett von ${n.start.format(HM)} bis ${n.end.format(HM)} Uhr (${SleepAnalysis.fmtH(n.inBedMin.toDouble())})." +
+        (if (n.hasStages) " Tiefschlaf ${SleepAnalysis.fmtH(n.minutesIn(SleepStage.DEEP).toDouble())}, REM ${SleepAnalysis.fmtH(n.minutesIn(SleepStage.REM).toDouble())}." else "") +
+        (n.restingHr?.let { " Ruhepuls $it." } ?: ""),
+    value = SleepAnalysis.fmtH(n.asleepMin.toDouble()) + " geschlafen",
+)
+
 @Composable
 private fun SleepCard(title: String, subtitle: String? = null, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(SleepColors.Card).padding(18.dp)) {
@@ -118,6 +137,7 @@ private fun SleepCard(title: String, subtitle: String? = null, content: @Composa
 
 @Composable
 private fun SleepHeader(r: SleepReport, onBack: () -> Unit) {
+    val openWindow = LocalOpenWindow.current
     val n = r.night
     Box(
         Modifier.fillMaxWidth()
@@ -145,18 +165,20 @@ private fun SleepHeader(r: SleepReport, onBack: () -> Unit) {
             ScoreRing(r.score, r.verdict.word)
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HeaderChip("😴", SleepAnalysis.fmtH(n.asleepMin.toDouble()), "geschlafen")
-                HeaderChip("🛏️", "${n.start.format(HM)} – ${n.end.format(HM)}", "im Bett")
-                HeaderChip("🎯", "${r.durationGoal.low.toInt()}–${r.durationGoal.high.toInt()} h", "Ziel")
+                HeaderChip("😴", SleepAnalysis.fmtH(n.asleepMin.toDouble()), "geschlafen") { openWindow(nightWindow(n)) }
+                HeaderChip("🛏️", "${n.start.format(HM)} – ${n.end.format(HM)}", "im Bett") { openWindow(nightWindow(n)) }
+                HeaderChip("🎯", "${r.durationGoal.low.toInt()}–${r.durationGoal.high.toInt()} h", "Ziel") {
+                    openWindow(InfoWindow.Explain("🎯", "Schlafziel", "So viel Schlaf empfehlen Schlafmediziner in deinem Alter. Entscheidend ist, dass du dich tagsüber wach fühlst.", "${r.durationGoal.low.toInt()} bis ${r.durationGoal.high.toInt()} Stunden"))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HeaderChip(icon: String, value: String, label: String) {
+private fun HeaderChip(icon: String, value: String, label: String, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("$icon $value", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = sp(13f))
@@ -166,7 +188,12 @@ private fun HeaderChip(icon: String, value: String, label: String) {
 
 @Composable
 private fun ScoreRing(score: Int, word: String) {
-    Box(Modifier.size(170.dp), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(170.dp).clip(CircleShape).explains(
+            "🌙", "Schlafwert", "Fasst deine Nacht in einer Zahl von 0 bis 100 zusammen: Dauer zählt am meisten, dazu Effizienz, Tief- und REM-Schlaf, Regelmäßigkeit und Ruhe.", "$score · $word",
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.size(170.dp)) {
             val w = 14.dp.toPx()
             val inset = w / 2
@@ -286,19 +313,23 @@ private fun SleepMetricsGrid(r: SleepReport) {
     val n = r.night
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricTile(Modifier.weight(1f), "Effizienz", "${(r.efficiency * 100).roundToInt()} %", "Zeit im Bett geschlafen · gut ab 85 %", r.efficiency >= 0.85)
-            MetricTile(Modifier.weight(1f), "Eingeschlafen", "${n.latencyMin} min", "normal bis 30 min", n.latencyMin <= 30)
+            MetricTile(Modifier.weight(1f), "Effizienz", "${(r.efficiency * 100).roundToInt()} %", "Zeit im Bett geschlafen · gut ab 85 %", r.efficiency >= 0.85,
+                "Anteil der Zeit im Bett, in der du wirklich geschlafen hast. Ab 85 % ist es gut. Geh erst ins Bett, wenn du müde bist, das hebt den Wert.")
+            MetricTile(Modifier.weight(1f), "Eingeschlafen", "${n.latencyMin} min", "normal bis 30 min", n.latencyMin <= 30,
+                "So lange hast du zum Einschlafen gebraucht. Bis 30 Minuten ist normal. Unter 5 Minuten heißt oft, dass du sehr müde warst.")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricTile(Modifier.weight(1f), "Wach in der Nacht", "${n.wasoMin} min", "nach dem Einschlafen · gut unter 30 min", n.wasoMin <= 30)
-            MetricTile(Modifier.weight(1f), "Atmung", n.breathsPerMin?.let { "${"%.1f".format(Locale.GERMAN, it)} /min" } ?: "–", "Ruhe-Atemfrequenz · normal 12–20", n.breathsPerMin?.let { it in 12.0..20.0 } ?: true)
+            MetricTile(Modifier.weight(1f), "Wach in der Nacht", "${n.wasoMin} min", "nach dem Einschlafen · gut unter 30 min", n.wasoMin <= 30,
+                "Alle Wachzeiten nach dem ersten Einschlafen zusammen. Unter 30 Minuten ist gut, kurzes Aufwachen gehört dazu.")
+            MetricTile(Modifier.weight(1f), "Atmung", n.breathsPerMin?.let { "${"%.1f".format(Locale.GERMAN, it)} /min" } ?: "–", "Ruhe-Atemfrequenz · normal 12–20", n.breathsPerMin?.let { it in 12.0..20.0 } ?: true,
+                "Atemzüge pro Minute im Schlaf. 12 bis 20 sind normal. Wichtig ist dein eigener Wert: Steigt er mehrere Nächte, kann das ein Infekt oder Stress sein.")
         }
     }
 }
 
 @Composable
-private fun MetricTile(modifier: Modifier, title: String, value: String, hint: String, ok: Boolean) {
-    Column(modifier.clip(RoundedCornerShape(22.dp)).background(SleepColors.Card).padding(14.dp)) {
+private fun MetricTile(modifier: Modifier, title: String, value: String, hint: String, ok: Boolean, explain: String) {
+    Column(modifier.clip(RoundedCornerShape(22.dp)).background(SleepColors.Card).explains("🌙", title, explain, value).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (ok) SleepColors.Good else Color(0xFFE59A2F)))
             Spacer(Modifier.width(6.dp))
@@ -316,11 +347,13 @@ private fun RecoveryCard(r: SleepReport) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val hrDiff = if (n.restingHr != null && r.hrBaseline != null) n.restingHr - r.hrBaseline else null
             CompareTile(Modifier.weight(1f), "❤️ Ruhepuls", n.restingHr?.let { "$it" } ?: "–", "Schläge/min",
-                r.hrBaseline?.let { "Ø ${it.roundToInt()}" }, hrDiff?.let { (if (it <= 0) "" else "+") + it.roundToInt() }, hrDiff?.let { it <= 2 } ?: true)
+                r.hrBaseline?.let { "Ø ${it.roundToInt()}" }, hrDiff?.let { (if (it <= 0) "" else "+") + it.roundToInt() }, hrDiff?.let { it <= 2 } ?: true,
+                "Dein niedrigster ruhiger Puls in der Nacht. Gut ist ein Wert um oder unter deinem Schnitt. Höher ist er oft nach Alkohol, spätem Essen, Stress oder bei einem Infekt.")
             val hrvDiff = if (n.hrvMs != null && r.hrvBaseline != null) n.hrvMs - r.hrvBaseline else null
             CompareTile(Modifier.weight(1f), "〰️ HRV", n.hrvMs?.let { "${it.roundToInt()}" } ?: "–", "ms (RMSSD)",
                 r.hrvBaseline?.let { b -> r.hrvSd?.let { "Normal ${(b - it).roundToInt()}–${(b + it).roundToInt()}" } ?: "Ø ${b.roundToInt()}" },
-                hrvDiff?.let { (if (it < 0) "" else "+") + it.roundToInt() }, hrvDiff?.let { d -> d >= -(r.hrvSd ?: 5.0) } ?: true)
+                hrvDiff?.let { (if (it < 0) "" else "+") + it.roundToInt() }, hrvDiff?.let { d -> d >= -(r.hrvSd ?: 5.0) } ?: true,
+                "Wie unterschiedlich lang die Pausen zwischen deinen Herzschlägen sind. Gut ist ein Wert in deinem Normalbereich oder darüber, dann ist dein Körper erholt. Vergleiche dich nur mit dir selbst.")
         }
         Spacer(Modifier.height(10.dp))
         Text("Ein niedriger Ruhepuls und eine HRV im oder über deinem Normalbereich zeigen: Dein Körper hat sich gut erholt.", fontSize = sp(12f), color = SleepColors.Soft)
@@ -328,8 +361,8 @@ private fun RecoveryCard(r: SleepReport) {
 }
 
 @Composable
-private fun CompareTile(modifier: Modifier, title: String, value: String, unit: String, base: String?, diff: String?, good: Boolean) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFF6F4FD)).padding(12.dp)) {
+private fun CompareTile(modifier: Modifier, title: String, value: String, unit: String, base: String?, diff: String?, good: Boolean, explain: String) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFF6F4FD)).explains(title.substringBefore(" "), title.substringAfter(" "), explain, "$value $unit").padding(12.dp)) {
         Text(title, fontSize = sp(13f), color = SleepColors.Soft)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(value, fontSize = sp(28f), fontWeight = FontWeight.ExtraBold, color = SleepColors.Ink)
@@ -350,15 +383,19 @@ private fun CompareTile(modifier: Modifier, title: String, value: String, unit: 
 @Composable
 private fun RhythmCard(r: SleepReport) {
     val nights = r.history.takeLast(14)
+    val openWindow = LocalOpenWindow.current
     SleepCard("Dein Rhythmus", "Wann du schläfst, letzte 14 Nächte") {
         // Achse 21:00 bis 11:00 = 14 h
         val from = 21 * 60; val span = 14 * 60
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column {
             nights.forEach { n ->
                 val s = (n.start.hour * 60 + n.start.minute).let { if (it < 12 * 60) it + 24 * 60 else it } - from
                 val e = s + n.inBedMin
                 val weekend = n.date.dayOfWeek.value >= 6
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Nacht ansehen") { openWindow(nightWindow(n)) }.padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(n.date.format(DateTimeFormatter.ofPattern("EE", Locale.GERMAN)).take(2), fontSize = sp(11f), color = SleepColors.Soft, modifier = Modifier.width(26.dp))
                     Canvas(Modifier.weight(1f).height(10.dp)) {
                         val x0 = s.toFloat() / span * size.width; val x1 = e.toFloat() / span * size.width
@@ -372,15 +409,17 @@ private fun RhythmCard(r: SleepReport) {
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MiniFact(Modifier.weight(1f), "Schwankung", r.midpointSdMin?.let { "± $it min" } ?: "–", r.midpointSdMin?.let { it <= 30 } ?: true, "Schlafmitte · gut unter 30")
-            MiniFact(Modifier.weight(1f), "Wochenend-Jetlag", r.socialJetlagMin?.let { SleepAnalysis.fmtH(it.toDouble()) } ?: "–", r.socialJetlagMin?.let { it < 60 } ?: true, "gut unter 1 h")
+            MiniFact(Modifier.weight(1f), "Schwankung", r.midpointSdMin?.let { "± $it min" } ?: "–", r.midpointSdMin?.let { it <= 30 } ?: true, "Schlafmitte · gut unter 30",
+                "So stark verschiebt sich die Mitte deines Schlafs von Nacht zu Nacht. Unter 30 Minuten ist gut. Feste Aufstehzeiten helfen am meisten.")
+            MiniFact(Modifier.weight(1f), "Wochenend-Jetlag", r.socialJetlagMin?.let { SleepAnalysis.fmtH(it.toDouble()) } ?: "–", r.socialJetlagMin?.let { it < 60 } ?: true, "gut unter 1 h",
+                "So viel später schläfst du am Wochenende. Unter 1 Stunde merkt dein Körper kaum etwas, darüber ist es wie eine kleine Zeitumstellung.")
         }
     }
 }
 
 @Composable
-private fun MiniFact(modifier: Modifier, title: String, value: String, ok: Boolean, hint: String) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFF6F4FD)).padding(10.dp)) {
+private fun MiniFact(modifier: Modifier, title: String, value: String, ok: Boolean, hint: String, explain: String) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFF6F4FD)).explains("🕰️", title, explain, value).padding(10.dp)) {
         Text(title, fontSize = sp(12f), color = SleepColors.Soft)
         Text(value, fontSize = sp(18f), fontWeight = FontWeight.Bold, color = if (ok) SleepColors.Ink else Color(0xFFD9822B))
         Text(hint, fontSize = sp(10f), color = SleepColors.Soft)
@@ -390,8 +429,13 @@ private fun MiniFact(modifier: Modifier, title: String, value: String, ok: Boole
 @Composable
 private fun TrendCard(r: SleepReport) {
     val h = r.history
+    val openWindow = LocalOpenWindow.current
     SleepCard("Schlafdauer · 30 Tage", r.avgSleepMin14?.let { "Ø ${SleepAnalysis.fmtH(it.toDouble())} in den letzten 2 Wochen" }) {
-        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+        Canvas(
+            Modifier.fillMaxWidth().height(120.dp).pointerInput(h) {
+                detectTapGestures { p -> h.getOrNull((p.x / size.width * h.size).toInt())?.let { openWindow(nightWindow(it)) } }
+            },
+        ) {
             val maxH = 10.5f
             val g = r.durationGoal
             val yOf = { hrs: Float -> size.height * (1f - hrs / maxH) }

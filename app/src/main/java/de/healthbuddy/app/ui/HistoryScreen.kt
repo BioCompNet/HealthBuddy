@@ -1,6 +1,8 @@
 package de.healthbuddy.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Flag
@@ -17,7 +20,11 @@ import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,6 +63,9 @@ fun HistoryScreen(vm: MainViewModel) {
         direction = vm.prefs.direction, proteinGoal = vm.prefs.effectiveProteinG,
         plannedPace = vm.prefs.paceKgPerWeek.toDouble(), strength = vm.strengthWeek, endurance = vm.enduranceWeek,
         credit = vm.creditByDay,
+        trendReport = vm.trend, onOpenTrend = { vm.openDetail("trend") }, onOpenCoach = { vm.openDetail("coach") },
+        onOpenWeek = { vm.openDetail("week") }, onDay = { vm.window = InfoWindow.Day(it) },
+        scrollToKcal = vm.scrollTo == "kcal", onScrolled = { vm.scrollTo = null },
     )
 }
 
@@ -71,7 +81,20 @@ internal fun HistoryContent(
     strength: Int = 0,
     endurance: Int = 0,
     credit: Map<LocalDate, Double> = emptyMap(),
+    trendReport: de.healthbuddy.app.analysis.TrendReport? = null,
+    onOpenTrend: (() -> Unit)? = null,
+    onOpenCoach: (() -> Unit)? = null,
+    onOpenWeek: () -> Unit = {},
+    onDay: (LocalDate) -> Unit = {},
+    /** Einmal zu den Kalorien-Balken scrollen (Sprung aus dem Wochenbericht). */
+    scrollToKcal: Boolean = false,
+    onScrolled: () -> Unit = {},
 ) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val kcalIndex = 2 + listOfNotNull(onOpenTrend, onOpenCoach).size
+    androidx.compose.runtime.LaunchedEffect(scrollToKcal) {
+        if (scrollToKcal) { list.scrollToItem(kcalIndex); onScrolled() }
+    }
     // eine Quelle für Balken und Text: die letzten 14 Tage
     val days = allDays.takeLast(14)
     // heute ist noch nicht fertig und würde die Schnitte nach unten ziehen
@@ -81,16 +104,20 @@ internal fun HistoryContent(
 
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = list,
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(16.dp),
     ) {
         item { Text("Verlauf", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
 
-        item { WeekSummary(allDays, weights, direction, proteinGoal, plannedPace, trend, strength, endurance) }
+        onOpenTrend?.let { open -> item { TrendLinkCard(trendReport, open) } }
+        onOpenCoach?.let { open -> item { CoachLinkCard(open) } }
+
+        item { WeekSummary(allDays, weights, direction, proteinGoal, plannedPace, trend, strength, endurance, onOpenWeek) }
 
         item {
             SectionCard("Kalorien, letzte 14 Tage", Icons.Default.BarChart, Palette.Food) {
-                KcalBars(days, goal, gain, credit)
+                KcalBars(days, goal, gain, credit, onDay)
                 Spacer(Modifier.height(8.dp))
                 if (logged.isEmpty()) {
                     Text("Noch keine Mahlzeiten eingetragen.")
@@ -115,7 +142,10 @@ internal fun HistoryContent(
         }
 
         item {
-            SectionCard("Gewicht, letzte 90 Tage", Icons.Default.ShowChart, Palette.Weight) {
+            SectionCard(
+                "Gewicht, letzte 90 Tage", Icons.Default.ShowChart, Palette.Weight,
+                onOpenTrend?.let { Modifier.clip(RoundedCornerShape(24.dp)).clickable(onClickLabel = "Kurve und Prognose öffnen", onClick = it) } ?: Modifier,
+            ) {
                 if (weights.size < 2) {
                     Text("Für eine Kurve brauche ich mindestens zwei Gewichtswerte.")
                 } else {
@@ -126,7 +156,7 @@ internal fun HistoryContent(
             }
         }
 
-        item {
+        if (onOpenTrend == null) item {
             SectionCard("Zielprognose", Icons.Default.Flag, Palette.Steps) {
                 val latest = weights.lastOrNull()?.kg
                 when {
@@ -158,10 +188,16 @@ internal fun HistoryContent(
 }
 
 @Composable
-private fun KcalBars(days: List<DayTotals>, goal: Int, gain: Boolean = false, credit: Map<LocalDate, Double> = emptyMap()) {
+private fun KcalBars(days: List<DayTotals>, goal: Int, gain: Boolean = false, credit: Map<LocalDate, Double> = emptyMap(), onDay: (LocalDate) -> Unit = {}) {
     val maxV = (days.maxOfOrNull { maxOf(it.eatenKcal, goal + (credit[it.date] ?: 0.0)) } ?: goal.toDouble()).coerceAtLeast(1.0) * 1.1
     val line = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+    val open by rememberUpdatedState(onDay)
+    Canvas(
+        Modifier.fillMaxWidth().height(140.dp).pointerInput(days) {
+            // jeder Tag hat die ganze Spalte als Tippfläche, auch über einem kurzen Balken
+            detectTapGestures { p -> days.getOrNull((p.x / size.width * days.size).toInt())?.let { open(it.date) } }
+        },
+    ) {
         if (days.isEmpty()) return@Canvas
         val slot = size.width / days.size
         val barW = slot * 0.6f
@@ -226,14 +262,17 @@ private fun WeightChart(points: List<WeightPoint>, target: Double?) {
 @Composable
 private fun WeekSummary(
     days: List<DayTotals>, weights: List<WeightPoint>, direction: GoalDirection, proteinGoal: Int,
-    plannedPace: Double, trend: Double?, strength: Int, endurance: Int,
+    plannedPace: Double, trend: Double?, strength: Int, endurance: Int, onOpen: () -> Unit,
 ) {
     val monday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
     val week = days.filter { !it.date.isBefore(monday) }
     // Schnitte nur über abgeschlossene Tage (montags früh sonst nur das Frühstück); heute ist trotzdem "eingetragen"
     val logged = week.filter { it.eatenKcal > 0 && it.date != LocalDate.now() }
     val loggedCount = week.count { it.eatenKcal > 0 }
-    SectionCard("Diese Woche", Icons.Default.Insights, Palette.Voice) {
+    SectionCard(
+        "Diese Woche", Icons.Default.Insights, Palette.Voice,
+        Modifier.clip(RoundedCornerShape(24.dp)).clickable(onClickLabel = "Wochenbericht öffnen", onClick = onOpen),
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Stat("Ø kcal", if (logged.isEmpty()) "–" else String.format(Locale.GERMANY, "%,.0f", logged.map { it.eatenKcal }.average()), Palette.FoodDark)
             Stat("Ø Eiweiß", if (logged.isEmpty()) "–" else String.format(Locale.GERMANY, "%.0f g", logged.map { it.proteinG }.average()), Color(0xFFC48A00))

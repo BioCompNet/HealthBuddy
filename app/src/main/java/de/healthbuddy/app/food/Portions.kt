@@ -111,9 +111,16 @@ object Portions {
     }
 
     private fun tableUnits(n: String): List<PortionUnit> {
+        // Das Hauptgericht bestimmt die Einheit: „Brötchen mit Quark“ ist ein Brötchen, kein Becher
+        val head = n.substringBefore(" mit ")
+        return matchUnits(head).ifEmpty { if (head == n) emptyList() else matchUnits(n) }
+    }
+
+    private fun matchUnits(n: String): List<PortionUnit> {
         val name = n
-        if (n.isEmpty()) return emptyList()
-        val words = n.split(' ', '-', ',', '/', '(', ')').filter { it.isNotBlank() }
+        if (n.isBlank()) return emptyList()
+        // Bei Wörtern mit Bindestrich zählt der letzte Teil („Quark-Plunder“ = Plunder); Zusätze in Klammern nicht
+        val words = n.substringBefore('(').split(' ', ',', '/').map { it.substringAfterLast('-') }.filter { it.isNotBlank() }
         // „Pizza Salami“ ist Pizza: das erste Wort bestimmt das Gericht, sonst irgendein Wort
         val hit = table.firstOrNull { (keys, _) -> keys.any { k -> ' ' in k && n.contains(k) } }
             ?: table.firstOrNull { (keys, _) -> keys.any { k -> words.firstOrNull() == k } }
