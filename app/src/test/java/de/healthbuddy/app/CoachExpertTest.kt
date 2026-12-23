@@ -83,6 +83,8 @@ class CoachExpertTest {
         assertFalse("**" in m.text)
         assertEquals(CoachTopic.NUTRITION, m.coachTopic)
         assertEquals(listOf(m), Coach.fromJson(Coach.toJson(listOf(m))))
+        // ein Stern statt zwei wird auch hervorgehoben
+        assertEquals("Noch **45 g** und **7 h**.", Expert.parse("{\"kern\":\"Noch *45 g* und **7 h**.\"}")!!.lead)
         // abgebrochenes JSON nie roh zeigen
         val broken = Coach.message("{\"kern\":\"Dir fehlen", "Gemini Nano", card)
         assertEquals(card.first().lead, broken.answer!!.lead)

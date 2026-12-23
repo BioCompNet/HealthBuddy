@@ -95,7 +95,10 @@ object Expert {
         else clean.copy(lead = lead, steps = clean.steps + ExpertStep("Menge abklären", "Welche Menge für dich passt, sagt dir die Arztpraxis oder Apotheke."))
     }
 
-    private fun tidy(s: String) = s.replace(Regex("\\s+"), " ").trim().removePrefix("- ").removePrefix("• ")
+    private val SINGLE_STAR = Regex("(?<!\\*)\\*(?![*\\s])([^*]+?)(?<!\\s)\\*(?!\\*)")
+
+    /** Glättet Leerzeichen; die KI setzt manchmal nur einen Stern statt zwei, das soll nicht roh erscheinen. */
+    private fun tidy(s: String) = s.replace(Regex("\\s+"), " ").trim().removePrefix("- ").removePrefix("• ").replace(SINGLE_STAR, "**$1**")
 
     /** Antwort ohne KI: die wichtigsten geprüften Regeln der Karte. */
     fun offline(cards: List<KnowledgeCard>): ExpertAnswer? = cards.firstOrNull()?.let { c ->
