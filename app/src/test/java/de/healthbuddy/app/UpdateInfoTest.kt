@@ -30,7 +30,7 @@ class UpdateInfoTest {
     }
 
     @Test fun pruefsumme() {
-        val f = File.createTempFile("hb", ".bin").apply { writeText("abc"); deleteOnExit() }
+        val f = File.createTempFile("healthbuddy", ".bin").apply { writeText("abc"); deleteOnExit() }
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", UpdateInfo.sha256(f))
     }
 }
