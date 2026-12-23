@@ -456,7 +456,7 @@ internal fun RingLegend(rings: List<DayRing>) {
 
 /** Schwebende Leiste für die drei häufigsten Aktionen. */
 @Composable
-internal fun ActionPill(onPhoto: () -> Unit, onSpeak: () -> Unit, onSport: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ActionPill(onPhoto: () -> Unit, onScan: () -> Unit, onSpeak: () -> Unit, onSport: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .shadow(12.dp, RoundedCornerShape(30.dp))
@@ -464,9 +464,10 @@ internal fun ActionPill(onPhoto: () -> Unit, onSpeak: () -> Unit, onSport: () ->
             .background(Dock)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         PillButton("📷 Foto", null, onPhoto)
+        PillButton("🏷️ Scan", Brush.linearGradient(listOf(Color(0xFF3FA6A0), Color(0xFF6CC48A))), onScan)
         PillButton("🎙️ Sagen", Brush.linearGradient(listOf(Mint, Sky)), onSpeak)
         PillButton("🏃 Sport", null, onSport)
     }
@@ -479,8 +480,8 @@ private fun PillButton(text: String, bg: Brush?, onClick: () -> Unit) {
             .clip(RoundedCornerShape(22.dp))
             .then(if (bg != null) Modifier.background(bg) else Modifier)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) { Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+            .padding(horizontal = 10.dp, vertical = 11.dp),
+    ) { Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1, softWrap = false) }
 }
 
 /** Feier-Dialog bei einem neuen Meilenstein. */

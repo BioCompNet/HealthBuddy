@@ -45,12 +45,19 @@ object OpenFoodFacts {
         return result
     }
 
+    /** Ergebnis eines Barcodes: gefunden (evtl. mit Lücken), unbekannt oder Datenbank nicht erreichbar. */
+    sealed interface Lookup {
+        data class Found(val item: FoodItem, val complete: Boolean) : Lookup
+        data object Unknown : Lookup
+        data object Offline : Lookup
+    }
+
     /**
      * Produkt per Barcode (EAN); blockierend. Gibt den Eintrag mit Packungs-Portion zurück
-     * (Portionsangabe, sonst ganze Packung bis 250 g, sonst 100 g), oder null ohne Treffer.
+     * (Portionsangabe, sonst ganze Packung bis 250 g, sonst 100 g).
      */
-    fun byBarcode(code: String): FoodItem? {
-        val clean = code.filter { it.isDigit() }.ifEmpty { return null }
+    fun byBarcode(code: String): Lookup {
+        val clean = code.filter { it.isDigit() }.ifEmpty { return Lookup.Unknown }
         val url = "https://world.openfoodfacts.org/api/v2/product/$clean.json" +
             "?fields=product_name,product_name_de,brands,nutriments,serving_quantity,product_quantity"
         return runCatching {
@@ -59,12 +66,24 @@ object OpenFoodFacts {
             c.readTimeout = 7000
             c.setRequestProperty("User-Agent", UA)
             try {
-                if (c.responseCode != 200) return@runCatching null
-                parseProduct(JSONObject(c.inputStream.bufferedReader().readText()))
+                when (c.responseCode) {
+                    200 -> {
+                        val json = JSONObject(c.inputStream.bufferedReader().readText())
+                        parseProduct(json)?.let { Lookup.Found(it, isComplete(json)) } ?: Lookup.Unknown
+                    }
+                    404 -> Lookup.Unknown
+                    else -> Lookup.Offline
+                }
             } finally {
                 c.disconnect()
             }
-        }.getOrNull()
+        }.getOrDefault(Lookup.Offline)
+    }
+
+    /** Eiweiß, Kohlenhydrate und Fett sind alle angegeben. */
+    internal fun isComplete(json: JSONObject): Boolean {
+        val n = json.optJSONObject("product")?.optJSONObject("nutriments") ?: return false
+        return listOf("proteins_100g", "carbohydrates_100g", "fat_100g").all { !n.optDouble(it, Double.NaN).isNaN() }
     }
 
     internal fun parseProduct(json: JSONObject): FoodItem? {
@@ -86,7 +105,7 @@ object OpenFoodFacts {
         val pack = o.optDouble("product_quantity", Double.NaN).takeIf { !it.isNaN() && it in 1.0..250.0 }
         val g = serving ?: pack ?: 100.0
         val f = g / 100
-        return FoodItem(name, g, kcal * f, d("proteins_100g") * f, d("carbohydrates_100g") * f, d("fat_100g") * f, brand = brand.ifBlank { null }, ref = "Open Food Facts: $name")
+        return FoodItem(name, g, kcal * f, d("proteins_100g") * f, d("carbohydrates_100g") * f, d("fat_100g") * f, brand = brand.ifBlank { null }, ref = "Open Food Facts: $name", sugarG = d("sugars_100g") * f)
     }
 
     /** Erstes Produkt mit kcal-Angabe, dessen Marke passt; Produkte mit passendem Namen zuerst. */

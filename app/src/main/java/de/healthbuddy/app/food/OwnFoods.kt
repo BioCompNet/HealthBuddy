@@ -17,6 +17,8 @@ data class OwnFood(
     val carbsG: Double = 0.0,
     val sugarG: Double = 0.0,
     val fatG: Double = 0.0,
+    /** Barcode der Packung (nur Ziffern), leer = unbekannt. */
+    val code: String = "",
 ) {
     val key: String get() = OwnFoods.key(name)
     internal val per100 get() = NutritionTable.Per100(kcal, proteinG, carbsG, fatG, sugarG)
@@ -34,14 +36,28 @@ object OwnFoods {
         return list.filter { f -> f.key.startsWith(q) || f.key.split(' ', ',', '-').any { it.startsWith(q) } }.take(limit)
     }
 
-    /** Speichern: gleiche id oder gleicher Name ersetzt den alten Eintrag, sortiert nach Name. */
-    fun put(list: List<OwnFood>, f: OwnFood): List<OwnFood> =
-        (list.filterNot { it.id == f.id || it.key == f.key } + f.copy(name = f.name.trim())).sortedBy { it.key }
+    /** Gescanntes Produkt; führende Nullen zählen nicht (UPC „0123…“ und EAN „00123…“ meinen dasselbe). */
+    fun byCode(list: List<OwnFood>, code: String): OwnFood? =
+        cleanCode(code).takeIf { it.isNotEmpty() }?.let { c -> list.firstOrNull { cleanCode(it.code) == c } }
+
+    private fun cleanCode(code: String) = code.filter { it.isDigit() }.trimStart('0')
+
+    /**
+     * Speichern: gleiche id oder gleicher Name ersetzt den alten Eintrag, sortiert nach Name.
+     * Ein gemerkter Barcode bleibt beim Ändern erhalten und gehört immer nur zu einem Lebensmittel.
+     */
+    fun put(list: List<OwnFood>, f: OwnFood): List<OwnFood> {
+        val old = list.filter { it.id == f.id || it.key == f.key }
+        val code = f.code.ifBlank { old.firstOrNull { it.id == f.id && it.code.isNotBlank() }?.code ?: old.firstOrNull { it.code.isNotBlank() }?.code ?: "" }
+        val rest = (list - old.toSet()).map { if (code.isNotBlank() && cleanCode(it.code) == cleanCode(code)) it.copy(code = "") else it }
+        return (rest + f.copy(name = f.name.trim(), code = code)).sortedBy { it.key }
+    }
 
     fun toJson(list: List<OwnFood>): String = JSONArray(
         list.map {
             JSONObject().put("id", it.id).put("name", it.name).put("kcal", it.kcal)
                 .put("p", it.proteinG).put("c", it.carbsG).put("s", it.sugarG).put("f", it.fatG)
+                .apply { if (it.code.isNotBlank()) put("b", it.code) }
         },
     ).toString()
 
@@ -51,7 +67,7 @@ object OwnFoods {
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             OwnFood(
                 o.optLong("id"), o.optString("name"), o.optDouble("kcal", 0.0),
-                o.optDouble("p", 0.0), o.optDouble("c", 0.0), o.optDouble("s", 0.0), o.optDouble("f", 0.0),
+                o.optDouble("p", 0.0), o.optDouble("c", 0.0), o.optDouble("s", 0.0), o.optDouble("f", 0.0), o.optString("b"),
             ).takeIf { it.name.isNotBlank() }
         }
     }.getOrDefault(emptyList())

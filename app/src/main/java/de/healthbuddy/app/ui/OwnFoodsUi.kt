@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.healthbuddy.app.ai.NutritionTable
+import de.healthbuddy.app.food.LabelScan
 import de.healthbuddy.app.food.OwnFood
 import de.healthbuddy.app.food.OwnFoods
 import de.healthbuddy.app.food.Portions
@@ -86,29 +88,40 @@ internal data class LabelValues(
 
 /** Fünf kompakte Felder für die Werte von der Packung. */
 @Composable
-internal fun LabelFields(v: LabelValues, onChange: (LabelValues) -> Unit, modifier: Modifier = Modifier) {
+internal fun LabelFields(
+    v: LabelValues, onChange: (LabelValues) -> Unit, modifier: Modifier = Modifier,
+    /** Auffälliger Wert, gelb hervorgehoben. */
+    mark: LabelScan.Field? = null, hint: String = "Nur die Kalorien sind Pflicht",
+) {
+    val marked = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Color(0xFFFFF9EA), unfocusedContainerColor = Color(0xFFFFF9EA),
+        focusedBorderColor = Color(0xFFE39A00), unfocusedBorderColor = Color(0xFFE39A00),
+        focusedTextColor = Ink, unfocusedTextColor = Ink, focusedSuffixColor = Soft, unfocusedSuffixColor = Soft,
+        focusedLabelColor = Color(0xFFB87700), unfocusedLabelColor = Color(0xFFB87700),
+    )
     @Composable
-    fun field(label: String, text: String, error: Boolean, unit: String, m: Modifier, set: (String) -> Unit) = OutlinedTextField(
+    fun field(label: String, text: String, error: Boolean, unit: String, m: Modifier, f: LabelScan.Field?, set: (String) -> Unit) = OutlinedTextField(
         text, set, label = { Text(label, maxLines = 1, fontSize = 12.sp) }, isError = error, suffix = { Text(unit, fontSize = 12.sp) },
         keyboardOptions = numberKeyboard, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = m,
+        colors = if (f != null && f == mark) marked else OutlinedTextFieldDefaults.colors(),
     )
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            field("🔥 Kalorien", v.kcal, v.kcal.isNotBlank() && !v.kcalOk, "kcal", Modifier.weight(1f)) { onChange(v.copy(kcal = it)) }
-            field("🥚 Eiweiß", v.protein, LabelValues.share(v.protein) == null, "g", Modifier.weight(1f)) { onChange(v.copy(protein = it)) }
+            field("🔥 Kalorien", v.kcal, v.kcal.isNotBlank() && !v.kcalOk, "kcal", Modifier.weight(1f), LabelScan.Field.KCAL) { onChange(v.copy(kcal = it)) }
+            field("🥚 Eiweiß", v.protein, LabelValues.share(v.protein) == null, "g", Modifier.weight(1f), LabelScan.Field.PROTEIN) { onChange(v.copy(protein = it)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            field("🧈 Fett", v.fat, LabelValues.share(v.fat) == null, "g", Modifier.weight(1f)) { onChange(v.copy(fat = it)) }
-            field("🍞 Kohlenhydrate", v.carbs, LabelValues.share(v.carbs) == null, "g", Modifier.weight(1f)) { onChange(v.copy(carbs = it)) }
+            field("🧈 Fett", v.fat, LabelValues.share(v.fat) == null, "g", Modifier.weight(1f), LabelScan.Field.FAT) { onChange(v.copy(fat = it)) }
+            field("🍞 Kohlenhydrate", v.carbs, LabelValues.share(v.carbs) == null, "g", Modifier.weight(1f), LabelScan.Field.CARBS) { onChange(v.copy(carbs = it)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            field("🍬 davon Zucker", v.sugar, !v.sugarOk, "g", Modifier.weight(1f)) { onChange(v.copy(sugar = it)) }
-            val (hint, warn) = when {
+            field("🍬 davon Zucker", v.sugar, !v.sugarOk, "g", Modifier.weight(1f), null) { onChange(v.copy(sugar = it)) }
+            val (note, warn) = when {
                 v.kcal.isNotBlank() && !v.kcalOk -> "Bitte die kcal nehmen, nicht die kJ" to true
                 !v.sugarOk -> "Zucker kann nicht mehr sein als die Kohlenhydrate" to true
-                else -> "Nur die Kalorien sind Pflicht" to false
+                else -> hint to false
             }
-            Text(hint, fontSize = 12.sp, lineHeight = 16.sp, color = if (warn) warnColor() else Palette.Food, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            Text(note, fontSize = 12.sp, lineHeight = 16.sp, color = if (warn) warnColor() else Palette.Food, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp))
         }
     }
 }
@@ -119,12 +132,13 @@ private fun emojiOf(name: String): String = Portions.unitsFor(name).firstOrNull(
 @Composable
 internal fun OwnFoodsCard(
     foods: List<OwnFood>, onPick: (OwnFood) -> Unit, onEdit: (OwnFood) -> Unit, onNew: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
+    onPhoto: () -> Unit = {},
 ) {
     SheetSurface(modifier) {
         SheetHead("🥫", "Meine Lebensmittel", "Einmal anlegen, nur Menge wählen", Green, GreenLight, onClose)
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             if (foods.isEmpty()) Text(
-                "Noch nichts angelegt. Tippe einmal die Werte pro 100 g von der Packung ab, danach reicht die Menge.",
+                "Noch nichts angelegt. Fotografiere einmal die Nährwerttabelle oder tippe die Werte ab, danach reicht die Menge.",
                 color = Soft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp),
             )
             foods.forEach { f ->
@@ -147,6 +161,7 @@ internal fun OwnFoodsCard(
                     TextButton(onClick = { onEdit(f) }) { Text("Ändern", fontSize = 12.sp) }
                 }
             }
+            OutlinedButton(onClick = onPhoto, modifier = Modifier.fillMaxWidth()) { Text("📷 Nährwerte fotografieren") }
             OutlinedButton(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("＋ Neues Lebensmittel") }
             if (foods.isNotEmpty()) Text(
                 "Antippen: Menge wählen und eintragen", fontSize = 11.5.sp, color = Soft, textAlign = TextAlign.Center,
@@ -157,8 +172,8 @@ internal fun OwnFoodsCard(
 }
 
 @Composable
-internal fun OwnFoodsDialog(foods: List<OwnFood>, onPick: (OwnFood) -> Unit, onEdit: (OwnFood) -> Unit, onNew: () -> Unit, onClose: () -> Unit) =
-    SheetDialog(onClose) { OwnFoodsCard(foods, onPick, onEdit, onNew, onClose) }
+internal fun OwnFoodsDialog(foods: List<OwnFood>, onPick: (OwnFood) -> Unit, onEdit: (OwnFood) -> Unit, onNew: () -> Unit, onClose: () -> Unit, onPhoto: () -> Unit) =
+    SheetDialog(onClose) { OwnFoodsCard(foods, onPick, onEdit, onNew, onClose, onPhoto = onPhoto) }
 
 /** Lebensmittel anlegen oder ändern, ohne etwas einzutragen. */
 @Composable
