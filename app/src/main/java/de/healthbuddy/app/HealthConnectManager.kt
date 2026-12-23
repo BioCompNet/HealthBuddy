@@ -454,6 +454,16 @@ class HealthConnectManager(private val context: Context) {
         0
     }
 
+    /** Letzter Blutdruck der letzten 60 Tage: Tag, systolisch, diastolisch (null = keiner oder keine Berechtigung). */
+    suspend fun readLastBloodPressure(days: Long = 60): Triple<LocalDate, Int, Int>? {
+        val type = androidx.health.connect.client.records.BloodPressureRecord::class
+        if (!has(type, client.permissionController.getGrantedPermissions())) return null
+        val end = Instant.now()
+        return readAll(type, TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end)).maxByOrNull { it.time }?.let {
+            Triple(it.time.atZone(ZoneId.systemDefault()).toLocalDate(), it.systolic.inMillimetersOfMercury.toInt(), it.diastolic.inMillimetersOfMercury.toInt())
+        }
+    }
+
     suspend fun readWeights(days: Long = 90): List<WeightPoint> {
         val end = Instant.now()
         val start = end.minus(Duration.ofDays(days))

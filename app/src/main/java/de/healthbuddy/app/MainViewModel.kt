@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.healthbuddy.app.ai.CostLimitException
@@ -28,6 +29,21 @@ sealed interface Analysis {
     data class Failed(val message: String, val limitReached: Boolean, val retry: (() -> Unit)?) : Analysis
 }
 
+/** Weg vom Barcode oder Foto der Nährwerttabelle zum eigenen Lebensmittel. */
+sealed interface LabelState {
+    data object Idle : LabelState
+
+    enum class Why { UNKNOWN, INCOMPLETE, OFFLINE, UNREADABLE, ERROR }
+
+    /** Es fehlen Werte; [code] ist leer, wenn nichts gescannt wurde. */
+    data class Missing(
+        val why: Why, val code: String, val message: String? = null,
+        val item: de.healthbuddy.app.ai.FoodItem? = null, val retry: (() -> Unit)? = null,
+    ) : LabelState
+
+    data class Check(val reading: de.healthbuddy.app.food.LabelReading, val photo: Bitmap?, val code: String) : LabelState
+}
+
 /** Eine Löschung, die sich zurücknehmen lässt. */
 class UndoInfo(val text: String, val restore: suspend () -> Unit)
 
@@ -35,6 +51,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val health = HealthConnectManager(app)
     val prefs = Prefs(app)
     val ai = FoodAi(app, prefs)
+    val updater = de.healthbuddy.app.update.AppUpdater(app, viewModelScope)
     private val bodyStore = de.healthbuddy.app.body.BodyStore(app)
 
     var body by mutableStateOf(bodyStore.all())
@@ -102,6 +119,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var readiness by mutableStateOf<de.healthbuddy.app.analysis.Readiness?>(null)
         private set
     private var readinessAt = 0L
+    /** Nächte und Ruhepuls der letzten Wochen, einmal gelesen und auch für den Coach benutzt. */
+    private var analysisNights: List<de.healthbuddy.app.analysis.SleepNight> = emptyList()
+    private var restingSeries: List<de.healthbuddy.app.analysis.DayValue> = emptyList()
     /** Krank-Frühwarnung (null = alles im Normalbereich). */
     /** Selbst eingetragenes Trinken heute (ml) und was andere Apps in Health Connect eintragen. */
     var waterOwnMl by mutableStateOf(0)
@@ -132,6 +152,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         readinessAt = now
         val nights = safely(emptyList()) { health.readAnalysisNights(31) }
         val rest = safely(emptyList()) { health.readRestingSeries(35) }
+        analysisNights = nights
+        restingSeries = rest
         val load = safely(emptyMap()) { health.workoutKcalByDay(30) }
         readiness = de.healthbuddy.app.analysis.ReadinessAnalysis.compute(
             nights, rest, load, prefs.sleepGoalHours.toDouble(), java.time.LocalDate.now(),
@@ -170,7 +192,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadDetail(which: String) {
-        if (which == "recovery" || which == "week" || which == "protein") return
+        if (which == "recovery" || which == "week" || which == "protein" || which == "coach") return
         if (!health.isAvailable) return
         viewModelScope.launch {
             detailLoading = true
@@ -660,17 +682,107 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Barcode gescannt: exakte Packungswerte aus Open Food Facts, ganz ohne Schätzung. */
+    /** Barcode gescannt: erst die eigenen Lebensmittel, dann Open Food Facts; ohne Schätzung. */
     fun scanned(code: String) {
+        val own = de.healthbuddy.app.food.OwnFoods.byCode(ownFoods, code)
+        if (own != null) { label = LabelState.Idle; chosenOwn = own; return }
+        label = LabelState.Idle
         analysis = Analysis.Running("Ich suche den Barcode $code …")
         viewModelScope.launch {
-            val item = withContext(Dispatchers.IO) { de.healthbuddy.app.ai.OpenFoodFacts.byBarcode(code) }
-            analysis = if (item == null) {
-                Analysis.Failed("Diesen Barcode kennt Open Food Facts noch nicht (oder kein Netz). Mach einfach ein Foto oder sag, was es ist.", false, null)
-            } else {
-                Analysis.Result(FoodAnalysis(true, item.name, listOf(item), "Barcode $code · Open Food Facts"), false, null)
+            val r = withContext(Dispatchers.IO) { de.healthbuddy.app.ai.OpenFoodFacts.byBarcode(code) }
+            analysis = Analysis.Idle
+            when (r) {
+                is de.healthbuddy.app.ai.OpenFoodFacts.Lookup.Found ->
+                    if (r.complete) takeProduct(r.item, code)
+                    else label = LabelState.Missing(
+                        LabelState.Why.INCOMPLETE, code, item = r.item,
+                        message = "Die Datenbank kennt das Produkt, aber nicht alle Nährwerte. Fotografiere einmal die Nährwerttabelle, dann stimmt alles.",
+                    )
+                de.healthbuddy.app.ai.OpenFoodFacts.Lookup.Unknown -> label = LabelState.Missing(LabelState.Why.UNKNOWN, code)
+                de.healthbuddy.app.ai.OpenFoodFacts.Lookup.Offline -> label = LabelState.Missing(
+                    LabelState.Why.OFFLINE, code,
+                    message = "Ich konnte den Barcode gerade nicht nachschlagen. Du kannst trotzdem die Nährwerttabelle fotografieren.",
+                )
             }
         }
+    }
+
+    /** Werte aus der Produktdatenbank im gewohnten Dialog zeigen. */
+    fun takeProduct(item: de.healthbuddy.app.ai.FoodItem, code: String) {
+        label = LabelState.Idle
+        analysis = Analysis.Result(FoodAnalysis(true, item.name, listOf(item), "Barcode $code · Open Food Facts"), false, null)
+    }
+
+    // ---- Nährwerttabelle fotografieren ----
+    var label by mutableStateOf<LabelState>(LabelState.Idle)
+
+    /** Eigenes Lebensmittel, für das jetzt nur noch die Menge fehlt. */
+    var chosenOwn by mutableStateOf<de.healthbuddy.app.food.OwnFood?>(null)
+
+    /** Kamera abgebrochen: ohne offenen Dialog auch die gewählte Mahlzeit vergessen. */
+    fun labelCancelled() { if (label == LabelState.Idle) pendingMealType = null }
+
+    fun dismissLabel() { label = LabelState.Idle; pendingMealType = null }
+
+    /** Foto der Nährwerttabelle; [file] ist die Aufnahme im Cache und wird danach gelöscht. */
+    fun readLabel(uri: Uri, code: String, file: java.io.File) {
+        val name = when (val l = label) {
+            is LabelState.Missing -> l.item?.name.orEmpty()
+            is LabelState.Check -> l.reading.name
+            LabelState.Idle -> ""
+        }
+        label = LabelState.Idle
+        analysis = Analysis.Running("Ich lese die Nährwerttabelle …")
+        viewModelScope.launch {
+            val bmp = try {
+                loadBitmap(uri)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } finally {
+                file.delete()
+            }
+            if (bmp != null) readLabel(bmp, code, name)
+            else {
+                analysis = Analysis.Idle
+                label = LabelState.Missing(LabelState.Why.ERROR, code, message = "Das Foto konnte nicht geladen werden.")
+            }
+        }
+    }
+
+    private fun readLabel(bmp: Bitmap, code: String, name: String, ignoreLimit: Boolean = false) {
+        label = LabelState.Idle
+        analysis = Analysis.Running("Ich lese die Nährwerttabelle …")
+        viewModelScope.launch {
+            val next = try {
+                val (sys, user) = de.healthbuddy.app.food.LabelScan.prompt()
+                val r = ai.ask(sys, user, bmp, json = true, kind = "Nährwerte", ignoreLimit = ignoreLimit, temperature = 0.0)
+                val read = de.healthbuddy.app.food.LabelScan.parse(r.text)
+                if (read == null) LabelState.Missing(
+                    LabelState.Why.UNREADABLE, code,
+                    message = "Ich konnte keine Kalorien lesen. Halte das Handy näher an die Tabelle, möglichst gerade und ohne Spiegelung.",
+                )
+                else LabelState.Check(if (read.name.isBlank()) read.copy(name = name) else read, bmp, code)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LabelState.Missing(
+                    LabelState.Why.ERROR, code, message = e.message ?: e.toString(),
+                    retry = if (e is CostLimitException) ({ readLabel(bmp, code, name, ignoreLimit = true) }) else null,
+                )
+            }
+            analysis = Analysis.Idle
+            label = next
+            refreshCosts()
+        }
+    }
+
+    /** Geprüfte Werte speichern und gleich nach der Menge fragen. */
+    fun saveLabel(f: de.healthbuddy.app.food.OwnFood) {
+        saveOwnFood(f)
+        label = LabelState.Idle
+        chosenOwn = de.healthbuddy.app.food.OwnFoods.find(ownFoods, f.name) ?: f
     }
 
     fun analyzePhoto(bitmap: Bitmap, ignoreLimit: Boolean = false, hint: String? = null) {
@@ -816,25 +928,63 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /** Schlafzeiten, Kaffee, Mahlzeiten, Blutdruck und Ruhepuls als kurze Sätze für den Coach. */
+    private suspend fun coachFacts(): de.healthbuddy.app.coach.ExpertFacts {
+        val today = java.time.LocalDate.now()
+        val foods = if (health.isAvailable) safely(emptyList()) { health.readRecentFoods(15) } else emptyList()
+        val rest = restingSeries.takeLast(30)
+        val start = prefs.startWeightKg.toDouble().takeIf { it > 0 }
+        val now = trend?.trendKg ?: weights.lastOrNull()?.kg
+        return de.healthbuddy.app.coach.Habits.from(
+            foods, analysisNights, today,
+            proteinLeft = proteinLeft,
+            ideas = suggestions().filter { it.template.proteinG >= 10 }.take(5).map { Triple(it.template.name, it.template.kcal, it.template.proteinG) },
+            bloodPressure = if (health.isAvailable) safely(null) { health.readLastBloodPressure() } else null,
+            restingHr = rest.lastOrNull()?.takeIf { rest.size >= 5 }?.let { it.value.toInt() to rest.map { r -> r.value }.average().toInt() },
+            waterMl = waterOwnMl + waterOtherMl,
+            waterGoalMl = de.healthbuddy.app.analysis.Hydration.goalMl(prefs.sex, prefs.age, 0),
+            lostKg = if (start != null && now != null) start - now else null,
+            enduranceMin = enduranceWeek, enduranceGoal = prefs.enduranceMinutesGoal,
+            illness = illness?.signals?.map { "${it.label} ${it.text}" } ?: emptyList(),
+            noNumbers = prefs.simpleMode,
+        )
+    }
+
     fun askCoach(question: String, ignoreLimit: Boolean = false) {
         val q = question.trim()
         if (q.isEmpty() || coachBusy) return
         val before = coachMessages
         if (!ignoreLimit) storeCoach(before + de.healthbuddy.app.coach.ChatMessage(true, q))
+        // Mögliche Notfälle sofort beantworten, ohne auf eine KI zu warten
+        de.healthbuddy.app.coach.Expert.urgent(q)?.let { a ->
+            storeCoach(coachMessages + de.healthbuddy.app.coach.ChatMessage(false, a.plain(), source = "Wichtiger Hinweis", answer = a, topic = de.healthbuddy.app.coach.CoachTopic.HEALTH.name))
+            return
+        }
+        // Das kleine Modell auf dem Handy bekommt nur die beste Karte
+        val small = !(prefs.aiProvider == AiProvider.GROQ && prefs.groqAllowed && ai.groq.isConfigured) && prefs.aiProvider != AiProvider.CLOUD
+        val cards = de.healthbuddy.app.coach.Knowledge.pick(q, before.lastOrNull { !it.fromUser }?.cards ?: emptyList(), isTeen, if (small) 1 else 2)
+        val review = de.healthbuddy.app.coach.Knowledge.isReview(q)
         coachBusy = true
         viewModelScope.launch {
             val answer = try {
                 val r = ai.ask(
-                    de.healthbuddy.app.coach.Coach.system(isTeen),
-                    de.healthbuddy.app.coach.Coach.user(coachData(), before, q), kind = "Coach", ignoreLimit = ignoreLimit,
+                    de.healthbuddy.app.coach.Expert.system(cards, isTeen, prefs.simpleMode, review),
+                    de.healthbuddy.app.coach.Coach.user(coachData(), before, q, coachFacts(), cards.map { it.topic }.toSet(), prefs.simpleMode),
+                    json = true, kind = "Coach", ignoreLimit = ignoreLimit,
                 )
-                de.healthbuddy.app.coach.ChatMessage(false, de.healthbuddy.app.coach.Coach.clean(r.text), source = r.source)
+                de.healthbuddy.app.coach.Coach.message(r.text, r.source, cards)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: CostLimitException) {
-                de.healthbuddy.app.coach.ChatMessage(false, "Das Monatslimit für Gemini ist erreicht. In den Einstellungen kannst du es erhöhen oder Groq bzw. die lokale KI wählen.", source = "Hinweis")
             } catch (e: Exception) {
-                de.healthbuddy.app.coach.ChatMessage(false, "Ich konnte gerade keine KI erreichen: ${e.message ?: e.javaClass.simpleName}", source = "Hinweis")
+                val why = if (e is CostLimitException) "Das Monatslimit für Gemini ist erreicht. In den Einstellungen kannst du es erhöhen oder Groq bzw. die lokale KI wählen."
+                    else "Ich konnte gerade keine KI erreichen: ${e.message ?: e.javaClass.simpleName}"
+                // Mit passender Karte trotzdem helfen: geprüfte Regeln ohne persönliche Auswertung
+                val basic = de.healthbuddy.app.coach.Expert.offline(cards)
+                if (basic == null) de.healthbuddy.app.coach.ChatMessage(false, why, source = "Hinweis")
+                else de.healthbuddy.app.coach.ChatMessage(
+                    false, basic.plain(), source = "Geprüfte Grundregeln, ohne KI. $why", answer = basic,
+                    topic = cards.first().topic.name, cards = cards.map { it.id },
+                )
             }
             storeCoach(coachMessages + answer)
             coachBusy = false
@@ -956,6 +1106,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 refreshCosts()
             }
         }
+    }
+
+    // ---- Kühlschrankfoto ----
+    sealed interface FridgeState {
+        data object Idle : FridgeState
+        data object Running : FridgeState
+        data class Done(
+            val items: List<de.healthbuddy.app.food.FridgeItem>, val photo: androidx.compose.ui.graphics.ImageBitmap, val source: String,
+        ) : FridgeState
+        data class Failed(val message: String) : FridgeState
+    }
+    var fridge by mutableStateOf<FridgeState>(FridgeState.Idle)
+
+    /** [file] ist die Aufnahme im Cache und wird nach dem Laden gelöscht. */
+    fun analyzeFridge(uri: Uri, file: java.io.File) {
+        fridge = FridgeState.Running
+        viewModelScope.launch {
+            fridge = try {
+                val bmp = try { loadBitmap(uri) } finally { file.delete() }
+                val (sys, user) = de.healthbuddy.app.food.Fridge.prompt()
+                val r = ai.ask(sys, user, bmp, json = true, kind = "Kühlschrank")
+                val items = de.healthbuddy.app.food.Fridge.parse(r.text).map { it.copy(food = ai.bestValues(it.food, ownFoods)) }
+                if (items.isEmpty()) FridgeState.Failed("Auf dem Foto habe ich keine Lebensmittel erkannt. Geh etwas näher ran und mach das Licht an.")
+                else FridgeState.Done(items, bmp.asImageBitmap(), r.source)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FridgeState.Failed(e.message ?: e.toString())
+            }
+            refreshCosts()
+        }
+    }
+
+    /** Antwort auf „Ist das Thunfisch?“: Ja macht es sicher, Nein nimmt es heraus. */
+    fun answerFridge(item: de.healthbuddy.app.food.FridgeItem, yes: Boolean) {
+        val s = fridge as? FridgeState.Done ?: return
+        fridge = s.copy(items = if (yes) s.items.map { if (it == item) it.copy(sure = true) else it } else s.items - item)
     }
 
     // ---- Fasten ----

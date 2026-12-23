@@ -968,6 +968,32 @@ class ScreenshotTest {
         de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Skyr Vanille", initialCount = 250.0, ownFoods = myFoods, onSaveOwn = {})
     }
 
+    // ---- Barcode und Nährwertfoto ----
+    private fun labelPhoto(): android.graphics.Bitmap {
+        val b = android.graphics.Bitmap.createBitmap(900, 480, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        c.drawColor(0xFFB7D0DE.toInt())
+        c.rotate(-2f, 450f, 240f)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xFFFFFFFF.toInt(); c.drawRect(120f, 40f, 780f, 440f, p)
+        p.color = 0xFF111111.toInt(); p.textSize = 40f
+        listOf("Nährwerte je 100 g" to "", "Energie" to "331 kJ / 78 kcal", "Fett" to "0,2 g", "Kohlenhydrate" to "9,6 g", "davon Zucker" to "9,1 g", "Eiweiß" to "9,4 g")
+            .forEachIndexed { i, (l, r) -> c.drawText(l, 150f, 100f + i * 62, p); c.drawText(r, 750f - p.measureText(r), 100f + i * 62, p) }
+        return b
+    }
+
+    private fun labelCheck(protein: Double) = sheet {
+        de.healthbuddy.app.ui.LabelCheckCard(
+            de.healthbuddy.app.food.LabelReading("Skyr Vanille", 78.0, 331.0, protein, 0.2, 9.6, 9.1), labelPhoto(), "4012345678901", emptyList(), {}, {}, {},
+        )
+    }
+
+    @Test fun scan_unbekannt() = sheet {
+        de.healthbuddy.app.ui.LabelMissingCard(LabelState.Missing(LabelState.Why.UNKNOWN, "4012345678901"), {}, {}, {}, {})
+    }
+    @Test fun scan_pruefen() = labelCheck(9.4)
+    @Test fun scan_pruefen_komma() = labelCheck(94.0)
+
     @Test fun pro100_liste() = sheet { de.healthbuddy.app.ui.OwnFoodsCard(myFoods, {}, {}, {}, {}) }
     @Test fun pro100_aendern() = sheet { de.healthbuddy.app.ui.OwnFoodEditorCard(myFoods.last(), myFoods, {}, {}, {}) }
 
@@ -1098,24 +1124,46 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun neu_3_coach() = page {
-        val now = System.currentTimeMillis()
+    @Composable private fun coach(question: String? = null, ids: List<String> = emptyList(), answer: String = "") =
         de.healthbuddy.app.ui.CoachContent(
-            listOf(
-                de.healthbuddy.app.coach.ChatMessage(true, "Warum nehme ich diese Woche nicht ab?", now),
-                de.healthbuddy.app.coach.ChatMessage(
-                    false,
-                    "Dein geglätteter Trend liegt bei −0,45 kg pro Woche, du bist also gut im Plan. Dass die Waage seit Montag " +
-                        "0,8 kg höher zeigt, ist sehr wahrscheinlich Wasser: Am Sonntag hattest du 2.900 kcal mit Pizza (viel Salz und " +
-                        "Kohlenhydrate) und Dienstag Krafttraining.\n\n• Bleib einfach bei deinem Tagesziel, das zieht sich in 2–3 Tagen raus.\n" +
-                        "• Dein Eiweiß lag nur bei 96 g von 150 g: ein Skyr am Abend hilft beim Sattsein.",
-                    now, "Groq",
-                ),
+            if (question == null) emptyList() else listOf(
+                de.healthbuddy.app.coach.ChatMessage(true, question, 0),
+                de.healthbuddy.app.coach.Coach.message(answer, "Groq", ids.mapNotNull(de.healthbuddy.app.coach.Knowledge::card)),
             ),
-            busy = false, starters = de.healthbuddy.app.coach.Coach.STARTERS, provider = "Groq",
-            onAsk = {}, onClear = {}, onBack = {},
+            busy = false, provider = "Groq", gain = false, teen = false, onAsk = {}, onClear = {}, onBack = {},
+        )
+
+    @Test fun coach_1_start() = page { coach() }
+
+    @Test fun coach_2_protein() = page {
+        coach(
+            "Wie esse ich mehr Protein?", listOf("protein"),
+            """{"kern":"Dir fehlen heute noch **72 g**. Mit zwei Dingen schaffst du das.","titel":"Passt heute noch","liste":["Hähnchenbrust 150 g mit Gemüse: 45 g Protein, 300 kcal","Magerquark 250 g mit Beeren: 31 g Protein, 220 kcal"],
+            "schritte":[{"titel":"Beim Frühstück ansetzen","text":"Dort sind es im Schnitt nur **9 g**. Ziel sind 25 bis 30 g, zum Beispiel mit Skyr."},{"titel":"Erst die Proteinquelle","text":"Dann Gemüse und Beilage dazu."}]}""",
         )
     }
+
+    @Test fun coach_3_schlaf() = page {
+        coach(
+            "Ich kann schlecht schlafen, was sollte ich vermeiden?", listOf("schlaf"),
+            """{"kern":"Bei dir fallen zwei Dinge auf: später Kaffee und wechselnde Zeiten.","titel":"Lieber vermeiden","liste":["Kaffee nach dem Mittagessen, gestern um **16:10 Uhr**","Alkohol als Einschlafhilfe","Schweres Essen am späten Abend","Nachts auf die Uhr schauen"],
+            "schritte":[{"titel":"Feste Aufstehzeit","text":"Auch am Wochenende. Deine Zeiten schwanken um **±55 min**."},{"titel":"Erst müde ins Bett","text":"Nach etwa 15 Minuten noch wach? Steh auf und mach etwas Ruhiges bei wenig Licht."}]}""",
+        )
+    }
+
+    @Test fun coach_4_ohne_ki() = page {
+        val c = de.healthbuddy.app.coach.Knowledge.card("routine")!!
+        val a = de.healthbuddy.app.coach.Expert.offline(listOf(c))!!
+        de.healthbuddy.app.ui.CoachContent(
+            listOf(
+                de.healthbuddy.app.coach.ChatMessage(true, "Wie kann ich jetzt noch schnell Routine reinkriegen?", 0),
+                de.healthbuddy.app.coach.ChatMessage(false, a.plain(), 0, "Geprüfte Grundregeln, ohne KI", a, c.topic.name, listOf(c.id)),
+            ),
+            busy = false, provider = "Gemini Nano", gain = false, teen = false, onAsk = {}, onClear = {}, onBack = {},
+        )
+    }
+
+    @Test fun coach_5_quellen() = sheet { de.healthbuddy.app.ui.SourceList(de.healthbuddy.app.coach.Knowledge.card("protein")!!.sources) }
 
     private val demoMenu = de.healthbuddy.app.coach.MenuResult(
         de.healthbuddy.app.coach.Menu.sorted(
@@ -1162,9 +1210,18 @@ class ScreenshotTest {
         val ai = listOf(
             de.healthbuddy.app.food.Suggestion("🍳", de.healthbuddy.app.food.FoodTemplate("Rührei aus 3 Eiern mit Spinat und 1 Scheibe Vollkornbrot", 380.0, 26.0, 20.0, 20.0), "ki", "schnell, viel Eiweiß"),
         )
-        de.healthbuddy.app.ui.SuggestCard(640.0, 42.0, false, local, ai, false, null, {}, {}, {}, {})
+        de.healthbuddy.app.ui.SuggestCard(640.0, 42.0, false, local, ai, false, null, {}, {}, {}, {}, onFridge = {})
     }
 
+
+    private fun fridgeSheet(kcal: Double, protein: Double, items: List<de.healthbuddy.app.food.FridgeItem>) = sheet {
+        val v = de.healthbuddy.app.food.Fridge.judge(items, kcal, protein, false)
+        de.healthbuddy.app.ui.FridgeCard(items, v, null, kcal, protein, false, "Gemini Cloud", {}, {}, { _, _ -> }, {}, {})
+    }
+
+    @Test fun kuehlschrank_passt() = fridgeSheet(640.0, 42.0, FridgeSamples.PUDDING)
+    @Test fun kuehlschrank_nichts() = fridgeSheet(210.0, 42.0, FridgeSamples.NOTHING)
+    @Test fun kuehlschrank_unsicher() = fridgeSheet(640.0, 42.0, FridgeSamples.NOTHING + FridgeSamples.TUNA)
 
     @Test fun neu_7_fasten() = page {
         val fast = de.healthbuddy.app.analysis.FastingState(Instant.now().minus(Duration.ofMinutes(13 * 60 + 20)), Duration.ofMinutes(13 * 60 + 20), 16)
@@ -1302,6 +1359,41 @@ class ScreenshotTest {
                     ),
                     summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 15, proteinGoal = 150, onResync = {}, waterMl = 1250, onWater = {},
                     mealsCollapsed = true, yesterdayFoods = summary.foods,
+                )
+            }
+        }
+    }
+
+    private val update = de.healthbuddy.app.update.UpdateInfo(
+        code = 512, name = "0.3.0", url = "", sha256 = "", size = 28_400_000, builtAt = today(9, 28).toEpochMilli(),
+        title = "Scanner und Nährwertfoto",
+        notes = listOf("🏷️ Barcode scannen", "📸 Nährwerttabelle fotografieren", "🥫 Produkte merken sich den Barcode"),
+    )
+
+    @Composable
+    private fun UpdateSteps() {
+        listOf(
+            de.healthbuddy.app.update.UpdateState.Available(update),
+            de.healthbuddy.app.update.UpdateState.NeedsPermission(update),
+            de.healthbuddy.app.update.UpdateState.Loading(update, 18_000_000),
+            de.healthbuddy.app.update.UpdateState.Failed("Das Laden hat nicht geklappt. Bitte noch einmal versuchen.", update),
+        ).forEach { de.healthbuddy.app.ui.UpdateWindow(it, {}, {}, {}, {}, {}, {}) }
+    }
+
+    @Test fun update_fenster() = windows { UpdateSteps() }
+    @Test fun update_fenster_dunkel() = windows(dark = true) { UpdateSteps() }
+
+    @Test fun update_einstellungen() = windows {
+        de.healthbuddy.app.ui.UpdateCard("HealthBuddy 0.3.0 · Build 512 · installiert 23.12. 09:41", de.healthbuddy.app.update.UpdateState.UpToDate, true, {}, {}, {})
+        de.healthbuddy.app.ui.UpdateCard("HealthBuddy 0.3.0 · Build 498 · installiert 22.12. 12:07", de.healthbuddy.app.update.UpdateState.Available(update), true, {}, {}, {})
+    }
+
+    @Test fun update_startseite() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            Frame(0) {
+                DayContent(
+                    home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 15, proteinGoal = 150, onResync = {}, waterMl = 1250, onWater = {},
+                    mealsCollapsed = true, update = update,
                 )
             }
         }

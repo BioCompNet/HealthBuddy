@@ -56,7 +56,7 @@ class GeminiCloudAnalyzer(
      * Freier Text (Coach, Speisekarte, Ideen): gibt Antworttext und Kosten zurück.
      * Mit [image] wird das Fotomodell genommen, sonst das Textmodell.
      */
-    suspend fun generate(prompt: String, image: Bitmap? = null, json: Boolean = false, kind: String = "Coach", ignoreLimit: Boolean = false): Pair<String, Double> {
+    suspend fun generate(prompt: String, image: Bitmap? = null, json: Boolean = false, kind: String = "Coach", ignoreLimit: Boolean = false, temperature: Double = 0.5): Pair<String, Double> {
         if (!isConfigured) throw AiUnavailableException("Kein Gemini-API-Schlüssel eingetragen (Einstellungen).")
         val limit = prefs.monthlyLimitUsd.toDouble()
         val spent = costs.monthUsd()
@@ -73,7 +73,7 @@ class GeminiCloudAnalyzer(
         }
         parts.put(JSONObject().put("text", prompt))
         val model = if (image != null) prefs.photoModel else prefs.textModel
-        val config = JSONObject().put("temperature", 0.5)
+        val config = JSONObject().put("temperature", temperature)
         if (json) config.put("responseMimeType", "application/json")
         val request = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))

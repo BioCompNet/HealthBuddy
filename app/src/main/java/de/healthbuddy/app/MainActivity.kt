@@ -82,8 +82,14 @@ class MainActivity : ComponentActivity() {
                     val f = shotPath.takeIf { it.isNotEmpty() }?.let { java.io.File(it) }
                     if (ok && f != null && f.exists()) {
                         val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
-                        if (shotFor == "menu") vm.analyzeMenu(uri) else vm.addProgressPhoto(uri, deleteAfter = f)
-                    } else f?.delete()
+                        if (shotFor == "menu") vm.analyzeMenu(uri)
+                        else if (shotFor == "fridge") vm.analyzeFridge(uri, f)
+                        else if (shotFor.startsWith("label:")) vm.readLabel(uri, shotFor.removePrefix("label:"), f)
+                        else vm.addProgressPhoto(uri, deleteAfter = f)
+                    } else {
+                        f?.delete()
+                        if (shotFor.startsWith("label:")) vm.labelCancelled()
+                    }
                     shotPath = ""
                 }
                 val menuGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.analyzeMenu(uri) }
@@ -144,8 +150,11 @@ class MainActivity : ComponentActivity() {
                         gallery = {
                             galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
+                        // Barcode reist im Zweck mit, falls Android die App hinter der Kamera beendet
+                        labelCamera = { code -> fullCamera("label:$code") },
                         menuCamera = { fullCamera("menu") },
                         menuGallery = { menuGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        fridgeCamera = { fullCamera("fridge") },
                         photoCamera = { fullCamera("progress") },
                         photoGallery = { photoGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     ),
@@ -164,6 +173,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refresh()
+        vm.updater.resume()
+        vm.updater.checkDaily()
     }
 
     private fun actionFor(intent: Intent?): StartAction? = when (intent?.action) {

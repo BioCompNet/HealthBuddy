@@ -85,6 +85,8 @@ sealed interface InfoWindow {
     data class Day(val date: LocalDate) : InfoWindow
     /** Eine Trainingseinheit. */
     data class Session(val workout: Workout, val zones: List<Zone>) : InfoWindow
+    /** Neue App-Version ansehen und installieren. */
+    data object Update : InfoWindow
     /** Kurze Erklärung zu einem Wert. */
     data class Explain(val emoji: String, val title: String, val text: String, val value: String? = null) : InfoWindow
 }
@@ -168,6 +170,10 @@ internal fun InfoWindows(vm: MainViewModel) {
                     w.workout, w.zones, close,
                     onDelete = w.workout.entry?.takeIf { it.ownEntry }?.let { e -> { vm.deleteWorkout(e); close() } },
                 )
+                InfoWindow.Update -> UpdateWindow(
+                    vm.updater.state, close, onStart = vm.updater::start, onLater = { vm.updater.later(); close() },
+                    onCancel = vm.updater::cancel, onPermission = vm.updater::openPermission, onCheck = { vm.updater.check() },
+                )
                 is InfoWindow.Explain -> ExplainWindow(w, close)
             }
         }
@@ -182,7 +188,7 @@ internal fun InfoWindows(vm: MainViewModel) {
 
 /** Rahmen aller kleinen Fenster: Titel, ✕ und scrollbarer Inhalt. */
 @Composable
-private fun WindowFrame(title: String, onClose: () -> Unit, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun WindowFrame(title: String, onClose: () -> Unit, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -199,11 +205,11 @@ private fun WindowFrame(title: String, onClose: () -> Unit, subtitle: String? = 
 }
 
 @Composable
-private fun Hint(text: String, modifier: Modifier = Modifier, align: TextAlign? = null) =
+internal fun Hint(text: String, modifier: Modifier = Modifier, align: TextAlign? = null) =
     Text(text, modifier, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
 
 @Composable
-private fun MainButton(text: String, enabled: Boolean = true, color: Color? = null, onClick: () -> Unit) {
+internal fun MainButton(text: String, enabled: Boolean = true, color: Color? = null, onClick: () -> Unit) {
     val colors = if (color == null) androidx.compose.material3.ButtonDefaults.buttonColors()
     else androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White)
     Button(onClick, Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 48.dp), enabled = enabled, colors = colors) {

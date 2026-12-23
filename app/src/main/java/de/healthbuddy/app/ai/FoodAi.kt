@@ -69,15 +69,15 @@ class FoodAi(context: Context, private val prefs: Prefs) {
      * Freie Anfrage (Coach, Speisekarte, Ideen) an die eingestellte KI, mit Rückfall wie beim Essen.
      * Fotos gehen bevorzugt an Gemini Cloud (liest Schrift viel besser), sonst an Nano.
      */
-    suspend fun ask(system: String, user: String, image: Bitmap? = null, json: Boolean = false, kind: String = "Coach", ignoreLimit: Boolean = false): AiReply {
+    suspend fun ask(system: String, user: String, image: Bitmap? = null, json: Boolean = false, kind: String = "Coach", ignoreLimit: Boolean = false, temperature: Double = 0.5): AiReply {
         val prompt = system + "\n\n" + user
         if (image != null) {
             val cloudFirst = prefs.aiProvider != AiProvider.NANO && cloud.isConfigured
             if (cloudFirst) {
-                val (t, c) = cloud.generate(prompt, image, json, kind, ignoreLimit)
+                val (t, c) = cloud.generate(prompt, image, json, kind, ignoreLimit, temperature)
                 return AiReply(t, "Gemini Cloud", c)
             }
-            return AiReply(nano.generate(prompt, image), GeminiNanoAnalyzer.SOURCE)
+            return AiReply(nano.generate(prompt, image, temperature.toFloat()), GeminiNanoAnalyzer.SOURCE)
         }
         if (useGroq) {
             try {
@@ -95,6 +95,17 @@ class FoodAi(context: Context, private val prefs: Prefs) {
                 else throw AiUnavailableException("Lokale KI nicht nutzbar (${e.message}). Mit einem Gemini- oder Groq-Schlüssel (Einstellungen) geht es trotzdem.")
             }
         }
+    }
+
+    /**
+     * Beste bekannte Nährwerte für ein erkanntes Lebensmittel: eigenes Lebensmittel, Marke, Tabelle, sonst KI.
+     * Protein-Produkte bekommen nie die Werte ihrer normalen Variante aus der Tabelle.
+     */
+    suspend fun bestValues(item: FoodItem, own: List<de.healthbuddy.app.food.OwnFood>): FoodItem {
+        val known = OwnFoods.recognize(listOf(item), null, own).first()
+        if (OwnFoods.isOwn(known.ref)) return OwnFoods.values(known, own)
+        val brand = brands(listOf(item)).first()
+        return if (brand.ref != null || de.healthbuddy.app.food.Fridge.isProteinProduct(item.name)) brand else Plausibility.fix(Bls.apply(brand))
     }
 
     /** Markenprodukte bei Open Food Facts nachschlagen (nur mit Netz, sonst bleibt alles). */

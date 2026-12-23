@@ -60,9 +60,9 @@ class GeminiNanoAnalyzer(private val costs: CostTracker? = null) {
     }
 
     /** Freier Text für Coach und Ideen (kleines Modell, kurze Antworten). */
-    suspend fun generate(prompt: String, image: Bitmap? = null): String {
+    suspend fun generate(prompt: String, image: Bitmap? = null, temperature: Float = 0.5f): String {
         ensureReady()
-        return ask(prompt, image?.let { ImagePart(GeminiCloudAnalyzer.scaleDown(it, 1024)) }, temperature = 0.5f)
+        return ask(prompt, image?.let { ImagePart(GeminiCloudAnalyzer.scaleDown(it, 1024)) }, temperature = temperature)
     }
 
     private suspend fun ask(prompt: String, image: ImagePart? = null, temperature: Float = 0.2f): String {

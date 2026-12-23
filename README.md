@@ -30,10 +30,14 @@ Fitness-Tracker-Daten über **Health Connect** auslesen und die Kalorienbilanz i
 
 ### Variante A: fertige APK von GitHub (ohne Android Studio)
 
-1. Im Repo auf **Actions → Android build** gehen, den neuesten grünen Lauf öffnen.
-2. Unten unter *Artifacts* `HealthBuddy-debug-apk` herunterladen und entpacken.
-3. Die `.apk` aufs Handy kopieren (z. B. über Google Drive oder USB) und antippen.
+1. Am Handy [HealthBuddy.apk](https://github.com/BioCompNet/HealthBuddy/releases/download/app/HealthBuddy.apk) laden und öffnen.
    Android fragt einmal, ob die Quelle Apps installieren darf: erlauben.
+2. Danach meldet die App neue Versionen selbst („Neue Version da“ auf der Startseite). Angeboten wird,
+   was auf `main` zusammengeführt ist; den Text dazu liefert `NEUIGKEITEN.txt`.
+
+Signiert wird in GitHub Actions mit dem Secret `SIGNING_KEY` (`scripts/sign-apk.sh`). Ohne diesen Schlüssel
+lassen sich keine Updates mehr bauen, die über die installierte App passen: gut aufbewahren, nie einchecken.
+Eine selbst gebaute APK (Variante B) hat eine andere Signatur und passt nicht über die installierte App.
 
 ### Variante B: selbst bauen mit Android Studio (Windows)
 

@@ -1,0 +1,7 @@
+# Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
+# Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
+Scanner, Coach, Kühlschrankfoto
+🏷️ Barcode scannen, Nährwerttabelle fotografieren
+💬 Coach für Ernährung, Fitness, Schlaf und Gesundheit
+🧊 Kühlschrankfoto: Was passt noch heute?
+✨ Neue Versionen direkt in der App laden
