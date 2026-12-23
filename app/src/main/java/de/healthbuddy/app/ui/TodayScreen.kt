@@ -88,6 +88,16 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     var showOwnFoods by remember { mutableStateOf(false) }
     var editOwnFood by remember { mutableStateOf<de.healthbuddy.app.food.OwnFood?>(null) }
     var newOwnFood by remember { mutableStateOf(false) }
+    // gescannter Barcode, dessen Werte gerade abgetippt werden
+    var manualCode by remember { mutableStateOf("") }
+
+    // Gescannt oder fotografiert und bekannt: nur noch die Menge fragen
+    androidx.compose.runtime.LaunchedEffect(vm.chosenOwn) {
+        val f = vm.chosenOwn ?: return@LaunchedEffect
+        manualName = f.name; manualMeal = vm.pendingMealType; manualCode = ""; manual = Manual.Food
+        vm.pendingMealType = null
+        vm.chosenOwn = null
+    }
 
     when {
         vm.health.availability != HealthConnectClient.SDK_AVAILABLE -> SetupBox(
@@ -164,6 +174,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onOpenTrend = { vm.openDetail("trend") },
                 onOpenProtein = { vm.openDetail("protein") },
                 onOpenBody = { vm.jumpTo(2) },
+                onScan = { vm.pendingMealType = null; startBarcodeScan(context) { code -> vm.scanned(code) } },
             )
             val m = home.milestone
             val due = m != null && vm.prefs.planDone && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
@@ -210,7 +221,32 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             onEdit = { editOwnFood = it },
             onNew = { newOwnFood = true },
             onClose = { showOwnFoods = false },
+            onPhoto = { vm.pendingMealType = manualMeal; showOwnFoods = false; actions.labelCamera("") },
         )
+    }
+
+    when (val l = vm.label) {
+        de.healthbuddy.app.LabelState.Idle -> Unit
+        is de.healthbuddy.app.LabelState.Missing -> SheetDialog(vm::dismissLabel) {
+            LabelMissingCard(
+                l,
+                onPhoto = { actions.labelCamera(l.code) },
+                onType = {
+                    manualName = l.item?.name.orEmpty(); manualMeal = vm.pendingMealType; manualCode = l.code
+                    vm.dismissLabel(); manual = Manual.Food
+                },
+                onSpeak = { vm.label = de.healthbuddy.app.LabelState.Idle; actions.speak() },
+                onClose = vm::dismissLabel,
+                onRetry = { l.retry?.invoke() ?: vm.scanned(l.code) },
+                onTake = { l.item?.let { vm.takeProduct(it, l.code) } },
+            )
+        }
+        is de.healthbuddy.app.LabelState.Check -> SheetDialog(vm::dismissLabel) {
+            LabelCheckCard(
+                l.reading, l.photo, l.code, vm.ownFoods,
+                onSave = vm::saveLabel, onRetake = { actions.labelCamera(l.code) }, onClose = vm::dismissLabel,
+            )
+        }
     }
     if (newOwnFood || editOwnFood != null) {
         OwnFoodEditorDialog(
@@ -280,15 +316,15 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
         Manual.Food -> FoodDialog(
             initial = null,
             mealType = manualMeal,
-            onDismiss = { manual = Manual.None; manualName = "" },
-            onSave = { vm.saveFood(it); manual = Manual.None; manualName = "" },
+            onDismiss = { manual = Manual.None; manualName = ""; manualCode = "" },
+            onSave = { vm.saveFood(it); manual = Manual.None; manualName = ""; manualCode = "" },
             initialName = manualName,
             templates = vm.favorites + vm.recentFoods,
             ownFoods = vm.ownFoods,
-            onSaveOwn = vm::saveOwnFood,
+            onSaveOwn = { vm.saveOwnFood(if (manualCode.isBlank()) it else it.copy(code = manualCode)) },
             onAskAi = { text ->
                 vm.pendingMealType = manualMeal
-                manual = Manual.None; manualName = ""
+                manual = Manual.None; manualName = ""; manualCode = ""
                 vm.analyzeText(text, fromVoice = false)
             },
         )
@@ -422,6 +458,7 @@ internal fun DayContent(
     onOpenTrend: () -> Unit = {},
     onOpenProtein: () -> Unit = {},
     onOpenBody: () -> Unit = {},
+    onScan: () -> Unit = {},
 ) {
     val openWindow = LocalOpenWindow.current
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -560,7 +597,7 @@ internal fun DayContent(
             if (layout == 0 && !home.simple) item { WeekCard(home.streak) { openWindow(InfoWindow.Day(it)) } }
         }
         ActionPill(
-            onPhoto = actions.camera, onSpeak = actions.speak, onSport = { onManual(Manual.Workout) },
+            onPhoto = actions.camera, onScan = onScan, onSpeak = actions.speak, onSport = { onManual(Manual.Workout) },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
         )
     }

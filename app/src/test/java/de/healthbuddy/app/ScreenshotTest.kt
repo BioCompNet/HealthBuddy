@@ -968,6 +968,32 @@ class ScreenshotTest {
         de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = "Skyr Vanille", initialCount = 250.0, ownFoods = myFoods, onSaveOwn = {})
     }
 
+    // ---- Barcode und Nährwertfoto ----
+    private fun labelPhoto(): android.graphics.Bitmap {
+        val b = android.graphics.Bitmap.createBitmap(900, 480, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        c.drawColor(0xFFB7D0DE.toInt())
+        c.rotate(-2f, 450f, 240f)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xFFFFFFFF.toInt(); c.drawRect(120f, 40f, 780f, 440f, p)
+        p.color = 0xFF111111.toInt(); p.textSize = 40f
+        listOf("Nährwerte je 100 g" to "", "Energie" to "331 kJ / 78 kcal", "Fett" to "0,2 g", "Kohlenhydrate" to "9,6 g", "davon Zucker" to "9,1 g", "Eiweiß" to "9,4 g")
+            .forEachIndexed { i, (l, r) -> c.drawText(l, 150f, 100f + i * 62, p); c.drawText(r, 750f - p.measureText(r), 100f + i * 62, p) }
+        return b
+    }
+
+    private fun labelCheck(protein: Double) = sheet {
+        de.healthbuddy.app.ui.LabelCheckCard(
+            de.healthbuddy.app.food.LabelReading("Skyr Vanille", 78.0, 331.0, protein, 0.2, 9.6, 9.1), labelPhoto(), "4012345678901", emptyList(), {}, {}, {},
+        )
+    }
+
+    @Test fun scan_unbekannt() = sheet {
+        de.healthbuddy.app.ui.LabelMissingCard(LabelState.Missing(LabelState.Why.UNKNOWN, "4012345678901"), {}, {}, {}, {})
+    }
+    @Test fun scan_pruefen() = labelCheck(9.4)
+    @Test fun scan_pruefen_komma() = labelCheck(94.0)
+
     @Test fun pro100_liste() = sheet { de.healthbuddy.app.ui.OwnFoodsCard(myFoods, {}, {}, {}, {}) }
     @Test fun pro100_aendern() = sheet { de.healthbuddy.app.ui.OwnFoodEditorCard(myFoods.last(), myFoods, {}, {}, {}) }
 

@@ -28,6 +28,21 @@ sealed interface Analysis {
     data class Failed(val message: String, val limitReached: Boolean, val retry: (() -> Unit)?) : Analysis
 }
 
+/** Weg vom Barcode oder Foto der Nährwerttabelle zum eigenen Lebensmittel. */
+sealed interface LabelState {
+    data object Idle : LabelState
+
+    enum class Why { UNKNOWN, INCOMPLETE, OFFLINE, UNREADABLE, ERROR }
+
+    /** Es fehlen Werte; [code] ist leer, wenn nichts gescannt wurde. */
+    data class Missing(
+        val why: Why, val code: String, val message: String? = null,
+        val item: de.healthbuddy.app.ai.FoodItem? = null, val retry: (() -> Unit)? = null,
+    ) : LabelState
+
+    data class Check(val reading: de.healthbuddy.app.food.LabelReading, val photo: Bitmap?, val code: String) : LabelState
+}
+
 /** Eine Löschung, die sich zurücknehmen lässt. */
 class UndoInfo(val text: String, val restore: suspend () -> Unit)
 
@@ -660,17 +675,107 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Barcode gescannt: exakte Packungswerte aus Open Food Facts, ganz ohne Schätzung. */
+    /** Barcode gescannt: erst die eigenen Lebensmittel, dann Open Food Facts; ohne Schätzung. */
     fun scanned(code: String) {
+        val own = de.healthbuddy.app.food.OwnFoods.byCode(ownFoods, code)
+        if (own != null) { label = LabelState.Idle; chosenOwn = own; return }
+        label = LabelState.Idle
         analysis = Analysis.Running("Ich suche den Barcode $code …")
         viewModelScope.launch {
-            val item = withContext(Dispatchers.IO) { de.healthbuddy.app.ai.OpenFoodFacts.byBarcode(code) }
-            analysis = if (item == null) {
-                Analysis.Failed("Diesen Barcode kennt Open Food Facts noch nicht (oder kein Netz). Mach einfach ein Foto oder sag, was es ist.", false, null)
-            } else {
-                Analysis.Result(FoodAnalysis(true, item.name, listOf(item), "Barcode $code · Open Food Facts"), false, null)
+            val r = withContext(Dispatchers.IO) { de.healthbuddy.app.ai.OpenFoodFacts.byBarcode(code) }
+            analysis = Analysis.Idle
+            when (r) {
+                is de.healthbuddy.app.ai.OpenFoodFacts.Lookup.Found ->
+                    if (r.complete) takeProduct(r.item, code)
+                    else label = LabelState.Missing(
+                        LabelState.Why.INCOMPLETE, code, item = r.item,
+                        message = "Die Datenbank kennt das Produkt, aber nicht alle Nährwerte. Fotografiere einmal die Nährwerttabelle, dann stimmt alles.",
+                    )
+                de.healthbuddy.app.ai.OpenFoodFacts.Lookup.Unknown -> label = LabelState.Missing(LabelState.Why.UNKNOWN, code)
+                de.healthbuddy.app.ai.OpenFoodFacts.Lookup.Offline -> label = LabelState.Missing(
+                    LabelState.Why.OFFLINE, code,
+                    message = "Ich konnte den Barcode gerade nicht nachschlagen. Du kannst trotzdem die Nährwerttabelle fotografieren.",
+                )
             }
         }
+    }
+
+    /** Werte aus der Produktdatenbank im gewohnten Dialog zeigen. */
+    fun takeProduct(item: de.healthbuddy.app.ai.FoodItem, code: String) {
+        label = LabelState.Idle
+        analysis = Analysis.Result(FoodAnalysis(true, item.name, listOf(item), "Barcode $code · Open Food Facts"), false, null)
+    }
+
+    // ---- Nährwerttabelle fotografieren ----
+    var label by mutableStateOf<LabelState>(LabelState.Idle)
+
+    /** Eigenes Lebensmittel, für das jetzt nur noch die Menge fehlt. */
+    var chosenOwn by mutableStateOf<de.healthbuddy.app.food.OwnFood?>(null)
+
+    /** Kamera abgebrochen: ohne offenen Dialog auch die gewählte Mahlzeit vergessen. */
+    fun labelCancelled() { if (label == LabelState.Idle) pendingMealType = null }
+
+    fun dismissLabel() { label = LabelState.Idle; pendingMealType = null }
+
+    /** Foto der Nährwerttabelle; [file] ist die Aufnahme im Cache und wird danach gelöscht. */
+    fun readLabel(uri: Uri, code: String, file: java.io.File) {
+        val name = when (val l = label) {
+            is LabelState.Missing -> l.item?.name.orEmpty()
+            is LabelState.Check -> l.reading.name
+            LabelState.Idle -> ""
+        }
+        label = LabelState.Idle
+        analysis = Analysis.Running("Ich lese die Nährwerttabelle …")
+        viewModelScope.launch {
+            val bmp = try {
+                loadBitmap(uri)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } finally {
+                file.delete()
+            }
+            if (bmp != null) readLabel(bmp, code, name)
+            else {
+                analysis = Analysis.Idle
+                label = LabelState.Missing(LabelState.Why.ERROR, code, message = "Das Foto konnte nicht geladen werden.")
+            }
+        }
+    }
+
+    private fun readLabel(bmp: Bitmap, code: String, name: String, ignoreLimit: Boolean = false) {
+        label = LabelState.Idle
+        analysis = Analysis.Running("Ich lese die Nährwerttabelle …")
+        viewModelScope.launch {
+            val next = try {
+                val (sys, user) = de.healthbuddy.app.food.LabelScan.prompt()
+                val r = ai.ask(sys, user, bmp, json = true, kind = "Nährwerte", ignoreLimit = ignoreLimit, temperature = 0.0)
+                val read = de.healthbuddy.app.food.LabelScan.parse(r.text)
+                if (read == null) LabelState.Missing(
+                    LabelState.Why.UNREADABLE, code,
+                    message = "Ich konnte keine Kalorien lesen. Halte das Handy näher an die Tabelle, möglichst gerade und ohne Spiegelung.",
+                )
+                else LabelState.Check(if (read.name.isBlank()) read.copy(name = name) else read, bmp, code)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LabelState.Missing(
+                    LabelState.Why.ERROR, code, message = e.message ?: e.toString(),
+                    retry = if (e is CostLimitException) ({ readLabel(bmp, code, name, ignoreLimit = true) }) else null,
+                )
+            }
+            analysis = Analysis.Idle
+            label = next
+            refreshCosts()
+        }
+    }
+
+    /** Geprüfte Werte speichern und gleich nach der Menge fragen. */
+    fun saveLabel(f: de.healthbuddy.app.food.OwnFood) {
+        saveOwnFood(f)
+        label = LabelState.Idle
+        chosenOwn = de.healthbuddy.app.food.OwnFoods.find(ownFoods, f.name) ?: f
     }
 
     fun analyzePhoto(bitmap: Bitmap, ignoreLimit: Boolean = false, hint: String? = null) {

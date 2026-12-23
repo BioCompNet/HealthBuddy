@@ -35,6 +35,8 @@ class ScreenActions(
     /** Speisekarte fotografieren / aus der Galerie (volle Auflösung). */
     val menuCamera: () -> Unit = {},
     val menuGallery: () -> Unit = {},
+    /** Nährwerttabelle fotografieren; mit Barcode, falls einer gescannt wurde. */
+    val labelCamera: (String) -> Unit = {},
     /** Fortschrittsfoto aufnehmen / aus der Galerie. */
     val photoCamera: () -> Unit = {},
     val photoGallery: () -> Unit = {},
@@ -87,7 +89,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     }
 
     Scaffold(
-        // über der Foto/Sagen/Sport-Leiste, damit sie nicht verdeckt wird
+        // über der Foto/Scan/Sagen/Sport-Leiste, damit sie nicht verdeckt wird
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar, Modifier.padding(bottom = 64.dp)) },
         bottomBar = {
             NavigationBar {
