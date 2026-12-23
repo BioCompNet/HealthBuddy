@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
                     val f = shotPath.takeIf { it.isNotEmpty() }?.let { java.io.File(it) }
                     if (ok && f != null && f.exists()) {
                         val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
-                        if (shotFor == "menu") vm.analyzeMenu(uri) else vm.addProgressPhoto(uri, deleteAfter = f)
+                        if (shotFor == "menu") vm.analyzeMenu(uri) else if (shotFor == "fridge") vm.analyzeFridge(uri, f) else vm.addProgressPhoto(uri, deleteAfter = f)
                     } else f?.delete()
                     shotPath = ""
                 }
@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
                         },
                         menuCamera = { fullCamera("menu") },
                         menuGallery = { menuGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        fridgeCamera = { fullCamera("fridge") },
                         photoCamera = { fullCamera("progress") },
                         photoGallery = { photoGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     ),

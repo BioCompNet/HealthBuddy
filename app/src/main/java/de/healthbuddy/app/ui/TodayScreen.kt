@@ -249,6 +249,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             },
             onAskAi = vm::askIdeas,
             onClose = { vm.suggestOpen = false },
+            onFridge = { vm.suggestOpen = false; actions.fridgeCamera() },
         )
     }
 

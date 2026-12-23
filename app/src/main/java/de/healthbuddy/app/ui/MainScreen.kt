@@ -35,6 +35,8 @@ class ScreenActions(
     /** Speisekarte fotografieren / aus der Galerie (volle Auflösung). */
     val menuCamera: () -> Unit = {},
     val menuGallery: () -> Unit = {},
+    /** Kühlschrank oder Vorrat fotografieren. */
+    val fridgeCamera: () -> Unit = {},
     /** Fortschrittsfoto aufnehmen / aus der Galerie. */
     val photoCamera: () -> Unit = {},
     val photoGallery: () -> Unit = {},
@@ -141,6 +143,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
         is Analysis.Failed -> FailedDialog(a, onDismiss = { vm.dismissAnalysis() })
     }
 
+    var fridgePick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<de.healthbuddy.app.food.FoodTemplate?>(null) }
     // Speisekarte: Lesen, Ergebnis, Fehler
     var menuPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<de.healthbuddy.app.coach.MenuDish?>(null) }
     when (val m = vm.menu) {
@@ -160,6 +163,37 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             mealType = meal,
             onDismiss = { menuPick = null },
             onSave = { vm.saveFood(it); menuPick = null },
+        )
+    }
+
+    // Kühlschrankfoto: Erkennen, Vorschlag oder „nichts passt“, Fehler
+    when (val f = vm.fridge) {
+        MainViewModel.FridgeState.Idle -> Unit
+        MainViewModel.FridgeState.Running -> RunningDialog("Ich schaue, was da ist …")
+        is MainViewModel.FridgeState.Done -> {
+            val close = { vm.fridge = MainViewModel.FridgeState.Idle }
+            val gain = vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN
+            SheetDialog(close) {
+                FridgeCard(
+                    f.items, de.healthbuddy.app.food.Fridge.judge(f.items, vm.kcalLeft, vm.proteinLeft, gain), f.photo,
+                    vm.kcalLeft, vm.proteinLeft, gain, f.source,
+                    onAdd = { vm.addTemplate(it, null); close() },
+                    onPick = { fridgePick = it; close() },
+                    onAnswer = vm::answerFridge,
+                    onRetake = { close(); actions.fridgeCamera() },
+                    onClose = close,
+                )
+            }
+        }
+        is MainViewModel.FridgeState.Failed -> ErrorDialog(message = f.message, onDismiss = { vm.fridge = MainViewModel.FridgeState.Idle })
+    }
+    fridgePick?.let { t ->
+        val meal = de.healthbuddy.app.HealthConnectManager.guessMealType()
+        FoodDialog(
+            initial = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG),
+            mealType = meal,
+            onDismiss = { fridgePick = null },
+            onSave = { vm.saveFood(it); fridgePick = null },
         )
     }
 

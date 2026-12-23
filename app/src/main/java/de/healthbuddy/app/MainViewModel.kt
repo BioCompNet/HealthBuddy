@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.healthbuddy.app.ai.CostLimitException
@@ -956,6 +957,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 refreshCosts()
             }
         }
+    }
+
+    // ---- Kühlschrankfoto ----
+    sealed interface FridgeState {
+        data object Idle : FridgeState
+        data object Running : FridgeState
+        data class Done(
+            val items: List<de.healthbuddy.app.food.FridgeItem>, val photo: androidx.compose.ui.graphics.ImageBitmap, val source: String,
+        ) : FridgeState
+        data class Failed(val message: String) : FridgeState
+    }
+    var fridge by mutableStateOf<FridgeState>(FridgeState.Idle)
+
+    /** [file] ist die Aufnahme im Cache und wird nach dem Laden gelöscht. */
+    fun analyzeFridge(uri: Uri, file: java.io.File) {
+        fridge = FridgeState.Running
+        viewModelScope.launch {
+            fridge = try {
+                val bmp = try { loadBitmap(uri) } finally { file.delete() }
+                val (sys, user) = de.healthbuddy.app.food.Fridge.prompt()
+                val r = ai.ask(sys, user, bmp, json = true, kind = "Kühlschrank")
+                val items = de.healthbuddy.app.food.Fridge.parse(r.text).map { it.copy(food = ai.bestValues(it.food, ownFoods)) }
+                if (items.isEmpty()) FridgeState.Failed("Auf dem Foto habe ich keine Lebensmittel erkannt. Geh etwas näher ran und mach das Licht an.")
+                else FridgeState.Done(items, bmp.asImageBitmap(), r.source)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FridgeState.Failed(e.message ?: e.toString())
+            }
+            refreshCosts()
+        }
+    }
+
+    /** Antwort auf „Ist das Thunfisch?“: Ja macht es sicher, Nein nimmt es heraus. */
+    fun answerFridge(item: de.healthbuddy.app.food.FridgeItem, yes: Boolean) {
+        val s = fridge as? FridgeState.Done ?: return
+        fridge = s.copy(items = if (yes) s.items.map { if (it == item) it.copy(sure = true) else it } else s.items - item)
     }
 
     // ---- Fasten ----
