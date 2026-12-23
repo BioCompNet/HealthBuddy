@@ -158,7 +158,7 @@ private fun NothingFits(v: FridgeVerdict, kcalLeft: Double) {
     val free = n0(kcalLeft.coerceAtLeast(0.0))
     val (title, text) = when {
         v.why == FridgeVerdict.Why.PROTEIN_DONE -> "Dein Eiweiß hast du schon geschafft." to "Du musst heute nichts Bestimmtes mehr essen. Wenn du Hunger hast, sind noch $free kcal frei."
-        v.ask != null -> "Sicher passt hier gerade nichts." to "Eine Sache könnte passen, da bin ich mir aber nicht sicher:"
+        v.ask != null -> "Auf den ersten Blick passt nichts." to "Eine Sache könnte passen, da bin ich mir aber nicht sicher:"
         else -> "Leider ist nichts da, was passen würde." to when (v.why) {
             FridgeVerdict.Why.BUDGET -> "Deine Kalorien für heute sind so gut wie aufgebraucht. Das ist kein Problem, morgen geht es weiter."
             FridgeVerdict.Why.TOO_MUCH -> "Eiweiß wäre da, aber schon eine Portion hat mehr als deine $free freien Kalorien."
