@@ -96,7 +96,7 @@ internal fun SheetDialog(onDismiss: () -> Unit, content: @Composable () -> Unit)
 
 /** Eine Zeile mit Emoji, Name, Werten und rundem Plus. */
 @Composable
-private fun AddRow(emoji: String, title: String, sub: String, badge: String? = null, badgeColor: Color = Color(0xFF2EB67D), tint: Color = Color(0xFFF7F6FB), onTap: (() -> Unit)? = null, onAdd: () -> Unit) {
+internal fun AddRow(emoji: String, title: String, sub: String, badge: String? = null, badgeColor: Color = Color(0xFF2EB67D), tint: Color = Color(0xFFF7F6FB), onTap: (() -> Unit)? = null, onAdd: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(18.dp)).background(tint)
             .then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier)
@@ -146,7 +146,7 @@ internal fun SuggestBanner(kcalLeft: Double, proteinLeft: Double, simple: Boolea
 internal fun SuggestCard(
     kcalLeft: Double, proteinLeft: Double, gain: Boolean,
     local: List<Suggestion>, ai: List<Suggestion>, aiBusy: Boolean, aiError: String?,
-    onAdd: (FoodTemplate) -> Unit, onPick: (FoodTemplate) -> Unit, onAskAi: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
+    onAdd: (FoodTemplate) -> Unit, onPick: (FoodTemplate) -> Unit, onAskAi: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier, onFridge: (() -> Unit)? = null,
 ) {
     SheetSurface(modifier) {
         SheetHead(
@@ -156,6 +156,7 @@ internal fun SuggestCard(
             Color(0xFFFF8A65), Color(0xFFFFB74D), onClose,
         )
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            onFridge?.let { FridgeButton(it) }
             val own = local.filter { it.from == "deine" }
             val ideas = local.filter { it.from != "deine" }
             if (own.isNotEmpty()) {
@@ -186,8 +187,8 @@ internal fun SuggestCard(
 internal fun SuggestDialog(
     kcalLeft: Double, proteinLeft: Double, gain: Boolean,
     local: List<Suggestion>, ai: List<Suggestion>, aiBusy: Boolean, aiError: String?,
-    onAdd: (FoodTemplate) -> Unit, onPick: (FoodTemplate) -> Unit, onAskAi: () -> Unit, onClose: () -> Unit,
-) = SheetDialog(onClose) { SuggestCard(kcalLeft, proteinLeft, gain, local, ai, aiBusy, aiError, onAdd, onPick, onAskAi, onClose) }
+    onAdd: (FoodTemplate) -> Unit, onPick: (FoodTemplate) -> Unit, onAskAi: () -> Unit, onClose: () -> Unit, onFridge: () -> Unit,
+) = SheetDialog(onClose) { SuggestCard(kcalLeft, proteinLeft, gain, local, ai, aiBusy, aiError, onAdd, onPick, onAskAi, onClose, onFridge = onFridge) }
 
 @Composable
 private fun SubHeader(t: String) = Text(t, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))

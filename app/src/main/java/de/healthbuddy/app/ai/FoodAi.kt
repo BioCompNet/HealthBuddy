@@ -97,6 +97,17 @@ class FoodAi(context: Context, private val prefs: Prefs) {
         }
     }
 
+    /**
+     * Beste bekannte Nährwerte für ein erkanntes Lebensmittel: eigenes Lebensmittel, Marke, Tabelle, sonst KI.
+     * Protein-Produkte bekommen nie die Werte ihrer normalen Variante aus der Tabelle.
+     */
+    suspend fun bestValues(item: FoodItem, own: List<de.healthbuddy.app.food.OwnFood>): FoodItem {
+        val known = OwnFoods.recognize(listOf(item), null, own).first()
+        if (OwnFoods.isOwn(known.ref)) return OwnFoods.values(known, own)
+        val brand = brands(listOf(item)).first()
+        return if (brand.ref != null || de.healthbuddy.app.food.Fridge.isProteinProduct(item.name)) brand else Plausibility.fix(Bls.apply(brand))
+    }
+
     /** Markenprodukte bei Open Food Facts nachschlagen (nur mit Netz, sonst bleibt alles). */
     private suspend fun brands(items: List<FoodItem>): List<FoodItem> =
         if (items.none { it.brand != null }) items

@@ -1210,9 +1210,18 @@ class ScreenshotTest {
         val ai = listOf(
             de.healthbuddy.app.food.Suggestion("🍳", de.healthbuddy.app.food.FoodTemplate("Rührei aus 3 Eiern mit Spinat und 1 Scheibe Vollkornbrot", 380.0, 26.0, 20.0, 20.0), "ki", "schnell, viel Eiweiß"),
         )
-        de.healthbuddy.app.ui.SuggestCard(640.0, 42.0, false, local, ai, false, null, {}, {}, {}, {})
+        de.healthbuddy.app.ui.SuggestCard(640.0, 42.0, false, local, ai, false, null, {}, {}, {}, {}, onFridge = {})
     }
 
+
+    private fun fridgeSheet(kcal: Double, protein: Double, items: List<de.healthbuddy.app.food.FridgeItem>) = sheet {
+        val v = de.healthbuddy.app.food.Fridge.judge(items, kcal, protein, false)
+        de.healthbuddy.app.ui.FridgeCard(items, v, null, kcal, protein, false, "Gemini Cloud", {}, {}, { _, _ -> }, {}, {})
+    }
+
+    @Test fun kuehlschrank_passt() = fridgeSheet(640.0, 42.0, FridgeSamples.PUDDING)
+    @Test fun kuehlschrank_nichts() = fridgeSheet(210.0, 42.0, FridgeSamples.NOTHING)
+    @Test fun kuehlschrank_unsicher() = fridgeSheet(640.0, 42.0, FridgeSamples.NOTHING + FridgeSamples.TUNA)
 
     @Test fun neu_7_fasten() = page {
         val fast = de.healthbuddy.app.analysis.FastingState(Instant.now().minus(Duration.ofMinutes(13 * 60 + 20)), Duration.ofMinutes(13 * 60 + 20), 16)

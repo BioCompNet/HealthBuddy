@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
                     if (ok && f != null && f.exists()) {
                         val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
                         if (shotFor == "menu") vm.analyzeMenu(uri)
+                        else if (shotFor == "fridge") vm.analyzeFridge(uri, f)
                         else if (shotFor.startsWith("label:")) vm.readLabel(uri, shotFor.removePrefix("label:"), f)
                         else vm.addProgressPhoto(uri, deleteAfter = f)
                     } else {
@@ -153,6 +154,7 @@ class MainActivity : ComponentActivity() {
                         labelCamera = { code -> fullCamera("label:$code") },
                         menuCamera = { fullCamera("menu") },
                         menuGallery = { menuGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        fridgeCamera = { fullCamera("fridge") },
                         photoCamera = { fullCamera("progress") },
                         photoGallery = { photoGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     ),
