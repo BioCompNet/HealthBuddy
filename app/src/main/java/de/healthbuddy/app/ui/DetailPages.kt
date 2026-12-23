@@ -76,9 +76,7 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit)
         }
         "coach" -> {
             CoachContent(
-                vm.coachMessages, vm.coachBusy,
-                if (gain) de.healthbuddy.app.coach.Coach.STARTERS_GAIN else de.healthbuddy.app.coach.Coach.STARTERS,
-                coachProvider(vm), onAsk = vm::askCoach, onClear = vm::clearCoach, onBack = close,
+                vm.coachMessages, vm.coachBusy, coachProvider(vm), gain, vm.prefs.age in 1..17, onAsk = vm::askCoach, onClear = vm::clearCoach, onBack = close,
             )
             return
         }
