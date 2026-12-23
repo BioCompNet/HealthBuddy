@@ -49,7 +49,10 @@ object Expert {
             append("Stütze jeden fachlichen Rat auf die GEPRÜFTEN REGELN unten und widersprich ihnen nicht. ")
             append("Wähle die Regeln, die zur Frage und zu den Daten passen, und zähle nicht einfach alle auf. ")
         } else if (!review) append("Zu dieser Frage gibt es keine geprüften Regeln: bleib vorsichtig und sag, wenn du etwas nicht sicher weißt. ")
-        append("Nutze die DATEN, wenn sie zur Frage passen, und nenne auffällige Werte. Erfinde keine Daten: Was nicht dasteht, weißt du nicht. ")
+        append("Schau zuerst in die DATEN: Was fällt zur Frage auf? Nenne im Kernsatz den wichtigsten eigenen Wert, wenn einer passt, und begründe die Schritte mit weiteren. ")
+        append("Ein auffälliger eigener Wert ist ein Problem, kein Ziel: Empfiehl ihn nicht als Vorgabe. ")
+        append("Nenne nur Zahlen, die in den DATEN oder REGELN stehen, und erfinde nichts dazu. Nenne nie Dosierungen von Medikamenten oder Nahrungsergänzung. ")
+        if (review) append("Vergleiche die Woche ehrlich mit den Zielen: erst, was gut lief, dann, was fehlt. Weniger Protein als das Ziel ist kein Erfolg, und Tage mit 0 kcal sind nur nicht eingetragen. ")
         if (teen) append("Die Person ist jugendlich: keine Diäten, kein Kalorienzählen, Fokus auf genug Essen, Bewegung und Schlaf. ")
         if (noNumbers) append("Nenne keine Kalorien- und keine Gewichtszahlen. ")
         appendLine()
@@ -60,7 +63,8 @@ object Expert {
         appendLine("Antworte nur mit einem JSON-Objekt in dieser Form:")
         appendLine("""{"kern":"Antwort in einem Satz","titel":"kurze Überschrift oder leer","liste":["höchstens 4 kurze Punkte"],"schritte":[{"titel":"2 bis 4 Wörter","text":"höchstens 25 Wörter"}]}""")
         append("Höchstens 3 Schritte. Die Liste ist für konkrete Dinge wie Lebensmittel, Übungen oder Dinge zum Vermeiden, sonst leer. ")
-        append("Setze Zahlen aus den DATEN zwischen zwei Sterne, zum Beispiel **7:15 Uhr**.")
+        appendLine("Schreib ganze Sätze mit Punkt am Ende, ohne Abkürzungen. Setze Werte aus den DATEN zwischen zwei Sterne.")
+        append("Beispiel für den Ton (Werte erfunden): Kern: Dir fehlen heute noch **40 g** Protein, das schaffst du mit einem Snack. Schritt: Beim Mittagessen ansetzen: Dort sind es im Schnitt nur **12 g**.")
     }
 
     /** Liest die KI-Antwort. null, wenn sie nicht als gegliederte Antwort lesbar ist. */
@@ -69,7 +73,7 @@ object Expert {
         val lead = tidy(o.optString("kern")).takeIf { it.isNotBlank() } ?: return null
         val list = o.optJSONArray("liste") ?: JSONArray()
         val steps = o.optJSONArray("schritte") ?: JSONArray()
-        return ExpertAnswer(
+        return withoutDoses(ExpertAnswer(
             lead, tidy(o.optString("titel")),
             (0 until list.length()).map { tidy(list.optString(it)) }.filter { it.isNotBlank() }.take(5),
             (0 until steps.length()).mapNotNull { i ->
@@ -78,7 +82,17 @@ object Expert {
                 val x = tidy(s?.optString("text") ?: if (s == null) steps.optString(i) else "")
                 if (t.isBlank() && x.isBlank()) null else ExpertStep(t, x)
             }.take(4),
-        )
+        ))
+    }
+
+    private val DOSE = Regex("\\d\\s*(mg|µg|μg|mcg|milligramm|mikrogramm|i\\.?\\s?e\\.?)\\b", RegexOption.IGNORE_CASE)
+
+    /** Mengenangaben für Mittel und Präparate gehören nicht in diese App: solche Zeilen fallen weg. */
+    private fun withoutDoses(a: ExpertAnswer): ExpertAnswer {
+        val clean = a.copy(box = a.box.filterNot(DOSE::containsMatchIn), steps = a.steps.filterNot { DOSE.containsMatchIn(it.title) || DOSE.containsMatchIn(it.text) })
+        val lead = if (DOSE.containsMatchIn(a.lead)) "Dazu habe ich keine geprüfte Empfehlung." else a.lead
+        return if (clean == a && lead == a.lead) a
+        else clean.copy(lead = lead, steps = clean.steps + ExpertStep("Menge abklären", "Welche Menge für dich passt, sagt dir die Arztpraxis oder Apotheke."))
     }
 
     private fun tidy(s: String) = s.replace(Regex("\\s+"), " ").trim().removePrefix("- ").removePrefix("• ")

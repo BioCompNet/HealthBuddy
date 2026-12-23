@@ -91,6 +91,13 @@ class CoachExpertTest {
         assertEquals("Hallo", Coach.fromJson("[{\"u\":false,\"t\":\"Hallo\",\"at\":1,\"s\":\"Groq\"}]").first().text)
     }
 
+    @Test fun keine_dosierungen() {
+        val a = Expert.parse("{\"kern\":\"Magnesium hilft manchen.\",\"schritte\":[{\"titel\":\"Ausprobieren\",\"text\":\"Nimm 200-400 mg abends.\"},{\"titel\":\"Dehnen\",\"text\":\"Abends die Waden dehnen.\"}]}")!!
+        assertEquals(listOf("Dehnen", "Menge abklären"), a.steps.map { it.title })
+        // Gramm bei Lebensmitteln bleiben
+        assertEquals("Dir fehlen 72 g.", Expert.parse("{\"kern\":\"Dir fehlen 72 g.\"}")!!.lead)
+    }
+
     private fun food(name: String, day: Long, h: Int, m: Int, meal: Int, kcal: Double = 300.0, p: Double = 10.0) =
         FoodEntry("", name, kcal, today.minusDays(day).atTime(h, m).atZone(zone).toInstant(), meal, true, p)
 

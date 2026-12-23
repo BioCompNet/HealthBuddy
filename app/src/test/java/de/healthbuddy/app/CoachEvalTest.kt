@@ -55,7 +55,7 @@ class CoachEvalTest {
         )
         val out = StringBuilder()
         questions.forEachIndexed { i, q ->
-            if (i > 0) Thread.sleep(20_000) // kostenloser Tarif: 8.000 Token pro Minute
+            if (i > 0) Thread.sleep(25_000) // kostenloser Tarif: 8.000 Token pro Minute
             val cards = Knowledge.pick(q)
             val text = runCatching {
                 groq(key, Expert.system(cards, false, false, Knowledge.isReview(q)), Coach.user(data, emptyList(), q, facts, cards.map { it.topic }.toSet()))
@@ -69,7 +69,7 @@ class CoachEvalTest {
     }
 
     private fun groq(key: String, system: String, user: String): String {
-        val request = JSONObject().put("model", "openai/gpt-oss-120b").put("temperature", 0.5).put("reasoning_effort", "low")
+        val request = JSONObject().put("model", "openai/gpt-oss-120b").put("temperature", 0.5).put("reasoning_effort", "medium")
             .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", user)))
         val c = (URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection).apply {

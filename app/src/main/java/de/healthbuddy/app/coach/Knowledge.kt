@@ -394,6 +394,8 @@ object Knowledge {
             val short = q.split(Regex("\\s+")).size <= 6
             return if (short && FOLLOW.containsMatchIn(q)) previous.mapNotNull(::card).filter { it in allowed }.take(max) else emptyList()
         }
-        return hits.take(max).map { it.first }
+        // Weitere Karten nur, wenn sie fast so gut passen; die allgemeinen nie zusätzlich
+        val best = hits.first()
+        return (listOf(best) + hits.drop(1).filter { it.first.id !in BROAD && it.second * 2 >= best.second }).take(max).map { it.first }
     }
 }

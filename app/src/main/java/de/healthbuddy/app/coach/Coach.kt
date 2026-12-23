@@ -102,7 +102,7 @@ object Coach {
             d.readiness?.let { appendLine("Erholungswert heute: $it/100.") }
         }
         if (all || CoachTopic.HEALTH in topics) facts.health.filter { it !in facts.fitness }.forEach(::appendLine)
-        if (all || CoachTopic.SLEEP in topics || CoachTopic.ROUTINE in topics) {
+        if (all || CoachTopic.SLEEP in topics) {
             if (facts.sleep.isNotEmpty()) facts.sleep.forEach(::appendLine)
             else d.sleepHoursAvg?.let { appendLine("Schlaf Schnitt letzte Nächte: ${f(it)} h.") }
         }
