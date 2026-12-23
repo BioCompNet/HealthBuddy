@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       provider:
-        description: "groq oder gemini"
+        description: "groq, gemini oder coach (Coach-Fragen über Groq)"
         required: false
         default: "groq"
       filter:
@@ -48,6 +48,11 @@ jobs:
         run: |
           if [ "$EVAL_PROVIDER" = "gemini" ] && [ -z "$GEMINI_API_KEY" ]; then echo "::warning::Secret GEMINIAPI fehlt"; exit 0; fi
           if [ "$EVAL_PROVIDER" != "gemini" ] && [ -z "$GROQ_API_KEY" ]; then echo "::warning::Secret GROQAPI fehlt"; exit 0; fi
+          if [ "$EVAL_PROVIDER" = "coach" ]; then
+            ./gradlew --no-daemon :app:testDebugUnitTest --tests 'de.healthbuddy.app.CoachEvalTest' -i > coach.log 2>&1 || (grep -E "^e: |FAILED|Exception" coach.log | head -20; exit 1)
+            grep -oE "::notice title=Coach.*" coach.log || true
+            exit 0
+          fi
           ./gradlew --no-daemon :app:testDebugUnitTest --tests 'de.healthbuddy.app.FoodEvalTest' -i 2>&1 | grep --line-buffered -E "\| [✓✗⚠] \||ERGEBNIS|ABBRUCH|FAILED|Exception" || true
           if [ -f app/build/eval/report.md ]; then cat app/build/eval/report.md >> "$GITHUB_STEP_SUMMARY"; cat app/build/eval/report.md; fi
       - uses: actions/upload-artifact@v4

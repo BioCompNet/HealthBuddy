@@ -1124,24 +1124,46 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun neu_3_coach() = page {
-        val now = System.currentTimeMillis()
+    @Composable private fun coach(question: String? = null, ids: List<String> = emptyList(), answer: String = "") =
         de.healthbuddy.app.ui.CoachContent(
-            listOf(
-                de.healthbuddy.app.coach.ChatMessage(true, "Warum nehme ich diese Woche nicht ab?", now),
-                de.healthbuddy.app.coach.ChatMessage(
-                    false,
-                    "Dein geglätteter Trend liegt bei −0,45 kg pro Woche, du bist also gut im Plan. Dass die Waage seit Montag " +
-                        "0,8 kg höher zeigt, ist sehr wahrscheinlich Wasser: Am Sonntag hattest du 2.900 kcal mit Pizza (viel Salz und " +
-                        "Kohlenhydrate) und Dienstag Krafttraining.\n\n• Bleib einfach bei deinem Tagesziel, das zieht sich in 2–3 Tagen raus.\n" +
-                        "• Dein Eiweiß lag nur bei 96 g von 150 g: ein Skyr am Abend hilft beim Sattsein.",
-                    now, "Groq",
-                ),
+            if (question == null) emptyList() else listOf(
+                de.healthbuddy.app.coach.ChatMessage(true, question, 0),
+                de.healthbuddy.app.coach.Coach.message(answer, "Groq", ids.mapNotNull(de.healthbuddy.app.coach.Knowledge::card)),
             ),
-            busy = false, starters = de.healthbuddy.app.coach.Coach.STARTERS, provider = "Groq",
-            onAsk = {}, onClear = {}, onBack = {},
+            busy = false, provider = "Groq", gain = false, teen = false, onAsk = {}, onClear = {}, onBack = {},
+        )
+
+    @Test fun coach_1_start() = page { coach() }
+
+    @Test fun coach_2_protein() = page {
+        coach(
+            "Wie esse ich mehr Protein?", listOf("protein"),
+            """{"kern":"Dir fehlen heute noch **72 g**. Mit zwei Dingen schaffst du das.","titel":"Passt heute noch","liste":["Hähnchenbrust 150 g mit Gemüse: 45 g Protein, 300 kcal","Magerquark 250 g mit Beeren: 31 g Protein, 220 kcal"],
+            "schritte":[{"titel":"Beim Frühstück ansetzen","text":"Dort sind es im Schnitt nur **9 g**. Ziel sind 25 bis 30 g, zum Beispiel mit Skyr."},{"titel":"Erst die Proteinquelle","text":"Dann Gemüse und Beilage dazu."}]}""",
         )
     }
+
+    @Test fun coach_3_schlaf() = page {
+        coach(
+            "Ich kann schlecht schlafen, was sollte ich vermeiden?", listOf("schlaf"),
+            """{"kern":"Bei dir fallen zwei Dinge auf: später Kaffee und wechselnde Zeiten.","titel":"Lieber vermeiden","liste":["Kaffee nach dem Mittagessen, gestern um **16:10 Uhr**","Alkohol als Einschlafhilfe","Schweres Essen am späten Abend","Nachts auf die Uhr schauen"],
+            "schritte":[{"titel":"Feste Aufstehzeit","text":"Auch am Wochenende. Deine Zeiten schwanken um **±55 min**."},{"titel":"Erst müde ins Bett","text":"Nach etwa 15 Minuten noch wach? Steh auf und mach etwas Ruhiges bei wenig Licht."}]}""",
+        )
+    }
+
+    @Test fun coach_4_ohne_ki() = page {
+        val c = de.healthbuddy.app.coach.Knowledge.card("routine")!!
+        val a = de.healthbuddy.app.coach.Expert.offline(listOf(c))!!
+        de.healthbuddy.app.ui.CoachContent(
+            listOf(
+                de.healthbuddy.app.coach.ChatMessage(true, "Wie kann ich jetzt noch schnell Routine reinkriegen?", 0),
+                de.healthbuddy.app.coach.ChatMessage(false, a.plain(), 0, "Geprüfte Grundregeln, ohne KI", a, c.topic.name, listOf(c.id)),
+            ),
+            busy = false, provider = "Gemini Nano", gain = false, teen = false, onAsk = {}, onClear = {}, onBack = {},
+        )
+    }
+
+    @Test fun coach_5_quellen() = sheet { de.healthbuddy.app.ui.SourceList(de.healthbuddy.app.coach.Knowledge.card("protein")!!.sources) }
 
     private val demoMenu = de.healthbuddy.app.coach.MenuResult(
         de.healthbuddy.app.coach.Menu.sorted(

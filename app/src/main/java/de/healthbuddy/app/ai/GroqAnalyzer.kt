@@ -59,7 +59,8 @@ class GroqAnalyzer(private val prefs: Prefs, private val costs: CostTracker) {
                     .put(JSONObject().put("role", "user").put("content", user)),
             )
         if (json) request.put("response_format", JSONObject().put("type", "json_object"))
-        if (model.startsWith("openai/gpt-oss")) request.put("reasoning_effort", "low")
+        // Der Coach soll die Daten mit den Regeln abgleichen, dafür darf er etwas länger nachdenken
+        if (model.startsWith("openai/gpt-oss")) request.put("reasoning_effort", if (kind == "Coach") "medium" else "low")
         val body = withContext(Dispatchers.IO) {
             val conn = (URL("$BASE/chat/completions").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"

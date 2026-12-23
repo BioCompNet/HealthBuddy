@@ -118,6 +118,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var readiness by mutableStateOf<de.healthbuddy.app.analysis.Readiness?>(null)
         private set
     private var readinessAt = 0L
+    /** Nächte und Ruhepuls der letzten Wochen, einmal gelesen und auch für den Coach benutzt. */
+    private var analysisNights: List<de.healthbuddy.app.analysis.SleepNight> = emptyList()
+    private var restingSeries: List<de.healthbuddy.app.analysis.DayValue> = emptyList()
     /** Krank-Frühwarnung (null = alles im Normalbereich). */
     /** Selbst eingetragenes Trinken heute (ml) und was andere Apps in Health Connect eintragen. */
     var waterOwnMl by mutableStateOf(0)
@@ -148,6 +151,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         readinessAt = now
         val nights = safely(emptyList()) { health.readAnalysisNights(31) }
         val rest = safely(emptyList()) { health.readRestingSeries(35) }
+        analysisNights = nights
+        restingSeries = rest
         val load = safely(emptyMap()) { health.workoutKcalByDay(30) }
         readiness = de.healthbuddy.app.analysis.ReadinessAnalysis.compute(
             nights, rest, load, prefs.sleepGoalHours.toDouble(), java.time.LocalDate.now(),
@@ -186,7 +191,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadDetail(which: String) {
-        if (which == "recovery" || which == "week" || which == "protein") return
+        if (which == "recovery" || which == "week" || which == "protein" || which == "coach") return
         if (!health.isAvailable) return
         viewModelScope.launch {
             detailLoading = true
@@ -922,25 +927,63 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /** Schlafzeiten, Kaffee, Mahlzeiten, Blutdruck und Ruhepuls als kurze Sätze für den Coach. */
+    private suspend fun coachFacts(): de.healthbuddy.app.coach.ExpertFacts {
+        val today = java.time.LocalDate.now()
+        val foods = if (health.isAvailable) safely(emptyList()) { health.readRecentFoods(15) } else emptyList()
+        val rest = restingSeries.takeLast(30)
+        val start = prefs.startWeightKg.toDouble().takeIf { it > 0 }
+        val now = trend?.trendKg ?: weights.lastOrNull()?.kg
+        return de.healthbuddy.app.coach.Habits.from(
+            foods, analysisNights, today,
+            proteinLeft = proteinLeft,
+            ideas = suggestions().filter { it.template.proteinG >= 10 }.take(5).map { Triple(it.template.name, it.template.kcal, it.template.proteinG) },
+            bloodPressure = if (health.isAvailable) safely(null) { health.readLastBloodPressure() } else null,
+            restingHr = rest.lastOrNull()?.takeIf { rest.size >= 5 }?.let { it.value.toInt() to rest.map { r -> r.value }.average().toInt() },
+            waterMl = waterOwnMl + waterOtherMl,
+            waterGoalMl = de.healthbuddy.app.analysis.Hydration.goalMl(prefs.sex, prefs.age, 0),
+            lostKg = if (start != null && now != null) start - now else null,
+            enduranceMin = enduranceWeek, enduranceGoal = prefs.enduranceMinutesGoal,
+            illness = illness?.signals?.map { "${it.label} ${it.text}" } ?: emptyList(),
+            noNumbers = prefs.simpleMode,
+        )
+    }
+
     fun askCoach(question: String, ignoreLimit: Boolean = false) {
         val q = question.trim()
         if (q.isEmpty() || coachBusy) return
         val before = coachMessages
         if (!ignoreLimit) storeCoach(before + de.healthbuddy.app.coach.ChatMessage(true, q))
+        // Mögliche Notfälle sofort beantworten, ohne auf eine KI zu warten
+        de.healthbuddy.app.coach.Expert.urgent(q)?.let { a ->
+            storeCoach(coachMessages + de.healthbuddy.app.coach.ChatMessage(false, a.plain(), source = "Wichtiger Hinweis", answer = a, topic = de.healthbuddy.app.coach.CoachTopic.HEALTH.name))
+            return
+        }
+        // Das kleine Modell auf dem Handy bekommt nur die beste Karte
+        val small = !(prefs.aiProvider == AiProvider.GROQ && prefs.groqAllowed && ai.groq.isConfigured) && prefs.aiProvider != AiProvider.CLOUD
+        val cards = de.healthbuddy.app.coach.Knowledge.pick(q, before.lastOrNull { !it.fromUser }?.cards ?: emptyList(), isTeen, if (small) 1 else 2)
+        val review = de.healthbuddy.app.coach.Knowledge.isReview(q)
         coachBusy = true
         viewModelScope.launch {
             val answer = try {
                 val r = ai.ask(
-                    de.healthbuddy.app.coach.Coach.system(isTeen),
-                    de.healthbuddy.app.coach.Coach.user(coachData(), before, q), kind = "Coach", ignoreLimit = ignoreLimit,
+                    de.healthbuddy.app.coach.Expert.system(cards, isTeen, prefs.simpleMode, review),
+                    de.healthbuddy.app.coach.Coach.user(coachData(), before, q, coachFacts(), cards.map { it.topic }.toSet(), prefs.simpleMode),
+                    json = true, kind = "Coach", ignoreLimit = ignoreLimit,
                 )
-                de.healthbuddy.app.coach.ChatMessage(false, de.healthbuddy.app.coach.Coach.clean(r.text), source = r.source)
+                de.healthbuddy.app.coach.Coach.message(r.text, r.source, cards)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: CostLimitException) {
-                de.healthbuddy.app.coach.ChatMessage(false, "Das Monatslimit für Gemini ist erreicht. In den Einstellungen kannst du es erhöhen oder Groq bzw. die lokale KI wählen.", source = "Hinweis")
             } catch (e: Exception) {
-                de.healthbuddy.app.coach.ChatMessage(false, "Ich konnte gerade keine KI erreichen: ${e.message ?: e.javaClass.simpleName}", source = "Hinweis")
+                val why = if (e is CostLimitException) "Das Monatslimit für Gemini ist erreicht. In den Einstellungen kannst du es erhöhen oder Groq bzw. die lokale KI wählen."
+                    else "Ich konnte gerade keine KI erreichen: ${e.message ?: e.javaClass.simpleName}"
+                // Mit passender Karte trotzdem helfen: geprüfte Regeln ohne persönliche Auswertung
+                val basic = de.healthbuddy.app.coach.Expert.offline(cards)
+                if (basic == null) de.healthbuddy.app.coach.ChatMessage(false, why, source = "Hinweis")
+                else de.healthbuddy.app.coach.ChatMessage(
+                    false, basic.plain(), source = "Geprüfte Grundregeln, ohne KI. $why", answer = basic,
+                    topic = cards.first().topic.name, cards = cards.map { it.id },
+                )
             }
             storeCoach(coachMessages + answer)
             coachBusy = false
