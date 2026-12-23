@@ -113,6 +113,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             )
             var mealsCollapsed by remember { mutableStateOf(vm.prefs.mealsCollapsed) }
             DayContent(
+                update = vm.updater.offer,
                 mealsCollapsed = mealsCollapsed,
                 onMealsCollapsed = { mealsCollapsed = it; vm.prefs.mealsCollapsed = it },
                 onOpenSleep = { vm.openDetail("sleep") },
@@ -422,6 +423,8 @@ internal fun DayContent(
     onOpenTrend: () -> Unit = {},
     onOpenProtein: () -> Unit = {},
     onOpenBody: () -> Unit = {},
+    /** Neue App-Version, die auf GitHub bereitliegt. */
+    update: de.healthbuddy.app.update.UpdateInfo? = null,
 ) {
     val openWindow = LocalOpenWindow.current
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -470,6 +473,7 @@ internal fun DayContent(
                     ) else scope.launch { list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) }
                 })
             }
+            update?.let { u -> item { UpdateStrip(u) { openWindow(InfoWindow.Update) } } }
             item {
                 HeroRings(
                     home, rings,

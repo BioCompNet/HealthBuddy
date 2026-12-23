@@ -28,23 +28,32 @@ jobs:
           grep -E "^e: |error:|What went wrong|Could not (find|resolve)|Dependency '|requires|compileSdk|minCompileSdk|Android Gradle plugin" -A3 build.log | grep -v "^--$" | head -40 | while IFS= read -r line; do
             echo "::error::${line}"
           done
+      - name: Sign APK
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: scripts/sign-apk.sh app/build/outputs/apk/debug/app-debug.apk HealthBuddy.apk
       - uses: actions/upload-artifact@v4
         # Bei jedem Push liegt die APK schon am Release; Artefakte füllen nur das Speicherkontingent
         if: github.event_name != 'push'
         with:
           retention-days: 3
           name: HealthBuddy-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: HealthBuddy.apk
       - name: Publish APK to release apk-latest
         # feste Download-Adresse für die neueste APK (Artefakte liegen auf wechselnden Servern)
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk HealthBuddy.apk
           zip -9 -q HealthBuddy-debug-apk.zip HealthBuddy.apk
           gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --prerelease --title "Neueste APK" --notes "Wird bei jedem Push automatisch ersetzt." --target "${{ github.sha }}"
           gh release upload apk-latest HealthBuddy-debug-apk.zip --clobber
+      - name: Publish update for the app
+        # nur main: der Update-Knopf bietet keine unfertigen Zweige an
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish-update.sh HealthBuddy.apk
 
   screenshots:
     # Rendert Vorschaubilder der Oberfläche und legt sie unter docs/screenshots ab

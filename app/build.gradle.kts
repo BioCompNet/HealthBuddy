@@ -21,21 +21,9 @@ android {
         ndk { abiFilters += "arm64-v8a" }
     }
 
-    // Fester Debug-Schlüssel im Repo: so passen alle CI-Builds zueinander und
-    // Android installiert Updates einfach drüber (keine Deinstallation, kein Datenverlust).
-    signingConfigs {
-        getByName("debug") {
-            storeFile = file("healthbuddy-debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-    }
-
+    // Gradle signiert nur mit dem Wegwerf-Schlüssel des Rechners. Den echten Schlüssel setzt danach
+    // scripts/sign-apk.sh in GitHub Actions ein (Secret SIGNING_KEY, nie im Repo).
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("debug")
-        }
         release {
             isMinifyEnabled = false
         }

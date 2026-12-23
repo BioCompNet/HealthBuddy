@@ -1306,4 +1306,39 @@ class ScreenshotTest {
             }
         }
     }
+
+    private val update = de.healthbuddy.app.update.UpdateInfo(
+        code = 512, name = "0.3.0", url = "", sha256 = "", size = 28_400_000, builtAt = today(9, 28).toEpochMilli(),
+        title = "Scanner und Nährwertfoto",
+        notes = listOf("🏷️ Barcode scannen", "📸 Nährwerttabelle fotografieren", "🥫 Produkte merken sich den Barcode"),
+    )
+
+    @Composable
+    private fun UpdateSteps() {
+        listOf(
+            de.healthbuddy.app.update.UpdateState.Available(update),
+            de.healthbuddy.app.update.UpdateState.NeedsPermission(update),
+            de.healthbuddy.app.update.UpdateState.Loading(update, 18_000_000),
+            de.healthbuddy.app.update.UpdateState.Failed("Das Laden hat nicht geklappt. Bitte noch einmal versuchen.", update),
+        ).forEach { de.healthbuddy.app.ui.UpdateWindow(it, {}, {}, {}, {}, {}, {}) }
+    }
+
+    @Test fun update_fenster() = windows { UpdateSteps() }
+    @Test fun update_fenster_dunkel() = windows(dark = true) { UpdateSteps() }
+
+    @Test fun update_einstellungen() = windows {
+        de.healthbuddy.app.ui.UpdateCard("HealthBuddy 0.3.0 · Build 512 · installiert 23.12. 09:41", de.healthbuddy.app.update.UpdateState.UpToDate, true, {}, {}, {})
+        de.healthbuddy.app.ui.UpdateCard("HealthBuddy 0.3.0 · Build 498 · installiert 22.12. 12:07", de.healthbuddy.app.update.UpdateState.Available(update), true, {}, {}, {})
+    }
+
+    @Test fun update_startseite() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            Frame(0) {
+                DayContent(
+                    home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 15, proteinGoal = 150, onResync = {}, waterMl = 1250, onWater = {},
+                    mealsCollapsed = true, update = update,
+                )
+            }
+        }
+    }
 }

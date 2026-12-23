@@ -6,3 +6,8 @@ local.properties
 .DS_Store
 captures/
 .kotlin/
+
+# Signaturschlüssel gehören nie ins Repo
+*.keystore
+*.jks
+*.p12

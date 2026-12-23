@@ -537,6 +537,13 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
         }
 
         item {
+            UpdateCard(
+                appVersionText(context), vm.updater.state, vm.updater.auto, vm.updater::changeAuto,
+                onCheck = { vm.updater.check() }, onOpen = { vm.window = InfoWindow.Update },
+            )
+        }
+
+        item {
             BackupCard(
                 note = backupNote,
                 onExport = { exportLauncher.launch("HealthBuddy-Sicherung-${java.time.LocalDate.now()}.json") },
@@ -550,11 +557,6 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             }
             saveNote?.let { Text(it, color = warnColor(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
             Spacer(Modifier.height(16.dp))
-            Text(
-                appVersionText(context), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
             Text(
                 "Nährwerte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel (BLS) 4.0, Lizenz CC BY 4.0. " +
                     "Sport: Compendium of Physical Activities 2024 und ACSM-Formeln.",

@@ -1,0 +1,5 @@
+# Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
+# Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
+Updates jetzt per Knopf
+✨ Neue Versionen direkt in der App laden
+🔐 Neuer, geheimer Signaturschlüssel
