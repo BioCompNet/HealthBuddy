@@ -242,6 +242,12 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             runCatching { targetFocus.requestFocus() }
             vm.scrollTo = null
         }
+        // Reihenfolge der Karten unten: App-Version und Sicherung
+        val card = when (vm.scrollTo) { "update" -> 9; "backup" -> 10; else -> null }
+        if (card != null) {
+            list.scrollToItem(card)
+            vm.scrollTo = null
+        }
     }
 
     LazyColumn(
@@ -545,6 +551,7 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             UpdateCard(
                 appVersionText(context), vm.updater.state, vm.updater.auto, vm.updater::changeAuto,
                 onCheck = { vm.updater.check() }, onOpen = { vm.window = InfoWindow.Update },
+                onNews = { vm.openDetail("news") },
             )
         }
 

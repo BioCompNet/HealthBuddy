@@ -38,6 +38,10 @@ import de.healthbuddy.app.MainViewModel
 fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit) {
     val close = { vm.back() }
     val window: (InfoWindow) -> Unit = { vm.window = it }
+    if (which.startsWith("news")) {
+        NewsDetail(vm, which)
+        return
+    }
     if (which == "week") {
         WeekPage(vm.week, vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, close, onTile = { label ->
             when (label) {

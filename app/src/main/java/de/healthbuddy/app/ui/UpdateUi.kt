@@ -118,7 +118,7 @@ internal fun UpdateWindow(
 
 /** Einstellungen: installierte Version, von Hand suchen, täglicher Blick. */
 @Composable
-internal fun UpdateCard(version: String, state: UpdateState, auto: Boolean, onAuto: (Boolean) -> Unit, onCheck: () -> Unit, onOpen: () -> Unit) {
+internal fun UpdateCard(version: String, state: UpdateState, auto: Boolean, onAuto: (Boolean) -> Unit, onCheck: () -> Unit, onOpen: () -> Unit, onNews: () -> Unit = {}) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("✨  App-Version", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -140,6 +140,7 @@ internal fun UpdateCard(version: String, state: UpdateState, auto: Boolean, onAu
                     },
                 )
             }
+            MainButton("Was ist neu?", onClick = onNews)
             Row(
                 Modifier.fillMaxWidth().toggleable(value = auto, role = Role.Switch, onValueChange = onAuto).heightIn(min = 48.dp).padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,

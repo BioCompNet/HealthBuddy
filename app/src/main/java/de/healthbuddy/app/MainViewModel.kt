@@ -52,6 +52,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     val ai = FoodAi(app, prefs)
     val updater = de.healthbuddy.app.update.AppUpdater(app, viewModelScope)
+    val news = de.healthbuddy.app.update.NewsStore(app)
     private val bodyStore = de.healthbuddy.app.body.BodyStore(app)
 
     var body by mutableStateOf(bodyStore.all())
@@ -103,6 +104,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Sprung zu einem Reiter (und dort zu [scroll]); Zurück führt wieder hierher. */
     fun jumpTo(tab: Int, scroll: String? = null) { nav = nav.go(tab, null); scrollTo = scroll }
     fun back() { nav = nav.back() }
+    /** Beim Öffnen nach einem Update einmal zeigen, was neu ist (nicht vor dem ersten Fragebogen). */
+    fun offerNews() { if (news.pending && prefs.planDone && window == null) window = de.healthbuddy.app.ui.InfoWindow.News }
     /** Ein beliebiger Tag für das Tagesfenster. */
     suspend fun loadDay(date: java.time.LocalDate): DaySummary? = safely(null) { health.readDay(date) }
 
@@ -192,7 +195,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadDetail(which: String) {
-        if (which == "recovery" || which == "week" || which == "protein" || which == "coach") return
+        if (which == "recovery" || which == "week" || which == "protein" || which == "coach" || which.startsWith("news")) return
         if (!health.isAvailable) return
         viewModelScope.launch {
             detailLoading = true
