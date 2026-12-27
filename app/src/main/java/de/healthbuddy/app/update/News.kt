@@ -2,6 +2,7 @@ package de.healthbuddy.app.update
 
 import android.content.Context
 import androidx.annotation.DrawableRes
+import de.healthbuddy.app.R
 import java.time.LocalDate
 
 /** Wohin „Ausprobieren“ führt. */
@@ -23,26 +24,26 @@ object Changelog {
 
     val items: List<NewsItem> = listOf(
         NewsItem("was-ist-neu", dec(27), "✨", "Was ist neu?", "Nach jedem Update siehst du kurz, was dazugekommen ist. Die ganze Liste findest du in den Einstellungen bei „App-Version“."),
-        NewsItem("umzug", dec(27), "💾", "Umzug aufs neue Handy", "Die Sicherung enthält jetzt auch Essen, Sport, Gewicht und Fortschrittsfotos. Beim Einlesen wird nichts doppelt.", NewsTarget.BACKUP),
+        NewsItem("umzug", dec(27), "💾", "Umzug aufs neue Handy", "Die Sicherung enthält jetzt auch Essen, Sport, Gewicht und Fortschrittsfotos. Beim Einlesen wird nichts doppelt.", NewsTarget.BACKUP, image = R.drawable.news_sicherung),
 
-        NewsItem("kuehlschrank", dec(23), "🧊", "Kühlschrankfoto", "Fotografiere Kühlschrank oder Vorrat. Die App sagt dir, was heute noch passt, oder ehrlich, dass nichts passt.", NewsTarget.FRIDGE),
-        NewsItem("scan", dec(23), "🏷️", "Barcode scannen", "Kennt die App ein Produkt nicht, fotografierst du einmal die Nährwerttabelle. Danach reicht der Barcode.", NewsTarget.SCAN),
-        NewsItem("coach-experte", dec(23), "💬", "Coach als Experte", "Frag zu Ernährung, Fitness, Schlaf, Gesundheit oder Routine. Die Antworten zeigen ihre Quellen.", NewsTarget.COACH),
+        NewsItem("kuehlschrank", dec(23), "🧊", "Kühlschrankfoto", "Fotografiere Kühlschrank oder Vorrat. Die App sagt dir, was heute noch passt, oder ehrlich, dass nichts passt.", NewsTarget.FRIDGE, image = R.drawable.news_kuehlschrank),
+        NewsItem("scan", dec(23), "🏷️", "Barcode scannen", "Kennt die App ein Produkt nicht, fotografierst du einmal die Nährwerttabelle. Danach reicht der Barcode.", NewsTarget.SCAN, image = R.drawable.news_scan),
+        NewsItem("coach-experte", dec(23), "💬", "Coach als Experte", "Frag zu Ernährung, Fitness, Schlaf, Gesundheit oder Routine. Die Antworten zeigen ihre Quellen.", NewsTarget.COACH, image = R.drawable.news_coach),
         NewsItem("update-knopf", dec(23), "📲", "Update per Knopf", "Neue Versionen lädst du direkt in der App. Deine Daten bleiben erhalten.", NewsTarget.UPDATE),
 
-        NewsItem("pro-100g", dec(22), "🥫", "Eigene Lebensmittel pro 100 g", "Werte einmal von der Packung abtippen, danach nur noch die Menge wählen. Du findest sie beim Eintragen unter „Meine Lebensmittel“."),
-        NewsItem("antippen", dec(22), "👆", "Alles lässt sich antippen", "Tippe auf eine Zahl und du siehst mehr dazu, zum Beispiel beim Gewicht.", NewsTarget.WEIGHT),
+        NewsItem("pro-100g", dec(22), "🥫", "Eigene Lebensmittel pro 100 g", "Werte einmal von der Packung abtippen, danach nur noch die Menge wählen. Du findest sie beim Eintragen unter „Meine Lebensmittel“.", image = R.drawable.news_lebensmittel),
+        NewsItem("antippen", dec(22), "👆", "Alles lässt sich antippen", "Tippe auf eine Zahl und du siehst mehr dazu, zum Beispiel beim Gewicht.", NewsTarget.WEIGHT, image = R.drawable.news_gewicht),
 
-        NewsItem("eiweiss-ampel", dec(21), "🥚", "Eiweiß-Ampel", "Zeigt bei jedem Essen und jeder Mahlzeit, ob genug Eiweiß drin ist.", NewsTarget.PROTEIN),
-        NewsItem("prognose", dec(21), "📈", "Bedarf & Prognose", "Rechnet aus deinen echten Werten, wie viel du verbrauchst und wann du dein Ziel erreichst.", NewsTarget.TREND),
+        NewsItem("eiweiss-ampel", dec(21), "🥚", "Eiweiß-Ampel", "Zeigt bei jedem Essen und jeder Mahlzeit, ob genug Eiweiß drin ist.", NewsTarget.PROTEIN, image = R.drawable.news_eiweiss),
+        NewsItem("prognose", dec(21), "📈", "Bedarf & Prognose", "Rechnet aus deinen echten Werten, wie viel du verbrauchst und wann du dein Ziel erreichst.", NewsTarget.TREND, image = R.drawable.news_prognose),
         NewsItem("was-noch", dec(21), "🍽️", "Was esse ich noch?", "Vorschläge, die heute noch zu deinen Kalorien und deinem Eiweiß passen.", NewsTarget.SUGGEST),
-        NewsItem("rezepte", dec(21), "🍳", "Rezepte und Speisekarte", "Eigene Rezepte portionsweise eintragen, im Restaurant die Speisekarte fotografieren. Beides findest du beim Eintragen einer Mahlzeit."),
-        NewsItem("fasten", dec(21), "⏱️", "Fastenfenster", "Zeigt, wie lange du schon fastest. Du schaltest es nur ein, wenn du es möchtest.", NewsTarget.FASTING),
+        NewsItem("rezepte", dec(21), "🍳", "Rezepte und Speisekarte", "Eigene Rezepte portionsweise eintragen, im Restaurant die Speisekarte fotografieren. Beides findest du beim Eintragen einer Mahlzeit.", image = R.drawable.news_rezepte),
+        NewsItem("fasten", dec(21), "⏱️", "Fastenfenster", "Zeigt, wie lange du schon fastest. Du schaltest es nur ein, wenn du es möchtest.", NewsTarget.FASTING, image = R.drawable.news_fasten),
         NewsItem("fortschrittsfotos", dec(21), "📸", "Fortschrittsfotos", "Fotos von dir mit dem Gewicht des Tages, nebeneinander zum Vergleichen.", NewsTarget.PHOTOS),
         NewsItem("figur", dec(21), "🧍", "Figur und Farben", "Deine Figur passt sich deinem Gewicht an. In den Einstellungen gibt es mehrere Farbschemas.", NewsTarget.BODY),
 
         NewsItem("erholung", dec(20), "🚦", "Erholungs-Ampel", "Vergleicht Schlaf und Puls mit deinem eigenen Normalbereich, mit Hinweis, falls du krank wirst.", NewsTarget.RECOVERY),
-        NewsItem("wochenbericht", dec(20), "🗓️", "Wochenbericht", "Deine Woche auf einer Seite.", NewsTarget.WEEK),
+        NewsItem("wochenbericht", dec(20), "🗓️", "Wochenbericht", "Deine Woche auf einer Seite.", NewsTarget.WEEK, image = R.drawable.news_woche),
         NewsItem("trinken", dec(20), "💧", "Trinken", "Ein Tipp trägt ein Glas ein. An Sporttagen steigt das Ziel.", NewsTarget.WATER),
     )
 
