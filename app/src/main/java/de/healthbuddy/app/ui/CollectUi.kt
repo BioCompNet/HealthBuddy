@@ -46,6 +46,7 @@ import de.healthbuddy.app.food.Dish
 import de.healthbuddy.app.food.Dishes
 import de.healthbuddy.app.food.FoodTemplate
 import de.healthbuddy.app.food.Portions
+import de.healthbuddy.app.food.Recipes
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -56,8 +57,8 @@ private val Soft = Color(0xFF6E6890)
 private val RowBg = Color(0xFFF7F6FB)
 private val Go = Brush.linearGradient(listOf(Palette.Food, Color(0xFFFFB38A)))
 
-internal fun dishEmoji(name: String, fallback: String): String =
-    Portions.unitsFor(AmountEdit.split(name).base).firstOrNull()?.emoji?.takeIf { it.isNotBlank() } ?: fallback
+internal fun dishEmoji(name: String): String =
+    Portions.unitsFor(AmountEdit.split(name).base).firstOrNull()?.emoji?.takeIf { it.isNotBlank() } ?: Recipes.emojiFor(name)
 
 /** Farbiger Kopf wie beim Eintragen. */
 @Composable
@@ -156,7 +157,7 @@ internal fun BasketCard(
                             .clickable(onClickLabel = "Menge ändern") { onEdit(i) }.padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(look.soft), contentAlignment = Alignment.Center) { Text(dishEmoji(b.food.name, look.icon), fontSize = 20.sp) }
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(look.soft), contentAlignment = Alignment.Center) { Text(dishEmoji(b.food.name), fontSize = 20.sp) }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(b.food.name, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -241,7 +242,7 @@ internal fun DishesCard(
             }
             LazyColumn(Modifier.weight(1f, fill = false).padding(horizontal = 16.dp)) {
                 items(shown, key = { it.key }) { d ->
-                    if (tidy) TidyRow(d, look) { onForget(d.food) }
+                    if (tidy) TidyRow(d) { onForget(d.food) }
                     else TemplateRow(d.food, d.key in stars, look, onPick, onAdd, onToggleFavorite, picked = d.key in basket.keys, note = Dishes.ago(d.last))
                 }
                 item {
@@ -257,12 +258,12 @@ internal fun DishesCard(
 }
 
 @Composable
-private fun TidyRow(d: Dish, look: MealLook, onForget: () -> Unit) {
+private fun TidyRow(d: Dish, onForget: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(18.dp)).background(RowBg).padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(dishEmoji(d.food.name, look.icon), fontSize = 20.sp)
+        Text(dishEmoji(d.food.name), fontSize = 20.sp)
         Text(d.food.name, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
         TextButton(onClick = onForget) { Text("Entfernen", color = Color(0xFFB3412E)) }
     }

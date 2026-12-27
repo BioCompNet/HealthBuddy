@@ -138,7 +138,7 @@ internal fun QuickAddCard(
         Column(Modifier.heightIn(max = 720.dp)) {
             // die Leiste mit dem Gesammelten bleibt unten stehen, nur der Rest scrollt
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            MealHead(look, look.icon, "$mealLabel eintragen", "Tippe nacheinander alles an, was es gab.", onDismiss)
+            MealHead(look, look.icon, "$mealLabel eintragen", "Tippe alles an, was es gab.", onDismiss)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BigAction("🎙️", "Sagen", Brush.linearGradient(listOf(Color(0xFF4FC6B3), Color(0xFF86A8F0))), Modifier.weight(1f), onSpeak)
@@ -254,7 +254,7 @@ internal fun TemplateRow(
     /** Schon gesammelt: grünes Häkchen, noch ein Tipp nimmt es wieder heraus. */
     picked: Boolean = false, note: String? = null,
 ) {
-    val emoji = dishEmoji(t.name, look.icon)
+    val emoji = dishEmoji(t.name)
     Row(
         Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFF7F6FB))
             .clickable(onClickLabel = "Menge anpassen") { onPick(t) }.padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
@@ -265,9 +265,9 @@ internal fun TemplateRow(
         Column(Modifier.weight(1f)) {
             Text(t.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF2E2850), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ProteinPill(t.kcal, t.proteinG, Modifier.padding(end = 6.dp), dark = false)
+                if (t.proteinG >= 1) ProteinPill(t.kcal, t.proteinG, Modifier.padding(end = 6.dp), dark = false, text = "${t.proteinG.roundToInt()} g")
                 Text(
-                    (if (t.proteinG > 0) "🥚 ${t.proteinG.roundToInt()} g · " else "") + "${t.kcal.roundToInt()} kcal" + (if (t.count > 1) " · ${t.count}×" else "") + (note?.let { " · $it" } ?: ""),
+                    "${t.kcal.roundToInt()} kcal" + (if (t.count > 1) " · ${t.count}×" else "") + (note?.let { " · $it" } ?: ""),
                     fontSize = 11.5.sp, color = Color(0xFF6E6890), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
