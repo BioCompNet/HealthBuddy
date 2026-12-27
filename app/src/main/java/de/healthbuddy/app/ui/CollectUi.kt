@@ -49,14 +49,12 @@ import de.healthbuddy.app.food.Portions
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 private val Ink = Color(0xFF2E2850)
 private val Soft = Color(0xFF6E6890)
 private val RowBg = Color(0xFFF7F6FB)
 private val Go = Brush.linearGradient(listOf(Palette.Food, Color(0xFFFFB38A)))
-private val hm = DateTimeFormatter.ofPattern("HH:mm")
 
 internal fun dishEmoji(name: String, fallback: String): String =
     Portions.unitsFor(AmountEdit.split(name).base).firstOrNull()?.emoji?.takeIf { it.isNotBlank() } ?: fallback

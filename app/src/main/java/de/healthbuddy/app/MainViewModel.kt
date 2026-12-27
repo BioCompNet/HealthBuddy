@@ -1154,7 +1154,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         undo = UndoInfo("Rezept „${r.name}“ gelöscht") { saveRecipe(r) }
     }
 
-
     /** Zutaten-Text mit der Essens-KI und BLS berechnen. */
     suspend fun calcIngredients(text: String): List<de.healthbuddy.app.food.RecipeItem> {
         val a = ai.analyzeText(text)
