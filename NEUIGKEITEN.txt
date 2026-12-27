@@ -1,5 +1,6 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
+# Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
 Mehrere Sachen auf einmal eintragen
 🧺 Nacheinander sammeln, prüfen und am Ende alles mit einem Knopf eintragen
 🍽️ „Meine Gerichte“ bleiben dauerhaft gemerkt, mit Suche auf eigener Seite

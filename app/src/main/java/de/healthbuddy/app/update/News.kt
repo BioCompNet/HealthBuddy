@@ -1,0 +1,88 @@
+package de.healthbuddy.app.update
+
+import android.content.Context
+import androidx.annotation.DrawableRes
+import de.healthbuddy.app.R
+import java.time.LocalDate
+
+/** Wohin „Ausprobieren“ führt. */
+enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY }
+
+/** Eine Neuerung. [id] bleibt für immer gleich, daran merkt sich die App, was schon gezeigt wurde. */
+data class NewsItem(
+    val id: String, val date: LocalDate, val emoji: String, val title: String, val text: String,
+    val target: NewsTarget? = null, @DrawableRes val image: Int? = null,
+)
+
+/**
+ * Alles, was die App dazubekommen hat, Neuestes zuerst.
+ * Bei jeder neuen Funktion oben ergänzen, mit dem Datum der Veröffentlichung. NEUIGKEITEN.txt gehört zum
+ * neuesten Datum; NewsTest prüft, dass jeder Punkt dort hier mit demselben Emoji vorkommt.
+ */
+object Changelog {
+    private fun dec(day: Int) = LocalDate.of(2026, 12, day)
+
+    val items: List<NewsItem> = listOf(
+        NewsItem("sammeln", dec(27), "🧺", "Mehrere Sachen auf einmal", "Leg beim Eintragen alles nacheinander dazu, prüfe es und trag es am Ende mit einem Knopf ein."),
+        NewsItem("meine-gerichte", dec(27), "🍽️", "Meine Gerichte", "Was du einmal eingetragen hast, bleibt gemerkt. Beim Eintragen führt „Alle ansehen“ zur ganzen Liste mit Suche."),
+        NewsItem("gerichte-sagen", dec(27), "🎙️", "Deine Gerichte beim Sagen", "Nennst du ein Gericht, das du als ganze Portion eingetragen hast, oder einen Favoriten, nimmt die App deine eigenen Werte."),
+        NewsItem("was-ist-neu", dec(27), "✨", "Was ist neu?", "Nach jedem Update siehst du kurz, was dazugekommen ist. Die ganze Liste findest du in den Einstellungen bei „App-Version“."),
+        NewsItem("umzug", dec(27), "💾", "Umzug aufs neue Handy", "Die Sicherung enthält jetzt auch Essen, Sport, Gewicht und Fortschrittsfotos. Beim Einlesen wird nichts doppelt.", NewsTarget.BACKUP, image = R.drawable.news_sicherung),
+
+        NewsItem("kuehlschrank", dec(23), "🧊", "Kühlschrankfoto", "Fotografiere Kühlschrank oder Vorrat. Die App sagt dir, was heute noch passt, oder ehrlich, dass nichts passt.", NewsTarget.FRIDGE, image = R.drawable.news_kuehlschrank),
+        NewsItem("scan", dec(23), "🏷️", "Barcode scannen", "Kennt die App ein Produkt nicht, fotografierst du einmal die Nährwerttabelle. Danach reicht der Barcode.", NewsTarget.SCAN, image = R.drawable.news_scan),
+        NewsItem("coach-experte", dec(23), "💬", "Coach als Experte", "Frag zu Ernährung, Fitness, Schlaf, Gesundheit oder Routine. Die Antworten zeigen ihre Quellen.", NewsTarget.COACH, image = R.drawable.news_coach),
+        NewsItem("update-knopf", dec(23), "📲", "Update per Knopf", "Neue Versionen lädst du direkt in der App. Deine Daten bleiben erhalten.", NewsTarget.UPDATE),
+
+        NewsItem("pro-100g", dec(22), "🥫", "Eigene Lebensmittel pro 100 g", "Werte einmal von der Packung abtippen, danach nur noch die Menge wählen. Du findest sie beim Eintragen unter „Meine Lebensmittel“.", image = R.drawable.news_lebensmittel),
+        NewsItem("antippen", dec(22), "👆", "Alles lässt sich antippen", "Tippe auf eine Zahl und du siehst mehr dazu, zum Beispiel beim Gewicht.", NewsTarget.WEIGHT, image = R.drawable.news_gewicht),
+
+        NewsItem("eiweiss-ampel", dec(21), "🥚", "Eiweiß-Ampel", "Zeigt bei jedem Essen und jeder Mahlzeit, ob genug Eiweiß drin ist.", NewsTarget.PROTEIN, image = R.drawable.news_eiweiss),
+        NewsItem("prognose", dec(21), "📈", "Bedarf & Prognose", "Rechnet aus deinen echten Werten, wie viel du verbrauchst und wann du dein Ziel erreichst.", NewsTarget.TREND, image = R.drawable.news_prognose),
+        NewsItem("was-noch", dec(21), "🍽️", "Was esse ich noch?", "Vorschläge, die heute noch zu deinen Kalorien und deinem Eiweiß passen.", NewsTarget.SUGGEST),
+        NewsItem("rezepte", dec(21), "🍳", "Rezepte und Speisekarte", "Eigene Rezepte portionsweise eintragen, im Restaurant die Speisekarte fotografieren. Beides findest du beim Eintragen einer Mahlzeit.", image = R.drawable.news_rezepte),
+        NewsItem("fasten", dec(21), "⏱️", "Fastenfenster", "Zeigt, wie lange du schon fastest. Du schaltest es nur ein, wenn du es möchtest.", NewsTarget.FASTING, image = R.drawable.news_fasten),
+        NewsItem("fortschrittsfotos", dec(21), "📸", "Fortschrittsfotos", "Fotos von dir mit dem Gewicht des Tages, nebeneinander zum Vergleichen.", NewsTarget.PHOTOS),
+        NewsItem("figur", dec(21), "🧍", "Figur und Farben", "Deine Figur passt sich deinem Gewicht an. In den Einstellungen gibt es mehrere Farbschemas.", NewsTarget.BODY),
+
+        NewsItem("erholung", dec(20), "🚦", "Erholungs-Ampel", "Vergleicht Schlaf und Puls mit deinem eigenen Normalbereich, mit Hinweis, falls du krank wirst.", NewsTarget.RECOVERY),
+        NewsItem("wochenbericht", dec(20), "🗓️", "Wochenbericht", "Deine Woche auf einer Seite.", NewsTarget.WEEK, image = R.drawable.news_woche),
+        NewsItem("trinken", dec(20), "💧", "Trinken", "Ein Tipp trägt ein Glas ein. An Sporttagen steigt das Ziel.", NewsTarget.WATER),
+    )
+
+    /** Was noch nicht gezeigt wurde. [seen] = null: diese App kennt das Fenster noch nicht, dann zählt nur das neueste Datum. */
+    fun unseen(seen: Set<String>?, freshInstall: Boolean, all: List<NewsItem> = items): List<NewsItem> = when {
+        seen != null -> all.filter { it.id !in seen }
+        freshInstall -> emptyList()
+        else -> all.filter { it.date == all.first().date }
+    }
+}
+
+/** Merkt sich, welche Neuerungen das Fenster nach einem Update schon gezeigt hat. */
+class NewsStore(context: Context) {
+    private val sp = context.getSharedPreferences("healthbuddy_update", Context.MODE_PRIVATE)
+
+    /** Neu seit dem letzten Update; bleibt bis zum Beenden der App gleich, damit die Liste „neu“ zeigen kann. */
+    val fresh: List<NewsItem>
+
+    /** Das Fenster wurde noch nicht gezeigt. */
+    var pending: Boolean
+        private set
+
+    init {
+        val seen = sp.getStringSet(KEY, null)?.toSet()
+        val freshInstall = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).let { it.firstInstallTime == it.lastUpdateTime }
+        }.getOrDefault(true)
+        fresh = Changelog.unseen(seen, freshInstall)
+        pending = fresh.isNotEmpty()
+        if (!pending) markSeen()
+    }
+
+    fun markSeen() {
+        pending = false
+        sp.edit().putStringSet(KEY, Changelog.items.map { it.id }.toSet()).apply()
+    }
+
+    private companion object { const val KEY = "news_seen" }
+}

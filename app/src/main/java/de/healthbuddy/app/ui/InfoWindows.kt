@@ -87,6 +87,8 @@ sealed interface InfoWindow {
     data class Session(val workout: Workout, val zones: List<Zone>) : InfoWindow
     /** Neue App-Version ansehen und installieren. */
     data object Update : InfoWindow
+    /** Einmal nach einem Update: was neu ist. */
+    data object News : InfoWindow
     /** Kurze Erklärung zu einem Wert. */
     data class Explain(val emoji: String, val title: String, val text: String, val value: String? = null) : InfoWindow
 }
@@ -118,7 +120,10 @@ internal fun weightProgressText(latest: Double, start: Double, target: Double, d
 @Composable
 internal fun InfoWindows(vm: MainViewModel) {
     @Suppress("UNUSED_VARIABLE") val v = vm.settingsVersion
-    val close = { vm.window = null }
+    val close = {
+        if (vm.window == InfoWindow.News) vm.news.markSeen()
+        vm.window = null
+    }
     val open: (String) -> Unit = { vm.window = null; vm.openDetail(it) }
     vm.window?.let { w ->
         Dialog(onDismissRequest = close) {
@@ -173,6 +178,10 @@ internal fun InfoWindows(vm: MainViewModel) {
                 InfoWindow.Update -> UpdateWindow(
                     vm.updater.state, close, onStart = vm.updater::start, onLater = { vm.updater.later(); close() },
                     onCancel = vm.updater::cancel, onPermission = vm.updater::openPermission, onCheck = { vm.updater.check() },
+                )
+                InfoWindow.News -> NewsWindow(
+                    vm.news.fresh, close,
+                    onItem = { vm.news.markSeen(); open("news:${it.id}") }, onAll = { vm.news.markSeen(); open("news") },
                 )
                 is InfoWindow.Explain -> ExplainWindow(w, close)
             }

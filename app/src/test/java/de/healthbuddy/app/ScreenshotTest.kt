@@ -1438,4 +1438,42 @@ class ScreenshotTest {
             ),
         )
     }
+
+    // ---- „Was ist neu?“ ----
+    private val news = de.healthbuddy.app.update.Changelog.items
+    private val skipped = news.filter { it.id in setOf("kuehlschrank", "scan", "umzug") }
+
+    @Test fun neuerungen_fenster() = windows { de.healthbuddy.app.ui.NewsWindow(skipped, {}, {}, {}) }
+    @Test fun neuerungen_fenster_dunkel() = windows(dark = true) { de.healthbuddy.app.ui.NewsWindow(skipped, {}, {}, {}) }
+    @Test fun neuerungen_fenster_dieses_update() = windows { de.healthbuddy.app.ui.NewsWindow(news.filter { it.date == news.first().date }, {}, {}, {}) }
+    @Test fun neuerungen_liste() = page { de.healthbuddy.app.ui.NewsPage(news, skipped.map { it.id }.toSet(), null, {}, {}) }
+    @Test fun neuerungen_punkt() = page { de.healthbuddy.app.ui.NewsPage(news, skipped.map { it.id }.toSet(), "kuehlschrank", {}, {}) }
+
+    /** Scharfe Vorlagen für die Bilder in der App (res/drawable-nodpi/news_*.webp): kurzer Bildschirm, volle Auflösung. */
+    private fun newsImage(content: @Composable () -> Unit) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 1080))
+        paparazzi.snapshot { HealthBuddyTheme(dark = false, dynamic = false) { content() } }
+    }
+
+    @Test fun bild_kuehlschrank() = newsImage {
+        val items = FridgeSamples.PUDDING
+        de.healthbuddy.app.ui.FridgeCard(items, de.healthbuddy.app.food.Fridge.judge(items, 640.0, 42.0, false), null, 640.0, 42.0, false, "Gemini Cloud", {}, {}, { _, _ -> }, {}, {})
+    }
+    @Test fun bild_scan() = newsImage {
+        de.healthbuddy.app.ui.LabelCheckCard(
+            de.healthbuddy.app.food.LabelReading("Skyr Vanille", 78.0, 331.0, 9.4, 0.2, 9.6, 9.1), labelPhoto(), "4012345678901", emptyList(), {}, {}, {},
+        )
+    }
+    @Test fun bild_coach() = newsImage { coach() }
+    @Test fun bild_lebensmittel() = newsImage { de.healthbuddy.app.ui.OwnFoodsCard(myFoods, {}, {}, {}, {}) }
+    @Test fun bild_gewicht() = newsImage { de.healthbuddy.app.ui.WeightWindow(weights, 96.0, 85.0, lose, {}, {}, {}) }
+    @Test fun bild_eiweiss() = newsImage { de.healthbuddy.app.ui.ProteinContent(proteinDay.foods, proteinDay.proteinG, 130, emptyList(), onBack = {}) }
+    @Test fun bild_prognose() = newsImage { de.healthbuddy.app.ui.TrendContent(demoTrend(), false, {}) }
+    @Test fun bild_sicherung() = newsImage { de.healthbuddy.app.ui.BackupCard(null, {}, {}) }
+    @Test fun bild_rezepte() = newsImage { de.healthbuddy.app.ui.RecipesCard(demoRecipes, { _, _ -> }, {}, {}, {}, initialOpen = 1) }
+    @Test fun bild_fasten() = newsImage {
+        val fast = de.healthbuddy.app.analysis.FastingState(Instant.now().minus(Duration.ofMinutes(13 * 60 + 20)), Duration.ofMinutes(13 * 60 + 20), 16)
+        de.healthbuddy.app.ui.FastingContent(fast, true, 16, false, {}, {}, {})
+    }
+    @Test fun bild_woche() = newsImage { de.healthbuddy.app.ui.WeekPage(demoWeek(), false, {}) }
 }
