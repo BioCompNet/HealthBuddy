@@ -1,5 +1,6 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
-Umzug aufs neue Handy
-💾 Sicherung enthält jetzt auch Essen, Sport, Gewicht und Fortschrittsfotos
-📲 Eingelesenes erscheint sofort, nichts wird doppelt oder überschrieben
+Mehrere Sachen auf einmal eintragen
+🧺 Nacheinander sammeln, prüfen und am Ende alles mit einem Knopf eintragen
+🍽️ „Meine Gerichte“ bleiben dauerhaft gemerkt, mit Suche auf eigener Seite
+🎙️ Beim Sagen erkennt die App jetzt auch deine Gerichte und Favoriten

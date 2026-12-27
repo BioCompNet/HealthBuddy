@@ -303,6 +303,21 @@ class Prefs(context: Context) {
         get() = sp.getString("favorites", "[]") ?: "[]"
         set(value) = sp.edit().putString("favorites", value).apply()
 
+    /** „Meine Gerichte“ als JSON (food/Dishes). */
+    var dishesJson: String
+        get() = sp.getString("dishes", "[]") ?: "[]"
+        set(value) = sp.edit().putString("dishes", value).apply()
+
+    /** Das ganze Tagebuch wurde einmal nach Gerichten durchsucht; danach reichen die letzten Wochen. */
+    var dishesScanned: Boolean
+        get() = sp.getBoolean("dishes_scanned", false)
+        set(value) = sp.edit().putBoolean("dishes_scanned", value).apply()
+
+    /** Gesammeltes, noch nicht eingetragenes Essen (food/Basket). */
+    var basketJson: String
+        get() = sp.getString("basket", "") ?: ""
+        set(value) = sp.edit().putString("basket", value).apply()
+
     // ---- Neue Funktionen (Rezepte, Coach, Fasten) ----
     /** Eigene Rezepte als JSON (food/Recipes). */
     var recipesJson: String

@@ -74,7 +74,6 @@ internal enum class Manual { None, Food, Workout, Weight }
 @Composable
 fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     var manual by remember { mutableStateOf(Manual.None) }
-    var quickMeal by remember { mutableStateOf<Int?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var review by remember { mutableStateOf(false) }
     var editFood by remember { mutableStateOf<de.healthbuddy.app.FoodEntry?>(null) }
@@ -85,6 +84,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     var showRecipes by remember { mutableStateOf(false) }
     var editRecipe by remember { mutableStateOf<de.healthbuddy.app.food.Recipe?>(null) }
     var newRecipe by remember { mutableStateOf(false) }
+    var showDishes by remember { mutableStateOf<Int?>(null) }
+    var editBasket by remember { mutableStateOf<Int?>(null) }
+    var pickCollect by remember { mutableStateOf(false) }
     var showOwnFoods by remember { mutableStateOf(false) }
     var editOwnFood by remember { mutableStateOf<de.healthbuddy.app.food.OwnFood?>(null) }
     var newOwnFood by remember { mutableStateOf(false) }
@@ -144,7 +146,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onDeleteWorkout = { vm.deleteWorkout(it) },
                 onStepDone = vm::stepDone,
                 onOtherStep = vm::otherStep,
-                onQuickAdd = { quickMeal = it },
+                onQuickAdd = { vm.openQuickAdd(it) },
+                basket = vm.basket,
+                onBasket = { vm.basketOpen = true },
                 onEditFood = { editFood = it },
                 onCloseAdjust = vm::adjustSeen,
                 yesterdayFoods = vm.yesterdayFoods,
@@ -186,32 +190,82 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
         }
     }
 
-    quickMeal?.let { meal ->
+    // Etwas dazulegen oder mit einem zweiten Tipp wieder herausnehmen
+    fun toggleDish(t: de.healthbuddy.app.food.FoodTemplate, meal: Int) =
+        if (t.key in vm.basket.keys) vm.changeBasket(vm.basket.removeKey(t.key)) else vm.changeBasket(vm.basket.add(listOf(de.healthbuddy.app.food.BasketItem(t)), meal))
+    fun pickDish(t: de.healthbuddy.app.food.FoodTemplate, meal: Int) {
+        pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG)
+        pickCollect = true
+    }
+
+    vm.quickMeal?.let { meal ->
         QuickAddDialog(
             mealType = meal,
             mealLabel = HealthConnectManager.mealName(meal),
             favorites = vm.favorites,
-            recent = vm.recentFoods,
+            recent = remember(vm.favorites, vm.recentFoods, vm.dishes) { de.healthbuddy.app.food.Dishes.short(vm.favorites, vm.recentFoods, vm.dishes) },
             yesterday = vm.yesterdayFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) },
-            onTemplate = { vm.addTemplate(it, meal); quickMeal = null },
-            onPick = { t ->
-                pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG)
-                quickMeal = null
-            },
-            onQuick = { n -> manualName = n; manualMeal = meal; quickMeal = null; manual = Manual.Food },
+            onTemplate = { toggleDish(it, meal) },
+            onPick = { t -> pickDish(t, meal); vm.quickMeal = null },
+            onQuick = { n -> manualName = n; manualMeal = meal; vm.quickMeal = null; manual = Manual.Food },
             onToggleFavorite = { vm.toggleFavorite(it) },
-            onCopyYesterday = { vm.copyYesterday(meal); quickMeal = null },
-            onSpeak = { vm.pendingMealType = meal; quickMeal = null; actions.speak() },
-            onPhoto = { vm.pendingMealType = meal; quickMeal = null; actions.camera() },
-            onManual = { manualName = ""; manualMeal = meal; quickMeal = null; manual = Manual.Food },
-            onDismiss = { quickMeal = null },
+            onCopyYesterday = {
+                vm.collect(vm.yesterdayFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }.map { it.asTemplate() }, meal)
+            },
+            onSpeak = { vm.pendingMealType = meal; vm.quickMeal = null; actions.speak() },
+            onPhoto = { vm.pendingMealType = meal; vm.quickMeal = null; actions.camera() },
+            onManual = { manualName = ""; manualMeal = meal; vm.quickMeal = null; manual = Manual.Food },
+            onDismiss = { vm.quickMeal = null },
             onBarcode = {
-                vm.pendingMealType = meal; quickMeal = null
+                vm.pendingMealType = meal; vm.quickMeal = null
                 startBarcodeScan(context) { code -> vm.scanned(code) }
             },
-            onOwnFoods = { manualMeal = meal; quickMeal = null; showOwnFoods = true },
-            onRecipes = { recipesMeal = meal; quickMeal = null; showRecipes = true },
-            onMenu = { vm.menuMeal = meal; quickMeal = null; actions.menuCamera() },
+            onOwnFoods = { manualMeal = meal; vm.quickMeal = null; showOwnFoods = true },
+            onRecipes = { recipesMeal = meal; vm.quickMeal = null; showRecipes = true },
+            onMenu = { vm.menuMeal = meal; vm.quickMeal = null; actions.menuCamera() },
+            basket = vm.basket,
+            onNext = { vm.quickMeal = null; vm.basketOpen = true },
+            dishCount = de.healthbuddy.app.food.Dishes.visible(vm.dishes).size,
+            onDishes = { vm.quickMeal = null; showDishes = meal },
+        )
+    }
+
+    showDishes?.let { meal ->
+        SheetDialog({ showDishes = null; vm.quickMeal = meal }) {
+            DishesCard(
+                meal, vm.dishes, vm.favorites, vm.basket,
+                onPick = { t -> showDishes = null; pickDish(t, meal) },
+                onAdd = { toggleDish(it, meal) },
+                onToggleFavorite = { vm.toggleFavorite(it) },
+                onForget = { vm.forgetDish(it) },
+                onNext = { showDishes = null; vm.basketOpen = true },
+                onClose = { showDishes = null; vm.quickMeal = meal },
+            )
+        }
+    }
+
+    if (vm.basketOpen && !vm.basket.isEmpty) {
+        SheetDialog({ vm.basketOpen = false }) {
+            BasketCard(
+                vm.basket,
+                onEdit = { editBasket = it },
+                onRemove = { vm.changeBasket(vm.basket.removeAt(it)) },
+                onMore = { vm.basketOpen = false; vm.quickMeal = vm.basket.meal },
+                onWhen = { meal, at -> vm.changeBasket(vm.basket.copy(meal = meal, at = at.toEpochMilli())) },
+                onSave = vm::saveBasket,
+                onDiscard = vm::discardBasket,
+                onClose = { vm.basketOpen = false },
+            )
+        }
+    }
+    editBasket?.let { i ->
+        val f = vm.basket.entries().getOrNull(i)
+        if (f != null) FoodDialog(
+            initial = f,
+            mealType = f.mealType,
+            onDismiss = { editBasket = null },
+            onSave = { vm.changeBasket(vm.basket.replace(i, it.asTemplate())); editBasket = null },
+            collect = "Übernehmen",
         )
     }
 
@@ -221,7 +275,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             onPick = { manualName = it.name; showOwnFoods = false; manual = Manual.Food },
             onEdit = { editOwnFood = it },
             onNew = { newOwnFood = true },
-            onClose = { showOwnFoods = false },
+            onClose = { showOwnFoods = false; vm.backToBasket() },
             onPhoto = { vm.pendingMealType = manualMeal; showOwnFoods = false; actions.labelCamera("") },
         )
     }
@@ -261,10 +315,10 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
     if (showRecipes) {
         RecipesDialog(
             vm.recipes,
-            onAdd = { r, n -> vm.addRecipePortion(r, n, recipesMeal); showRecipes = false },
+            onAdd = { r, n -> vm.collect(listOf(r.template(n)), recipesMeal); showRecipes = false },
             onEdit = { editRecipe = it },
             onNew = { newRecipe = true },
-            onClose = { showRecipes = false },
+            onClose = { showRecipes = false; vm.backToBasket() },
         )
     }
     if (newRecipe || editRecipe != null) {
@@ -282,6 +336,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             onAdd = { vm.addTemplate(it, null); vm.suggestOpen = false },
             onPick = { t ->
                 pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG, t.sugarG)
+                pickCollect = false
                 vm.suggestOpen = false
             },
             onAskAi = vm::askIdeas,
@@ -294,8 +349,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
         FoodDialog(
             initial = f,
             mealType = f.mealType,
-            onDismiss = { pickTemplate = null },
-            onSave = { vm.saveFood(it); pickTemplate = null },
+            onDismiss = { pickTemplate = null; if (pickCollect) vm.quickMeal = f.mealType },
+            onSave = { if (pickCollect) vm.collect(listOf(it.asTemplate()), f.mealType) else vm.saveFood(it); pickTemplate = null },
+            collect = if (pickCollect) "Dazulegen" else null,
         )
     }
 
@@ -318,17 +374,18 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
         Manual.Food -> FoodDialog(
             initial = null,
             mealType = manualMeal,
-            onDismiss = { manual = Manual.None; manualName = ""; manualCode = "" },
-            onSave = { vm.saveFood(it); manual = Manual.None; manualName = ""; manualCode = "" },
+            onDismiss = { manual = Manual.None; manualName = ""; manualCode = ""; vm.backToBasket() },
+            onSave = { vm.collect(listOf(it.asTemplate()), manualMeal); manual = Manual.None; manualName = ""; manualCode = "" },
             initialName = manualName,
-            templates = vm.favorites + vm.recentFoods,
+            templates = vm.favorites + de.healthbuddy.app.food.Dishes.find(vm.dishes, "", de.healthbuddy.app.food.Dishes.Sort.OFTEN).map { it.food },
             ownFoods = vm.ownFoods,
             onSaveOwn = { vm.saveOwnFood(if (manualCode.isBlank()) it else it.copy(code = manualCode)) },
             onAskAi = { text ->
-                vm.pendingMealType = manualMeal
+                vm.pendingMealType = manualMeal ?: vm.basket.meal.takeIf { !vm.basket.isEmpty }
                 manual = Manual.None; manualName = ""; manualCode = ""
                 vm.analyzeText(text, fromVoice = false)
             },
+            collect = "Dazulegen",
         )
         Manual.Workout -> WorkoutDialog(
             onDismiss = { manual = Manual.None },
@@ -447,6 +504,9 @@ internal fun DayContent(
     /** KI-geschätzte Einträge von heute, abends zum kurzen Prüfen. */
     toReview: List<de.healthbuddy.app.FoodEntry> = emptyList(),
     onReview: () -> Unit = {},
+    /** Gesammeltes Essen, das noch nicht eingetragen ist. */
+    basket: de.healthbuddy.app.food.Basket = de.healthbuddy.app.food.Basket(),
+    onBasket: () -> Unit = {},
     /** Mahlzeiten-Karte ganz zugeklappt (nur Kopfzeile mit Summe). */
     mealsCollapsed: Boolean = false,
     onMealsCollapsed: (Boolean) -> Unit = {},
@@ -547,6 +607,7 @@ internal fun DayContent(
                 }
             }
             if (layout != 0) {
+                if (!basket.isEmpty) item { BasketBanner(basket, onBasket) }
                 if (toReview.isNotEmpty() && hour >= 18) item { ReviewBanner(toReview.size, onReview) }
                 item {
                     MealsCard(

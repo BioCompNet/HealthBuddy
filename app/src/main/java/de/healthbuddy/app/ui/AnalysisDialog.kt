@@ -162,9 +162,12 @@ fun AnalysisDialog(
     initialMeal: Int? = null,
     /** Foto + Satz: mit Hinweis neu schätzen. */
     onRefine: ((String) -> Unit)? = null,
+    /** Zu schon Gesammeltem dazulegen; Mahlzeit und Uhrzeit stehen dann auf der Prüfseite. */
+    collect: Boolean = false,
 ) {
     val state = rememberAnalysisState(result.analysis, initialMeal)
     state.onRefine = onRefine
+    state.collect = collect
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -205,7 +208,7 @@ private fun AnalysisSheet(result: Analysis.Result, state: AnalysisState, onSave:
                     )
                     .clickable(enabled = state.canSave, onClick = onSave),
                 contentAlignment = Alignment.Center,
-            ) { Text("Eintragen · ${total.roundToInt()} kcal", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp) }
+            ) { Text("${if (state.collect) "Dazulegen" else "Eintragen"} · ${total.roundToInt()} kcal", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp) }
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Verwerfen") }
         }
     }
@@ -222,6 +225,7 @@ private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?) {
     val items = mutableStateListOf<EditableItem>().apply { addAll(analysis.items.map { EditableItem(it) }) }
     var meal by mutableStateOf(initialMeal ?: de.healthbuddy.app.HealthConnectManager.guessMealType())
     var onRefine: ((String) -> Unit)? = null
+    var collect = false
     var hint by mutableStateOf("")
     var yesterday by mutableStateOf(false)
     var time by mutableStateOf(nowHm())
@@ -281,7 +285,10 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, singleLine = true, modifier = Modifier.weight(1f))
                     IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
                 }
-                val ownFood = de.healthbuddy.app.food.OwnFoods.isOwn(it.ref)
+                val dish = de.healthbuddy.app.food.Dishes.isDish(it.ref)
+                val ownFood = de.healthbuddy.app.food.OwnFoods.isOwn(it.ref) || dish
+                // Gericht ohne bekanntes Gewicht: die Portion steht im Namen, zu ändern sind nur die kcal
+                val portionOnly = dish && it.original.grams <= 0
                 // Eigene Lebensmittel sind eindeutig: keine Sorte wählen, nicht mit der Tabelle vergleichen
                 if (!ownFood) {
                     VariantPicker(it)
@@ -292,7 +299,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                 // Jedes Lebensmittel: in Stück oder in Gramm, wie man mag
                 val unit = it.unit
                 val gramMode = !it.countMode
-                run {
+                if (!portionOnly) {
                     val g = parsePortionGrams(it.grams)?.roundToInt() ?: 0
                     AmountToggle(
                         unit.plural, "${de.healthbuddy.app.food.Units.long(it.name)} · ≈ $g ${de.healthbuddy.app.food.Units.short(it.name)}",
@@ -300,12 +307,13 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     )
                 }
                 Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (!gramMode) {
+                    if (portionOnly) Unit
+                    else if (!gramMode) {
                         CountField(it, unit, Modifier.weight(1.25f))
                     } else {
                         OutlinedTextField(it.grams, { v -> it.userGrams(v) }, isError = parsePortionGrams(it.grams) == null, label = { Text(de.healthbuddy.app.food.Units.long(it.name)) }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                     }
-                    Spacer(Modifier.width(8.dp))
+                    if (!portionOnly) Spacer(Modifier.width(8.dp))
                     OutlinedTextField(it.kcal, { v -> it.setKcalText(v) }, isError = parseKcal(it.kcal) == null, label = { Text("kcal") }, singleLine = true, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
                 val now = it.toItem()
@@ -313,7 +321,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     ProteinPill(now.kcal, now.proteinG)
                     Text("  🥚 ${now.proteinG.roundToInt()} g Eiweiß", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (!gramMode) PieceWeightRow(it) else HandPortions(it)
+                if (portionOnly) Unit else if (!gramMode) PieceWeightRow(it) else HandPortions(it)
                 // sanfte Rückfrage statt rotem Fehler; „Ja, stimmt“ blendet sie aus
                 val typical = remember(it.name, ownFood) { if (it.name.length >= 3 && !ownFood) de.healthbuddy.app.ai.Bls.lookup(it.name)?.kcal else null }
                 de.healthbuddy.app.ai.Plausibility.warning(it.name, parsePortionGrams(it.grams), parseKcal(it.kcal), typical)
@@ -337,7 +345,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.height(6.dp))
-        MealTimePicker(state.meal, { state.meal = it }, state.yesterday, { state.yesterday = it }, state.time, { state.time = it })
+        if (!state.collect) MealTimePicker(state.meal, { state.meal = it }, state.yesterday, { state.yesterday = it }, state.time, { state.time = it })
         Spacer(Modifier.height(4.dp))
         Text(
             a.source + if (a.costUsd > 0) " · Kosten: %.4f $".format(a.costUsd) else " · kostenlos",
@@ -604,6 +612,7 @@ private fun SourceLine(ref: String?, hasVariants: Boolean) {
         ref == null -> Triple("🤖", "Von der KI geschätzt, kurz prüfen", Color(0xFFB86E00))
         ref.startsWith(de.healthbuddy.app.food.Learned.REF) -> Triple("🧠", "So wie du es zuletzt korrigiert hast", Color(0xFF6A4BC4))
         de.healthbuddy.app.food.OwnFoods.isOwn(ref) -> Triple("🥫", "Dein Lebensmittel · genau deine Werte", Color(0xFF1F6F6A))
+        de.healthbuddy.app.food.Dishes.isDish(ref) -> Triple("🍽️", "Dein Gericht · deine eigenen Werte", Color(0xFF9A4A12))
         ref.startsWith(YESTERDAY_REF) -> Triple("📅", "Wie gestern eingetragen", Color(0xFF2E6FB8))
         ref.startsWith("Open Food Facts") -> Triple("🏷️", ref.removePrefix("Open Food Facts: ") + " · Packungsangabe", Color(0xFF2E7D4F))
         ref.startsWith(de.healthbuddy.app.ai.Bls.TABLE) -> Triple("✅", ref.removePrefix(de.healthbuddy.app.ai.Bls.TABLE) + " · Werte aus der Tabelle", Color(0xFF2E7D4F))

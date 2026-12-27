@@ -3,6 +3,7 @@ package de.healthbuddy.app
 import android.content.Context
 import android.net.Uri
 import de.healthbuddy.app.analysis.Hydration
+import de.healthbuddy.app.food.AmountEdit
 import de.healthbuddy.app.photos.ProgressPhotos
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,8 +28,8 @@ object DataBackup {
     /** Bewusst nicht gesichert: nur der Stand der Update-Suche auf diesem Handy. */
     internal val NOT_SAVED = setOf("healthbuddy_update")
     private val SECRET_KEYS = setOf("gemini_key", "groq_key")
-    /** Gilt nur für das Handy, auf dem es entstand (Foto-Nummern, erteilte Rechte). */
-    private val DEVICE_KEYS = setOf("last_photo_check", "last_photo_id", "watch_photos", "asked_workout_perms")
+    /** Gilt nur für das Handy, auf dem es entstand (Foto-Nummern, erteilte Rechte, halb fertige Eingaben). */
+    private val DEVICE_KEYS = setOf("last_photo_check", "last_photo_id", "watch_photos", "asked_workout_perms", "dishes_scanned", "basket")
 
     private const val JSON_ENTRY = "sicherung.json"
     private const val PHOTO_DIR = "fotos/"
@@ -178,6 +179,7 @@ object DataBackup {
         fun name(o: JSONObject, k: String) = o.optString(k).trim().lowercase()
         return when (key) {
             "measurements" -> union(here, file) { listOf("id" + it.optLong("id"), it.optString("d") + values(it.optJSONObject("v"))) }
+            "dishes" -> union(here, file) { listOf(AmountEdit.split(it.optString("name")).base.lowercase()) }
             "favorites" -> union(here, file) { listOf(name(it, "name")) }
             "recipes" -> union(here, file) { listOf("id" + it.optLong("id")) }
             "own_foods" -> union(here, file) { listOf("id" + it.optLong("id"), name(it, "name")) }

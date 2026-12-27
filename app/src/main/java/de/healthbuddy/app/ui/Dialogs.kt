@@ -139,12 +139,13 @@ fun FoodDialog(
     onAskAi: ((String) -> Unit)? = null,
     ownFoods: List<de.healthbuddy.app.food.OwnFood> = emptyList(),
     onSaveOwn: ((de.healthbuddy.app.food.OwnFood) -> Unit)? = null,
+    collect: String? = null,
 ) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        FoodSheet(initial, mealType, onDismiss, onSave, initialName, Modifier.padding(horizontal = 14.dp), templates = templates, onAskAi = onAskAi, ownFoods = ownFoods, onSaveOwn = onSaveOwn)
+        FoodSheet(initial, mealType, onDismiss, onSave, initialName, Modifier.padding(horizontal = 14.dp), templates = templates, onAskAi = onAskAi, ownFoods = ownFoods, onSaveOwn = onSaveOwn, collect = collect)
     }
 }
 
@@ -164,6 +165,8 @@ internal fun FoodSheet(
     ownFoods: List<de.healthbuddy.app.food.OwnFood> = emptyList(),
     onSaveOwn: ((de.healthbuddy.app.food.OwnFood) -> Unit)? = null,
     initialLabel: LabelValues? = null,
+    /** Knopftext beim Sammeln („Dazulegen“); Mahlzeit und Uhrzeit kommen dann erst auf der Prüfseite. */
+    collect: String? = null,
 ) {
     val zone = java.time.ZoneId.systemDefault()
     val startTime = initial?.time?.atZone(zone)
@@ -407,7 +410,8 @@ internal fun FoodSheet(
                 TextButton(onClick = { more = true }) { Text("+ Kohlenhydrate, Fett und Zucker") }
             }
             var timeOpen by remember { mutableStateOf(!isNew) }
-            if (!timeOpen) Row(
+            if (collect != null) Unit
+            else if (!timeOpen) Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                     .clickable(onClickLabel = "Mahlzeit und Zeit ändern") { timeOpen = true }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -433,7 +437,7 @@ internal fun FoodSheet(
             }
             }
             val buttonLabel = buildString {
-                append(if (isNew) "Eintragen" else "Speichern")
+                append(collect ?: if (isNew) "Eintragen" else "Speichern")
                 kcalValue?.let { append(" · ${it.roundToInt()} kcal") }
             }
             androidx.compose.foundation.layout.Box(
