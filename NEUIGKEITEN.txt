@@ -1,5 +1,6 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
-Umzug aufs neue Handy
+# Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
+Was ist neu? Jetzt auf einen Blick
+✨ Nach jedem Update zeigt ein kleines Fenster, was neu ist
 💾 Sicherung enthält jetzt auch Essen, Sport, Gewicht und Fortschrittsfotos
-📲 Eingelesenes erscheint sofort, nichts wird doppelt oder überschrieben

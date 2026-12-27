@@ -40,7 +40,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         if (savedInstanceState == null) {
-            startAction = actionFor(intent) ?: if (vm.prefs.listenOnOpen && vm.prefs.planDone) StartAction.Listen else null
+            val asked = actionFor(intent)
+            // nach einem Update zuerst das Fenster „Das ist neu“, das Zuhören kommt beim nächsten Öffnen wieder
+            startAction = asked ?: if (vm.prefs.listenOnOpen && vm.prefs.planDone && !vm.news.pending) StartAction.Listen else null
+            // wer über Widget oder Teilen kommt, will erst eintragen: dann erscheint es beim nächsten normalen Öffnen
+            if (asked == null) vm.offerNews()
         }
         if (vm.prefs.watchPhotos) PhotoWatchWorker.schedule(this)
 
