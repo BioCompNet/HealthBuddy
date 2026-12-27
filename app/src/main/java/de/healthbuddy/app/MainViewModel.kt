@@ -315,6 +315,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 hasPermissions = health.hasAllPermissions()
                 if (hasPermissions) {
+                    continueImport()
                     weights = safely(weights) { health.readWeights() }
                     weightsLoaded = true
                     health.weightKg = weights.lastOrNull()?.kg ?: prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 75.0
@@ -616,13 +617,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Abendlicher Rückblick: KI-geschätzte Einträge kurz bestätigen ----
     private data class ReviewKey(val name: String, val time: Long)
-    private var reviewKeys by mutableStateOf(
-        runCatching {
-            val arr = org.json.JSONArray(prefs.toReview.ifBlank { "[]" })
-            val cutoff = System.currentTimeMillis() - 3 * 86_400_000L
-            (0 until arr.length()).map { arr.getJSONObject(it) }.map { ReviewKey(it.getString("n"), it.getLong("t")) }.filter { it.time > cutoff }
-        }.getOrDefault(emptyList()),
-    )
+    private var reviewKeys by mutableStateOf(loadReview())
+
+    private fun loadReview(): List<ReviewKey> = runCatching {
+        val arr = org.json.JSONArray(prefs.toReview.ifBlank { "[]" })
+        val cutoff = System.currentTimeMillis() - 3 * 86_400_000L
+        (0 until arr.length()).map { arr.getJSONObject(it) }.map { ReviewKey(it.getString("n"), it.getLong("t")) }.filter { it.time > cutoff }
+    }.getOrDefault(emptyList())
 
     private fun storeReview(list: List<ReviewKey>) {
         reviewKeys = list
@@ -1182,4 +1183,112 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun costSummary(): CostSummary = costs
+
+    // ---- Daten sichern und einlesen ----
+    /** Ergebnis unter „Meine Daten sichern“; hier gemerkt, weil die Oberfläche nach dem Einlesen neu startet. */
+    var backupNote by mutableStateOf<String?>(null)
+        private set
+    var backupBusy by mutableStateOf(false)
+        private set
+    /** Nach dem Einlesen: Oberfläche einmal neu aufbauen (Farbschema, Felder in den Einstellungen). */
+    var restartUi by mutableStateOf(false)
+    /** Zum Einlesen fehlt noch der Zugriff auf Health Connect: einmal danach fragen. */
+    var askHealthAccess by mutableStateOf(false)
+    /** Essen, Sport und Gewicht aus der Datei, die auf diesen Zugriff warten. */
+    private var pendingHealth: HealthData? = null
+    private var importHint = ""
+
+    fun exportBackup(uri: Uri) {
+        if (backupBusy) return
+        backupBusy = true
+        backupNote = null
+        viewModelScope.launch {
+            backupNote = try {
+                val data = if (health.isAvailable && health.hasAllPermissions()) health.exportOwn() else null
+                val photoCount = withContext(Dispatchers.IO) { DataBackup.write(getApplication(), uri, data) }
+                if (data != null) "Gesichert ✓ " + BackupText.counts(data, body.size, photoCount) + " Bewahre die Datei gut auf."
+                else "Achtung: Essen, Sport und Gewicht fehlen in dieser Datei, weil der Zugriff auf Health Connect fehlt. Erlaube ihn auf der Startseite und sichere noch einmal."
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Sichern hat nicht geklappt, bitte noch einmal versuchen: ${e.message ?: e}"
+            } finally {
+                backupBusy = false
+            }
+        }
+    }
+
+    fun importBackup(uri: Uri) {
+        if (backupBusy) return
+        backupBusy = true
+        backupNote = null
+        viewModelScope.launch {
+            try {
+                val bodyBefore = body.size
+                val (content, newPhotos) = try {
+                    withContext(Dispatchers.IO) { DataBackup.read(getApplication(), uri) }
+                } finally {
+                    reloadStored() // auch wenn erst bei den Fotos etwas schiefging
+                }
+                importHint = BackupText.hint(
+                    body.size - bodyBefore, newPhotos,
+                    keysMissing = content.hadKeys && prefs.geminiApiKey.isBlank() && prefs.groqApiKey.isBlank(),
+                    withoutHealth = content.health == null,
+                )
+                pendingHealth = content.health?.takeIf { it.size > 0 }
+                backupNote = "Eingelesen ✓ $importHint".trim()
+                if (pendingHealth != null && !(health.isAvailable && health.hasAllPermissions())) {
+                    backupNote = "Fast fertig: Für Essen, Sport und Gewicht braucht die App noch Zugriff auf Health Connect. Sobald du ihn erlaubst, geht es hier weiter."
+                    askHealthAccess = health.isAvailable
+                }
+                restartUi = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                backupNote = "Einlesen hat nicht geklappt: ${e.message ?: e}"
+            } finally {
+                backupBusy = false
+            }
+            settingsChanged() // liest neu und trägt Essen, Sport und Gewicht nach
+        }
+    }
+
+    /** Eigener Ablauf, damit ein neues Laden das Schreiben nicht mittendrin abbricht. */
+    private fun continueImport() {
+        val data = pendingHealth ?: return
+        if (backupBusy) return
+        backupBusy = true
+        pendingHealth = null
+        viewModelScope.launch {
+            try {
+                val new = health.importOwn(data)
+                backupNote = "Eingelesen ✓ " + BackupText.imported(new, data.size - new.size) + " " + importHint
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                backupNote = "Essen, Sport und Gewicht konnten nicht ganz übernommen werden. Lies die Datei bitte noch einmal ein, doppelt wird nichts. (${e.message ?: e})"
+            } finally {
+                backupBusy = false
+            }
+            creditWrites++
+            readinessAt = 0L
+            writes++
+            refresh()
+        }
+    }
+
+    /** Alles neu lesen, was dieses ViewModel nur beim Start aus dem Speicher holt. Sonst bliebe Eingelesenes unsichtbar und würde überschrieben. */
+    private fun reloadStored() {
+        body = bodyStore.all()
+        favorites = de.healthbuddy.app.food.FoodTemplates.fromJson(prefs.favoritesJson)
+        ownFoods = de.healthbuddy.app.food.OwnFoods.fromJson(prefs.ownFoodsJson)
+        recipes = de.healthbuddy.app.food.Recipes.fromJson(prefs.recipesJson)
+        coachMessages = de.healthbuddy.app.coach.Coach.fromJson(prefs.coachChat)
+        reviewKeys = loadReview()
+        photos = progressPhotos.all()
+        de.healthbuddy.app.food.Portions.loadCustom(prefs.customPieces)
+        de.healthbuddy.app.food.Learned.load(prefs.learnedFoods)
+        if (prefs.planDone) planWizardOpen = false
+        planVersion++
+    }
 }

@@ -760,7 +760,13 @@ class ScreenshotTest {
     }
 
     @Test fun daten_sichern() = sheet {
-        de.healthbuddy.app.ui.BackupCard("Gesichert ✓ Bewahre die Datei gut auf.", {}, {})
+        val data = HealthData(List(412) { SavedFood(1, 0, "", 0.0, 0) }, List(31) { SavedWorkout(1, 2, 0, 0, "") }, List(40) { SavedWeight(1, 0, 80.0) })
+        de.healthbuddy.app.ui.BackupCard("Gesichert ✓ " + BackupText.counts(data, 6, 3) + " Bewahre die Datei gut auf.", {}, {})
+    }
+
+    @Test fun daten_einlesen() = sheet {
+        val data = HealthData(List(405) { SavedFood(1, 0, "", 0.0, 0) }, List(31) { SavedWorkout(1, 2, 0, 0, "") }, List(38) { SavedWeight(1, 0, 80.0) })
+        de.healthbuddy.app.ui.BackupCard("Eingelesen ✓ " + BackupText.imported(data, 9) + " " + BackupText.hint(6, 3, keysMissing = true), {}, {})
     }
 
     @Test fun sport_gym() = sheet {

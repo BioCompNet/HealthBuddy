@@ -18,7 +18,7 @@ data class ProgressPhoto(val file: File, val date: LocalDate) {
  */
 class ProgressPhotos(context: Context) {
     private val app = context.applicationContext
-    private val dir = File(app.filesDir, "progress").apply { mkdirs() }
+    internal val dir = File(app.filesDir, "progress").apply { mkdirs() }
 
     fun all(): List<ProgressPhoto> = dir.listFiles { f -> f.extension == "jpg" }.orEmpty()
         .mapNotNull { f -> runCatching { ProgressPhoto(f, LocalDate.parse(f.name.take(10))) }.getOrNull() }

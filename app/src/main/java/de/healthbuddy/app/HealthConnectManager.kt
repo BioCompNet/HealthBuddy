@@ -17,6 +17,7 @@ import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
@@ -204,14 +205,15 @@ class HealthConnectManager(private val context: Context) {
     private suspend fun <T : androidx.health.connect.client.records.Record> readAll(
         type: kotlin.reflect.KClass<T>,
         range: TimeRangeFilter,
+        origins: Set<DataOrigin> = emptySet(),
     ): List<T> {
         val out = mutableListOf<T>()
         var token: String? = null
         do {
-            val r = client.readRecords(ReadRecordsRequest(type, range, pageToken = token))
+            val r = client.readRecords(ReadRecordsRequest(type, range, dataOriginFilter = origins, pageToken = token))
             out += r.records
             token = r.pageToken
-        } while (token != null)
+        } while (!token.isNullOrEmpty())
         return out
     }
 
@@ -595,6 +597,80 @@ class HealthConnectManager(private val context: Context) {
                 )
             )
         )
+    }
+
+    // ---------- Sicherung (DataBackup) ----------
+
+    /**
+     * Alles selbst Eingetragene, ohne Zeitgrenze, dazu jedes Gewicht (auch von der Waage).
+     * Lesefehler werden durchgereicht, damit eine Sicherung nie unbemerkt unvollständig ist.
+     */
+    suspend fun exportOwn(): HealthData {
+        val own = setOf(DataOrigin(context.packageName))
+        val now = Instant.now()
+        val always = TimeRangeFilter.before(now.plus(Duration.ofDays(1)))
+        val foods = readAll(NutritionRecord::class, always, own).map {
+            SavedFood(
+                it.endTime.toEpochMilli(), offsetOf(it.endZoneOffset, it.endTime), it.name ?: "Essen", it.energy?.inKilocalories ?: 0.0, it.mealType,
+                it.protein?.inGrams ?: 0.0, it.totalCarbohydrate?.inGrams ?: 0.0, it.totalFat?.inGrams ?: 0.0, it.sugar?.inGrams ?: 0.0,
+            )
+        }
+        val kcal = readAll(ActiveCaloriesBurnedRecord::class, always, own).associate { it.metadata.clientRecordId to it.energy.inKilocalories }
+        val workouts = readAll(ExerciseSessionRecord::class, always, own).map {
+            val id = it.metadata.clientRecordId
+            SavedWorkout(
+                it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), offsetOf(it.startZoneOffset, it.startTime), it.exerciseType,
+                it.title ?: exerciseName(it.exerciseType), id?.let { c -> kcal["$c-kcal"] }, id,
+            )
+        }
+        // Werte anderer Apps, die älter als 30 Tage sind, gibt es nur mit dem Recht auf den ganzen Verlauf
+        val history = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in client.permissionController.getGrantedPermissions()
+        val others = if (history) always else TimeRangeFilter.between(now.minus(Duration.ofDays(29)), now.plus(Duration.ofDays(1)))
+        val weights = (readAll(WeightRecord::class, always, own) + readAll(WeightRecord::class, others))
+            .distinctBy { it.metadata.id }
+            .map { SavedWeight(it.time.toEpochMilli(), offsetOf(it.zoneOffset, it.time), it.weight.inKilograms) }
+        return HealthData(foods.sortedBy { it.time }, workouts.sortedBy { it.start }, weights.sortedBy { it.time })
+    }
+
+    private fun offsetOf(offset: ZoneOffset?, t: Instant): Int = (offset ?: ZoneId.systemDefault().rules.getOffset(t)).totalSeconds
+
+    /** Schreibt aus einer Sicherung, was hier noch fehlt, und gibt genau das zurück. */
+    suspend fun importOwn(saved: HealthData): HealthData {
+        val new = HealthBackup.missing(saved, exportOwn())
+        val records = mutableListOf<androidx.health.connect.client.records.Record>()
+        new.foods.forEach {
+            val t = Instant.ofEpochMilli(it.time)
+            val o = ZoneOffset.ofTotalSeconds(it.offset)
+            fun grams(g: Double) = g.takeIf { v -> v > 0 }?.let { v -> Mass.grams(v) }
+            records += NutritionRecord(
+                startTime = t.minusSeconds(60), startZoneOffset = o, endTime = t, endZoneOffset = o, metadata = Metadata.manualEntry(),
+                name = it.name, energy = Energy.kilocalories(it.kcal), protein = grams(it.proteinG),
+                totalCarbohydrate = grams(it.carbsG), totalFat = grams(it.fatG), sugar = grams(it.sugarG), mealType = it.mealType,
+            )
+        }
+        new.workouts.forEach {
+            val a = Instant.ofEpochMilli(it.start)
+            val b = Instant.ofEpochMilli(it.end)
+            val o = ZoneOffset.ofTotalSeconds(it.offset)
+            val id = it.clientId ?: ("workout-" + java.util.UUID.randomUUID())
+            // kcal zuerst: bricht das Schreiben dazwischen ab, holt ein zweites Einlesen das Training samt kcal nach
+            if (it.kcal != null && it.kcal > 0) records += ActiveCaloriesBurnedRecord(
+                startTime = a, startZoneOffset = o, endTime = b, endZoneOffset = o,
+                energy = Energy.kilocalories(it.kcal), metadata = Metadata.manualEntry(clientRecordId = "$id-kcal"),
+            )
+            records += ExerciseSessionRecord(
+                startTime = a, startZoneOffset = o, endTime = b, endZoneOffset = o,
+                metadata = Metadata.manualEntry(clientRecordId = id), exerciseType = it.type, title = it.title,
+            )
+        }
+        new.weights.forEach {
+            records += WeightRecord(
+                time = Instant.ofEpochMilli(it.time), zoneOffset = ZoneOffset.ofTotalSeconds(it.offset),
+                weight = Mass.kilograms(it.kg), metadata = Metadata.manualEntry(),
+            )
+        }
+        records.chunked(500).forEach { client.insertRecords(it) }
+        return new
     }
 
     suspend fun deleteFood(id: String) {
