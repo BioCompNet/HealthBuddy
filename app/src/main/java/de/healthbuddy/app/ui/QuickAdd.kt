@@ -267,7 +267,7 @@ internal fun TemplateRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (t.proteinG >= 1) ProteinPill(t.kcal, t.proteinG, Modifier.padding(end = 6.dp), dark = false, text = "${t.proteinG.roundToInt()} g")
                 Text(
-                    "${t.kcal.roundToInt()} kcal" + (if (t.count > 1) " · ${t.count}×" else "") + (note?.let { " · $it" } ?: ""),
+                    "${t.kcal.roundToInt()} kcal" + (note?.let { " · $it" } ?: if (t.count > 1) " · ${t.count}×" else ""),
                     fontSize = 11.5.sp, color = Color(0xFF6E6890), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

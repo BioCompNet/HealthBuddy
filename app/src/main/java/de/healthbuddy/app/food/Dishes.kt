@@ -65,13 +65,13 @@ object Dishes {
         (favorites + (recent + find(all, "", Sort.OFTEN).map { it.food }).distinctBy { it.key }.filter { r -> favorites.none { it.key == r.key } })
             .take(maxOf(rows, favorites.size))
 
-    /** „vor 5 Wochen“, erst ab zwei Wochen, sonst null. */
+    /** „vor 5 Wo.“ (kurz, damit es in die Zeile passt), erst ab zwei Wochen, sonst null. */
     fun ago(last: Long, now: Long = System.currentTimeMillis()): String? {
         val days = (now - last) / 86_400_000L
         return when {
             days < 14 -> null
-            days < 60 -> "vor ${days / 7} Wochen"
-            days < 730 -> "vor ${days / 30} Monaten"
+            days < 60 -> "vor ${days / 7} Wo."
+            days < 730 -> "vor ${days / 30} Mon."
             else -> "vor ${days / 365} Jahren"
         }
     }

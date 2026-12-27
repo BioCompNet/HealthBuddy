@@ -31,7 +31,7 @@ class DishesTest {
         val all = Dishes.merge(old, many)
         assertEquals(61, all.size)
         assertEquals("Linsensuppe", Dishes.find(all, "lins", Dishes.Sort.NAME).single().food.name)
-        assertEquals("vor 8 Wochen", Dishes.ago(t0, t0 + 59 * day))
+        assertEquals("vor 8 Wo.", Dishes.ago(t0, t0 + 59 * day))
         assertNull(Dishes.ago(t0, t0 + 3 * day))
     }
 
