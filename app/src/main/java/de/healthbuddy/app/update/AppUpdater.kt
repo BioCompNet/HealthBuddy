@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -32,15 +33,24 @@ import java.util.zip.ZipInputStream
  */
 class AppUpdater(private val context: Context, private val scope: CoroutineScope) {
     private val sp = context.getSharedPreferences("healthbuddy_update", Context.MODE_PRIVATE)
+    /** Laden und Installieren. */
     private var job: Job? = null
+    private var checkJob: Job? = null
 
     var state: UpdateState
         get() = Companion.state
         private set(value) { Companion.state = value }
 
-    /** Einmal am Tag beim Öffnen nachsehen. */
+    /** Beim Öffnen nachsehen und bei einer neuen Version fragen. */
     var auto by mutableStateOf(sp.getBoolean("auto", true))
         private set
+    /** Neue Version, nach der die App gleich von selbst fragen soll. */
+    var ask by mutableStateOf<UpdateInfo?>(null)
+        private set
+    private var lastOk by mutableStateOf(sp.getLong("checked_at", 0))
+    private var lastFail by mutableStateOf(sp.getLong("failed_at", 0))
+    /** Für die Einstellungen: wann zuletzt nachgesehen wurde und ob es geklappt hat. */
+    val lastCheck: String? get() = UpdateRules.lastCheckText(lastOk, lastFail)
     /** An diesem Tag wurde „Später“ getippt: der Streifen kommt erst morgen wieder. */
     private var laterDay by mutableStateOf(sp.getString("later_day", null))
 
@@ -55,7 +65,7 @@ class AppUpdater(private val context: Context, private val scope: CoroutineScope
     fun changeAuto(on: Boolean) {
         auto = on
         sp.edit().putBoolean("auto", on).apply()
-        if (on) checkDaily()
+        if (on) checkOnOpen() else ask = null
     }
 
     fun later() {
@@ -64,32 +74,69 @@ class AppUpdater(private val context: Context, private val scope: CoroutineScope
         sp.edit().putString("later_day", today).apply()
     }
 
-    /** Beim Öffnen: ein schon gefundenes Update zeigen, sonst höchstens einmal am Tag fragen. */
-    fun checkDaily() {
-        if (!auto || state != UpdateState.Idle && state != UpdateState.UpToDate) return
-        sp.getString("found", null)?.let(UpdateInfo::parse)?.takeIf { it.code > installedCode }?.let { state = UpdateState.Available(it) }
-        if (sp.getString("checked_day", null) != LocalDate.now().toString()) check(quiet = true)
+    /** Das Fenster ist offen: für diese Version nicht noch einmal von selbst fragen. */
+    fun asked() {
+        ask?.let { sp.edit().putLong("asked_code", it.code).apply() }
+        ask = null
     }
 
-    /** [quiet]: ohne Netz oder bei Fehlern nichts melden. */
+    /** Bei jedem Öffnen: ein schon gefundenes Update zeigen und nachsehen, ob es etwas Neueres gibt. */
+    fun checkOnOpen() {
+        val s = state
+        if (!auto || s is UpdateState.NeedsPermission || s is UpdateState.Loading || s is UpdateState.Installing) return
+        if (s !is UpdateState.Available) sp.getString("found", null)?.let(UpdateInfo::parse)?.let(::offer)
+        if (UpdateRules.due(System.currentTimeMillis(), lastOk)) check(quiet = true)
+    }
+
+    private fun offer(info: UpdateInfo) {
+        if (info.code <= installedCode) return
+        state = UpdateState.Available(info)
+        if (auto && UpdateRules.shouldAsk(info.code, installedCode, sp.getLong("asked_code", 0))) ask = info
+    }
+
+    /** [quiet]: läuft nebenbei. Klappt es nicht, steht das nur in den Einstellungen. */
     fun check(quiet: Boolean = false) {
         if (job?.isActive == true) return
-        val before = state
+        if (checkJob?.isActive == true) { if (quiet) return else checkJob?.cancel() }
         if (!quiet) state = UpdateState.Checking
-        job = scope.launch {
-            val json = withContext(Dispatchers.IO) { runCatching { fetchText(UpdateInfo.BASE + "version.json") } }
-            val info = json.getOrNull()?.let(UpdateInfo::parse)
-            if (info == null) {
-                state = if (quiet) before else UpdateState.Failed("Ich konnte gerade nicht nachsehen. Bist du online?", null)
-                return@launch
+        checkJob = scope.launch {
+            var info = latest()
+            // direkt nach dem Entsperren ist das Netz oft noch nicht da
+            for (wait in if (quiet) listOf(3_000L, 10_000L) else emptyList()) {
+                if (info != null) break
+                delay(wait)
+                info = latest()
             }
-            sp.edit().putString("found", json.getOrNull()).putString("checked_day", LocalDate.now().toString()).apply()
-            state = if (info.code > installedCode) UpdateState.Available(info) else UpdateState.UpToDate
+            when {
+                info == null -> if (!quiet) state = UpdateState.Failed("Ich konnte gerade nicht nachsehen. Bist du online?", null)
+                info.code > installedCode -> offer(info)
+                else -> state = UpdateState.UpToDate
+            }
+            // von Hand gesucht: das Ergebnis steht schon da, kein Fenster darüber
+            if (!quiet) asked()
         }
     }
 
-    fun start(info: UpdateInfo) {
+    /** Fragt GitHub und merkt sich, ob es geklappt hat. */
+    private suspend fun latest(): UpdateInfo? {
+        val json = withContext(Dispatchers.IO) { runCatching { fetchText(UpdateInfo.BASE + "version.json") }.getOrNull() }
+        val info = json?.let(UpdateInfo::parse)
+        val now = System.currentTimeMillis()
+        if (info != null) {
+            lastOk = now
+            lastFail = 0
+            sp.edit().putString("found", json).putLong("checked_at", now).putLong("failed_at", 0).apply()
+        } else {
+            lastFail = now
+            sp.edit().putLong("failed_at", now).apply()
+        }
+        return info
+    }
+
+    fun start(found: UpdateInfo) {
         if (job?.isActive == true) return
+        checkJob?.cancel()
+        var info = found
         if (!context.packageManager.canRequestPackageInstalls()) {
             state = UpdateState.NeedsPermission(info)
             return
@@ -97,6 +144,8 @@ class AppUpdater(private val context: Context, private val scope: CoroutineScope
         state = UpdateState.Loading(info, 0)
         job = scope.launch {
             try {
+                // inzwischen kann es eine noch neuere Version geben, alte Dateien werden auf GitHub gelöscht
+                latest()?.takeIf { it.code > info.code }?.let { info = it; state = UpdateState.Loading(it, 0) }
                 withContext(Dispatchers.IO) {
                     val zip = download(info)
                     state = UpdateState.Installing(info)

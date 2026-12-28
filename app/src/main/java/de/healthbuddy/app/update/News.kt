@@ -23,6 +23,8 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("update-fragen", dec(29), "📲", "Die App fragt nach Updates", "Beim Öffnen sieht die App selbst nach, ob es eine neue Version gibt, und fragt dich dann einmal.", NewsTarget.UPDATE),
+
         NewsItem("sammeln", dec(28), "🧺", "Mehrere Sachen auf einmal", "Leg beim Eintragen alles nacheinander dazu, prüfe es und trag es am Ende mit einem Knopf ein."),
         NewsItem("meine-gerichte", dec(28), "🍽️", "Meine Gerichte", "Was du einmal eingetragen hast, bleibt gemerkt. Beim Eintragen führt „Alle ansehen“ zur ganzen Liste mit Suche."),
         NewsItem("gerichte-sagen", dec(28), "🎙️", "Deine Gerichte beim Sagen", "Nennst du ein Gericht, das du als ganze Portion eingetragen hast, oder einen Favoriten, nimmt die App deine eigenen Werte."),

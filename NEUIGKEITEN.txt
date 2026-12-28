@@ -1,8 +1,5 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Mehrere Sachen auf einmal eintragen
-🧺 Nacheinander sammeln, prüfen und am Ende alles mit einem Knopf eintragen
-🍽️ „Meine Gerichte“ bleiben dauerhaft gemerkt, mit Suche auf eigener Seite
-🎙️ Beim Sagen erkennt die App jetzt auch deine Gerichte und Favoriten
-🏷️ Gescanntes und selbst Angelegtes steht in der Suche ganz oben
+Die App fragt selbst nach Updates
+📲 Beim Öffnen sieht die App nach und fragt: jetzt aktualisieren, ja oder nein?

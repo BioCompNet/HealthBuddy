@@ -178,7 +178,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         vm.refresh()
         vm.updater.resume()
-        vm.updater.checkDaily()
+        vm.updater.checkOnOpen()
     }
 
     private fun actionFor(intent: Intent?): StartAction? = when (intent?.action) {
