@@ -66,7 +66,7 @@ class HomeFullTest {
     @Test fun neu_startseite_ende() = part(2, extra = true)
 
     /** Handy im Dunkelmodus: alle Kacheln müssen hell und lesbar bleiben. */
-    @Test fun dunkel_kacheln() = part(0, dark = true, sick = false)
+    @Test fun dunkel_kacheln() = part(1, dark = true, sick = false)
 
     private fun part(k: Int, layout: Int = 2, extra: Boolean = false, dark: Boolean = false, sick: Boolean = true) {
         val s = ScreenshotTest()
