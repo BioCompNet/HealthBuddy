@@ -64,8 +64,10 @@ internal object QuickLine {
 internal class Amounts(val food: FoodTemplate) {
     private val a = AmountEdit.forEntry(food.name, food.kcal, food.proteinG, food.carbsG, food.fatG, NutritionTable.lookup(AmountEdit.split(food.name).base), food.sugarG)
     val base: String get() = a.base
-    val count: Double get() = a.count
-    val unit: PortionUnit get() = a.units[a.unitIndex]
+    /** Wer Gramm eingetragen hat, sieht auch Gramm und nicht „1 Filet“. */
+    private val typed = AmountEdit.split(food.name).takeIf { it.unitWord?.lowercase() in setOf("g", "gramm", "ml", "milliliter") }?.number?.takeIf { it > 0 }
+    val count: Double = typed ?: a.count
+    val unit: PortionUnit = if (typed != null) Portions.gramUnit(a.base) else a.units[a.unitIndex]
     val grams: Boolean get() = unit.grams <= 1.0
     /** „150 g“, „2 Stück“, „1 Portion“ */
     val text: String get() = if (grams) "${Math.round(count)} ${Units.short(base)}" else "${Portions.formatCount(count)} ${unit.label(count)}"
