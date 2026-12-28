@@ -119,6 +119,9 @@ class DesignTest {
         assertEquals(600.0, b.kcal, 0.5)
         assertEquals("300 g", Amounts(b).text)
         assertEquals("Lachs", Amounts(b).base)
+        assertEquals("1 Schale", Amounts(FoodTemplate("Salat, 1 Schale", 105.0, 2.0)).text)
+        assertEquals("1 Portion", Amounts(FoodTemplate("Lachs mit Kartoffeln", 580.0, 38.0)).text)
+        assertEquals(870.0, Amounts(FoodTemplate("Lachs mit Kartoffeln", 580.0, 38.0)).with(1.5).kcal, 0.5)
         // viele kleine Schritte dürfen nicht wegdriften
         var f = FoodTemplate("Lachs, 150 g", 300.0, 31.0)
         repeat(30) { f = Amounts(f).with(Amounts(f).count + 10) }

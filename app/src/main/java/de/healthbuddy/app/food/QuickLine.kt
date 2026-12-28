@@ -64,10 +64,18 @@ internal object QuickLine {
 internal class Amounts(val food: FoodTemplate) {
     private val a = AmountEdit.forEntry(food.name, food.kcal, food.proteinG, food.carbsG, food.fatG, NutritionTable.lookup(AmountEdit.split(food.name).base), food.sugarG)
     val base: String get() = a.base
-    /** Wer Gramm eingetragen hat, sieht auch Gramm und nicht „1 Filet“. */
-    private val typed = AmountEdit.split(food.name).takeIf { it.unitWord?.lowercase() in setOf("g", "gramm", "ml", "milliliter") }?.number?.takeIf { it > 0 }
-    val count: Double = typed ?: a.count
-    val unit: PortionUnit = if (typed != null) Portions.gramUnit(a.base) else a.units[a.unitIndex]
+    private val said = AmountEdit.split(food.name)
+    private val word = said.unitWord?.lowercase()
+    private val typed = said.number?.takeIf { it > 0 && word != null }
+    private val known = a.units[a.unitIndex].takeIf { u -> u.singular.equals(word, true) || u.plural.equals(word, true) }
+    /** Die Menge steht so da, wie sie eingetragen wurde: „150 g“ wird nicht zu „1 Filet“ und „1 Schale“ nicht zu geschätzten Gramm. */
+    val count: Double = if (known != null) a.count else typed ?: 1.0
+    val unit: PortionUnit = when {
+        known != null -> known
+        typed == null || word == null -> AmountEdit.PORTION
+        word in setOf("g", "gramm", "ml", "milliliter") -> Portions.gramUnit(a.base)
+        else -> PortionUnit(said.unitWord!!, said.unitWord, 100.0)
+    }
     val grams: Boolean get() = unit.grams <= 1.0
     /** „150 g“, „2 Stück“, „1 Portion“ */
     val text: String get() = if (grams) "${Math.round(count)} ${Units.short(base)}" else "${Portions.formatCount(count)} ${unit.label(count)}"

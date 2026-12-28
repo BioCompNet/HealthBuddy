@@ -48,6 +48,11 @@ def flow(name, *labels):
     start(); done = []
     for l in labels:
         if l.startswith("="): sh("input text '" + l[1:] + "'"); time.sleep(1.5); done.append(l); continue
+        if l == "@":
+            e = next((e for e in nodes().iter("node") if e.get("class") == "android.widget.EditText"), None)
+            if e is None: print(f"::warning::{D} {name}: kein Textfeld"); shot(name + "-fehlt"); return
+            b = list(map(int, re.findall(r"\d+", e.get("bounds")))); sh("input tap %d %d" % (b[0] + 60, (b[1] + b[3]) // 2)); time.sleep(1.5); continue
+        if l == "drag": sh("input swipe 850 1950 300 1950 400"); time.sleep(1.5); done.append(l); crash([name]); continue
         if l == "<": sh("input keyevent BACK"); time.sleep(1.2); continue
         ok = tap(l); done.append(l)
         if crash([name] + done): return
@@ -58,36 +63,13 @@ print(adb("install", "-g", "HealthBuddy.apk"))
 sh(f"am start -n {P}/.MainActivity"); time.sleep(5); prefs(D)
 for p in re.findall(r"android\.permission\.[\w.]+", open("app/src/main/AndroidManifest.xml").read()): sh(f"pm grant {P} {p}")
 start(); time.sleep(3); shot("start"); crash(["start"])
-if D == "COCKPIT":
-    flow("tippen", "Essen eintragen", "lachs", "=apfel%s150%sbanane", "Dazulegen", "eintragen")
-if D == "WOCHENPLAN":
-    flow("vorschlag", "Vorschlagen"); flow("gegessen", "So gegessen"); flow("einkauf", "Einkauf")
-if D == "BAUSTEINE":
-    flow("umbauen", "Umbauen", "Sport", "Fertig")
-# alles antippen, Bildschirm für Bildschirm
-SKIP = ("Bisheriges Design", "Cockpit", "Drehrad", "Bausteine", "Wochenplan", "Daten sichern", "löschen", "Löschen", "Zurücksetzen")
-queue = [[]]; known = set(); taps = 0
-while queue and time.time() < END:
-    path = queue.pop(0); start(); ok = all(tap(l) for l in path); r = nodes()
-    if crash(path) or not ok or r is None: continue
-    k = key(r)
-    if k in known: continue
-    known.add(k)
-    if path: shot("-".join(path[-1:]))
-    todo = [l for l, _ in clicks(r) if not any(s in l for s in SKIP)][:26]
-    for l in todo:
-        if time.time() > END: break
-        if not tap(l):
-            start(); [tap(x) for x in path]
-            if not tap(l): continue
-        taps += 1; q = nodes()
-        if crash(path + [l]): start(); [tap(x) for x in path]; continue
-        own = q is not None and any(e.get("package") == P for e in q.iter("node"))
-        if own and key(q) not in known and len(path) < 2: queue.append(path + [l])
-        if q is not None and key(q) == k: continue
-        sh("input keyevent BACK"); time.sleep(.9); q = nodes()
-        if q is None or key(q) != k: start(); [tap(x) for x in path]
-print(f"::notice::{D}: {len(known)} Bildschirme, {taps} Tipper, {len(crashes)} Abstürze, offen {len(queue)}")
+F = {
+"COCKPIT": [("tippen", "Essen eintragen", "@", "=lachs%s150%sbanane%s120", "Dazulegen"), ("speichern", "Essen eintragen", "Eintragen"), ("gewicht", "Gewicht |"), ("wiegen", "Gewicht |", "Gewicht eintragen"), ("schlaf", "Schlaf |"), ("erinnern", "Schlaf |", "Erinnere"), ("sport", "Training |"), ("training", "Training |", "Training eintragen"), ("woche", "Woche"), ("monat", "Woche", "Monat"), ("technik", "Technik"), ("sichern", "Technik", "Alle Einstellungen"), ("coach", "Coach", "Wie esse"), ("menue", "Menü"), ("koerper", "Menü", "Körper"), ("rezepte", "Menü", "Rezepte"), ("fasten", "Menü", "Fasten"), ("neues", "Menü", "Neues"), ("wasser", "250 ml")],
+"DREHRAD": [("essen", "Essen eintragen"), ("tippen", "Essen eintragen", "Tippen"), ("tippen2", "Essen eintragen", "Tippen", "@", "=lachs%s150", "Dazulegen"), ("rad", "drag", "drag"), ("speichern", "Essen eintragen", "Eintragen"), ("gewicht", "Gewicht"), ("wiegen", "Gewicht", "Gewicht eintragen"), ("schlaf", "Schlaf"), ("sport", "Sport"), ("training", "Sport", "Training eintragen"), ("coach", "Coach", "Morgen 17:30"), ("verlauf", "Menü", "Verlauf"), ("woche", "Menü", "Woche"), ("einstellungen", "Menü", "Einstellungen")],
+"BAUSTEINE": [("suchen", "Snack", "Suchen"), ("suchen2", "Snack", "Suchen", "@", "=lachs%s150", "Dazulegen"), ("speichern", "Snack", "Eintragen"), ("gewicht", "Gewicht"), ("plus", "Gewicht", "100 g mehr", "Eintragen"), ("schlaf", "Schlaf"), ("umbauen", "Umbauen"), ("weg", "Umbauen", "Schritte entfernen", "Fertig"), ("coach", "Coach", "Wie esse"), ("eiweiss", "Eiweiß"), ("woche", "Menü", "Woche"), ("fotos", "Menü", "Fotos"), ("einstellungen", "Menü", "Einstellungen")],
+"WOCHENPLAN": [("vorschlag", "Vorschlagen"), ("planen", "Di | 29"), ("anders", "Doch anders"), ("tippen", "Essen eintragen", "Tippen", "@", "=lachs%s150", "Dazulegen"), ("speichern", "Essen eintragen", "Eintragen"), ("gegessen", "So gegessen"), ("einkauf", "Einkauf", "Zwiebeln"), ("ziel", "Ziel"), ("wiegen", "Ziel", "Gewicht eintragen"), ("bett", "Um 22"), ("bettan", "Um 22", "Schlafzeiten"), ("coach", "Coach", "Plan ändern"), ("sport", "Menü", "Sport"), ("einstellungen", "Menü", "Einstellungen")],
+}
+for f in F[D]: flow(*f)
 # Wechsel zurück zum bisherigen Design
 prefs(D); start(); r = nodes(); print("::notice::Knöpfe am Start: " + "; ".join(k for k, _ in clicks(r))[:600])
 m = next((k for k, _ in clicks(r) if "Alles" in k or "Menü" in k), None)
