@@ -1,0 +1,250 @@
+package de.healthbuddy.app.ui.design
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import de.healthbuddy.app.AiProvider
+import de.healthbuddy.app.FoodEntry
+import de.healthbuddy.app.HealthConnectManager
+import de.healthbuddy.app.MainViewModel
+import de.healthbuddy.app.analysis.Hydration
+import de.healthbuddy.app.coach.Coach
+import de.healthbuddy.app.food.Dishes
+import de.healthbuddy.app.food.QuickLine
+import de.healthbuddy.app.goal.GoalDirection
+import de.healthbuddy.app.goal.dayBudget
+import de.healthbuddy.app.ui.HomeData
+import de.healthbuddy.app.sport.SportCatalog
+import de.healthbuddy.app.sport.SpokenSport
+import de.healthbuddy.app.ui.AppDesign
+import de.healthbuddy.app.ui.AppTheme
+import de.healthbuddy.app.ui.InfoWindow
+import de.healthbuddy.app.ui.ScreenActions
+import de.healthbuddy.app.ui.SheetDialog
+import de.healthbuddy.app.ui.startBarcodeScan
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** Ein Design mit einer seiner Seiten zeichnen. Ohne ViewModel, damit sich alles als Bild prüfen lässt. */
+@Composable
+internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = when (design) {
+    AppDesign.COCKPIT -> Cockpit(page, d, acts)
+    AppDesign.DREHRAD -> Drehrad(page, d, acts)
+    AppDesign.BAUSTEINE -> Bausteine(page, d, acts)
+    AppDesign.WOCHENPLAN -> Wochenplan(page, d, acts)
+    AppDesign.CLASSIC -> Unit
+}
+
+/** Fenster, die der Startbildschirm für alle Designs bereithält. */
+internal class HostHooks(
+    val workout: () -> Unit, val editFood: (FoodEntry) -> Unit, val review: () -> Unit, val recipes: (Int) -> Unit, val ownFoods: (Int) -> Unit,
+    val dishes: (Int) -> Unit, val adjust: () -> Unit,
+)
+
+private fun onFoodPage(vm: MainViewModel) = vm.detail == "d:food" || vm.detail == "d:other"
+
+/** Gesammeltes ist eingetragen: die Essensseite schließen; bei „Doch anders“ fällt das Geplante weg. */
+internal fun saveFromDesign(vm: MainViewModel) {
+    if (vm.detail == "d:other") vm.weekPlan.dinner(LocalDate.now())?.takeIf { !it.done }?.let { vm.changePlan(vm.weekPlan.remove(it.id)) }
+    vm.saveBasket()
+    if (onFoodPage(vm)) vm.back()
+}
+
+/** Eintragen-Fenster des bisherigen Designs auf die Essensseite umleiten. */
+internal fun openFoodPage(vm: MainViewModel, meal: Int) {
+    vm.designMeal = meal
+    vm.quickMeal = null
+    if (!onFoodPage(vm)) vm.openDetail("d:food")
+}
+
+@Composable
+internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenActions, places: SaveableStateHolder?, hooks: HostHooks) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) vm.changeBedReminder(true) }
+    val page = vm.detail?.takeIf { it.startsWith("d:") }?.removePrefix("d:") ?: ""
+    val ideas = remember(vm.summary, vm.recipes, vm.favorites, vm.recentFoods) { vm.suggestions() }
+    val build = remember { Regex("Build \\d+").find(de.healthbuddy.app.ui.appVersionText(context))?.value ?: "" }
+    val d = dashOf(vm, home, ideas, hooks, build)
+    // Sagen, Foto und Scan gehören auf der Essensseite zur offenen Mahlzeit, sonst zu keiner
+    val meal = { vm.pendingMealType = if (onFoodPage(vm)) d.meal else null }
+    val acts = Acts(
+        open = { p -> if (p == "food") openFoodPage(vm, HealthConnectManager.guessMealType()) else { if (p == "other") vm.designMeal = androidx.health.connect.client.records.MealType.MEAL_TYPE_DINNER; vm.openDetail("d:$p") } },
+        back = { if (vm.canGoBack) vm.back() else vm.openTab(0) },
+        classic = { vm.openDetail(it) },
+        tab = { t, s -> vm.jumpTo(t, s) },
+        menu = { menu = true },
+        eat = { vm.openQuickAdd(it) },
+        speak = { meal(); actions.speak() },
+        camera = { meal(); actions.camera() },
+        scan = { meal(); startBarcodeScan(context) { code -> vm.scanned(code) } },
+        search = { line ->
+            val parts = QuickLine.split(line)
+            val known = parts.map { it to QuickLine.resolve(it, vm.ownFoods, Dishes.visible(vm.dishes).map { x -> x.food }) }
+            known.mapNotNull { it.second }.takeIf { it.isNotEmpty() }?.let { vm.collect(it, d.meal) }
+            // was die Tabelle nicht kennt, schätzt die KI
+            known.filter { it.second == null }.map { it.first }.takeIf { it.isNotEmpty() }?.let { rest ->
+                vm.pendingMealType = d.meal
+                vm.analyzeText(rest.joinToString(", ") { p -> listOfNotNull(p.amount?.let { a -> n1(a).removeSuffix(",0") }, p.unit ?: p.amount?.let { a -> if (a > 12) "g" else null }, p.name).joinToString(" ") }, fromVoice = false)
+            }
+        },
+        recipes = { hooks.recipes(d.meal) },
+        allDishes = { hooks.dishes(d.meal) },
+        fridge = actions.fridgeCamera,
+        basket = { vm.changeBasket(it) },
+        saveBasket = { saveFromDesign(vm) },
+        basketDetails = {
+            if (!vm.basket.isEmpty) vm.basketOpen = true
+            // noch nichts gesammelt: Mahlzeit durchschalten
+            else vm.designMeal = MEALS[(MEALS.indexOf(vm.designMeal) + 1) % MEALS.size]
+        },
+        editFood = hooks.editFood,
+        water = { vm.addWater(it) },
+        waterInfo = { vm.window = InfoWindow.Water },
+        stepsInfo = { vm.window = InfoWindow.Steps },
+        dayInfo = { vm.window = InfoWindow.Day(it) },
+        todayInfo = { vm.window = InfoWindow.Today },
+        weightInfo = { vm.window = InfoWindow.Weight },
+        addWeight = { vm.addWeight(it) },
+        addSport = { s, min -> if (s == null) hooks.workout() else vm.spokenSport = SpokenSport(s, min?.toLong(), null) },
+        session = { w -> vm.window = InfoWindow.Session(w, vm.sportReport?.zones.orEmpty()) },
+        ask = { vm.askCoach(it) },
+        provider = { p ->
+            val ready = when (p) { AiProvider.GROQ -> vm.prefs.groqApiKey.isNotBlank() && vm.prefs.groqAllowed; AiProvider.CLOUD -> vm.prefs.geminiApiKey.isNotBlank(); else -> true }
+            if (ready) vm.chooseAi(p) else vm.jumpTo(3, "ai")
+        },
+        plan = { vm.changePlan(it) },
+        eatPlanned = { vm.eatPlanned(it) },
+        board = { vm.changeBoard(it) },
+        bedReminder = { on ->
+            if (on && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else vm.changeBedReminder(on)
+        },
+        update = { if (vm.updater.offer != null) vm.window = InfoWindow.Update else vm.jumpTo(3, "update") },
+        share = { text -> runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Einkaufsliste teilen")) } },
+    )
+    if (places != null) places.SaveableStateProvider("design ${vm.placeId}") { DesignPage(AppTheme.design, page, d, acts) } else DesignPage(AppTheme.design, page, d, acts)
+    if (menu) SheetDialog({ menu = false }) {
+        MenuCard(d.teen, onClose = { menu = false }, onDesign = { menu = false; vm.chooseDesign(it) }, onPick = { menu = false
+            when (it) {
+                "history" -> vm.jumpTo(1); "body" -> vm.jumpTo(2); "settings" -> vm.jumpTo(3); "own" -> hooks.ownFoods(HealthConnectManager.guessMealType()); "recipes" -> hooks.recipes(HealthConnectManager.guessMealType())
+                "ideas" -> vm.suggestOpen = true; "fridge" -> actions.fridgeCamera(); "gallery" -> { vm.pendingMealType = null; actions.gallery() }
+                "refresh" -> vm.resync(actions.requestHealthPermissions)
+                else -> vm.openDetail(it)
+            }
+        })
+    }
+}
+
+private val MEALS = listOf(1, 2, 3, 4)
+
+private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy.app.food.Suggestion>, hooks: HostHooks, build: String): Dash {
+    @Suppress("UNUSED_VARIABLE") val v = vm.settingsVersion
+    val p = vm.prefs
+    val s = vm.summary
+    val today = LocalDate.now()
+    val gain = p.direction == GoalDirection.GAIN
+    val teen = p.age in 1..17
+    val notices = buildList {
+        vm.updater.offer?.let { add(Notice("Neue Version ist da") { vm.window = InfoWindow.Update }) }
+        if (!vm.basket.isEmpty) add(Notice("${vm.basket.countText} gesammelt, noch nicht eingetragen") { openFoodPage(vm, vm.basket.meal) })
+        vm.illness?.let { add(Notice(it.title) { vm.openDetail("recovery") }) }
+        if (home.adjustNote != null) add(Notice(if (home.adjustOfferKcal > 0) "Vorschlag für dein Tagesziel ansehen" else "Dein Tagesziel wurde angepasst") { hooks.adjust() })
+        if (vm.toReview.isNotEmpty() && LocalTime.now().hour >= 18) add(Notice(if (vm.toReview.size == 1) "1 Schätzung von heute prüfen" else "${vm.toReview.size} Schätzungen von heute prüfen", hooks.review))
+        if (vm.week != null && today.dayOfWeek.value in listOf(1, 7)) add(Notice("Dein Wochenbericht ist da") { vm.openDetail("week") })
+    }
+    return Dash(
+        today = today, now = LocalTime.now(), direction = p.direction, simple = p.simpleMode, teen = teen,
+        budget = dayBudget(p.dailyKcalGoal, s.workoutKcal, p.sportCreditPct), kcalGoal = p.dailyKcalGoal, eaten = s.eatenKcal, protein = s.proteinG, proteinGoal = p.effectiveProteinG,
+        foods = s.foods, workouts = s.workouts, steps = s.steps, stepGoal = vm.effectiveStepGoal, sleepMin = s.sleepMinutes?.takeIf { it > 0 }, sleepGoalH = p.sleepGoalHours,
+        waterMl = vm.waterOwnMl + vm.waterOtherMl, waterGoal = Hydration.goalMl(p.sex, p.age, s.workouts.sumOf { it.minutes }),
+        weights = vm.weights.groupBy { it.time.atZone(ZoneId.systemDefault()).toLocalDate() }.map { (day, l) -> day to l.last().kg }.sortedBy { it.first },
+        startKg = p.startWeightKg.toDouble(), targetKg = p.targetWeightKg.toDouble(), trend = vm.trend, readiness = vm.readiness, illness = vm.illness,
+        sleep = vm.sleepReport?.takeIf { s.sleepMinutes == null || it.night.date == today }, sport = vm.sportReport, trainings = vm.trainings, pulse = vm.dayPulse, history = vm.history, credit = vm.creditByDay, week = vm.week, streak = home.streak.days,
+        strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, enduranceMin = vm.enduranceWeek, enduranceGoal = p.enduranceMinutesGoal,
+        often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
+        basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),
+        costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, plan = vm.weekPlan, board = vm.boardText,
+        recentSports = SportCatalog.quick(p.recentSports, 4), notices = notices, version = build, updateReady = vm.updater.offer != null, syncing = vm.loading,
+    )
+}
+
+/** Menü mit allem, was auf dem Start eines Designs keinen eigenen Platz hat. */
+@Composable
+internal fun MenuCard(teen: Boolean, onClose: () -> Unit, onDesign: (AppDesign) -> Unit, onPick: (String) -> Unit) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState()).padding(16.dp),
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Alles in der App", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        Text("Schließen", Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClose).padding(10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+    }
+    val entries = listOf(
+        "history" to "📈 Verlauf", "body" to "📏 Körper", "photos" to "📷 Fotos", "trend" to "🎯 Prognose", "protein" to "🥚 Eiweiß", "recovery" to "💚 Erholung", "sleep" to "🌙 Schlaf", "sport" to "🏃 Sport", "week" to "🗓️ Woche",
+        "coach" to "💬 Coach", "ideas" to "🍽️ Was esse ich?", "fridge" to "🧊 Kühlschrank", "gallery" to "🖼️ Foto wählen", "recipes" to "🍲 Rezepte", "own" to "📦 Lebensmittel", "fasting" to "⏳ Fasten", "news" to "✨ Neues", "refresh" to "🔄 Neu laden", "settings" to "⚙️ Einstellungen",
+    ).filter { !(teen && it.first == "fasting") }
+    entries.chunked(2).forEach { two ->
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            two.forEach { (k, t) -> Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(role = Role.Button) { onPick(k) }.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { Text(t, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface) } }
+            if (two.size == 1) Box(Modifier.weight(1f))
+        }
+    }
+    Text("Design", Modifier.padding(top = 16.dp), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
+    DesignPicker(AppTheme.design, onDesign)
+}
+
+/** Die fünf Designs mit ihren Farben; wirkt sofort. */
+@Composable
+internal fun DesignPicker(selected: AppDesign, onPick: (AppDesign) -> Unit) = Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    AppDesign.entries.forEach { t ->
+        val sel = t == selected
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (sel) 1f else .5f))
+                .then(if (sel) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)) else Modifier)
+                .clickable(onClickLabel = "Design ${t.label}") { onPick(t) }.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-7).dp)) { t.swatches.forEach { c -> Box(Modifier.size(24.dp).clip(CircleShape).background(c).border(1.5.dp, Color.White, CircleShape)) } }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(t.label + if (sel) " ✓" else "", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text(t.hint, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 15.sp)
+            }
+        }
+    }
+}

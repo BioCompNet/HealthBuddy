@@ -137,6 +137,7 @@ internal fun tryNews(vm: MainViewModel, context: android.content.Context, target
         NewsTarget.FRIDGE, NewsTarget.SUGGEST -> { vm.jumpTo(0); vm.suggestOpen = true }
         NewsTarget.SCAN -> { vm.jumpTo(0); vm.pendingMealType = null; startBarcodeScan(context) { vm.scanned(it) } }
         NewsTarget.COACH -> vm.openDetail("coach")
+        NewsTarget.DESIGN -> vm.jumpTo(3, "design")
         NewsTarget.UPDATE -> vm.jumpTo(3, "update")
         NewsTarget.BACKUP -> vm.jumpTo(3, "backup")
         NewsTarget.WEIGHT -> vm.window = InfoWindow.Weight

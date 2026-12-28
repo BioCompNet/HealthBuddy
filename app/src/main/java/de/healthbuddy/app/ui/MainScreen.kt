@@ -3,9 +3,12 @@ package de.healthbuddy.app.ui
 import de.healthbuddy.app.food.toTemplate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Settings
@@ -55,6 +58,17 @@ private val tabs = listOf(
 )
 
 @Composable
+private fun BackBar(title: String, onBack: () -> Unit) = androidx.compose.foundation.layout.Row(
+    Modifier.statusBarsPadding().padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+) {
+    androidx.compose.material3.TextButton(onClick = onBack) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+        Text("Zurück", Modifier.padding(start = 6.dp))
+    }
+    Text(title, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     // Reiter übersteht auch, wenn Android die App im Hintergrund beendet
     var savedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -81,7 +95,9 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     vm.error?.let { msg -> ErrorDialog(message = msg, onDismiss = { vm.clearError() }) }
 
     // Schlaf-, Sport- und andere Seiten liegen über allem, Zurück führt dorthin, wo man herkam
-    vm.detail?.let { which ->
+    // Die Seiten der Designs („d:…“) und ihr Start teilen sich alle Fenster mit dem bisherigen Startbildschirm
+    val designed = AppTheme.design != AppDesign.CLASSIC && (vm.detail?.startsWith("d:") ?: (vm.tab == 0))
+    vm.detail?.takeIf { !designed }?.let { which ->
         Box(Modifier.fillMaxSize()) {
             androidx.compose.runtime.CompositionLocalProvider(LocalOpenWindow provides openWindow) {
                 places.SaveableStateProvider("seite ${vm.placeId}") { DetailPage(vm, which, actions.requestHealthPermissions) }
@@ -91,7 +107,26 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
         return
     }
 
-    Scaffold(
+    if (designed) Box(Modifier.fillMaxSize()) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalOpenWindow provides openWindow) { TodayScreen(vm, actions, places) }
+        androidx.compose.material3.SnackbarHost(snackbar, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp))
+    } else if (AppTheme.design != AppDesign.CLASSIC) Scaffold(
+        // Verlauf, Körper und Einstellungen liegen in den Designs hinter dem Menü
+        topBar = { BackBar(tabs[vm.tab].label) { if (vm.canGoBack) vm.back() else vm.openTab(0) } },
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
+    ) { padding ->
+        Box(Modifier.padding(padding)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalOpenWindow provides openWindow) {
+                places.SaveableStateProvider("reiter ${vm.tab}") {
+                    when (vm.tab) {
+                        1 -> HistoryScreen(vm)
+                        2 -> BodyScreen(vm, actions.photoCamera, actions.photoGallery)
+                        else -> SettingsScreen(vm, actions.requestHealthPermissions)
+                    }
+                }
+            }
+        }
+    } else Scaffold(
         // über der Foto/Scan/Sagen/Sport-Leiste, damit sie nicht verdeckt wird
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar, Modifier.padding(bottom = 64.dp)) },
         bottomBar = {

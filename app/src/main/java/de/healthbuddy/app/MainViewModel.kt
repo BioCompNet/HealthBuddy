@@ -194,25 +194,110 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadDetail(which)
     }
 
-    private fun loadDetail(which: String) {
+    // ---- Designs ----
+    /** Alle Trainings der letzten Wochen und der Puls von heute, für die Designs. */
+    var trainings by mutableStateOf<List<de.healthbuddy.app.analysis.Workout>>(emptyList())
+        private set
+    var dayPulse by mutableStateOf<List<Pair<Int, Int>>>(emptyList())
+        private set
+    private var designAt = 0L
+    private var designWrites = -1
+    /** Mahlzeit, für die die Essensseite eines Designs offen ist. */
+    var designMeal by mutableStateOf(HealthConnectManager.guessMealType())
+
+    /** Anderes Design wählen: gilt sofort, Daten bleiben unberührt. */
+    fun chooseDesign(d: de.healthbuddy.app.ui.AppDesign) {
+        if (d == de.healthbuddy.app.ui.AppTheme.design) return
+        prefs.designChoice = d.name
+        de.healthbuddy.app.ui.AppTheme.design = d
+        openTab(0)
+        refresh()
+    }
+
+    /** Die Designs zeigen Schlaf und Training schon auf dem Start, deshalb gleich mitlesen. */
+    private suspend fun loadForDesign() {
+        if (de.healthbuddy.app.ui.AppTheme.design == de.healthbuddy.app.ui.AppDesign.CLASSIC) return
+        val now = System.currentTimeMillis()
+        if (now - designAt < 5 * 60_000L && designWrites == creditWrites) return
+        val gen = creditWrites
+        dayPulse = safely(dayPulse) { health.readDayPulse() }
+        readReports(sleep = true, sport = true)
+        designAt = now
+        designWrites = gen
+    }
+
+    private suspend fun readReports(sleep: Boolean, sport: Boolean) {
+        val age = prefs.age.takeIf { it > 0 } ?: 35
+        if (sleep) {
+            val nights = safely(emptyList()) { health.readAnalysisNights(30) }
+            val days = safely(emptyList()) { health.readAnalysisWorkouts(30) }.map { it.start.toLocalDate() }.toSet()
+            sleepReport = de.healthbuddy.app.analysis.SleepAnalysis.analyze(nights, age, days)
+        }
+        if (sport) {
+            val workouts = safely(emptyList()) { health.readAnalysisWorkouts(84) }
+            val rest = safely(emptyList()) { health.readRestingSeries(90) }
+            val vo2 = safely(emptyList()) { health.readVo2(180) }
+            trainings = workouts
+            sportReport = if (workouts.isEmpty() && rest.isEmpty()) null
+                else de.healthbuddy.app.analysis.SportAnalysis.analyze(workouts, rest, vo2, age, java.time.LocalDate.now())
+        }
+    }
+
+    // ---- Wochenplan ----
+    var weekPlan by mutableStateOf(de.healthbuddy.app.plan.WeekPlan.fromJson(prefs.weekPlanJson))
+        private set
+
+    fun changePlan(p: de.healthbuddy.app.plan.WeekPlan) {
+        val timesChanged = p.bedMin != weekPlan.bedMin
+        weekPlan = p
+        prefs.weekPlanJson = p.toJson()
+        if (timesChanged && prefs.bedReminder) de.healthbuddy.app.plan.BedReminder.schedule(getApplication())
+    }
+
+    /** „So gegessen“: eintragen und im Plan abhaken. Rückgängig macht beides ungeschehen. */
+    fun eatPlanned(item: de.healthbuddy.app.plan.PlanItem) {
+        val f = item.food ?: return
+        if (weekPlan.items.none { it.id == item.id && !it.done }) return
+        changePlan(weekPlan.done(item.id))
+        val time = java.time.Instant.now()
+        write {
+            try {
+                health.addFood(f.name, f.kcal, f.proteinG, f.carbsG, f.fatG, item.meal, time, f.sugarG)
+            } catch (e: Exception) {
+                changePlan(weekPlan.done(item.id, false))
+                throw e
+            }
+            undo = UndoInfo("„${f.name}“ eingetragen") {
+                changePlan(weekPlan.done(item.id, false))
+                health.readDay().foods.firstOrNull { it.ownEntry && it.name == f.name && kotlin.math.abs(it.time.toEpochMilli() - time.toEpochMilli()) < 2000 }
+                    ?.let { health.deleteFood(it.id) }
+            }
+        }
+    }
+
+    var boardText by mutableStateOf(prefs.boardText)
+        private set
+    fun changeBoard(text: String) { boardText = text; prefs.boardText = text }
+
+    fun changeBedReminder(on: Boolean) {
+        prefs.bedReminder = on
+        if (on) de.healthbuddy.app.plan.BedReminder.schedule(getApplication()) else de.healthbuddy.app.plan.BedReminder.cancel(getApplication())
+        settingsVersion++
+    }
+
+    fun chooseAi(p: AiProvider) { prefs.aiProvider = p; settingsVersion++ }
+
+    private fun loadDetail(page: String) {
+        // Seiten der Designs („d:sleep“) haben ihre Daten schon
+        if (page.startsWith("d:")) return
+        val which = page
         if (which == "recovery" || which == "week" || which == "protein" || which == "coach" || which.startsWith("news")) return
         if (!health.isAvailable) return
         viewModelScope.launch {
             detailLoading = true
             try {
                 analysisMissingPermissions = safely(false) { health.missingAnalysisPermissions() }
-                val age = prefs.age.takeIf { it > 0 } ?: 35
-                if (which == "sleep") {
-                    val nights = safely(emptyList()) { health.readAnalysisNights(30) }
-                    val days = safely(emptyList()) { health.readAnalysisWorkouts(30) }.map { it.start.toLocalDate() }.toSet()
-                    sleepReport = de.healthbuddy.app.analysis.SleepAnalysis.analyze(nights, age, days)
-                } else {
-                    val workouts = safely(emptyList()) { health.readAnalysisWorkouts(84) }
-                    val rest = safely(emptyList()) { health.readRestingSeries(90) }
-                    val vo2 = safely(emptyList()) { health.readVo2(180) }
-                    sportReport = if (workouts.isEmpty() && rest.isEmpty()) null
-                        else de.healthbuddy.app.analysis.SportAnalysis.analyze(workouts, rest, vo2, age, java.time.LocalDate.now())
-                }
+                readReports(sleep = which == "sleep", sport = which != "sleep")
             } finally {
                 detailLoading = false
             }
@@ -303,6 +388,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 requestPermissions()
             }
             readinessAt = 0L
+            designAt = 0L
             refresh()
         }
     }
@@ -358,6 +444,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     maybeRecalcForWeight()
                     // Vorschlag nur mit gelesener Sport-Gutschrift, sonst wäre er zu hoch
                     if (creditGenLoaded >= 0 && creditPctUsed == prefs.sportCreditPct) maybeAdjustPlan()
+                    loadForDesign()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -444,7 +531,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun backToBasket() { if (!basket.isEmpty) quickMeal = basket.meal }
 
     /** Sagen, Foto und Barcode aus dem Eintragen-Fenster gehören zum Gesammelten. */
-    val collecting: Boolean get() = !basket.isEmpty && pendingMealType != null
+    val collecting: Boolean get() = pendingMealType != null && (!basket.isEmpty || detail == "d:food" || detail == "d:other")
 
     fun discardBasket() {
         changeBasket(de.healthbuddy.app.food.Basket())
@@ -1396,6 +1483,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         recipes = de.healthbuddy.app.food.Recipes.fromJson(prefs.recipesJson)
         coachMessages = de.healthbuddy.app.coach.Coach.fromJson(prefs.coachChat)
         reviewKeys = loadReview()
+        weekPlan = de.healthbuddy.app.plan.WeekPlan.fromJson(prefs.weekPlanJson)
+        boardText = prefs.boardText
+        de.healthbuddy.app.ui.AppTheme.design = de.healthbuddy.app.ui.AppDesign.of(prefs.designChoice)
         photos = progressPhotos.all()
         de.healthbuddy.app.food.Portions.loadCustom(prefs.customPieces)
         de.healthbuddy.app.food.Learned.load(prefs.learnedFoods)

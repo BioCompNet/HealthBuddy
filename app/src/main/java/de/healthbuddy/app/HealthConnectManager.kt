@@ -820,6 +820,16 @@ class HealthConnectManager(private val context: Context) {
         }
     }
 
+    /** Puls von heute als Mittel je Viertelstunde: Minute seit Mitternacht und Schläge. */
+    suspend fun readDayPulse(date: LocalDate = LocalDate.now()): List<Pair<Int, Int>> {
+        if (!has(HeartRateRecord::class, client.permissionController.getGrantedPermissions())) return emptyList()
+        val start = date.atStartOfDay(ZoneId.systemDefault()).toInstant()
+        return heartSamples(start, minOf(Instant.now(), start.plus(Duration.ofDays(1))))
+            .groupBy { (Duration.between(start, it.time).toMinutes() / 15).toInt() }
+            .filterKeys { it in 0..95 }.toSortedMap()
+            .map { (q, s) -> q * 15 + 7 to s.map { it.beatsPerMinute }.average().let { v -> Math.round(v).toInt() } }
+    }
+
     /** Ruhepuls pro Tag; ohne Ruhepuls-Werte der niedrigste Tagespuls. */
     suspend fun readRestingSeries(days: Long = 90): List<de.healthbuddy.app.analysis.DayValue> {
         val g = client.permissionController.getGrantedPermissions()

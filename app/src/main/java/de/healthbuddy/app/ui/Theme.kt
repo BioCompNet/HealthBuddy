@@ -58,7 +58,7 @@ enum class ThemeChoice(val label: String, val hint: String) {
     NIGHT("Mitternacht", "Immer dunkel, mit Neon-Akzenten"),
 }
 
-private val OceanColors = AppColors(
+internal val OceanColors = AppColors(
     kcal = Color(0xFF2F7DE1), protein = Color(0xFF00B3C7), steps = Color(0xFF2BC48A), active = Color(0xFF5B6CF0), sleep = Color(0xFF7FA6FF),
     ink = Color(0xFF0F2A4A), muted = Color(0xFF5B7290), good = Color(0xFF0E8A6A), mint = Color(0xFF14B8C4), sky = Color(0xFF3F7BEA),
     lilac = Color(0xFF7FA6FF), coral = Color(0xFF4AA3F0), amber = Color(0xFFF2B33B),
@@ -84,7 +84,7 @@ private val SunsetColors = AppColors(
     voice = Color(0xFFFF7A59), voiceDark = Color(0xFFC24A2C),
 )
 
-private val NightColors = AppColors(
+internal val NightColors = AppColors(
     kcal = Color(0xFFFF4FD8), protein = Color(0xFFFFE14D), steps = Color(0xFFB6F24A), active = Color(0xFF3FE0FF), sleep = Color(0xFFA78BFA),
     ink = Color(0xFFF2F0FF), muted = Color(0xFFA6A3C8), good = Color(0xFFB6F24A), mint = Color(0xFF3FE0D0), sky = Color(0xFF7C6CFF),
     lilac = Color(0xFFA78BFA), coral = Color(0xFFFF4FD8), amber = Color(0xFFFFE14D),
@@ -100,10 +100,12 @@ private val NightColors = AppColors(
 /** Aktuelles Schema: von MainActivity aus den Einstellungen gesetzt, in den Einstellungen sofort umschaltbar. */
 object AppTheme {
     var choice by mutableStateOf(ThemeChoice.AUTO)
+    /** Design der ganzen App; das Farbschema oben gilt nur für [AppDesign.CLASSIC]. */
+    var design by mutableStateOf(AppDesign.CLASSIC)
 
     /** Gilt für Code außerhalb von @Composable (Palette) ebenso; Compose liest es als State mit. */
     val colors: AppColors
-        get() = when (choice) {
+        get() = if (design != AppDesign.CLASSIC) design.colors else when (choice) {
             ThemeChoice.AUTO -> ClassicColors
             ThemeChoice.OCEAN -> OceanColors
             ThemeChoice.SUNSET -> SunsetColors
@@ -149,7 +151,7 @@ private val SunsetDark = darkColorScheme(
     surfaceContainerLow = Color(0xFF2A171D), surfaceContainer = Color(0xFF301B22), surfaceContainerHigh = Color(0xFF3A2129),
 )
 
-private val NightScheme = darkColorScheme(
+internal val NightScheme = darkColorScheme(
     primary = Color(0xFFB6F24A), onPrimary = Color(0xFF1A2600), primaryContainer = Color(0xFF3A5410), onPrimaryContainer = Color(0xFFDDFFA6),
     secondary = Color(0xFF3FE0D0), onSecondary = Color(0xFF003732), secondaryContainer = Color(0xFF0F4A45),
     tertiary = Color(0xFFFF4FD8), tertiaryContainer = Color(0xFF5A1A4E),
@@ -168,7 +170,7 @@ fun HealthBuddyTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors: ColorScheme = when (AppTheme.choice) {
+    val colors: ColorScheme = AppTheme.design.scheme ?: when (AppTheme.choice) {
         ThemeChoice.OCEAN -> if (dark) OceanDark else OceanLight
         ThemeChoice.SUNSET -> if (dark) SunsetDark else SunsetLight
         ThemeChoice.NIGHT -> NightScheme
