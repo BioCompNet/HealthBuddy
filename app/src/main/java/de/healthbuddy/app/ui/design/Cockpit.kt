@@ -500,9 +500,9 @@ private fun CkWeek(d: Dash, acts: Acts, onHome: () -> Unit) {
     }) {
         Hd(if (month) "4 Wochen" else "Woche", if (month) "Schnitt je Tag" else "${d.last7.first().dayOfMonth}. bis ${dayMonth(d.today)}", onHome)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { Box(Modifier.width(34.dp)); listOf("kcal", "Eiweiß", "Schlaf", "Sport", "kg").forEach { T(it, 14, Mute, modifier = Modifier.weight(1f), align = TextAlign.Center) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { Box(Modifier.width(if (month) 50.dp else 34.dp)); listOf("kcal", "Eiweiß", "Schlaf", "Sport", "kg").forEach { T(it, 14, Mute, modifier = Modifier.weight(1f), align = TextAlign.Center) } }
             rows.forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                T(r.label, 15.5, if (r.now) Lime else Color.White, FontWeight.Bold, Modifier.width(34.dp), lines = 1)
+                T(r.label, 15.5, if (r.now) Lime else Color.White, FontWeight.Bold, Modifier.width(if (month) 50.dp else 34.dp), lines = 1)
                 r.cells.forEach { (t, c, day) -> Box(Modifier.weight(1f).height(50.dp).tile(c, 9, "Tag ansehen", if (month) null else ({ acts.dayInfo(day) })), contentAlignment = Alignment.Center) { T(t, 15.5, weight = FontWeight.Bold, lines = 1) } }
             } }
         }
