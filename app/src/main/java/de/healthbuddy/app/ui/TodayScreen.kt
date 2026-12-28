@@ -72,7 +72,9 @@ private val dayFmt = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
 internal enum class Manual { None, Food, Workout, Weight }
 
 @Composable
-fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
+fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.compose.runtime.saveable.SaveableStateHolder? = null) {
+    val designed = AppTheme.design != AppDesign.CLASSIC
+    var adjustOpen by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf(Manual.None) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var review by remember { mutableStateOf(false) }
@@ -112,6 +114,8 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 "Gewicht von deiner Uhr zu lesen und deine Einträge zu speichern.",
             button = "Zugriff erlauben",
             onClick = actions.requestHealthPermissions,
+            // ohne die untere Leiste führt sonst kein Weg in die Einstellungen
+            onSettings = if (designed) ({ vm.jumpTo(3) }) else null,
         )
         else -> {
             val home = buildHome(vm)
@@ -124,7 +128,18 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 gallery = { vm.pendingMealType = null; actions.gallery() },
             )
             var mealsCollapsed by remember { mutableStateOf(vm.prefs.mealsCollapsed) }
-            DayContent(
+            if (designed) de.healthbuddy.app.ui.design.DesignHost(
+                vm, home, actions, places,
+                de.healthbuddy.app.ui.design.HostHooks(
+                    workout = { manual = Manual.Workout },
+                    editFood = { editFood = it },
+                    review = { review = true },
+                    recipes = { recipesMeal = it; showRecipes = true },
+                    ownFoods = { manualMeal = it; showOwnFoods = true },
+                    dishes = { showDishes = it },
+                    adjust = { adjustOpen = true },
+                ),
+            ) else DayContent(
                 update = vm.updater.offer,
                 mealsCollapsed = mealsCollapsed,
                 onMealsCollapsed = { mealsCollapsed = it; vm.prefs.mealsCollapsed = it },
@@ -181,6 +196,12 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onOpenBody = { vm.jumpTo(2) },
                 onScan = { vm.pendingMealType = null; startBarcodeScan(context) { code -> vm.scanned(code) } },
             )
+            if (adjustOpen) home.adjustNote?.let { note ->
+                SheetDialog({ adjustOpen = false }) {
+                    if (home.adjustOfferKcal > 0) AdjustOfferCard(note, home.adjustOfferKcal, home.adjustOldKcal, { vm.acceptAdjust(); adjustOpen = false }, { vm.keepGoal(); adjustOpen = false })
+                    else InfoCard("🔄", "Dein Tagesziel wurde angepasst", note, Color(0xFFF3EEFF)) { vm.adjustSeen(); adjustOpen = false }
+                }
+            }
             val m = home.milestone
             val due = m != null && vm.prefs.planDone && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
                 else m.reachedKg > vm.prefs.celebratedKg
@@ -198,7 +219,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
         pickCollect = true
     }
 
-    vm.quickMeal?.let { meal ->
+    // Die Designs haben statt des Eintragen-Fensters eine eigene Essensseite
+    if (designed) androidx.compose.runtime.LaunchedEffect(vm.quickMeal) { vm.quickMeal?.let { de.healthbuddy.app.ui.design.openFoodPage(vm, it) } }
+    else vm.quickMeal?.let { meal ->
         QuickAddDialog(
             mealType = meal,
             mealLabel = HealthConnectManager.mealName(meal),
@@ -254,7 +277,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
                 onRemove = { vm.changeBasket(vm.basket.removeAt(it)) },
                 onMore = { vm.basketOpen = false; vm.quickMeal = vm.basket.meal },
                 onWhen = { meal, at -> vm.changeBasket(vm.basket.copy(meal = meal, at = at.toEpochMilli())) },
-                onSave = vm::saveBasket,
+                onSave = { if (designed) de.healthbuddy.app.ui.design.saveFromDesign(vm) else vm.saveBasket() },
                 onDiscard = vm::discardBasket,
                 onClose = { vm.basketOpen = false },
             )
@@ -456,12 +479,13 @@ private fun buildHome(vm: MainViewModel): HomeData {
 }
 
 @Composable
-private fun SetupBox(text: String, button: String, onClick: () -> Unit) {
+private fun SetupBox(text: String, button: String, onClick: () -> Unit, onSettings: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
         SectionCard("Willkommen bei HealthBuddy", Icons.Default.Favorite, Palette.Steps) {
             Text(text)
             Spacer(Modifier.height(12.dp))
             Button(onClick = onClick) { Text(button) }
+            onSettings?.let { androidx.compose.material3.TextButton(onClick = it) { Text("Einstellungen") } }
         }
     }
 }

@@ -1,0 +1,143 @@
+package de.healthbuddy.app
+
+import de.healthbuddy.app.food.Amounts
+import de.healthbuddy.app.food.FoodTemplate
+import de.healthbuddy.app.food.OwnFood
+import de.healthbuddy.app.food.QuickLine
+import de.healthbuddy.app.food.Recipe
+import de.healthbuddy.app.food.RecipeItem
+import de.healthbuddy.app.plan.BedReminder
+import de.healthbuddy.app.plan.PlanItem
+import de.healthbuddy.app.plan.PlanKind
+import de.healthbuddy.app.plan.Planner
+import de.healthbuddy.app.plan.ShopGroup
+import de.healthbuddy.app.plan.WeekPlan
+import de.healthbuddy.app.ui.AppDesign
+import de.healthbuddy.app.ui.design.Board
+import de.healthbuddy.app.ui.design.TileKind
+import de.healthbuddy.app.ui.design.splitLead
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** Logik hinter den vier Designs: Plan, Einkaufsliste, Kachelbrett, Eingabezeile. */
+class DesignTest {
+    private val mon = LocalDate.of(2026, 12, 28)
+    private fun meal(name: String, day: LocalDate, done: Boolean = false) = PlanItem(0, day, PlanKind.MEAL, food = FoodTemplate(name, 500.0, 30.0), done = done)
+
+    @Test fun plan_tauscht_zwei_abende() {
+        val p = WeekPlan().put(meal("Lachs", mon)).put(meal("Suppe", mon.plusDays(1)))
+        val q = p.move(p.dinner(mon)!!.id, mon.plusDays(1))
+        assertEquals("Suppe", q.dinner(mon)!!.food!!.name)
+        assertEquals("Lachs", q.dinner(mon.plusDays(1))!!.food!!.name)
+        assertEquals(2, q.items.size)
+    }
+
+    @Test fun gegessenes_bleibt_liegen() {
+        val p = WeekPlan().put(meal("Lachs", mon, done = true)).put(meal("Suppe", mon.plusDays(1)))
+        assertEquals(p, p.move(p.dinner(mon.plusDays(1))!!.id, mon))
+        assertEquals(p, p.move(p.dinner(mon)!!.id, mon.plusDays(3)))
+    }
+
+    @Test fun plan_uebersteht_speichern() {
+        val p = Planner.suggest(WeekPlan(bedMin = 1330, persons = 2, bought = setOf("eier"), extra = listOf("Skyr")), mon, Planner.options(emptyList(), emptyList(), 600.0), 600.0, 2)
+        assertEquals(p, WeekPlan.fromJson(p.toJson(), mon))
+        assertEquals(WeekPlan(), WeekPlan.fromJson("kaputt"))
+    }
+
+    @Test fun vorschlag_fuellt_nur_leere_abende_und_verteilt_kraft() {
+        val own = WeekPlan().put(meal("Pizza", mon.plusDays(2)))
+        val p = Planner.suggest(own, mon, Planner.options(emptyList(), emptyList(), 600.0), 600.0, 2)
+        val days = (0L..6L).map { mon.plusDays(it) }
+        assertEquals("Pizza", p.dinner(mon.plusDays(2))!!.food!!.name)
+        assertTrue(days.all { p.dinner(it) != null })
+        assertEquals("jeden Abend etwas anderes", 7, days.map { p.dinner(it)!!.food!!.key }.toSet().size)
+        val sport = days.filter { p.sport(it) != null }
+        assertEquals(2, sport.size)
+        assertTrue(java.time.temporal.ChronoUnit.DAYS.between(sport[0], sport[1]) >= 2)
+        // schon gegessen: heute kein Abendessen mehr vorschlagen
+        assertNull(Planner.suggest(WeekPlan(), mon, Planner.options(emptyList(), emptyList(), 600.0), 600.0, 0, dinnerDone = true).dinner(mon))
+    }
+
+    @Test fun einkaufsliste_rechnet_zusammen() {
+        val r = Recipe(7, "Chili", 4.0, listOf(RecipeItem("Hackfleisch", 500.0, 900.0), RecipeItem("Paprika", 400.0, 120.0)))
+        val lachs = Planner.BASICS.first { it.key == "lachs" }
+        val p = WeekPlan(persons = 2, extra = listOf("Milch"))
+            .put(PlanItem(0, mon, PlanKind.MEAL, food = lachs.food, source = "blachs"))
+            .put(PlanItem(0, mon.plusDays(1), PlanKind.MEAL, food = r.template(1.0), source = "r7"))
+            .put(meal("Döner", mon.plusDays(2)))
+        val l = Planner.shopping(p, mon, listOf(r)).associateBy { it.name }
+        assertEquals("300 g", l["Lachsfilet"]!!.amount)
+        assertEquals("250 g", l["Hackfleisch"]!!.amount)
+        assertEquals(ShopGroup.FRESH, l["Paprika"]!!.group)
+        assertEquals(ShopGroup.COLD, l["Milch"]!!.group)
+        assertEquals("2 Portionen", l["Döner"]!!.amount)
+        assertEquals("1,3 kg", Planner.amountText("Kartoffeln", 1250.0))
+        assertEquals("4 Stück", Planner.amountText("Eier", 200.0))
+        assertTrue(Planner.shopping(p.done(p.dinner(mon)!!.id), mon, listOf(r)).none { it.name == "Lachsfilet" })
+    }
+
+    @Test fun grundgerichte_sind_plausibel() = Planner.BASICS.forEach { b ->
+        assertTrue("${b.name}: ${b.food.kcal}", b.food.kcal in 300.0..750.0)
+        val f = b.food
+        assertEquals(b.name, f.kcal, f.proteinG * 4 + f.carbsG * 4 + f.fatG * 9, f.kcal * 0.15)
+    }
+
+    @Test fun brett_packt_dicht_und_uebersteht_speichern() {
+        val b = Board.DEFAULT
+        assertEquals(6, b.rows)
+        assertEquals(b, Board.fromText(b.toText()))
+        assertEquals(b, Board.fromText(""))
+        val leer = TileKind.entries.fold(b) { x, k -> x.remove(k) }
+        assertEquals(leer, Board.fromText(leer.toText()))
+        val spots = b.add(TileKind.COACH).resize(TileKind.COACH).spots()
+        val cells = spots.flatMap { s -> (0 until s.tile.w).flatMap { x -> (0 until s.tile.h).map { y -> (s.col + x) to (s.row + y) } } }
+        assertEquals("keine Kachel liegt auf einer anderen", cells.size, cells.toSet().size)
+        assertTrue(spots.all { it.col + it.tile.w <= 2 })
+        assertEquals(TileKind.STEPS, b.move(TileKind.STEPS, TileKind.KCAL).tiles.first().kind)
+        assertEquals(listOf(TileKind.WATER), Board.fromText("NEUEKACHEL:1x1,WATER:9x9").tiles.map { it.kind })
+    }
+
+    @Test fun eingabezeile_wird_zerlegt() {
+        assertEquals(listOf("lachs" to 150.0, "kartoffeln" to 250.0, "salat" to null), QuickLine.split("lachs 150 kartoffeln 250 salat").map { it.name to it.amount })
+        assertEquals(listOf("eier" to 2.0, "brot" to 1.0), QuickLine.split("2 eier, 1 brot").map { it.name to it.amount })
+        val skyr = OwnFood(1, "Skyr", 60.0, 10.0)
+        assertEquals(120.0, QuickLine.resolve(QuickLine.split("skyr 200 g").single(), listOf(skyr), emptyList())!!.kcal, 0.5)
+        assertNotNull(QuickLine.resolve(QuickLine.split("kartoffeln 250").single(), emptyList(), emptyList()))
+        assertNull(QuickLine.resolve(QuickLine.split("xyzzy 100").single(), emptyList(), emptyList()))
+    }
+
+    @Test fun menge_aendert_werte_anteilig() {
+        val a = Amounts(FoodTemplate("Lachs, 150 g", 300.0, 31.0))
+        assertEquals("150 g", a.text)
+        val b = a.with(300.0)
+        assertEquals(600.0, b.kcal, 0.5)
+        assertEquals("300 g", Amounts(b).text)
+        assertEquals("Lachs", Amounts(b).base)
+        // viele kleine Schritte dürfen nicht wegdriften
+        var f = FoodTemplate("Lachs, 150 g", 300.0, 31.0)
+        repeat(30) { f = Amounts(f).with(Amounts(f).count + 10) }
+        repeat(30) { f = Amounts(f).with(Amounts(f).count - 10) }
+        assertEquals(300.0, f.kcal, 1.0)
+    }
+
+    @Test fun erinnerung_auch_nach_mitternacht() {
+        val now = LocalDateTime.of(2026, 12, 28, 22, 0)
+        assertEquals(LocalDateTime.of(2026, 12, 29, 21, 40), BedReminder.next(22 * 60 + 10, now))
+        assertEquals(LocalDateTime.of(2026, 12, 28, 23, 45), BedReminder.next(15, now))
+    }
+
+    @Test fun kernsatz_und_design_namen() {
+        assertEquals("Lieber morgen." to "Ausgeruht schaffst du mehr.", splitLead("**Lieber morgen.** Ausgeruht schaffst du mehr."))
+        assertEquals("", splitLead("Das hier ist ein sehr langer erster Satz, der als große Überschrift niemals auf den Bildschirm passen würde. Rest.").first)
+        assertEquals(AppDesign.CLASSIC, AppDesign.of(""))
+        assertEquals(AppDesign.CLASSIC, AppDesign.of("GIBTSNICHT"))
+        AppDesign.entries.forEach { assertEquals(it, AppDesign.of(it.name)) }
+        assertFalse(AppDesign.entries.drop(1).any { it.scheme == null })
+    }
+}

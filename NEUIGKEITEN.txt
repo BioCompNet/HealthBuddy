@@ -1,8 +1,7 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Mehrere Sachen auf einmal eintragen
-🧺 Nacheinander sammeln, prüfen und am Ende alles mit einem Knopf eintragen
-🍽️ „Meine Gerichte“ bleiben dauerhaft gemerkt, mit Suche auf eigener Seite
-🎙️ Beim Sagen erkennt die App jetzt auch deine Gerichte und Favoriten
-🏷️ Gescanntes und selbst Angelegtes steht in der Suche ganz oben
+Vier neue Designs zum Ausprobieren
+🎨 Cockpit, Drehrad, Bausteine und Wochenplan: umschalten in den Einstellungen
+🗓️ Abendessen und Sport für die Woche planen, mit Einkaufsliste
+🌙 Erinnerung ans Bett auf den neuen Schlafseiten

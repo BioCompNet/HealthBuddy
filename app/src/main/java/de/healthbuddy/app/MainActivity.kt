@@ -50,12 +50,16 @@ class MainActivity : ComponentActivity() {
 
         de.healthbuddy.app.ui.AppTheme.choice =
             runCatching { de.healthbuddy.app.ui.ThemeChoice.valueOf(vm.prefs.themeChoice) }.getOrDefault(de.healthbuddy.app.ui.ThemeChoice.AUTO)
+        de.healthbuddy.app.ui.AppTheme.design = de.healthbuddy.app.ui.AppDesign.of(vm.prefs.designChoice)
+        if (vm.prefs.bedReminder) de.healthbuddy.app.plan.BedReminder.schedule(this)
         setContent {
-            // „Mitternacht“ ist immer dunkel: Statusleiste bei jedem Wechsel des Schemas anpassen
-            val night = de.healthbuddy.app.ui.AppTheme.choice == de.healthbuddy.app.ui.ThemeChoice.NIGHT
-            LaunchedEffect(night) {
+            // „Mitternacht“ und „Cockpit“ sind immer dunkel, die anderen Designs immer hell: Statusleiste anpassen
+            val design = de.healthbuddy.app.ui.AppTheme.design
+            val night = design.dark ?: (de.healthbuddy.app.ui.AppTheme.choice == de.healthbuddy.app.ui.ThemeChoice.NIGHT)
+            LaunchedEffect(night, design) {
                 val t = android.graphics.Color.TRANSPARENT
-                if (night) enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(t), androidx.activity.SystemBarStyle.dark(t))
+                if (design.dark == false) enableEdgeToEdge(androidx.activity.SystemBarStyle.light(t, t), androidx.activity.SystemBarStyle.light(t, t))
+                else if (night) enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(t), androidx.activity.SystemBarStyle.dark(t))
                 else enableEdgeToEdge()
             }
             HealthBuddyTheme {

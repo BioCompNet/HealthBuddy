@@ -261,6 +261,22 @@ class Prefs(context: Context) {
     var themeChoice: String
         get() = sp.getString("theme_choice", "AUTO") ?: "AUTO"
         set(value) = sp.edit().putString("theme_choice", value).apply()
+    /** Design der ganzen App (Name aus AppDesign). */
+    var designChoice: String
+        get() = sp.getString("design_choice", "CLASSIC") ?: "CLASSIC"
+        set(value) = sp.edit().putString("design_choice", value).apply()
+    /** Anordnung der Kacheln im Design „Bausteine“ (ui/design/Board). */
+    var boardText: String
+        get() = sp.getString("board", "") ?: ""
+        set(value) = sp.edit().putString("board", value).apply()
+    /** Wochenplan mit Essen, Sport, Schlafzeiten und Einkaufsliste (plan/WeekPlan). */
+    var weekPlanJson: String
+        get() = sp.getString("week_plan", "") ?: ""
+        set(value) = sp.edit().putString("week_plan", value).apply()
+    /** Abends ans Schlafengehen erinnern. */
+    var bedReminder: Boolean
+        get() = sp.getBoolean("bed_reminder", false)
+        set(value) = sp.edit().putBoolean("bed_reminder", value).apply()
     /** Gestrichelten Vorher-Umriss am Avatar zeigen. */
     var showPreviousOutline: Boolean
         get() = sp.getBoolean("show_prev_outline", true)

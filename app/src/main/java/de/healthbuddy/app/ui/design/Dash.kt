@@ -1,0 +1,250 @@
+package de.healthbuddy.app.ui.design
+
+import de.healthbuddy.app.AiProvider
+import de.healthbuddy.app.DayTotals
+import de.healthbuddy.app.FoodEntry
+import de.healthbuddy.app.WorkoutEntry
+import de.healthbuddy.app.ai.CostSummary
+import de.healthbuddy.app.analysis.FastingState
+import de.healthbuddy.app.analysis.IllnessWarning
+import de.healthbuddy.app.analysis.Light
+import de.healthbuddy.app.analysis.Readiness
+import de.healthbuddy.app.analysis.SleepNight
+import de.healthbuddy.app.analysis.SleepReport
+import de.healthbuddy.app.analysis.SportReport
+import de.healthbuddy.app.analysis.TrendReport
+import de.healthbuddy.app.analysis.WeekReport
+import de.healthbuddy.app.analysis.Workout
+import de.healthbuddy.app.body.BodyMeasurement
+import de.healthbuddy.app.body.BodyPart
+import de.healthbuddy.app.coach.ChatMessage
+import de.healthbuddy.app.food.Basket
+import de.healthbuddy.app.food.FoodTemplate
+import de.healthbuddy.app.food.OwnFood
+import de.healthbuddy.app.food.Recipe
+import de.healthbuddy.app.food.Suggestion
+import de.healthbuddy.app.goal.GoalDirection
+import de.healthbuddy.app.plan.PlanItem
+import de.healthbuddy.app.plan.WeekPlan
+import de.healthbuddy.app.sport.Sport
+import de.healthbuddy.app.ui.FeelZone
+import de.healthbuddy.app.ui.feelPace
+import de.healthbuddy.app.ui.feelZone
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Ein Hinweis, den jedes Design oben als schmalen Streifen zeigt (Update, Vorschlag, gesammeltes Essen …). */
+class Notice(val text: String, val onClick: () -> Unit)
+
+/** Alles, was die Designs anzeigen. Eine Momentaufnahme, damit sich jede Seite ohne Handy zeichnen lässt. */
+data class Dash(
+    val today: LocalDate = LocalDate.now(),
+    val now: LocalTime = LocalTime.now(),
+    val direction: GoalDirection = GoalDirection.LOSE,
+    /** Modus ohne Zahlen: Kalorien und Eiweiß erscheinen als Worte. */
+    val simple: Boolean = false,
+    val teen: Boolean = false,
+    val budget: Double = 2000.0,
+    val kcalGoal: Int = 2000,
+    val eaten: Double = 0.0,
+    val protein: Double = 0.0,
+    val proteinGoal: Int = 130,
+    val foods: List<FoodEntry> = emptyList(),
+    val workouts: List<WorkoutEntry> = emptyList(),
+    val steps: Long = 0,
+    val stepGoal: Int = 10000,
+    val sleepMin: Long? = null,
+    val sleepGoalH: Float = 8f,
+    val waterMl: Int = 0,
+    val waterGoal: Int = 2000,
+    val weights: List<Pair<LocalDate, Double>> = emptyList(),
+    val startKg: Double = 0.0,
+    val targetKg: Double = 0.0,
+    val trend: TrendReport? = null,
+    val readiness: Readiness? = null,
+    val illness: IllnessWarning? = null,
+    val sleep: SleepReport? = null,
+    val sport: SportReport? = null,
+    val trainings: List<Workout> = emptyList(),
+    val pulse: List<Pair<Int, Int>> = emptyList(),
+    val history: List<DayTotals> = emptyList(),
+    val credit: Map<LocalDate, Double> = emptyMap(),
+    val week: WeekReport? = null,
+    val streak: Int = 0,
+    val strengthDone: Int = 0,
+    val strengthGoal: Int = 2,
+    val enduranceMin: Int = 0,
+    val enduranceGoal: Int = 150,
+    /** Favoriten zuerst, dann was man oft isst. */
+    val often: List<FoodTemplate> = emptyList(),
+    val dishes: List<FoodTemplate> = emptyList(),
+    val ownFoods: List<OwnFood> = emptyList(),
+    val recipes: List<Recipe> = emptyList(),
+    val basket: Basket = Basket(),
+    /** Mahlzeit der offenen Essensseite. */
+    val meal: Int = 0,
+    val ideas: List<Suggestion> = emptyList(),
+    val body: List<BodyMeasurement> = emptyList(),
+    val coach: List<ChatMessage> = emptyList(),
+    val coachBusy: Boolean = false,
+    val starters: List<String> = emptyList(),
+    val costs: CostSummary? = null,
+    val provider: AiProvider = AiProvider.AUTO,
+    val fasting: FastingState? = null,
+    val fastingOn: Boolean = false,
+    val photos: Int = 0,
+    val watchPhotos: Boolean = false,
+    val bedReminder: Boolean = false,
+    val plan: WeekPlan = WeekPlan(),
+    val board: String = "",
+    val recentSports: List<Sport> = emptyList(),
+    val notices: List<Notice> = emptyList(),
+    val version: String = "",
+    val updateReady: Boolean = false,
+    val syncing: Boolean = false,
+) {
+    val gain get() = direction == GoalDirection.GAIN
+    val left get() = budget - eaten
+    val proteinLeft get() = (proteinGoal - protein).coerceAtLeast(0.0)
+    val eatenShare get() = if (budget <= 0) 0f else (eaten / budget).toFloat().coerceIn(0f, 1f)
+    val proteinShare get() = if (proteinGoal <= 0) 0f else (protein / proteinGoal).toFloat().coerceIn(0f, 1f)
+
+    /** Große Zahl der Startseite; im Modus ohne Zahlen ein Wort. */
+    val leftBig: String get() = if (!simple) n0(abs(left)) else feelPace(eaten, budget, now.hour + now.minute / 60.0).let { p ->
+        when (feelZone(p, direction)) {
+            FeelZone.GREEN -> "passt"
+            else -> if (gain || p < 1) "iss ruhig" else "viel"
+        }
+    }
+    val leftWord: String get() = when {
+        simple -> "so läuft dein Tag"
+        gain && left > 0 -> "kcal bis zum Ziel"
+        gain -> "kcal über dem Ziel"
+        left >= 0 -> "kcal frei"
+        else -> "kcal über Plan"
+    }
+    /** „520 kcal“, im Modus ohne Zahlen leer. */
+    fun kcal(v: Double) = if (simple) "" else "${n0(v)} kcal"
+    fun num(v: Double) = if (simple) "" else n0(v)
+    fun gram(v: Double) = if (simple) "" else "${n0(v)} g"
+    /** Was nach dem Gesammelten noch frei ist: „danach 420 kcal frei“. */
+    val afterText: String get() = if (simple) "" else (left - basket.kcal).let { l -> if (l >= 0) "danach ${n0(l)} kcal frei" else "danach ${n0(-l)} kcal über Plan" }
+
+    val kg get() = weights.lastOrNull()?.second
+    val start get() = startKg.takeIf { it > 0 } ?: weights.firstOrNull()?.second
+    /** Geschafft in Zielrichtung, sonst null. */
+    val achieved: Double? get() {
+        val k = kg ?: return null; val s = start ?: return null
+        return (if (gain) k - s else s - k).takeIf { it >= 0.05 && direction != GoalDirection.HOLD }
+    }
+    val remaining: Double? get() = kg?.let { k -> if (targetKg <= 0 || direction == GoalDirection.HOLD) null else (if (gain) targetKg - k else k - targetKg).takeIf { it >= 0.05 } }
+
+    val last7: List<LocalDate> get() = (6L downTo 0L).map { today.minusDays(it) }
+    fun totals(d: LocalDate) = history.firstOrNull { it.date == d }
+    fun eatenOn(d: LocalDate): Double = if (d == today) eaten else totals(d)?.eatenKcal ?: 0.0
+    fun proteinOn(d: LocalDate): Double = if (d == today) protein else totals(d)?.proteinG ?: 0.0
+    fun budgetOn(d: LocalDate): Double = if (d == today) budget else kcalGoal + (credit[d] ?: 0.0)
+    fun night(d: LocalDate): SleepNight? = sleep?.history?.lastOrNull { it.date == d }
+    fun sleepOn(d: LocalDate): Int? = if (d == today && sleepMin != null) sleepMin.toInt() else night(d)?.asleepMin
+    fun minutesOn(d: LocalDate): Int = maxOf(
+        trainings.filter { it.start.toLocalDate() == d }.sumOf { it.minutes },
+        if (d == today) workouts.sumOf { it.minutes } else 0,
+    )
+    fun kgOn(d: LocalDate): Double? = weights.lastOrNull { it.first == d }?.second
+    /** Schnitt der letzten zwei Wochen gegen letzte Nacht: „41 min unter deinem Schnitt“. */
+    val sleepVs: Pair<String, Boolean>? get() {
+        val n = sleepMin?.toInt() ?: return null; val avg = sleep?.avgSleepMin14 ?: return null
+        val diff = n - avg
+        return when { abs(diff) < 10 -> "wie sonst" to true; diff < 0 -> "${-diff} min unter deinem Schnitt" to false; else -> "$diff min über deinem Schnitt" to true }
+    }
+    val lastTraining: Workout? get() = trainings.maxByOrNull { it.start }
+    val recovery: String? get() = readiness?.light?.let { when (it) { Light.GREEN -> "gut"; Light.YELLOW -> "mittel"; Light.RED -> "niedrig" } }
+    val recoveryHint: String? get() = readiness?.light?.let { when (it) { Light.GREEN -> "bereit für Sport"; Light.YELLOW -> "heute locker"; Light.RED -> "heute ausruhen" } }
+
+    /** Umfänge im Vergleich zur ersten Messung: Name und Änderung in cm. */
+    val girths: List<Pair<String, Double>> get() {
+        if (body.size < 2) return emptyList()
+        val a = body.first().values; val b = body.last().values
+        return listOf(BodyPart.CHEST, BodyPart.WAIST, BodyPart.HIPS).mapNotNull { p -> a[p]?.let { x -> b[p]?.let { y -> p.label to y - x } } }
+    }
+}
+
+/** Alles, was die Designs auslösen können. */
+class Acts(
+    /** Seite des Designs: "food", "weight", "sleep", "sport", "coach", "week", "edit", "plan", "other". */
+    val open: (String) -> Unit = {},
+    val back: () -> Unit = {},
+    /** Bisherige Seite: "protein", "trend", "recovery", "fasting", "photos", "news", "coach", "sleep", "sport", "week". */
+    val classic: (String) -> Unit = {},
+    /** Reiter der bisherigen App: 1 Verlauf, 2 Körper, 3 Einstellungen; dort zu einer Stelle springen. */
+    val tab: (Int, String?) -> Unit = { _, _ -> },
+    val menu: () -> Unit = {},
+    /** Essen für eine Mahlzeit eintragen. */
+    val eat: (Int) -> Unit = {},
+    val speak: () -> Unit = {},
+    val camera: () -> Unit = {},
+    val scan: () -> Unit = {},
+    val search: (String) -> Unit = {},
+    val recipes: () -> Unit = {},
+    val allDishes: () -> Unit = {},
+    val fridge: () -> Unit = {},
+    val askAi: (String) -> Unit = {},
+    val basket: (Basket) -> Unit = {},
+    /** Gesammeltes eintragen und zurück zum Start. */
+    val saveBasket: () -> Unit = {},
+    val basketDetails: () -> Unit = {},
+    val editFood: (FoodEntry) -> Unit = {},
+    val water: (Int) -> Unit = {},
+    val waterInfo: () -> Unit = {},
+    val stepsInfo: () -> Unit = {},
+    val dayInfo: (LocalDate) -> Unit = {},
+    val todayInfo: () -> Unit = {},
+    val weightInfo: () -> Unit = {},
+    val addWeight: (Double) -> Unit = {},
+    val addSport: (Sport?, Int?) -> Unit = { _, _ -> },
+    val session: (Workout) -> Unit = {},
+    val ask: (String) -> Unit = {},
+    val clearCoach: () -> Unit = {},
+    val provider: (AiProvider) -> Unit = {},
+    val plan: (WeekPlan) -> Unit = {},
+    val eatPlanned: (PlanItem) -> Unit = {},
+    val board: (String) -> Unit = {},
+    val bedReminder: (Boolean) -> Unit = {},
+    val update: () -> Unit = {},
+    val share: (String) -> Unit = {},
+)
+
+val WorkoutEntry.minutes: Int get() = Duration.between(start, end).toMinutes().toInt()
+
+private val zone: ZoneId get() = ZoneId.systemDefault()
+private val HM = DateTimeFormatter.ofPattern("HH:mm")
+private val DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMAN)
+private val LONG = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
+
+internal fun n0(v: Double): String = String.format(Locale.GERMANY, "%,.0f", v)
+internal fun n1(v: Double): String = String.format(Locale.GERMANY, "%.1f", v)
+internal fun kgText(v: Double): String = n1(v).removeSuffix(",0")
+/** Mit echtem Minuszeichen: „−0,45“ */
+internal fun signed(v: Double, digits: Int = 1): String = (if (v < 0) "−" else "+") + String.format(Locale.GERMANY, "%.${digits}f", abs(v))
+/** 410 → „6:50“ */
+internal fun hm(min: Int): String = "%d:%02d".format(min / 60, min % 60)
+internal fun clock(minOfDay: Int): String = "%02d:%02d".format(((minOfDay % 1440) + 1440) % 1440 / 60, ((minOfDay % 1440) + 1440) % 1440 % 60)
+internal fun clock(t: LocalTime): String = t.format(HM)
+internal fun clock(i: java.time.Instant): String = i.atZone(zone).toLocalTime().format(HM)
+internal fun dayMonth(d: LocalDate): String = d.format(DAY)
+internal fun longDay(d: LocalDate): String = d.format(LONG)
+internal fun shortDay(d: LocalDate): String = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d.dayOfWeek.value - 1]
+internal fun dayName(d: LocalDate, today: LocalDate): String = when (d) {
+    today -> "Heute"; today.plusDays(1) -> "Morgen"; today.minusDays(1) -> "Gestern"
+    else -> d.format(DateTimeFormatter.ofPattern("EEEE", Locale.GERMAN))
+}
+internal fun liters(ml: Int): String = String.format(Locale.GERMANY, "%.2f", ml / 1000.0).trimEnd('0').trimEnd(',') + " l"
+internal fun paceText(perWeek: Double?): String = perWeek?.let { signed(it, 2) } ?: "–"
+internal fun Double.r() = roundToInt()
+internal fun List<FoodTemplate>.known(q: String) = filter { it.key.contains(q.trim().lowercase()) }

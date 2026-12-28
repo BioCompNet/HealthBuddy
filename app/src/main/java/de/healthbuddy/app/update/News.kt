@@ -6,7 +6,7 @@ import de.healthbuddy.app.R
 import java.time.LocalDate
 
 /** Wohin „Ausprobieren“ führt. */
-enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY }
+enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN }
 
 /** Eine Neuerung. [id] bleibt für immer gleich, daran merkt sich die App, was schon gezeigt wurde. */
 data class NewsItem(
@@ -23,6 +23,9 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("designs", dec(29), "🎨", "Vier neue Designs", "Cockpit, Drehrad, Bausteine und Wochenplan: Wechsle in den Einstellungen, sooft du willst. Deine Daten bleiben gleich, und das bisherige Design ist weiter da.", NewsTarget.DESIGN),
+        NewsItem("wochenplan", dec(29), "🗓️", "Woche planen", "Im Design „Wochenplan“ planst du Abendessen und Sport, tauschst Tage durch Ziehen und bekommst die Einkaufsliste dazu.", NewsTarget.DESIGN),
+        NewsItem("ans-bett", dec(29), "🌙", "Erinnerung ans Bett", "Auf den Schlafseiten der neuen Designs kannst du dich eine halbe Stunde vor deiner Schlafenszeit erinnern lassen.", NewsTarget.DESIGN),
         NewsItem("sammeln", dec(28), "🧺", "Mehrere Sachen auf einmal", "Leg beim Eintragen alles nacheinander dazu, prüfe es und trag es am Ende mit einem Knopf ein."),
         NewsItem("meine-gerichte", dec(28), "🍽️", "Meine Gerichte", "Was du einmal eingetragen hast, bleibt gemerkt. Beim Eintragen führt „Alle ansehen“ zur ganzen Liste mit Suche."),
         NewsItem("gerichte-sagen", dec(28), "🎙️", "Deine Gerichte beim Sagen", "Nennst du ein Gericht, das du als ganze Portion eingetragen hast, oder einen Favoriten, nimmt die App deine eigenen Werte."),

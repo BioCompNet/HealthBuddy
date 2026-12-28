@@ -243,7 +243,7 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             vm.scrollTo = null
         }
         // Reihenfolge der Karten unten: App-Version und Sicherung
-        val card = when (vm.scrollTo) { "update" -> 9; "backup" -> 10; else -> null }
+        val card = when (vm.scrollTo) { "design" -> 3; "ai" -> 6; "update" -> 9; "backup" -> 10; else -> null }
         if (card != null) {
             list.scrollToItem(card)
             vm.scrollTo = null
@@ -324,8 +324,14 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                 SwitchRow("Einfach-Modus (nur Kalorien, Mahlzeiten, kleiner Schritt)", simple) { simple = it; saved = false }
                 SwitchRow("Vorher-Umriss am Avatar zeigen", showPrev) { showPrev = it; saved = false }
                 Spacer(Modifier.height(10.dp))
-                Text("Farbschema", fontWeight = FontWeight.SemiBold)
-                ThemePicker(AppTheme.choice) { AppTheme.choice = it; p.themeChoice = it.name }
+                Text("Design", fontWeight = FontWeight.SemiBold)
+                Text("Wechselt sofort, deine Daten bleiben gleich.", style = MaterialTheme.typography.bodySmall)
+                de.healthbuddy.app.ui.design.DesignPicker(AppTheme.design) { vm.chooseDesign(it) }
+                if (AppTheme.design == AppDesign.CLASSIC) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Farbschema", fontWeight = FontWeight.SemiBold)
+                    ThemePicker(AppTheme.choice) { AppTheme.choice = it; p.themeChoice = it.name }
+                }
                 if (vm.prefs.age !in 1..17) androidx.compose.material3.TextButton(onClick = { vm.openDetail("fasting") }) {
                     Text("⏳ Fastenfenster-Timer: " + (if (vm.prefs.fastingEnabled) "an, ${vm.prefs.fastingHours} h" else "aus") + "  ›")
                 }
