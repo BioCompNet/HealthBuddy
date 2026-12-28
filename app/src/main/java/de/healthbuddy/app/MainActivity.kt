@@ -144,6 +144,8 @@ class MainActivity : ComponentActivity() {
                 val hm = vm.prefs.heightCm / 100.0
                 val avatar = de.healthbuddy.app.ui.AvatarProfile(vm.prefs.sex, kg?.takeIf { hm > 1.0 }?.let { it / (hm * hm) })
                 androidx.compose.runtime.CompositionLocalProvider(de.healthbuddy.app.ui.LocalAvatarProfile provides avatar) {
+                // erst zuhören, Foto oder geteiltes Bild, dann die Frage nach dem Update
+                de.healthbuddy.app.ui.AskForUpdate(vm, ready = startAction == null)
                 MainScreen(
                     vm = vm,
                     actions = ScreenActions(

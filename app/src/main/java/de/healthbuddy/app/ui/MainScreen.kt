@@ -77,7 +77,6 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
         if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoLast() else vm.dismissUndo()
     }
 
-    AskForUpdate(vm)
     InfoWindows(vm)
     vm.error?.let { msg -> ErrorDialog(message = msg, onDismiss = { vm.clearError() }) }
 

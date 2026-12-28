@@ -80,9 +80,9 @@ internal fun UpdateStrip(info: UpdateInfo, onOpen: () -> Unit) {
  * Fenster, Spracheingabe und Kamera nehmen der App den Fokus, und auf Unterseiten wird vielleicht getippt.
  */
 @Composable
-internal fun AskForUpdate(vm: MainViewModel) {
+internal fun AskForUpdate(vm: MainViewModel, ready: Boolean) {
     val focused = LocalWindowInfo.current.isWindowFocused
-    val free = focused && vm.window == null && vm.foodForm == null && vm.detail == null && vm.tab != 3 &&
+    val free = ready && focused && vm.window == null && vm.foodForm == null && vm.detail == null && vm.tab != 3 &&
         vm.analysis == Analysis.Idle && vm.error == null && !vm.planWizardOpen
     LaunchedEffect(vm.updater.ask, free) {
         if (vm.updater.ask == null || !free) return@LaunchedEffect
