@@ -197,7 +197,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         waterMl = vm.waterOwnMl + vm.waterOtherMl, waterGoal = Hydration.goalMl(p.sex, p.age, s.workouts.sumOf { it.minutes }),
         weights = vm.weights.groupBy { it.time.atZone(ZoneId.systemDefault()).toLocalDate() }.map { (day, l) -> day to l.last().kg }.sortedBy { it.first },
         startKg = p.startWeightKg.toDouble(), targetKg = p.targetWeightKg.toDouble(), trend = vm.trend, readiness = vm.readiness, illness = vm.illness,
-        sleep = vm.sleepReport?.takeIf { s.sleepMinutes == null || it.night.date == today }, sport = vm.sportReport, trainings = vm.trainings, pulse = vm.dayPulse, history = vm.history, credit = vm.creditByDay, week = vm.week, streak = home.streak,
+        sleep = vm.sleepReport?.takeIf { s.sleepMinutes == null || it.night.date == today }, sport = vm.sportReport, trainings = vm.trainings, pulse = vm.dayPulse, history = vm.history, credit = vm.creditByDay, week = vm.week, streak = home.streak.days,
         strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, enduranceMin = vm.enduranceWeek, enduranceGoal = p.enduranceMinutesGoal,
         often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
         basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),

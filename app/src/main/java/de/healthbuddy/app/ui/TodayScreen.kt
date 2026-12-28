@@ -205,7 +205,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
             val m = home.milestone
             val due = m != null && vm.prefs.planDone && if (m.goalReached) vm.prefs.celebratedKg < de.healthbuddy.app.motivation.GOAL_CELEBRATED
                 else m.reachedKg > vm.prefs.celebratedKg
-            if (m != null && due && vm.window != InfoWindow.News) {
+            if (m != null && due && vm.window != InfoWindow.News && vm.window != InfoWindow.Update) {
                 MilestoneDialog(home) { vm.celebrated(if (m.goalReached) de.healthbuddy.app.motivation.GOAL_CELEBRATED else m.reachedKg) }
             }
         }

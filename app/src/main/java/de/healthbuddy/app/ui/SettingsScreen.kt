@@ -557,7 +557,7 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             UpdateCard(
                 appVersionText(context), vm.updater.state, vm.updater.auto, vm.updater::changeAuto,
                 onCheck = { vm.updater.check() }, onOpen = { vm.window = InfoWindow.Update },
-                onNews = { vm.openDetail("news") },
+                onNews = { vm.openDetail("news") }, lastCheck = vm.updater.lastCheck,
             )
         }
 

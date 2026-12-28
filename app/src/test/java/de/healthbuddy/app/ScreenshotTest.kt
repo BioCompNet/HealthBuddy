@@ -1390,8 +1390,26 @@ class ScreenshotTest {
     @Test fun update_fenster_dunkel() = windows(dark = true) { UpdateSteps() }
 
     @Test fun update_einstellungen() = windows {
-        de.healthbuddy.app.ui.UpdateCard("HealthBuddy 0.3.0 · Build 512 · installiert 23.12. 09:41", de.healthbuddy.app.update.UpdateState.UpToDate, true, {}, {}, {})
-        de.healthbuddy.app.ui.UpdateCard("HealthBuddy 0.3.0 · Build 498 · installiert 22.12. 12:07", de.healthbuddy.app.update.UpdateState.Available(update), true, {}, {}, {})
+        de.healthbuddy.app.ui.UpdateCard("HealthBuddy 0.3.0 · Build 512 · installiert 23.12. 09:41", de.healthbuddy.app.update.UpdateState.UpToDate, true, {}, {}, {}, lastCheck = "Zuletzt nachgesehen: heute 09:42")
+        de.healthbuddy.app.ui.UpdateCard("HealthBuddy 0.3.0 · Build 498 · installiert 22.12. 12:07", de.healthbuddy.app.update.UpdateState.Available(update), true, {}, {}, {}, lastCheck = "Nachsehen hat zuletzt nicht geklappt (heute 12:10), davor gestern 18:02")
+    }
+
+    /** So steht das Fenster beim Öffnen über der App. */
+    @Test fun update_frage() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            Box {
+                Frame(0) {
+                    DayContent(
+                        home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 15, proteinGoal = 150, onResync = {}, waterMl = 1250, onWater = {},
+                        mealsCollapsed = true,
+                    )
+                }
+                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Color(0x99000000)))
+                Box(Modifier.padding(horizontal = 24.dp).padding(top = 170.dp)) {
+                    de.healthbuddy.app.ui.UpdateWindow(de.healthbuddy.app.update.UpdateState.Available(update), {}, {}, {}, {}, {}, {})
+                }
+            }
+        }
     }
 
     @Test fun update_startseite() = paparazzi.snapshot {
