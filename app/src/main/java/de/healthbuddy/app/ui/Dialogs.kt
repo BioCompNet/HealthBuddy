@@ -233,7 +233,9 @@ internal fun FoodSheet(
     // Eigenes Lebensmittel: die zuletzt gegessene Menge vorschlagen („Gouda, 40 g“)
     val usual = remember(saved, templates, labelOpen) {
         if (saved == null || labelOpen) null else templates.filter { it.key == saved.key }.firstNotNullOfOrNull { t ->
-            amountOf(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, t.sugarG).takeIf { it.realGrams }?.let { it.count * it.units[it.unitIndex].grams }
+            // „40 g“ genau übernehmen, nicht auf 1,5 Scheiben runden
+            val s = de.healthbuddy.app.food.AmountEdit.split(t.name)
+            s.number?.takeIf { it > 0 && s.unitWord?.lowercase() in setOf("g", "ml") } ?: amountOf(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, t.sugarG).takeIf { it.realGrams }?.let { it.count * it.units[it.unitIndex].grams }
         }
     }
     // Selbst gewählte Menge in Gramm: bleibt erhalten, wenn sich beim Tippen des Namens die Einheiten ändern
