@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,13 @@ internal data class Insight(
     val emoji: String, val value: String, val label: String, val tint: Color,
     val alert: Color? = null, val onClick: (() -> Unit)? = null, val onPlus: (() -> Unit)? = null,
 )
+
+/**
+ * Zarte, aber deckende Kachelfarbe. Halb durchsichtig schiene im Dunkelmodus der Hintergrund durch,
+ * und die dunkle Schrift wäre nicht mehr lesbar. „Mitternacht“ hat helle Schrift, also dunkler Grund.
+ */
+internal fun tileTint(color: Color, alpha: Float): Color =
+    color.copy(alpha = alpha).compositeOver(if (AppTheme.choice == ThemeChoice.NIGHT) Color(0xFF0B0C1A) else Color.White)
 
 private val Ink: Color get() = AppTheme.colors.ink
 private val Soft: Color get() = AppTheme.colors.muted

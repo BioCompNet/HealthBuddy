@@ -65,7 +65,10 @@ class HomeFullTest {
     @Test fun neu_startseite_unten() = part(1, extra = true)
     @Test fun neu_startseite_ende() = part(2, extra = true)
 
-    private fun part(k: Int, layout: Int = 2, extra: Boolean = false) {
+    /** Handy im Dunkelmodus: alle Kacheln müssen hell und lesbar bleiben. */
+    @Test fun dunkel_kacheln() = part(1, dark = true, sick = false)
+
+    private fun part(k: Int, layout: Int = 2, extra: Boolean = false, dark: Boolean = false, sick: Boolean = true) {
         val s = ScreenshotTest()
         val today = LocalDate.now()
         val nights = (0..20).map { b ->
@@ -79,12 +82,12 @@ class HomeFullTest {
         val hunger = de.healthbuddy.app.analysis.SleepHungerAnalysis.todayHint(5 * 60L + 30, null, true)
         val home = s.home.copy(hungerHint = hunger)
         paparazzi.snapshot {
-            HealthBuddyTheme(dark = false, dynamic = false) {
+            HealthBuddyTheme(dark = dark, dynamic = false) {
                 androidx.compose.material3.Surface(Modifier.fillMaxSize().clipToBounds()) {
                   Box(Modifier.fillMaxWidth().wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true).requiredHeight(4200.dp).offset(y = (-1000 * k).dp)) {
                     de.healthbuddy.app.ui.DayContent(
                         home, s.summary, 2000, s.noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {},
-                        readiness = s.demoReadiness(36.0, 61, 5.5), illness = ill,
+                        readiness = s.demoReadiness(36.0, 61, 5.5), illness = if (sick) ill else null,
                         waterMl = 1250, waterGoalMl = 2000, onWater = {}, week = s.demoWeek(), layout = layout,
                         suggest = if (extra) 640.0 to 42.0 else null,
                         onOpenCoach = if (extra) ({}) else null,

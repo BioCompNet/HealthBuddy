@@ -955,7 +955,7 @@ private fun buildInsights(
     val red = Color(0xFFD64545); val orange = Color(0xFFE08A1E)
     when {
         illness != null -> add(Insight("🤒", "Schonen", "Krank-Warnung", Color(0xFFFFE3DD), red, onOpenRecovery))
-        readiness != null -> add(Insight(readiness.light.emoji, "${readiness.score}", "Erholung", RecoveryColors.of(readiness.light).copy(alpha = 0.18f), null, onOpenRecovery))
+        readiness != null -> add(Insight(readiness.light.emoji, "${readiness.score}", "Erholung", tileTint(RecoveryColors.of(readiness.light), 0.18f), null, onOpenRecovery))
     }
     val sleepRing = rings.firstOrNull { it.label == "Schlaf" }
     add(Insight("🌙", sleepRing?.value?.substringBefore(" /") ?: "–", if (home.hungerHint != null) "Kurz: mehr Hunger" else "Schlaf",
@@ -977,7 +977,7 @@ private fun buildInsights(
     onOpenCoach?.let { add(Insight("💬", "Coach", "Frag mich was", Color(0xFFE3F7EF), null, it)) }
     // Eiweiß immer zeigen, es öffnet die eigene Seite
     if (layout == 2) rings.firstOrNull { it.label == "Eiweiß" }?.let {
-        add(Insight(it.icon, it.value, it.label, AppTheme.colors.protein.copy(alpha = 0.16f), null, it.onClick))
+        add(Insight(it.icon, it.value, it.label, tileTint(AppTheme.colors.protein, 0.16f), null, it.onClick))
     }
     if (layout == 2) {
         rings.filter { it.label != "Eiweiß" && it.label != "Schlaf" && it.label != "Kalorien" && it.label != "kcal" }.forEach { r ->
