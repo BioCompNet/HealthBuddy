@@ -29,11 +29,29 @@ object OwnFoods {
 
     fun find(list: List<OwnFood>, name: String): OwnFood? = key(name).let { k -> list.firstOrNull { it.key == k } }
 
-    /** Treffer beim Tippen: der Name oder eines seiner Wörter beginnt mit [query]. */
-    fun search(list: List<OwnFood>, query: String, limit: Int = 4): List<OwnFood> {
+    /**
+     * Treffer beim Tippen: der Name oder eines seiner Wörter beginnt mit [query]; ab vier Buchstaben zählt
+     * auch die Wortmitte („Schnittgouda“). Was man oft isst ([used]), steht oben.
+     */
+    fun search(list: List<OwnFood>, query: String, limit: Int = 5, used: (OwnFood) -> Int = { 0 }): List<OwnFood> {
         val q = key(query)
         if (q.length < 2) return emptyList()
-        return list.filter { f -> f.key.startsWith(q) || f.key.split(' ', ',', '-').any { it.startsWith(q) } }.take(limit)
+        val start = list.filter { f -> f.key.startsWith(q) || f.key.split(' ', ',', '-').any { it.startsWith(q) } }
+        val middle = if (q.length < 4) emptyList() else (list - start.toSet()).filter { q in it.key }
+        return (start.sortedByDescending(used) + middle.sortedByDescending(used)).take(limit)
+    }
+
+    /**
+     * Bestätigtes Produkt aus der Produktdatenbank merken, je 100 g umgerechnet. Heißt schon etwas anderes
+     * so (zweiter „Gouda jung“), bleiben beide: das neue bekommt die letzten Ziffern des Barcodes dazu.
+     */
+    fun fromScan(list: List<OwnFood>, item: FoodItem, code: String, id: Long): OwnFood? {
+        if (item.name.isBlank() || item.grams <= 0 || item.kcal < 0 || cleanCode(code).isEmpty()) return null
+        val x = 100 / item.grams
+        val same = byCode(list, code)
+        val taken = find(list, item.name)?.let { it.id != same?.id } == true
+        val name = item.name.trim() + if (taken) " (${cleanCode(code).takeLast(4)})" else ""
+        return OwnFood(same?.id ?: id, name, item.kcal * x, item.proteinG * x, item.carbsG * x, item.sugarG * x, item.fatG * x, code)
     }
 
     /** Gescanntes Produkt; führende Nullen zählen nicht (UPC „0123…“ und EAN „00123…“ meinen dasselbe). */

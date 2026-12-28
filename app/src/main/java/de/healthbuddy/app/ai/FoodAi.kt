@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import de.healthbuddy.app.AiProvider
 import de.healthbuddy.app.Prefs
+import de.healthbuddy.app.food.Dishes
+import de.healthbuddy.app.food.FoodTemplates
 import de.healthbuddy.app.food.OwnFoods
 
 /**
@@ -29,10 +31,17 @@ class FoodAi(context: Context, private val prefs: Prefs) {
     /** Selbst angelegte Lebensmittel, jedes Mal frisch gelesen (auch für die App-Funktionen). */
     private fun ownFoods() = OwnFoods.fromJson(prefs.ownFoodsJson)
 
+    /** „Meine Gerichte“ und Favoriten mit der gesagten Menge. */
+    private fun dishesFor(text: String, own: List<de.healthbuddy.app.food.OwnFood>) =
+        Dishes.forSpeech(FoodTemplates.fromJson(prefs.favoritesJson), Dishes.fromJson(prefs.dishesJson), own, text)
+
     suspend fun analyzeText(text: String, ignoreLimit: Boolean = false): FoodAnalysis {
         ensureBls()
         val own = ownFoods()
-        val names = OwnFoods.relevantNames(own, text)
+        val dishes = dishesFor(text, own)
+        // eigene Lebensmittel und Gerichte werden gleich gesucht, nur die Werte kommen später getrennt dazu
+        val known = own + Dishes.asOwn(dishes)
+        val names = OwnFoods.relevantNames(known, text)
         return try {
             val viaGroq = if (useGroq) try { groq.analyzeText(text, names) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } else null
             viaGroq ?: run(
@@ -44,8 +53,8 @@ class FoodAi(context: Context, private val prefs: Prefs) {
             FoodAnalysis(isFood = true, title = text, items = emptyList(), source = "Ohne KI-Schätzung (${e.message})")
         }.let { a ->
             // Gesagtes ist immer Essen; erkennt die KI nichts, bleibt der Text als Eintrag zum Ausfüllen
-            val items = a.items.ifEmpty { OwnFoods.fromText(text, own) }
-            if (items.isNotEmpty()) finish(a.copy(isFood = true, items = brands(OwnFoods.recognize(items, text, own))), text, own)
+            val items = a.items.ifEmpty { OwnFoods.fromText(text, known) }
+            if (items.isNotEmpty()) Dishes.values(finish(a.copy(isFood = true, items = brands(OwnFoods.recognize(items, text, known))), text, own), dishes)
             else a.copy(isFood = true, title = text, items = listOf(FoodItem(text, 0.0, 0.0)))
         }
     }
@@ -60,7 +69,10 @@ class FoodAi(context: Context, private val prefs: Prefs) {
             remote = { cloud.analyzePhoto(bitmap, hint, ignoreLimit, names) },
         ).let { a ->
             // Foto + Satz: der Satz sagt, was es ist und wie viel gesagt wurde, das Foto zeigt den Rest
-            if (!hint.isNullOrBlank() && a.items.isNotEmpty()) finish(a.copy(isFood = true, items = brands(OwnFoods.recognize(a.items, hint, own))), hint, own)
+            if (!hint.isNullOrBlank() && a.items.isNotEmpty()) {
+                val dishes = dishesFor(hint, own)
+                Dishes.values(finish(a.copy(isFood = true, items = brands(OwnFoods.recognize(a.items, hint, own + Dishes.asOwn(dishes)))), hint, own), dishes)
+            }
             else Plausibility.fix(a.copy(items = OwnFoods.recognize(a.items, null, own).map { OwnFoods.values(Bls.apply(it), own) }))
         }
     }

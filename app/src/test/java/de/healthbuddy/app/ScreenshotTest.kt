@@ -1405,6 +1405,53 @@ class ScreenshotTest {
         }
     }
 
+    // ================= Sammeln und Meine Gerichte =================
+
+    private fun dish(name: String, kcal: Double, protein: Double, count: Int, daysAgo: Long = 1) =
+        de.healthbuddy.app.food.Dish(de.healthbuddy.app.food.FoodTemplate(name, kcal, protein, count = count), System.currentTimeMillis() - daysAgo * 86_400_000L)
+
+    private val demoDishes = listOf(
+        dish("Rührei mit Tomate", 310.0, 21.0, 9), dish("Skyr mit Beeren", 210.0, 24.0, 6), dish("Käsebrot, 1 Stück", 280.0, 13.0, 4),
+        dish("Nudelauflauf", 620.0, 25.0, 3, 36), dish("Linsensuppe", 390.0, 22.0, 2, 65), dish("Kartoffelsalat", 340.0, 6.0, 1, 90), dish("Pfannkuchen, 2 Stück", 420.0, 14.0, 1, 120),
+    )
+    private val demoFavorites = demoDishes.take(2).map { it.food }
+    private val demoBasket = de.healthbuddy.app.food.Basket(
+        MealType.MEAL_TYPE_BREAKFAST, today(8, 10).toEpochMilli(),
+        listOf(
+            de.healthbuddy.app.food.FoodTemplate("Brötchen, 2 Stück", 270.0, 9.0), de.healthbuddy.app.food.FoodTemplate("Cappuccino, 1 Tasse", 90.0, 5.0), demoDishes[0].food,
+        ).map { de.healthbuddy.app.food.BasketItem(it) },
+    )
+
+    @Test fun sammeln_1_eintragen() = sheet {
+        de.healthbuddy.app.ui.QuickAddCard(
+            MealType.MEAL_TYPE_BREAKFAST, "Frühstück", demoFavorites, de.healthbuddy.app.food.Dishes.short(demoFavorites, emptyList(), demoDishes), emptyList(),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, onBarcode = {}, onRecipes = {}, onOwnFoods = {}, onMenu = {}, basket = demoBasket, dishCount = demoDishes.size,
+        )
+    }
+    @Test fun sammeln_2_pruefen() = sheet { de.healthbuddy.app.ui.BasketCard(demoBasket, {}, {}, {}, { _, _ -> }, {}, {}, {}) }
+    @Test fun sammeln_3_gerichte() = sheet { de.healthbuddy.app.ui.DishesCard(MealType.MEAL_TYPE_BREAKFAST, demoDishes, demoFavorites, demoBasket, {}, {}, {}, {}, {}, {}) }
+    @Test fun sammeln_4_sprache() = sheet {
+        AnalysisCard(
+            Analysis.Result(
+                FoodAnalysis(true, "Nudelauflauf", listOf(FoodItem("Nudelauflauf", 0.0, 620.0, 25.0, ref = de.healthbuddy.app.food.Dishes.REF + "Nudelauflauf")), "Gemini Nano (lokal)"),
+                fromVoice = true, photo = null,
+            ),
+        )
+    }
+
+    private val goudas = listOf(
+        de.healthbuddy.app.food.OwnFood(1, "Milbona Gouda jung", 350.0, 24.0, fatG = 28.0, code = "1"), de.healthbuddy.app.food.OwnFood(2, "Bio Gouda alt", 402.0, 27.0, fatG = 33.0, code = "2"),
+    )
+    private val goudaEaten = listOf(de.healthbuddy.app.food.FoodTemplate("Milbona Gouda jung, 40 g", 140.0, 9.6, fatG = 11.2, count = 4))
+
+    @Test fun suche_gouda() = sheet {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_DINNER, {}, {}, "Gouda", templates = goudaEaten, onAskAi = {}, searchPreview = true, ownFoods = goudas, collect = "Dazulegen")
+    }
+    @Test fun gouda_gewaehlt() = sheet {
+        de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_DINNER, {}, {}, "Milbona Gouda jung", templates = goudaEaten, ownFoods = goudas, collect = "Dazulegen")
+    }
+
     // ---- „Was ist neu?“ ----
     private val news = de.healthbuddy.app.update.Changelog.items
     private val skipped = news.filter { it.id in setOf("kuehlschrank", "scan", "umzug") }

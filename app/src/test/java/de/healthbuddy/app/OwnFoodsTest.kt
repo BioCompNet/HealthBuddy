@@ -70,4 +70,34 @@ class OwnFoodsTest {
         val t = FoodTemplate("Skyr Vanille, 180 g", 140.0, 17.0, 17.0, 0.4, sugarG = 16.4)
         assertEquals(16.4, FoodTemplates.fromJson(FoodTemplates.toJson(listOf(t))).single().sugarG, 0.0)
     }
+
+    // ---- Gescannte Produkte ----
+
+    private fun scan(list: List<OwnFood>, name: String, kcal: Double, code: String, id: Long) =
+        OwnFoods.put(list, OwnFoods.fromScan(list, de.healthbuddy.app.ai.FoodItem(name, 40.0, kcal * 0.4, 10.0, 0.0, 12.0), code, id)!!)
+
+    @Test fun scannedProductIsKeptPer100() {
+        val f = scan(emptyList(), "Milbona Gouda jung", 350.0, "4000000000011", 5).single()
+        assertEquals(350.0, f.kcal, 0.01)
+        assertEquals(25.0, f.proteinG, 0.01)
+        assertEquals(f, OwnFoods.byCode(listOf(f), "4000000000011"))
+    }
+
+    @Test fun scannedGoudasComeFirstMostEatenOnTop() {
+        var l = scan(listOf(bread, skyr), "Milbona Gouda jung", 350.0, "4000000000011", 5)
+        l = scan(l, "Schnittgouda", 340.0, "4000000000022", 6)
+        l = scan(l, "Bio Gouda alt", 400.0, "4000000000033", 7)
+        val often = mapOf("milbona gouda jung" to 3, "bio gouda alt" to 1)
+        assertEquals(listOf("Milbona Gouda jung", "Bio Gouda alt", "Schnittgouda"), OwnFoods.search(l, "Gouda") { often[it.key] ?: 0 }.map { it.name })
+    }
+
+    @Test fun secondProductWithSameNameDoesNotReplace() {
+        val mine = OwnFood(3, "Gouda", 360.0)
+        var l = scan(listOf(mine), "Gouda", 340.0, "4000000000022", 6)
+        assertEquals(setOf("Gouda", "Gouda (0022)"), l.map { it.name }.toSet())
+        // dasselbe Produkt noch einmal: kein dritter Eintrag
+        l = scan(l, "Gouda", 341.0, "4000000000022", 9)
+        assertEquals(2, l.size)
+        assertEquals(360.0, OwnFoods.find(l, "Gouda")!!.kcal, 0.0)
+    }
 }

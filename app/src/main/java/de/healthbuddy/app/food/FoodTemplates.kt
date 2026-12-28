@@ -15,7 +15,8 @@ data class FoodTemplate(
     val count: Int = 1,
     val sugarG: Double = 0.0,
 ) {
-    val key: String get() = name.trim().lowercase()
+    /** Name ohne Menge: „Brötchen, 2 Stück“ und „Brötchen, 1 Stück“ sind dasselbe Gericht. */
+    val key: String get() = AmountEdit.split(name).base.lowercase()
 }
 
 fun FoodEntry.toTemplate() = FoodTemplate(name, kcal, proteinG, carbsG, fatG, sugarG = sugarG)
@@ -40,7 +41,7 @@ object FoodTemplates {
     /** Häufigste und jüngste eigene Einträge, ohne Doppelte, neueste Werte gewinnen. */
     fun recent(entries: List<FoodEntry>, limit: Int = 12): List<FoodTemplate> =
         entries.filter { it.ownEntry && it.kcal > 0 }
-            .groupBy { it.name.trim().lowercase() }
+            .groupBy { it.toTemplate().key }
             .map { (_, list) ->
                 val last = list.maxBy { it.time }
                 last.toTemplate().copy(count = list.size) to last.time

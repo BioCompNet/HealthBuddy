@@ -334,7 +334,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     enduranceWeek = safely(0) { health.enduranceMinutesThisWeek() }
                     sleepNights = safely(emptyList()) { health.readSleepNights(3) }
                     loadReadiness()
-                    recentFoods = safely(emptyList()) { de.healthbuddy.app.food.FoodTemplates.recent(health.readRecentFoods(21)) }
+                    loadDishes()
                     yesterdayFoods = safely(emptyList()) { health.readFoodsOn(java.time.LocalDate.now().minusDays(1)) }
                     loggedDays = safely(history.filter { it.eatenKcal > 0 }.map { it.date }.toSet()) { health.readLoggedDays(400) }
                     // viele Einzelabfragen: nur neu lesen, wenn Sport geändert wurde oder es älter als 10 min ist
@@ -410,13 +410,90 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         health.addFood(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, mealType ?: HealthConnectManager.guessMealType(), sugarG = t.sugarG)
     }
 
-    /** Die Mahlzeit von gestern noch einmal eintragen. */
-    fun copyYesterday(mealType: Int) = write {
-        val snack = androidx.health.connect.client.records.MealType.MEAL_TYPE_SNACK
-        val unknown = androidx.health.connect.client.records.MealType.MEAL_TYPE_UNKNOWN
-        yesterdayFoods.filter { it.mealType == mealType || (mealType == snack && it.mealType == unknown) }.forEach {
-            health.addFood(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, mealType, sugarG = it.sugarG)
+    // ---- Mehrere Sachen sammeln, am Ende einmal bestätigen ----
+    /** Mahlzeit, für die das Eintragen-Fenster offen ist. */
+    var quickMeal by mutableStateOf<Int?>(null)
+    /** Prüfseite „Passt alles so?“ offen. */
+    var basketOpen by mutableStateOf(false)
+    /** Gesammelt, aber noch nicht eingetragen. Übersteht auch einen Neustart der App. */
+    var basket by mutableStateOf(de.healthbuddy.app.food.Basket.fromJson(prefs.basketJson))
+        private set
+
+    fun changeBasket(b: de.healthbuddy.app.food.Basket) {
+        basket = b
+        prefs.basketJson = if (b.isEmpty) "" else b.toJson()
+        if (b.isEmpty && basketOpen) { basketOpen = false; quickMeal = b.meal.takeIf { it != 0 } }
+    }
+
+    /** Eintragen-Fenster öffnen; liegt noch etwas für eine andere Mahlzeit da, zuerst das zeigen. */
+    fun openQuickAdd(meal: Int) {
+        val day = java.time.Instant.ofEpochMilli(basket.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        if (!basket.isEmpty && (basket.meal != meal || day != java.time.LocalDate.now())) basketOpen = true else quickMeal = meal
+    }
+
+    /** Etwas dazulegen und zurück ins Eintragen-Fenster, bereit für das Nächste. */
+    fun collect(foods: List<de.healthbuddy.app.food.FoodTemplate>, meal: Int?, guessed: Boolean = false) =
+        collectItems(foods.map { de.healthbuddy.app.food.BasketItem(it, guessed) }, meal)
+
+    private fun collectItems(items: List<de.healthbuddy.app.food.BasketItem>, meal: Int?) {
+        changeBasket(basket.add(items, meal ?: HealthConnectManager.guessMealType()))
+        quickMeal = basket.meal
+    }
+
+    /** Nach dem Abbrechen: zurück zum Gesammelten, sonst ist es aus dem Blick. */
+    fun backToBasket() { if (!basket.isEmpty) quickMeal = basket.meal }
+
+    /** Sagen, Foto und Barcode aus dem Eintragen-Fenster gehören zum Gesammelten. */
+    val collecting: Boolean get() = !basket.isEmpty && pendingMealType != null
+
+    fun discardBasket() {
+        changeBasket(de.healthbuddy.app.food.Basket())
+        basketOpen = false
+    }
+
+    /** Alles Gesammelte auf einmal eintragen. */
+    fun saveBasket() {
+        val b = basket
+        if (b.isEmpty) return
+        discardBasket() // gleich leeren, damit ein zweiter Tipp nichts doppelt einträgt
+        write {
+            try {
+                health.addFoods(b.entries())
+            } catch (e: Exception) {
+                changeBasket(b.copy(items = b.items + basket.items)) // nichts verlieren
+                throw e
+            }
+            b.entries().forEachIndexed { i, f -> if (b.items[i].guessed) addReview(f.name, f.time) }
         }
+    }
+
+    // ---- Meine Gerichte ----
+    /** Alle je eingetragenen Gerichte, auch ausgeblendete. */
+    var dishes by mutableStateOf(de.healthbuddy.app.food.Dishes.fromJson(prefs.dishesJson))
+        private set
+
+    private fun storeDishes(list: List<de.healthbuddy.app.food.Dish>) {
+        if (list == dishes) return
+        dishes = list
+        prefs.dishesJson = de.healthbuddy.app.food.Dishes.toJson(list)
+    }
+
+    /** Aus der Liste nehmen; das Tagebuch bleibt, wie es ist. */
+    fun forgetDish(t: de.healthbuddy.app.food.FoodTemplate) {
+        storeDishes(de.healthbuddy.app.food.Dishes.forget(dishes, t.key))
+        if (favorites.any { it.key == t.key }) toggleFavorite(t)
+        recentFoods = recentFoods.filterNot { it.key == t.key }
+    }
+
+    /** Neue Einträge in „Meine Gerichte“ und „zuletzt gegessen“ übernehmen; beim ersten Mal das ganze Tagebuch. */
+    private suspend fun loadDishes() {
+        val all = !prefs.dishesScanned
+        val foods = safely<List<FoodEntry>?>(null) { health.readRecentFoods(if (all) 730 else 21) } ?: return
+        storeDishes(de.healthbuddy.app.food.Dishes.merge(dishes, foods))
+        if (all) prefs.dishesScanned = true
+        val since = java.time.Instant.now().minus(java.time.Duration.ofDays(21))
+        val hidden = dishes.filter { it.hidden }.map { it.key }.toSet()
+        recentFoods = de.healthbuddy.app.food.FoodTemplates.recent(foods.filter { it.time.isAfter(since) }).filter { it.key !in hidden }
     }
 
     fun toggleFavorite(t: de.healthbuddy.app.food.FoodTemplate) {
@@ -586,10 +663,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         meal: Int = pendingMealType ?: HealthConnectManager.guessMealType(),
         time: java.time.Instant = java.time.Instant.now(),
     ) {
+        rememberScan(a)
+        val toBasket = collecting
         analysis = Analysis.Idle
         pendingMealType = null
         // Jedes Lebensmittel als eigener Eintrag, damit es später einzeln bearbeitet werden kann.
         val items = a.items.filter { it.name.isNotBlank() }
+        if (toBasket) {
+            // es liegt schon etwas da: dazulegen, eingetragen wird am Ende alles zusammen
+            collectItems(
+                if (items.isEmpty()) listOf(de.healthbuddy.app.food.BasketItem(de.healthbuddy.app.food.FoodTemplate(a.title, a.totalKcal, a.totalProtein, a.totalCarbs, a.totalFat, sugarG = a.totalSugar)))
+                else items.map {
+                    de.healthbuddy.app.food.BasketItem(
+                        de.healthbuddy.app.food.FoodTemplate(savedName(it), it.kcal, it.proteinG, it.carbsG, it.fatG, sugarG = it.sugarG), guessed = it.ref == null,
+                    )
+                },
+                null,
+            )
+            return
+        }
         // reine KI-Schätzungen abends zum Bestätigen anbieten
         items.forEachIndexed { i, it -> if (it.ref == null) addReview(savedName(it), time.plusMillis(i.toLong())) }
         write {
@@ -711,9 +803,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Gescanntes Produkt, das gerade im Dialog steht. */
+    private var scannedProduct: Pair<de.healthbuddy.app.ai.FoodItem, String>? = null
+
+    /** Bestätigtes Produkt zu „Meine Lebensmittel“ legen: steht in der Suche oben und braucht beim nächsten Scan kein Netz. */
+    private fun rememberScan(a: FoodAnalysis) {
+        val (before, code) = scannedProduct?.takeIf { a.source.startsWith("Barcode ${it.second} ") } ?: return
+        scannedProduct = null
+        fun per100(i: de.healthbuddy.app.ai.FoodItem) = if (i.grams > 0) i.kcal / i.grams * 100 else 0.0
+        val item = a.items.firstOrNull { it.ref == before.ref }
+            // umbenannt, aber noch dasselbe Produkt; etwas ganz anderes bekommt den Barcode nicht
+            ?: a.items.singleOrNull()?.takeIf { per100(it) in per100(before) * 0.5..per100(before) * 2 } ?: return
+        de.healthbuddy.app.food.OwnFoods.fromScan(ownFoods, item, code, System.currentTimeMillis())?.let { saveOwnFood(it) }
+    }
+
     /** Werte aus der Produktdatenbank im gewohnten Dialog zeigen. */
     fun takeProduct(item: de.healthbuddy.app.ai.FoodItem, code: String) {
         label = LabelState.Idle
+        scannedProduct = item to code
         analysis = Analysis.Result(FoodAnalysis(true, item.name, listOf(item), "Barcode $code · Open Food Facts"), false, null)
     }
 
@@ -1066,8 +1173,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         undo = UndoInfo("Rezept „${r.name}“ gelöscht") { saveRecipe(r) }
     }
 
-    fun addRecipePortion(r: de.healthbuddy.app.food.Recipe, portions: Double, meal: Int?) = addTemplate(r.template(portions), meal)
-
     /** Zutaten-Text mit der Essens-KI und BLS berechnen. */
     suspend fun calcIngredients(text: String): List<de.healthbuddy.app.food.RecipeItem> {
         val a = ai.analyzeText(text)
@@ -1265,6 +1370,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val new = health.importOwn(data)
+                prefs.dishesScanned = false
                 backupNote = "Eingelesen ✓ " + BackupText.imported(new, data.size - new.size) + " " + importHint
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1285,6 +1391,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         body = bodyStore.all()
         favorites = de.healthbuddy.app.food.FoodTemplates.fromJson(prefs.favoritesJson)
         ownFoods = de.healthbuddy.app.food.OwnFoods.fromJson(prefs.ownFoodsJson)
+        dishes = de.healthbuddy.app.food.Dishes.fromJson(prefs.dishesJson)
+        prefs.dishesScanned = false // eingelesenes Tagebuch noch einmal ganz durchsehen
         recipes = de.healthbuddy.app.food.Recipes.fromJson(prefs.recipesJson)
         coachMessages = de.healthbuddy.app.coach.Coach.fromJson(prefs.coachChat)
         reviewKeys = loadReview()

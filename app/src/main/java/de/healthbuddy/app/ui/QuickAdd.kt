@@ -35,12 +35,13 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.health.connect.client.records.MealType
-import de.healthbuddy.app.food.AmountEdit
-import de.healthbuddy.app.food.Portions
+import de.healthbuddy.app.food.Basket
 import de.healthbuddy.app.FoodEntry
 import de.healthbuddy.app.food.FoodTemplate
 import de.healthbuddy.app.food.toTemplate
 import kotlin.math.roundToInt
+
+private val PickedGreen = Color(0xFF2EB67D)
 
 /** Farben, Symbol und schnelle Vorschläge je Mahlzeit. */
 internal data class MealLook(val icon: String, val from: Color, val to: Color, val soft: Color, val ink: Color, val quick: List<Pair<String, String>>)
@@ -64,12 +65,13 @@ internal fun mealLook(type: Int): MealLook = when (type) {
     )
 }
 
-/** Schnell eintragen: Vorschläge, Favoriten, zuletzt gegessen, wie gestern, oder Sagen/Foto/Von Hand. */
+/** Schnell eintragen: nacheinander sammeln aus Vorschlägen, eigenen Gerichten, wie gestern, oder Sagen/Foto/Von Hand. */
 @Composable
 fun QuickAddDialog(
     mealType: Int,
     mealLabel: String,
     favorites: List<FoodTemplate>,
+    /** Kurze Auswahl aus „Meine Gerichte“, Favoriten zuerst. */
     recent: List<FoodTemplate>,
     yesterday: List<FoodEntry>,
     onTemplate: (FoodTemplate) -> Unit,
@@ -85,11 +87,18 @@ fun QuickAddDialog(
     onRecipes: (() -> Unit)? = null,
     onOwnFoods: (() -> Unit)? = null,
     onMenu: (() -> Unit)? = null,
+    /** Gesammeltes, noch nicht eingetragen. */
+    basket: Basket = Basket(),
+    onNext: () -> Unit = {},
+    /** Zahl aller gemerkten Gerichte und der Weg zu ihrer Seite. */
+    dishCount: Int = 0,
+    onDishes: () -> Unit = {},
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         QuickAddCard(
             mealType, mealLabel, favorites, recent, yesterday, onTemplate, onPick, onQuick, onToggleFavorite,
             onCopyYesterday, onSpeak, onPhoto, onManual, onDismiss, Modifier.padding(horizontal = 14.dp), onBarcode, onRecipes, onOwnFoods, onMenu,
+            basket, onNext, dishCount, onDishes,
         )
     }
 }
@@ -99,6 +108,7 @@ internal fun QuickAddCard(
     mealType: Int,
     mealLabel: String,
     favorites: List<FoodTemplate>,
+    /** Kurze Auswahl aus „Meine Gerichte“, Favoriten zuerst. */
     recent: List<FoodTemplate>,
     yesterday: List<FoodEntry>,
     onTemplate: (FoodTemplate) -> Unit,
@@ -115,31 +125,20 @@ internal fun QuickAddCard(
     onRecipes: (() -> Unit)? = null,
     onOwnFoods: (() -> Unit)? = null,
     onMenu: (() -> Unit)? = null,
+    /** Gesammeltes, noch nicht eingetragen. */
+    basket: Basket = Basket(),
+    onNext: () -> Unit = {},
+    /** Zahl aller gemerkten Gerichte und der Weg zu ihrer Seite. */
+    dishCount: Int = 0,
+    onDishes: () -> Unit = {},
 ) {
     val look = mealLook(mealType)
     val favKeys = favorites.map { it.key }.toSet()
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.heightIn(max = 720.dp).verticalScroll(rememberScrollState())) {
-            // Kopf in der Farbe der Mahlzeit
-            Row(
-                Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(look.from, look.to)))
-                    .padding(start = 18.dp, end = 6.dp, top = 16.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(50.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.32f)),
-                    contentAlignment = Alignment.Center,
-                ) { Text(look.icon, fontSize = 26.sp) }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("$mealLabel eintragen", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                    Text("Was gab es? Ein Tipp genügt.", fontSize = 12.5.sp, color = Color.White.copy(alpha = 0.92f))
-                }
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Schließen", onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) { Text("✕", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-            }
+        Column(Modifier.heightIn(max = 720.dp)) {
+            // die Leiste mit dem Gesammelten bleibt unten stehen, nur der Rest scrollt
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            MealHead(look, look.icon, "$mealLabel eintragen", "Tippe alles an, was es gab.", onDismiss)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BigAction("🎙️", "Sagen", Brush.linearGradient(listOf(Color(0xFF4FC6B3), Color(0xFF86A8F0))), Modifier.weight(1f), onSpeak)
@@ -173,25 +172,28 @@ internal fun QuickAddCard(
                 Header("Schnell gewählt")
                 look.quick.chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { (emoji, name) -> QuickTile(emoji, name, look, Modifier.weight(1f)) { onQuick(name) } }
+                        row.forEach { (emoji, name) -> QuickTile(emoji, name, look, Modifier.weight(1f), picked = name.lowercase() in basket.keys) { onQuick(name) } }
                     }
                 }
-                if (favorites.isNotEmpty()) {
-                    Header("★ Favoriten")
-                    favorites.forEach { TemplateRow(it, true, look, onPick, onTemplate, onToggleFavorite) }
-                }
-                val rest = recent.filter { it.key !in favKeys }
-                if (rest.isNotEmpty()) {
-                    Header("🕘 Zuletzt gegessen")
-                    rest.forEach { TemplateRow(it, false, look, onPick, onTemplate, onToggleFavorite) }
+                if (recent.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { Header("🍽️ Meine Gerichte") }
+                        if (dishCount > recent.size) Text(
+                            "Alle $dishCount ansehen", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onDishes).padding(horizontal = 8.dp, vertical = 12.dp),
+                        )
+                    }
+                    recent.forEach { TemplateRow(it, it.key in favKeys, look, onPick, onTemplate, onToggleFavorite, picked = it.key in basket.keys) }
                 }
                 Text(
-                    if (favorites.isEmpty() && rest.isEmpty()) "Hier erscheinen bald deine häufigsten Essen. Mit ☆ merkst du dir eins als Favorit."
-                    else "Antippen: Menge ändern · ＋ trägt sofort ein · ☆ merkt es dir",
+                    if (recent.isEmpty()) "Hier erscheinen bald deine häufigsten Essen. Mit ☆ merkst du dir eins als Favorit."
+                    else "Antippen: Menge ändern · ＋ legt es dazu · ☆ hält es oben",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp), textAlign = TextAlign.Center,
                 )
             }
+            }
+            BasketBar(basket, onNext)
         }
     }
 }
@@ -223,9 +225,10 @@ private fun SmallAction(icon: String, label: String, bg: Color, ink: Color, modi
 }
 
 @Composable
-private fun QuickTile(emoji: String, name: String, look: MealLook, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickTile(emoji: String, name: String, look: MealLook, modifier: Modifier, picked: Boolean, onClick: () -> Unit) {
+    Box(modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(look.soft).clickable(onClickLabel = "$name eintragen", onClick = onClick)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(look.soft).clickable(onClickLabel = "$name eintragen", onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -238,14 +241,20 @@ private fun QuickTile(emoji: String, name: String, look: MealLook, modifier: Mod
             ProteinPill(per.kcal * g / 100, per.protein * g / 100, Modifier.padding(top = 3.dp), dark = false, text = "${(per.protein * g / 100).roundToInt()} g")
         }
     }
+    if (picked) Box(
+        Modifier.align(Alignment.TopEnd).padding(3.dp).size(20.dp).clip(CircleShape).background(PickedGreen), contentAlignment = Alignment.Center,
+    ) { Text("✓", color = Color.White, fontSize = 11.sp, lineHeight = 12.sp, fontWeight = FontWeight.ExtraBold) }
+    }
 }
 
 @Composable
-private fun TemplateRow(
+internal fun TemplateRow(
     t: FoodTemplate, fav: Boolean, look: MealLook,
     onPick: (FoodTemplate) -> Unit, onAdd: (FoodTemplate) -> Unit, onToggle: (FoodTemplate) -> Unit,
+    /** Schon gesammelt: grünes Häkchen, noch ein Tipp nimmt es wieder heraus. */
+    picked: Boolean = false, note: String? = null,
 ) {
-    val emoji = Portions.unitsFor(AmountEdit.split(t.name).base).firstOrNull()?.emoji?.takeIf { it.isNotBlank() } ?: look.icon
+    val emoji = dishEmoji(t.name)
     Row(
         Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFF7F6FB))
             .clickable(onClickLabel = "Menge anpassen") { onPick(t) }.padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
@@ -254,12 +263,12 @@ private fun TemplateRow(
         Box(Modifier.size(40.dp).clip(CircleShape).background(look.soft), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 20.sp) }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(t.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF2E2850), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ProteinPill(t.kcal, t.proteinG, Modifier.padding(end = 6.dp), dark = false)
+                if (t.proteinG >= 1) ProteinPill(t.kcal, t.proteinG, Modifier.padding(end = 6.dp), dark = false, text = "${t.proteinG.roundToInt()} g")
                 Text(
-                    (if (t.proteinG > 0) "🥚 ${t.proteinG.roundToInt()} g · " else "") + "${t.kcal.roundToInt()} kcal" + (if (t.count > 1) " · ${t.count}×" else ""),
-                    fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    "${t.kcal.roundToInt()} kcal" + (note?.let { " · $it" } ?: if (t.count > 1) " · ${t.count}×" else ""),
+                    fontSize = 11.5.sp, color = Color(0xFF6E6890), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -269,10 +278,10 @@ private fun TemplateRow(
             contentAlignment = Alignment.Center,
         ) { Text(if (fav) "★" else "☆", fontSize = 20.sp, color = if (fav) Color(0xFFF4B400) else Color(0xFFB3AEC4)) }
         Box(
-            Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(look.from, look.to)))
-                .clickable(onClickLabel = "Sofort eintragen") { onAdd(t) },
+            Modifier.size(44.dp).clip(CircleShape).background(if (picked) Brush.linearGradient(listOf(PickedGreen, PickedGreen)) else Brush.linearGradient(listOf(look.from, look.to)))
+                .clickable(onClickLabel = if (picked) "Wieder herausnehmen" else "Dazulegen") { onAdd(t) },
             contentAlignment = Alignment.Center,
-        ) { Text("+", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold) }
+        ) { Text(if (picked) "✓" else "+", color = Color.White, fontSize = if (picked) 18.sp else 22.sp, fontWeight = FontWeight.ExtraBold) }
     }
 }
 

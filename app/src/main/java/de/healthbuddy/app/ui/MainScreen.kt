@@ -1,5 +1,6 @@
 package de.healthbuddy.app.ui
 
+import de.healthbuddy.app.food.toTemplate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -139,10 +140,11 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             result = a,
             onSave = { a2, meal, time -> vm.saveAnalysis(a2, meal, time) },
             initialMeal = vm.pendingMealType,
-            onDismiss = { vm.dismissAnalysis() },
+            onDismiss = { val back = vm.collecting; vm.dismissAnalysis(); if (back) vm.backToBasket() },
+            collect = vm.collecting,
             onRefine = a.photo?.let { bmp -> { hint: String -> vm.analyzePhoto(bmp, hint = hint) } },
         )
-        is Analysis.Failed -> FailedDialog(a, onDismiss = { vm.dismissAnalysis() })
+        is Analysis.Failed -> FailedDialog(a, onDismiss = { val back = vm.collecting; vm.dismissAnalysis(); if (back) vm.backToBasket() })
     }
 
     var fridgePick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<de.healthbuddy.app.food.FoodTemplate?>(null) }
@@ -164,7 +166,8 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             initial = de.healthbuddy.app.FoodEntry("", d.name, d.kcal, java.time.Instant.now(), meal, true, d.proteinG, d.carbsG, d.fatG),
             mealType = meal,
             onDismiss = { menuPick = null },
-            onSave = { vm.saveFood(it); menuPick = null },
+            onSave = { vm.collect(listOf(it.toTemplate()), meal); menuPick = null },
+            collect = "Dazulegen",
         )
     }
 

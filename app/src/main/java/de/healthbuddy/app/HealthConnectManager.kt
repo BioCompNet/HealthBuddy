@@ -534,26 +534,29 @@ class HealthConnectManager(private val context: Context) {
         mealType: Int = guessMealType(),
         time: Instant = Instant.now(),
         sugarG: Double? = null,
-    ) {
-        val now = time
-        val offset = ZoneId.systemDefault().rules.getOffset(time)
+    ) = addFoods(listOf(FoodEntry("", name, kcal, time, mealType, true, proteinG ?: 0.0, carbsG ?: 0.0, fatG ?: 0.0, sugarG ?: 0.0)))
+
+    /** Mehrere Einträge in einem Schritt: entweder kommen alle an oder keiner. */
+    suspend fun addFoods(list: List<FoodEntry>) {
+        fun grams(v: Double) = v.takeIf { it > 0 }?.let { Mass.grams(it) }
         client.insertRecords(
-            listOf(
+            list.map { f ->
+                val offset = ZoneId.systemDefault().rules.getOffset(f.time)
                 NutritionRecord(
-                    startTime = now.minusSeconds(60),
+                    startTime = f.time.minusSeconds(60),
                     startZoneOffset = offset,
-                    endTime = now,
+                    endTime = f.time,
                     endZoneOffset = offset,
                     metadata = Metadata.manualEntry(),
-                    name = name,
-                    energy = Energy.kilocalories(kcal),
-                    protein = proteinG?.takeIf { it > 0 }?.let { Mass.grams(it) },
-                    totalCarbohydrate = carbsG?.takeIf { it > 0 }?.let { Mass.grams(it) },
-                    totalFat = fatG?.takeIf { it > 0 }?.let { Mass.grams(it) },
-                    sugar = sugarG?.takeIf { it > 0 }?.let { Mass.grams(it) },
-                    mealType = mealType,
+                    name = f.name,
+                    energy = Energy.kilocalories(f.kcal),
+                    protein = grams(f.proteinG),
+                    totalCarbohydrate = grams(f.carbsG),
+                    totalFat = grams(f.fatG),
+                    sugar = grams(f.sugarG),
+                    mealType = f.mealType,
                 )
-            )
+            },
         )
     }
 
