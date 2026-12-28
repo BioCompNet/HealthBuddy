@@ -296,7 +296,7 @@ private fun WpFood(d: Dash, acts: Acts, instead: Boolean) {
             }
         } else {
             val list = if (q.isBlank()) d.often else (d.often + d.dishes).distinctBy { it.key }.known(q)
-            Row(Modifier.padding(start = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) { T("Oft bei dir", 18, weight = FontWeight.ExtraBold, modifier = Modifier.weight(1f)); listOf("Rezepte" to acts.recipes, "alle" to acts.allDishes).forEach { (t, a) -> T("$t ›", 16, Blue, FontWeight.Bold, Modifier.tile(Color.Transparent, 12, t, a).padding(8.dp)) } }
+            Row(Modifier.padding(start = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) { T(if (list.isEmpty()) "Noch keine Gerichte" else "Oft bei dir", 18, weight = FontWeight.ExtraBold, modifier = Modifier.weight(1f)); listOf("Rezepte" to acts.recipes, "alle" to acts.allDishes).forEach { (t, a) -> T("$t ›", 16, Blue, FontWeight.Bold, Modifier.tile(Color.Transparent, 12, t, a).padding(8.dp)) } }
             list.filter { it.key !in d.basket.keys }.take(7).forEach { t -> Entry(t.name, d.kcal(t.kcal), t.name, null, { acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)) }) { Ic(Icons.Rounded.Add, 27, Blue) } }
         }
     }
@@ -493,7 +493,9 @@ private fun WpSleep(d: Dash, acts: Acts) {
         C(label = "Schlafanalyse", onClick = { acts.classic("sleep") }) {
             T("Geplant und geschlafen", 17, weight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 5.dp))
             // Zeitachse: eine Stunde vor der geplanten Zeit bis zwei Stunden nach dem geplanten Aufstehen
-            val from = d.plan.bedMin - 60; val span = (d.plan.nightMin + 180).coerceAtLeast(300).toFloat()
+            val from = Math.floorDiv(d.plan.bedMin - 60, 60) * 60
+            // volle Stunden an der Achse: Spanne durch drei teilbar
+            val span = (((d.plan.bedMin - from + d.plan.nightMin + 120).coerceAtLeast(300) + 179) / 180 * 180).toFloat()
             fun x(min: Int) = ((((min - from) % 1440) + 1440) % 1440).let { if (it > 1200) it - 1440 else it } / span
             d.last7.forEach { day -> val night = d.night(day)
                 Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) { T(day.short, 15, weight = FontWeight.Bold, modifier = Modifier.width(34.dp))

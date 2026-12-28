@@ -109,7 +109,7 @@ class DesignShotTest {
     private fun shot(name: String, content: @Composable () -> Unit) = paparazzi.snapshot(name) { HealthBuddyTheme { content() } }
     private fun pages(design: AppDesign, list: List<Pair<String, Dash>>) {
         AppTheme.design = design
-        list.forEach { (p, d) -> shot("${design.name.lowercase()}_${p.ifEmpty { "start" }.replace("+", "")}") { DesignPage(design, p.removeSuffix("+"), d, Acts()) } }
+        list.forEach { (p, d) -> shot("${design.name.lowercase()}_${p.ifEmpty { "start" }.replace("+", "_leer")}") { DesignPage(design, p.removeSuffix("+"), d, Acts()) } }
     }
     private val full = dash()
 

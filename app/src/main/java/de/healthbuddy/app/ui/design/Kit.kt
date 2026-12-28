@@ -124,7 +124,8 @@ internal fun RowOf(gap: Int = 10, modifier: Modifier = Modifier, content: @Compo
 
 /** Fläche mit Ecken, Farbe und Tipp-Aktion. */
 internal fun Modifier.tile(color: Color, radius: Number, label: String? = null, onClick: (() -> Unit)? = null): Modifier =
-    this.clip(RoundedCornerShape(radius.toFloat().dp)).background(color).then(if (onClick == null) Modifier else Modifier.clickable(onClickLabel = label, onClick = onClick))
+    // durchsichtige Flächen nicht beschneiden, sonst fehlt dem ersten Buchstaben eine Ecke
+    (if (color == Color.Transparent) this else this.clip(RoundedCornerShape(radius.toFloat().dp)).background(color)).then(if (onClick == null) Modifier else Modifier.clickable(onClickLabel = label, onClick = onClick))
 
 @Composable
 internal fun IconBox(icon: ImageVector, label: String, size: Int, radius: Int, bg: Color, fg: Color, icSize: Int = 26, modifier: Modifier = Modifier, onClick: () -> Unit) =

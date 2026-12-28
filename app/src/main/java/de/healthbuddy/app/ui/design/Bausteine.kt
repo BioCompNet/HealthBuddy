@@ -219,7 +219,7 @@ private fun TileBody(t: Tile, d: Dash, acts: Acts) {
     Box(Modifier.fillMaxSize().tile(t.kind.color, 30, t.kind.label) { openTile(t.kind, d, acts) }) {
         if (t.kind == TileKind.WATER) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight((d.waterMl / d.waterGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).background(Water))
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            G(t.kind.icon, if (t.kind == TileKind.KCAL && !d.simple) d.leftWord.removePrefix("kcal ").replaceFirstChar { it.uppercase() }.let { if (it == "Frei") "Noch frei" else it } else t.kind.label)
+            G(t.kind.icon, if (t.kind == TileKind.KCAL && !d.simple) d.leftWord.removePrefix("kcal ").replaceFirstChar { it.uppercase() }.let { if (it == "Frei") "Noch frei" else it } else if (t.kind == TileKind.KCAL) "Dein Tag" else t.kind.label)
             Big(value, if (t.kind == TileKind.KCAL && wide && tall) 72 else 33, weight = FontWeight.Bold, tight = -0.05)
             if (sub.isNotEmpty() && t.kind != TileKind.KCAL && (tall || wide)) T(sub, 15, weight = FontWeight.Medium, lines = 1)
             if (tall) {
