@@ -60,10 +60,19 @@ object Dishes {
         }
     }
 
-    /** Kurze Liste im Eintragen-Fenster: Favoriten zuerst, dann was man gerade oft isst, dann der Rest. */
-    fun short(favorites: List<FoodTemplate>, recent: List<FoodTemplate>, all: List<Dish>, rows: Int = 5): List<FoodTemplate> =
-        (favorites + (recent + find(all, "", Sort.OFTEN).map { it.food }).distinctBy { it.key }.filter { r -> favorites.none { it.key == r.key } })
+    /**
+     * Kurze Liste im Eintragen-Fenster: Favoriten zuerst, dann bis zu drei gescannte oder selbst angelegte
+     * Lebensmittel ([own]) der letzten Wochen, dann was man gerade oft isst, dann der Rest.
+     */
+    fun short(
+        favorites: List<FoodTemplate>, recent: List<FoodTemplate>, all: List<Dish>, rows: Int = 5,
+        own: Set<String> = emptySet(), now: Long = System.currentTimeMillis(),
+    ): List<FoodTemplate> =
+        (favorites + (mine(favorites, all, own, now) + recent + find(all, "", Sort.OFTEN).map { it.food }).distinctBy { it.key }.filter { r -> favorites.none { it.key == r.key } })
             .take(maxOf(rows, favorites.size))
+
+    private fun mine(favorites: List<FoodTemplate>, all: List<Dish>, own: Set<String>, now: Long): List<FoodTemplate> =
+        find(all.filter { d -> d.key in own && now - d.last < 21 * 86_400_000L && favorites.none { it.key == d.key } }, "", Sort.OFTEN).take(3).map { it.food }
 
     /** „vor 5 Wo.“ (kurz, damit es in die Zeile passt), erst ab zwei Wochen, sonst null. */
     fun ago(last: Long, now: Long = System.currentTimeMillis()): String? {

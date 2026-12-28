@@ -203,7 +203,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions) {
             mealType = meal,
             mealLabel = HealthConnectManager.mealName(meal),
             favorites = vm.favorites,
-            recent = remember(vm.favorites, vm.recentFoods, vm.dishes) { de.healthbuddy.app.food.Dishes.short(vm.favorites, vm.recentFoods, vm.dishes) },
+            recent = remember(vm.favorites, vm.recentFoods, vm.dishes, vm.ownFoods) {
+                de.healthbuddy.app.food.Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, own = vm.ownFoods.map { it.key }.toSet())
+            },
             yesterday = vm.yesterdayFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) },
             onTemplate = { toggleDish(it, meal) },
             onPick = { t -> pickDish(t, meal); vm.quickMeal = null },

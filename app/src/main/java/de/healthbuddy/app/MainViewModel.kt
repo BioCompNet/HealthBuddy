@@ -663,6 +663,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         meal: Int = pendingMealType ?: HealthConnectManager.guessMealType(),
         time: java.time.Instant = java.time.Instant.now(),
     ) {
+        rememberScan(a)
         val toBasket = collecting
         analysis = Analysis.Idle
         pendingMealType = null
@@ -802,9 +803,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Gescanntes Produkt, das gerade im Dialog steht. */
+    private var scannedProduct: Pair<de.healthbuddy.app.ai.FoodItem, String>? = null
+
+    /** Bestätigtes Produkt zu „Meine Lebensmittel“ legen: steht in der Suche oben und braucht beim nächsten Scan kein Netz. */
+    private fun rememberScan(a: FoodAnalysis) {
+        val (before, code) = scannedProduct?.takeIf { a.source.startsWith("Barcode ${it.second} ") } ?: return
+        scannedProduct = null
+        fun per100(i: de.healthbuddy.app.ai.FoodItem) = if (i.grams > 0) i.kcal / i.grams * 100 else 0.0
+        val item = a.items.firstOrNull { it.ref == before.ref }
+            // umbenannt, aber noch dasselbe Produkt; etwas ganz anderes bekommt den Barcode nicht
+            ?: a.items.singleOrNull()?.takeIf { per100(it) in per100(before) * 0.5..per100(before) * 2 } ?: return
+        de.healthbuddy.app.food.OwnFoods.fromScan(ownFoods, item, code, System.currentTimeMillis())?.let { saveOwnFood(it) }
+    }
+
     /** Werte aus der Produktdatenbank im gewohnten Dialog zeigen. */
     fun takeProduct(item: de.healthbuddy.app.ai.FoodItem, code: String) {
         label = LabelState.Idle
+        scannedProduct = item to code
         analysis = Analysis.Result(FoodAnalysis(true, item.name, listOf(item), "Barcode $code · Open Food Facts"), false, null)
     }
 

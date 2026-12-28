@@ -1439,6 +1439,19 @@ class ScreenshotTest {
         )
     }
 
+    private val goudas = listOf(
+        de.healthbuddy.app.food.OwnFood(1, "Milbona Gouda jung", 350.0, 24.0, fatG = 28.0, code = "1"), de.healthbuddy.app.food.OwnFood(2, "Bio Gouda alt", 402.0, 27.0, fatG = 33.0, code = "2"),
+    )
+    private val goudaEaten = listOf(de.healthbuddy.app.food.FoodTemplate("Milbona Gouda jung, 40 g", 140.0, 9.6, fatG = 11.2, count = 4))
+
+    @Test fun suche_gouda() = sheet {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_DINNER, {}, {}, "Gouda", templates = goudaEaten, onAskAi = {}, searchPreview = true, ownFoods = goudas, collect = "Dazulegen")
+    }
+    @Test fun gouda_gewaehlt() = sheet {
+        de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_DINNER, {}, {}, "Milbona Gouda jung", templates = goudaEaten, ownFoods = goudas, collect = "Dazulegen")
+    }
+
     // ---- „Was ist neu?“ ----
     private val news = de.healthbuddy.app.update.Changelog.items
     private val skipped = news.filter { it.id in setOf("kuehlschrank", "scan", "umzug") }

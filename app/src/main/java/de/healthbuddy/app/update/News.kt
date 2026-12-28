@@ -23,9 +23,10 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
-        NewsItem("sammeln", dec(27), "🧺", "Mehrere Sachen auf einmal", "Leg beim Eintragen alles nacheinander dazu, prüfe es und trag es am Ende mit einem Knopf ein."),
-        NewsItem("meine-gerichte", dec(27), "🍽️", "Meine Gerichte", "Was du einmal eingetragen hast, bleibt gemerkt. Beim Eintragen führt „Alle ansehen“ zur ganzen Liste mit Suche."),
-        NewsItem("gerichte-sagen", dec(27), "🎙️", "Deine Gerichte beim Sagen", "Nennst du ein Gericht, das du als ganze Portion eingetragen hast, oder einen Favoriten, nimmt die App deine eigenen Werte."),
+        NewsItem("sammeln", dec(28), "🧺", "Mehrere Sachen auf einmal", "Leg beim Eintragen alles nacheinander dazu, prüfe es und trag es am Ende mit einem Knopf ein."),
+        NewsItem("meine-gerichte", dec(28), "🍽️", "Meine Gerichte", "Was du einmal eingetragen hast, bleibt gemerkt. Beim Eintragen führt „Alle ansehen“ zur ganzen Liste mit Suche."),
+        NewsItem("gerichte-sagen", dec(28), "🎙️", "Deine Gerichte beim Sagen", "Nennst du ein Gericht, das du als ganze Portion eingetragen hast, oder einen Favoriten, nimmt die App deine eigenen Werte."),
+        NewsItem("scan-merken", dec(28), "🏷️", "Gescanntes steht oben", "Produkte, die du scannst oder selbst anlegst, merkt sich die App. In der Suche kommen sie vor allen anderen, mit deiner letzten Menge."),
         NewsItem("was-ist-neu", dec(27), "✨", "Was ist neu?", "Nach jedem Update siehst du kurz, was dazugekommen ist. Die ganze Liste findest du in den Einstellungen bei „App-Version“."),
         NewsItem("umzug", dec(27), "💾", "Umzug aufs neue Handy", "Die Sicherung enthält jetzt auch Essen, Sport, Gewicht und Fortschrittsfotos. Beim Einlesen wird nichts doppelt.", NewsTarget.BACKUP, image = R.drawable.news_sicherung),
 

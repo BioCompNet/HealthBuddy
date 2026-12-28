@@ -58,6 +58,13 @@ class DishesTest {
         assertEquals(listOf("Skyr mit Beeren", "Toast", "Suppe"), Dishes.short(listOf(fav), listOf(FoodTemplate("Toast", 90.0)), all).map { it.name })
     }
 
+    @Test fun gescanntes_kommt_schnell_in_die_kurze_liste() {
+        val now = t0 + 2 * day
+        val all = listOf(Dish(FoodTemplate("Bio Gouda, 40 g", 140.0), t0), Dish(FoodTemplate("Alter Käse, 40 g", 160.0), t0 - 60 * day)) + (1..8).map { Dish(FoodTemplate("Oft $it", 100.0, count = 9), t0) }
+        val r = Dishes.short(emptyList(), all.drop(2).map { it.food }, all, own = setOf("bio gouda", "alter käse"), now = now).map { it.name }
+        assertEquals(listOf("Bio Gouda, 40 g", "Oft 1", "Oft 2", "Oft 3", "Oft 4"), r)
+    }
+
     @Test fun sicherung_fuehrt_gerichte_zusammen() {
         val here = Dishes.toJson(listOf(Dish(FoodTemplate("Suppe, 2 Teller", 600.0), t0)))
         val file = Dishes.toJson(listOf(Dish(FoodTemplate("suppe", 300.0), t0), Dish(FoodTemplate("Auflauf", 620.0), t0)))

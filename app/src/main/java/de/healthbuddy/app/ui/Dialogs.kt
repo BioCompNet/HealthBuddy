@@ -230,10 +230,16 @@ internal fun FoodSheet(
             .ifEmpty { listOf(gram, de.healthbuddy.app.food.AmountEdit.PIECE) }
             .let { l -> if (l.any { it.grams <= 1.0 }) l else l + gram } else emptyList()
     }
+    // Eigenes Lebensmittel: die zuletzt gegessene Menge vorschlagen („Gouda, 40 g“)
+    val usual = remember(saved, templates, labelOpen) {
+        if (saved == null || labelOpen) null else templates.filter { it.key == saved.key }.firstNotNullOfOrNull { t ->
+            amountOf(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, t.sugarG).takeIf { it.realGrams }?.let { it.count * it.units[it.unitIndex].grams }
+        }
+    }
     // Selbst gewählte Menge in Gramm: bleibt erhalten, wenn sich beim Tippen des Namens die Einheiten ändern
     var chosenGrams by remember { mutableStateOf<Double?>(null) }
     var unitIndex by remember(units) {
-        mutableIntStateOf(amount?.unitIndex ?: if (labelOpen) units.indexOfFirst { it.grams <= 1.0 }.coerceAtLeast(0) else 0)
+        mutableIntStateOf(amount?.unitIndex ?: if (labelOpen || (usual != null && !countable(usual, units))) units.indexOfFirst { it.grams <= 1.0 }.coerceAtLeast(0) else 0)
     }
     // selbst geändertes Stückgewicht („1 Zimtschnecke wiegt 95 g“)
     val overrides = remember(units) { androidx.compose.runtime.mutableStateMapOf<Int, Double>() }
@@ -242,7 +248,7 @@ internal fun FoodSheet(
     var count by remember(units) {
         mutableStateOf(
             amount?.count ?: if (labelOpen) chosenGrams ?: initialCount ?: 100.0
-            else initialCount ?: if ((units.firstOrNull()?.grams ?: 2.0) <= 1.0) 100.0 else 1.0,
+            else initialCount ?: usual?.let { it / units[unitIndex].grams } ?: if ((units.firstOrNull()?.grams ?: 2.0) <= 1.0) 100.0 else 1.0,
         )
     }
     var portionUsed by remember { mutableStateOf(false) }
@@ -297,18 +303,22 @@ internal fun FoodSheet(
             )
             if (isNew && typing) {
                 val q = name.trim()
-                val own = remember(q, templates) {
-                    if (q.length < 2) emptyList() else templates.distinctBy { it.key }
+                // Gescanntes und selbst Angelegtes zuerst, dann schon Gegessenes, dann die Tabelle
+                val mine = remember(q, ownFoods, templates) {
+                    val often = templates.groupBy { it.key }.mapValues { (_, l) -> l.maxOf { it.count } }
+                    de.healthbuddy.app.food.OwnFoods.search(ownFoods, q) { often[it.key] ?: 0 }
+                }
+                val own = remember(q, templates, mine) {
+                    if (q.length < 2) emptyList() else templates.distinctBy { it.key }.filter { t -> mine.none { it.key == t.key } }
                         .filter { t -> t.name.lowercase().split(' ', ',', '-').any { it.startsWith(q.lowercase()) } || t.name.lowercase().startsWith(q.lowercase()) }.take(3)
                 }
                 val found by androidx.compose.runtime.produceState(
-                    if (searchPreview) de.healthbuddy.app.ai.Bls.suggest(q, 5) else emptyList(), q, blsReady,
+                    if (searchPreview) de.healthbuddy.app.ai.Bls.suggest(q, 5) else emptyList(), q, blsReady, mine.size + own.size,
                 ) {
                     kotlinx.coroutines.delay(120)
                     value = if (q.length < 2 || !blsReady) emptyList()
-                        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { de.healthbuddy.app.ai.Bls.suggest(q, 6 - own.size.coerceAtMost(2)) }
+                        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { de.healthbuddy.app.ai.Bls.suggest(q, (6 - mine.size - own.size).coerceIn(2, 6)) }
                 }
-                val mine = remember(q, ownFoods) { de.healthbuddy.app.food.OwnFoods.search(ownFoods, q) }
                 FoodSuggestions(
                     q, own, found, onAskAi, mine,
                     onMine = { f ->
@@ -480,6 +490,13 @@ internal fun FoodSheet(
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Abbrechen") }
         }
     }
+}
+
+/** Geht die Menge in der ersten Einheit glatt auf (halbe zählen mit)? Sonst lieber Gramm. */
+private fun countable(grams: Double, units: List<de.healthbuddy.app.food.PortionUnit>): Boolean {
+    val u = units.firstOrNull()?.grams ?: return false
+    val n = grams / u * 2
+    return n >= 1 && kotlin.math.abs(n - n.roundToInt()) < 0.01
 }
 
 /** Vorschläge beim Tippen: eigenes Essen, Lebensmittel aus dem BLS, oder die KI fragen. */
