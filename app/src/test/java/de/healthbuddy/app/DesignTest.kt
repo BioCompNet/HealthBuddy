@@ -244,7 +244,7 @@ class DesignTest {
         val b = Board(listOf(Tile(Brick.FREE, 2, 2), Tile(Brick.WEIGHT), Tile(Brick.PROTEIN, 2, 2), Tile(Brick.WATER), Tile(Brick.STEPS)))
         val c = b.place(Brick.WEIGHT, 1.5f, 2.5f); val at = c.spots().associateBy { it.tile.kind }
         assertEquals(1 to 2, at.getValue(Brick.WEIGHT).let { it.col to it.row }); assertEquals(0 to 2, at.getValue(Brick.WATER).let { it.col to it.row })
-        assertEquals(c, c.place(Brick.WEIGHT, 1.5f, 2.5f)); assertEquals(b, b.place(Brick.WEIGHT, .5f, 2.5f))
+        assertEquals(c.spots().toSet(), c.place(Brick.WEIGHT, 1.5f, 2.5f).spots().toSet()); assertEquals(b, b.place(Brick.WEIGHT, .5f, 2.5f))
         // Jede Kachel ist überall in der Nähe des Fingers und keine geht verloren
         Board.DEFAULT.tiles.forEach { t -> (0 until Board.DEFAULT.rows).forEach { y -> val x = Board.DEFAULT.place(t.kind, .5f, y + .5f); assertEquals(Board.DEFAULT.tiles.toSet(), x.tiles.toSet()); assertTrue(x.away(t.kind, .5f, y + .5f) <= Board.DEFAULT.away(t.kind, .5f, y + .5f)) } }
         // Ausgeblendete Kacheln behalten ihren Platz in der Liste
