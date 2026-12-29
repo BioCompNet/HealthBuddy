@@ -27,7 +27,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -86,6 +89,7 @@ internal fun CoachContent(
     onClear: () -> Unit,
     onBack: () -> Unit,
     initialInput: String = "",
+    onSpeak: () -> Unit = {},
 ) {
     var input by rememberSaveable { mutableStateOf(initialInput) }
     var picked by rememberSaveable { mutableStateOf<CoachTopic?>(null) }
@@ -126,12 +130,14 @@ internal fun CoachContent(
                 placeholder = { Text("Frag, was du wissen willst …") }, maxLines = 4, shape = RoundedCornerShape(22.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = CoachTop),
             )
+            // leeres Feld: sprechen, sonst senden
+            val speak = input.isBlank()
             Box(
                 Modifier.padding(start = 8.dp).size(48.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(if (input.isBlank() || busy) listOf(Color(0xFFCFCBE0), Color(0xFFCFCBE0)) else listOf(CoachTop, CoachBottom)))
-                    .clickable(enabled = input.isNotBlank() && !busy, onClickLabel = "Senden") { onAsk(input); input = "" },
+                    .background(Brush.linearGradient(if (busy) listOf(Color(0xFFCFCBE0), Color(0xFFCFCBE0)) else listOf(CoachTop, CoachBottom)))
+                    .clickable(enabled = !busy, onClickLabel = if (speak) "Frage sagen" else "Senden") { if (speak) onSpeak() else { onAsk(input); input = "" } },
                 contentAlignment = Alignment.Center,
-            ) { Text("➤", color = Color.White, fontSize = 20.sp) }
+            ) { if (speak) Icon(Icons.Default.Mic, "Frage sagen", Modifier.size(25.dp), tint = Color.White) else Text("➤", color = Color.White, fontSize = 20.sp) }
         }
     }
     sources?.let { s ->

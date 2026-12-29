@@ -171,7 +171,7 @@ private fun ProductRow(p: Product, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFFFFE6D6)), contentAlignment = Alignment.Center) {
-            Text(remember(p.name) { Portions.unitsFor(p.name).firstOrNull()?.emoji?.takeIf { it.isNotBlank() } ?: dishEmoji(p.name) }, fontSize = 17.sp)
+            Text(remember(p.name) { Portions.unitsFor(p.name).firstOrNull()?.emoji?.takeIf { it.isNotBlank() } ?: dishEmoji(p.name).takeIf { it != dishEmoji("") } ?: "🛒" }, fontSize = 17.sp)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -180,9 +180,10 @@ private fun ProductRow(p: Product, onClick: () -> Unit) {
                 p.shops.forEach { ShopTag(it) }
                 Text(
                     listOfNotNull(
+                        // je 100 g wie bei den allgemeinen Treffern darüber; vorne, damit es nie abgeschnitten wird
+                        "${p.kcal.roundToInt()} kcal",
                         p.brand.takeIf { b -> b.isNotBlank() && b !in p.shops },
                         p.packG.takeIf { it > 0 }?.let { "${it.roundToInt()} ${p.unit}" },
-                        "${p.kcal.roundToInt()} kcal",
                     ).joinToString(" · "),
                     fontSize = 11.5.sp, color = Brown, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

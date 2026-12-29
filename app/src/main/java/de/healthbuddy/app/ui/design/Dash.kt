@@ -262,6 +262,8 @@ data class Acts(
     val addSport: (Sport?, Int?) -> Unit = { _, _ -> },
     val session: (Workout) -> Unit = {},
     val ask: (String) -> Unit = {},
+    /** Frage an den Coach sprechen; sie geht direkt los. */
+    val askVoice: () -> Unit = {},
     val clearCoach: () -> Unit = {},
     val provider: (AiProvider) -> Unit = {},
     val plan: (WeekPlan) -> Unit = {},

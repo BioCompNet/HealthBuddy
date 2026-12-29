@@ -32,7 +32,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pool
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.SelfImprovement
@@ -50,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -144,6 +147,13 @@ internal fun WideButton(text: String, height: Int, radius: Int, bg: Color, fg: C
         icon?.let { Ic(it, 26, fg) }
         T(text, size, fg, weight, lines = 1)
     }
+
+/** Rechts im Eingabefeld des Coachs: leer ein Mikrofon, beim Tippen Senden. */
+@Composable
+internal fun AskButton(q: String, busy: Boolean, acts: Acts, size: Int, radius: Int, bg: Color, fg: Color, icSize: Int, send: () -> Unit) {
+    val speak = q.isBlank()
+    IconBox(if (speak) Icons.Rounded.Mic else Icons.AutoMirrored.Rounded.Send, if (speak) "Frage sagen" else "Fragen", size, radius, bg, fg, icSize, Modifier.alpha(if (busy) .4f else 1f)) { if (!busy) { if (speak) acts.askVoice() else send() } }
+}
 
 /** Eingabezeile ohne Material-Rahmen, damit jedes Design seine eigene Form behält. */
 @Composable

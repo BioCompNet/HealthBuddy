@@ -1169,6 +1169,9 @@ class ScreenshotTest {
         )
     }
 
+    /** Beim Tippen wird aus dem Mikrofon „Senden“. */
+    @Test fun coach_6_getippt() = page { de.healthbuddy.app.ui.CoachContent(emptyList(), false, "Groq", false, false, {}, {}, {}, initialInput = "Wie schlafe ich besser?") }
+
     @Test fun coach_5_quellen() = sheet { de.healthbuddy.app.ui.SourceList(de.healthbuddy.app.coach.Knowledge.card("protein")!!.sources) }
 
     private val demoMenu = de.healthbuddy.app.coach.MenuResult(
@@ -1509,21 +1512,22 @@ class ScreenshotTest {
 
     // ---- Supermarkt-Produkte beim Tippen ----
     private val shopMarket by lazy { de.healthbuddy.app.ui.Market(ProductSamples.products, online = { emptyList() }, onScan = {}) }
-    private fun marketSearch(q: String, own: List<de.healthbuddy.app.food.OwnFood> = emptyList()) = sheet {
+    private fun sharp() = paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 2070))
+    private fun marketSearch(q: String, own: List<de.healthbuddy.app.food.OwnFood> = emptyList()) = sharp().let { sheet {
         de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
         de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, q, onAskAi = {}, searchPreview = true, ownFoods = own, collect = "Dazulegen", market = shopMarket)
-    }
+    } }
     @Test fun markt_1_skyr() = marketSearch("skyr", listOf(de.healthbuddy.app.food.OwnFood(1, "Skyr Mango", 78.0, 9.4, sugarG = 9.1)))
     @Test fun markt_2_lidl() = marketSearch("lidl skyr")
-    @Test fun markt_3_menge() = sheet {
+    @Test fun markt_3_menge() = sharp().let { sheet {
         val p = ProductSamples.products.byCode("4056489000001")!!
         de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, p.title, collect = "Dazulegen", market = shopMarket, initialProduct = p)
-    }
+    } }
     @Test fun markt_4_nichts() = marketSearch("laugenecke pikant")
-    @Test fun markt_5_einstellungen() = windows {
-        de.healthbuddy.app.ui.ProductsCard(de.healthbuddy.app.food.ProductStore.State.Ready, 160_000, "2026-12-29", 5.2, {}, {})
+    @Test fun markt_5_einstellungen() = sharp().let { windows {
+        de.healthbuddy.app.ui.ProductsCard(de.healthbuddy.app.food.ProductStore.State.Ready, 156_441, "2026-12-29", 4.4, {}, {})
         de.healthbuddy.app.ui.ProductsCard(de.healthbuddy.app.food.ProductStore.State.Loading(0.4f), 0, null, 0.0, {}, {})
-    }
+    } }
 
     // ---- „Was ist neu?“ ----
     private val news = de.healthbuddy.app.update.Changelog.items

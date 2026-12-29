@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -126,6 +127,10 @@ private fun KrHome(page: String, d: Dash, acts: Acts) {
     val tape = at == Area.BODY || at == Area.STATS
     val sel = turns.indexOf(if (at == Area.STATS) Area.BODY else at).coerceAtLeast(0)
     val port = rememberPort(); val scope = rememberCoroutineScope()
+    // Von jeder Kachel aus gefragt: zur Antwort im Bereich Coach springen
+    val asked = d.coach.lastOrNull { it.fromUser }?.time ?: 0L
+    var seen by remember { mutableLongStateOf(asked) }
+    LaunchedEffect(asked) { if (asked > seen) { pick = Area.COACH; port.scroll.animateScrollTo(0) }; seen = asked }
     val rest = Brick.entries.filter { k -> k.fits(d) && board.tiles.none { it.kind == k } }.sortedBy { k -> if (at.start.tiles.any { it.kind == k }) 0 else 1 }
     val picked = shown.tiles.firstOrNull { it.kind == chosen }
     RadFrame(at.tint, at, port = port, head = {
