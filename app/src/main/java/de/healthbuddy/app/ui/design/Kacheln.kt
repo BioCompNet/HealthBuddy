@@ -116,9 +116,9 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             } } }
         } } else null) {
             if (tall) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) { d.meals.forEach { m ->
-                Row(Modifier.fillMaxWidth().height(37.dp).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open("day:${d.today}") }, verticalAlignment = Alignment.CenterVertically) {
-                    MealSign(m, if (wide) 34 else 30)
-                    if (wide) Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) { T(m.name, 15.5, weight = FontWeight.Bold, lines = 1, line = 18); T(if (m.foods.isEmpty()) "noch offen" else m.foods.joinToString(", ") { it.name }, 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
+                Row(Modifier.fillMaxWidth().height(if (t.h > 2) 60.dp else 37.dp).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open("day:${d.today}") }, verticalAlignment = Alignment.CenterVertically) {
+                    MealSign(m, if (wide && t.h > 2) 46 else if (wide) 34 else 30)
+                    if (wide) Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) { T(m.name, 15.5, weight = FontWeight.Bold, lines = 1, line = 18); T(if (m.foods.isEmpty()) "noch offen" else m.foods.joinToString(", ") { it.name }, if (t.h > 2) 14.5 else 13.5, weight = FontWeight.Medium, lines = if (t.h > 2) 2 else 1, line = if (t.h > 2) 18 else 16) }
                     else T(m.name, 15.5, modifier = Modifier.weight(1f).padding(start = 8.dp), lines = 1)
                     if (m.foods.isNotEmpty()) Column(horizontalAlignment = Alignment.End) { T(if (d.simple) "✓" else n0(m.kcal), 15.5, weight = FontWeight.Bold, lines = 1, line = 18); if (wide && !d.simple) T("${n0(m.protein)} g Eiweiß", 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
                 }
