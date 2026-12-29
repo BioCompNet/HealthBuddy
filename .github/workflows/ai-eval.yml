@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       provider:
-        description: "groq, gemini oder coach (Coach-Fragen über Groq)"
+        description: "groq, gemini, coach (Coach-Fragen über Groq) oder rezept (Rezepttext über Groq)"
         required: false
         default: "groq"
       filter:
@@ -51,6 +51,11 @@ jobs:
           if [ "$EVAL_PROVIDER" = "coach" ]; then
             ./gradlew --no-daemon :app:testDebugUnitTest --tests 'de.healthbuddy.app.CoachEvalTest' -i > coach.log 2>&1 || (grep -E "^e: |FAILED|Exception" coach.log | head -20; exit 1)
             grep -oE "::notice title=Coach.*" coach.log || true
+            exit 0
+          fi
+          if [ "$EVAL_PROVIDER" = "rezept" ]; then
+            ./gradlew --no-daemon :app:testDebugUnitTest --tests 'de.healthbuddy.app.RecipeEvalTest' -i > rezept.log 2>&1 || (grep -E "^e: |FAILED|Exception" rezept.log | head -20; exit 1)
+            grep -oE "::notice title=Rezept.*" rezept.log || true
             exit 0
           fi
           ./gradlew --no-daemon :app:testDebugUnitTest --tests 'de.healthbuddy.app.FoodEvalTest' -i 2>&1 | grep --line-buffered -E "\| [✓✗⚠] \||ERGEBNIS|ABBRUCH|FAILED|Exception" || true

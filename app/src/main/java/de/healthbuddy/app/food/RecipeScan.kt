@@ -53,6 +53,9 @@ data class RecipeDraft(
         )
     }
 
+    /** Das ganze Rezept in anderer Menge gemacht, z. B. 2.0 = doppelt. */
+    fun times(f: Double): RecipeDraft = if (f == 1.0) this else copy(items = items.map { it.withGrams(it.food.grams * f, RecipeText.scaled(it, f)).copy(sure = it.sure) })
+
     fun recipe(portions: Double, id: Long = System.currentTimeMillis()) =
         Recipe(id, name.trim(), portions, items.map { it.asRecipeItem() }, Recipes.emojiFor(name))
 }
@@ -88,6 +91,18 @@ Ist kein Rezept zu sehen: {"zutaten":[]}
         return system to user
     }
 
+    /** Dieselbe Aufgabe für eine KI, die nur Text liest: [text] kommt aus der Texterkennung. */
+    fun promptText(text: String): Pair<String, String> {
+        val (_, user) = prompt()
+        return "Du liest Kochrezepte aus erkanntem Text ab. Du erfindest keine Zutaten. Antworte nur mit JSON." to
+            user.replace("Lies das Rezept auf dem Foto.", "Unten steht der Text eines Rezeptfotos, Zeile für Zeile, mit möglichen Lesefehlern und Beiwerk der Webseite (Menü, Werbung). Lies daraus das Rezept.") +
+            "\n\nText vom Foto:\n" + text.take(5000)
+    }
+
+    /** Für die kleine KI auf dem Handy: nur abschreiben, [RecipeText] macht den Rest. */
+    const val COPY = "Schreibe die Zutaten aus dem Rezept auf dem Foto ab, eine pro Zeile, mit Menge, zum Beispiel:\n300 g Linsen\n3 Karotten\n" +
+        "Steht dort, für wie viele Personen, schreibe als erste Zeile zum Beispiel: für 4 Personen\nNichts anderes schreiben, nichts erfinden. Ist kein Rezept zu sehen, schreibe: kein Rezept"
+
     private fun JSONObject.num(key: String): Double? = when (val v = opt(key)) {
         is Number -> v.toDouble()
         is String -> Regex("\\d+(?:[.,]\\d+)?").find(v)?.value?.replace(',', '.')?.toDoubleOrNull()
@@ -103,6 +118,7 @@ Ist kein Rezept zu sehen: {"zutaten":[]}
         val items = (0 until arr.length()).mapNotNull { i ->
             val z = arr.optJSONObject(i) ?: return@mapNotNull null
             val name = z.word("name").ifBlank { z.word("text") }.ifBlank { return@mapNotNull null }
+            if (RecipeText.negligible(name)) return@mapNotNull null
             val g = z.num("gramm")?.takeIf { it in 0.5..20_000.0 }
             val food = FoodItem(
                 name, g ?: 0.0, z.num("kcal") ?: 0.0, z.num("protein") ?: 0.0, z.num("carbs") ?: 0.0, z.num("fat") ?: 0.0,
@@ -140,6 +156,15 @@ Ist kein Rezept zu sehen: {"zutaten":[]}
         "ei|eier" to "Hühnerei roh", "eigelb|eigelbe" to "Hühnerei Eigelb, roh", "eiweiß|eiklar" to "Hühnerei Eiklar, roh",
         "mehl|weizenmehl" to "Weizen Mehl, Type 405", "dinkelmehl" to "Dinkel Mehl, Type 630",
         "öl|pflanzenöl|speiseöl|rapsöl|bratöl" to "Rapsöl/Rüböl", "olivenöl" to "Olivenöl", "sonnenblumenöl" to "Sonnenblumenöl",
+        "speisestärke|stärke|maisstärke" to "Mais Stärke", "kartoffelstärke" to "Kartoffelstärke (Kartoffelmehl)",
+        "puddingpulver|vanillepuddingpulver|vanille-puddingpulver|puddingpulver vanille" to "Puddingpulver Vanille, ungezuckert", "schokoladenpuddingpulver" to "Puddingpulver Schokolade, ungezuckert",
+        "brauner zucker|rohrzucker|rohzucker" to "Zucker braun (Kandisfarin/Rohzucker)", "vanillinzucker" to "Vanillezucker",
+        "trockenhefe" to "Backhefe getrocknet (Trockenbackhefe)", "hefe|frische hefe" to "Backhefe frisch (Frischbackhefe)",
+        "kakao|kakaopulver|backkakao" to "Kakaopulver schwach entölt", "zartbitterschokolade" to "Zartbitter-/Halbbitterschokolade",
+        "mandeln|gemahlene mandeln|gehackte mandeln|mandelblättchen" to "Mandel süß", "haselnüsse|gemahlene haselnüsse" to "Haselnuss", "walnüsse" to "Walnuss",
+        "rosinen" to "Rosine/Sultanine (Weinbeere getrocknet)", "kokosmilch" to "Kokosmilch/Kokosnussmilch", "petersilie" to "Petersilienblatt roh",
+        "parmesan" to "Parmesan mind. 30 % Fett i. Tr.", "mozzarella" to "Mozzarella mind. 45 % Fett i. Tr.", "feta" to "Feta mind. 45 % Fett i. Tr.",
+        "zucchini" to "Zucchini roh", "aubergine|auberginen" to "Aubergine roh", "zitrone|zitronen" to "Zitrone roh",
         "rinderhack|rinderhackfleisch" to "Rind Hackfleisch, roh", "schweinehack|schweinehackfleisch" to "Schwein Hackfleisch, roh",
         "hähnchenbrust|hähnchenbrustfilet|hähnchenbrustfilets|hühnerbrust|hähnchenfilet" to "Hähnchen Brustfilet, roh",
         "lachs|lachsfilet|lachsfilets" to "Lachs roh",
@@ -173,7 +198,7 @@ Ist kein Rezept zu sehen: {"zutaten":[]}
         val named = item.search?.takeIf { !canned && !COOKED.containsMatchIn(it.lowercase()) }?.let(Bls::named)?.takeIf { f ->
             // die Kalorien der KI müssen ungefähr passen, sonst hat sie das falsche Lebensmittel genannt
             val ai = item.kcal / item.grams * 100
-            f.kcal > 0 && ai / f.kcal in 0.4..2.5
+            f.kcal > 0 && (item.kcal <= 0 || ai / f.kcal in 0.4..2.5)
         }
         if (named != null) return item.of(listOf(named))
         val names = if (canned) CANNED[n]?.let(::listOf) ?: RAW[n]?.takeIf { n !in DRY } else RAW[n]

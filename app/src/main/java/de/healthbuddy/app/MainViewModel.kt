@@ -1147,18 +1147,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val bmp = runCatching { loadBitmap(uri) }.getOrNull()
             if (bmp == null) {
                 analysis = Analysis.Failed("Das Foto konnte nicht geladen werden.", false, null)
+            } else if (isRecipe(uri)) {
+                analysis = Analysis.Idle
+                readRecipe(uri)
             } else {
                 analyzePhoto(bmp)
             }
         }
     }
 
-    private suspend fun loadBitmap(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+    /** Geteilter oder ausgewählter Screenshot mit Zutatenliste: gehört zu den Rezepten, nicht auf den Teller. */
+    private suspend fun isRecipe(uri: Uri): Boolean = try {
+        withContext(Dispatchers.IO) { de.healthbuddy.app.ai.Bls.load(getApplication<Application>()) }
+        val d = de.healthbuddy.app.food.RecipeText.parse(de.healthbuddy.app.ai.TextReader.read(loadBitmap(uri, 2560)))
+        d != null && d.items.count { it.hasAmount } >= de.healthbuddy.app.food.RecipeText.SURE
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { false }
+
+    private suspend fun loadBitmap(uri: Uri, maxSide: Int = 1536): Bitmap = withContext(Dispatchers.IO) {
         val src = ImageDecoder.createSource(getApplication<Application>().contentResolver, uri)
         ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
             val longest = maxOf(info.size.width, info.size.height)
-            if (longest > 1536) {
-                val f = 1536f / longest
+            if (longest > maxSide) {
+                val f = maxSide.toFloat() / longest
                 decoder.setTargetSize((info.size.width * f).toInt(), (info.size.height * f).toInt())
             }
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -1447,7 +1457,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         recipeReading = true
         viewModelScope.launch {
             val bmp = try {
-                loadBitmap(uri)
+                loadBitmap(uri, 2560)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1467,14 +1477,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         recipeReading = true
         viewModelScope.launch {
             val next = try {
-                val (sys, user) = de.healthbuddy.app.food.RecipeScan.prompt()
-                val r = ai.ask(sys, user, bmp, json = true, kind = "Rezept", ignoreLimit = ignoreLimit, temperature = 0.0)
-                val read = de.healthbuddy.app.food.RecipeScan.parse(r.text)?.let { d ->
-                    d.copy(items = d.items.map { de.healthbuddy.app.food.RecipeScan.preselect(ai.ingredient(it, ownFoods)) })
+                val read = ai.readRecipe(bmp, ignoreLimit)?.let { d ->
+                    d.copy(items = d.items.map { de.healthbuddy.app.food.RecipeScan.preselect(estimated(ai.ingredient(it, ownFoods))) })
                 }
                 val old = recipeShot as? RecipeShot.Check
                 when {
-                    read == null -> RecipeShot.Failed("Auf dem Foto habe ich keine Zutaten gefunden. Fotografiere das Rezept möglichst gerade, nah und hell.", null, recipeShot)
+                    read == null -> RecipeShot.Failed("Auf dem Foto habe ich keine Zutaten gefunden. Am besten ist die Zutatenliste ganz zu sehen, gerade und hell.", null, recipeShot)
                     old != null -> RecipeShot.Check(old.draft + read, old.photos + bmp)
                     else -> RecipeShot.Check(read, listOf(bmp))
                 }
@@ -1487,6 +1495,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             recipeShot = next
             refreshCosts()
         }
+    }
+
+    /** Steht eine Zutat in keiner Tabelle und hat die Texterkennung sie gelesen, schätzt die KI ihre Werte. */
+    private suspend fun estimated(i: de.healthbuddy.app.food.Ingredient): de.healthbuddy.app.food.Ingredient {
+        if (i.known || i.food.grams <= 0 || i.food.kcal > 0) return i
+        val e = try {
+            ingredientByHand(i.food.name, i.food.grams)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+        return if (e == null || e.food.kcal <= 0) i.copy(sure = false) else i.copy(food = e.food, sugarG = e.sugarG, fiberG = e.fiberG)
     }
 
     fun changeRecipeDraft(d: de.healthbuddy.app.food.RecipeDraft) {
@@ -1503,8 +1520,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return plain.copy(food = food)
     }
 
-    fun saveRecipeDraft(d: de.healthbuddy.app.food.RecipeDraft, portions: Double) {
-        val r = d.recipe(portions)
+    /** [times]: 2.0 = doppelte Menge gemacht; [portions] gilt für die ganze gemachte Menge. */
+    fun saveRecipeDraft(d: de.healthbuddy.app.food.RecipeDraft, portions: Double, times: Double = 1.0) {
+        val r = d.times(times).recipe(portions)
         saveRecipe(r)
         recipeShot = RecipeShot.Saved(r)
     }

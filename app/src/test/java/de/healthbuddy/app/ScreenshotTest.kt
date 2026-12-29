@@ -1601,9 +1601,16 @@ class ScreenshotTest {
     @Test fun rezeptfoto_2_pruefen() = sheet(recipeCheck())
     @Test fun rezeptfoto_2_unsicher() = sheet(recipeCheck(sure = false))
     @Test fun rezeptfoto_2_dunkel() = windows(dark = true) { recipeCheck()() }
-    @Test fun rezeptfoto_3_portionen() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft(), {}, {}, {}) }
-    @Test fun rezeptfoto_3_ohne_zahl() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft().copy(portions = null, portionsText = ""), {}, {}, {}) }
-    @Test fun rezeptfoto_3_dunkel() = windows(dark = true) { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft(), {}, {}, {}) }
+    @Test fun rezeptfoto_3_portionen() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft(), { _, _ -> }, {}, {}) }
+    private fun waffles() = de.healthbuddy.app.food.RecipeText.parse(RecipeTextTest().waffles.also { RecipeSamples.load() })!!.let { d -> d.copy(name = "Eiswaffeln", items = d.items.map(RecipeSamples::values)) }
+    @Test fun rezeptfoto_5_waffeln_1() = sheet { de.healthbuddy.app.ui.RecipeCheckCard(waffles(), emptyList(), {}, { _, _ -> null }, {}, {}, {}) }
+    @Test fun rezeptfoto_5_waffeln_2() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(waffles(), { _, _ -> }, {}, {}, startTimes = 2.0) }
+    @Test fun rezeptfoto_5_waffeln_3() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(waffles(), { _, _ -> }, {}, {}, startTimes = 2.0, startPortions = 8) }
+    @Test fun rezeptfoto_3_doppelt() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft(), { _, _ -> }, {}, {}, startTimes = 2.0) }
+    @Test fun rezeptfoto_3_doppelt_10() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft(), { _, _ -> }, {}, {}, startTimes = 2.0, startPortions = 10) }
+    @Test fun rezeptfoto_3_doppelt_dunkel() = windows(dark = true) { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft(), { _, _ -> }, {}, {}, startTimes = 2.0) }
+    @Test fun rezeptfoto_3_ohne_zahl() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft().copy(portions = null, portionsText = ""), { _, _ -> }, {}, {}) }
+    @Test fun rezeptfoto_3_dunkel() = windows(dark = true) { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft(), { _, _ -> }, {}, {}) }
     @Test fun rezeptfoto_4_gespeichert() = sheet { de.healthbuddy.app.ui.RecipeSavedCard(recipeDraft().recipe(4.0, 1), 3, LocalDate.now(), false, { _, _, _ -> }, {}) }
     @Test fun rezeptfoto_4_dunkel() = windows(dark = true) { de.healthbuddy.app.ui.RecipeSavedCard(recipeDraft().recipe(4.0, 1), 3, LocalDate.now(), true, { _, _, _ -> }, {}) }
     @Test fun bild_rezeptfoto() = newsImage { recipeCheck()() }

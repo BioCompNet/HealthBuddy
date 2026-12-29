@@ -123,6 +123,39 @@ class FoodAi(context: Context, private val prefs: Prefs) {
         return if (brand.ref != null || de.healthbuddy.app.food.Fridge.isProteinProduct(item.name)) brand else Plausibility.fix(Bls.apply(brand))
     }
 
+    /**
+     * Rezept vom Foto oder Screenshot. Mit Gemini-Schlüssel liest die Cloud das Bild; sonst liest das Handy den Text
+     * und Groq oder die eigene Zutatenliste ([RecipeText]) versteht ihn. Handschrift ohne Schlüssel: Gemini Nano schreibt ab.
+     */
+    suspend fun readRecipe(bmp: Bitmap, ignoreLimit: Boolean = false): de.healthbuddy.app.food.RecipeDraft? {
+        ensureBls()
+        val scan = de.healthbuddy.app.food.RecipeScan
+        var problem: Exception? = null
+        suspend fun <T> attempt(block: suspend () -> T?): T? = try {
+            block()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: CostLimitException) { throw e } catch (e: Exception) { problem = problem ?: e; null }
+
+        if (prefs.aiProvider != AiProvider.NANO && cloud.isConfigured) {
+            val (sys, user) = scan.prompt()
+            attempt { scan.parse(cloud.generate(sys + "\n\n" + user, bmp, json = true, kind = "Rezept", ignoreLimit = ignoreLimit, temperature = 0.0).first) }?.let { return it }
+        }
+        val rows = attempt { TextReader.read(bmp) }.orEmpty()
+        val listed = de.healthbuddy.app.food.RecipeText.parse(rows)
+        val text = de.healthbuddy.app.food.RecipeText.order(rows).joinToString("\n")
+        if (useGroq && text.length >= 20) {
+            val (sys, user) = scan.promptText(text)
+            attempt { scan.parse(groq.chat(sys, user, json = true, kind = "Rezept")) }?.takeIf { it.items.size * 2 >= (listed?.items?.size ?: 0) }?.let { d ->
+                return if (d.portions == null && listed?.portions != null) d.copy(portions = listed.portions, portionsText = listed.portionsText) else d
+            }
+        }
+        if (listed != null && listed.items.size >= de.healthbuddy.app.food.RecipeText.SURE) return listed
+        val copied = attempt { de.healthbuddy.app.food.RecipeText.parseLines(nano.generate(scan.COPY, bmp, 0f).lines()) }
+        val best = listOfNotNull(listed, copied).maxByOrNull { it.items.size }
+        // nichts gelesen und unterwegs ist etwas schiefgegangen: das sagen, statt das Foto zu bemängeln
+        if (best == null && text.length < 20) problem?.let { throw it }
+        return best
+    }
+
     /** Zutat eines Rezepts: eigenes Lebensmittel, Marke, dann die Tabelle für rohe Zutaten, sonst KI. */
     suspend fun ingredient(i: de.healthbuddy.app.food.Ingredient, own: List<de.healthbuddy.app.food.OwnFood>): de.healthbuddy.app.food.Ingredient {
         ensureBls()

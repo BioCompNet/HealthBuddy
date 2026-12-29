@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("rezept-screenshot", dec(29), "🧇", "Rezepte vom Screenshot, auch doppelt", "Die App liest Rezepte jetzt auch von Webseiten: Screenshot auswählen oder mit HealthBuddy teilen. Danach sagst du, ob du die halbe, doppelte oder dreifache Menge gemacht hast und wie viele Portionen es wurden.", NewsTarget.RECIPES),
         NewsItem("sport-prozent", dec(29), "🏃", "Sport-Kalorien in Prozent", "Stell frei ein, wie viel von deinen Sport-Kalorien zum Tagesbudget dazukommt: jeder Wert von 0 bis 100 %, mit dem Regler oder als Zahl. Dein bisheriger Wert bleibt.", NewsTarget.SPORT_CREDIT),
         NewsItem("supermarkt", dec(29), "🛒", "Supermarkt-Produkte beim Tippen", "Tippe „skyr“ oder „lidl skyr“: Unter den allgemeinen Lebensmitteln stehen jetzt auch Marken und Produkte von Lidl, Aldi und Rewe, mit den Werten der Packung. Die Produkte liegen auf dem Handy. Was fehlt, suchst du im Internet oder scannst es."),
         NewsItem("coach-stimme", dec(29), "🎤", "Coach per Stimme fragen", "Tippe beim Coach auf das Mikrofon und sag deine Frage. Sie geht direkt los, ohne Bestätigen. Sobald du tippst, wird aus dem Mikrofon „Senden“.", NewsTarget.COACH),
