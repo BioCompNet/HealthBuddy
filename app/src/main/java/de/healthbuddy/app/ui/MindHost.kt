@@ -1,0 +1,67 @@
+package de.healthbuddy.app.ui
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.health.connect.client.PermissionController
+import de.healthbuddy.app.HealthConnectManager
+import de.healthbuddy.app.MainViewModel
+import de.healthbuddy.app.ui.design.Acts
+import de.healthbuddy.app.ui.design.Dash
+import de.healthbuddy.app.ui.design.MindActs
+import de.healthbuddy.app.ui.design.MindPage
+import java.time.LocalDate
+
+/** Verbindet Stimmung und Zyklus mit dem Handy: speichern, diktieren, anrufen, Recht für Health Connect holen. */
+@Composable
+internal fun rememberMindActs(vm: MainViewModel): MindActs {
+    val context = LocalContext.current
+    var into by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { into?.invoke(it) }
+        into = null
+    }
+    // Erst mit dem Recht wird der Schalter wirklich an
+    val permission = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted -> if (HealthConnectManager.CYCLE_PERMISSION in granted) vm.changeMind(vm.mindSettings.copy(healthConnect = true)) }
+    return MindActs(
+        save = vm::saveMind,
+        check = vm::saveCheck,
+        settings = { s -> if (s.healthConnect && !vm.mindSettings.healthConnect) runCatching { permission.launch(setOf(HealthConnectManager.CYCLE_PERMISSION)) } else vm.changeMind(s) },
+        listen = { back ->
+            into = back
+            runCatching {
+                speech.launch(
+                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        // Privates möglichst gleich auf dem Handy erkennen
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true).putExtra(RecognizerIntent.EXTRA_PROMPT, "Erzähl einfach"),
+                )
+            }
+        },
+        // Nur wählen, nicht anrufen: Den grünen Hörer drückt man selbst
+        call = { nr -> runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$nr"))) } },
+    )
+}
+
+/** Stimmung und Zyklus für das bisherige Design und für Sprünge aus „Was ist neu?“. */
+@Composable
+internal fun MindDetail(vm: MainViewModel, page: String) {
+    val p = vm.prefs
+    val d = Dash(
+        today = LocalDate.now(), simple = p.simpleMode, teen = p.age in 1..17, plan = vm.weekPlan, sex = p.sex,
+        mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,
+    )
+    val acts = Acts(
+        open = { vm.openDetail(it) }, back = { vm.back() }, classic = { vm.openDetail(it) },
+        explain = { e, t, x -> vm.window = InfoWindow.Explain(e, t, x) }, mind = rememberMindActs(vm),
+    )
+    MindPage(AppTheme.design, page, d, acts)
+}

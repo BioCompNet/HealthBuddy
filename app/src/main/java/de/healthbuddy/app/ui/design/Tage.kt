@@ -26,11 +26,13 @@ import androidx.compose.material.icons.rounded.EggAlt
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +51,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import de.healthbuddy.app.mind.moodWord
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -91,6 +94,9 @@ internal val DAY_VIEWS: List<DayView> = listOf(
     DayView(Area.BODY, { "Gewicht" }, { d -> d.weights.filter { it.first in d.bodyDays().takeLast(14) }.let { l -> if (l.size < 2) "" else (l.last().second - l.first().second).let { x -> if (abs(x) < .05) "gleich geblieben" else "${n1(abs(x))} kg ${if (x < 0) "weniger" else "mehr"}" } } },
         { d, x -> d.kgOn(x).let { k -> if (k != null) Icons.Rounded.MonitorWeight to n1(k) else Icons.Rounded.Straighten to "Maße" } }, { d, x -> d.kgOn(x) }, zoom = true, days = { it.bodyDays() },
         empty = "Noch kein Gewicht und kein Umfang eingetragen.") { d, acts, day -> BodyDay(d, acts, day) },
+    DayView(Area.MOOD, { "Stimmung" }, { "oben ist gut" }, { d, x -> d.mind.on(x).mood.let { m -> (if (m == null) Icons.Rounded.Mood else MOOD_ICONS[m - 1]) to (moodWord(m) ?: "–") } }, { d, x -> d.mind.on(x).mood?.toDouble() }) { d, acts, day -> MoodDay(d, acts, day) },
+    DayView(Area.CYCLE, { "Blutung" }, { d -> d.cycle?.nextText ?: "" }, { d, x -> Icons.Rounded.WaterDrop to (d.cycle?.dayOn(x)?.let { "Tag $it" } ?: "–") }, { d, x -> d.cycle?.flow?.get(x)?.ordinal?.toDouble()?.takeIf { it > 0 } },
+        shown = { it.cycle != null }) { d, acts, day -> CycleDay(d, acts, day) },
 )
 
 /** Seitenname für die Tage eines Bereichs; Bereiche ohne eigene Tage zeigen alles. */
@@ -122,7 +128,9 @@ internal fun AreaDays(d: Dash, acts: Acts, start: Area, first: LocalDate, all: @
         HeadButton(Icons.Rounded.CalendarMonth, "Alle Tage") { acts.tab(1, null) }; HeadButton(Icons.Rounded.Close, "Schließen", acts.back)
     }, wheel = { bg -> Wheel(items, i, { want = days[it].toString() }, if (now) Icons.AutoMirrored.Rounded.KeyboardReturn else Icons.Rounded.Today, if (now) "Zurück" else "Zum letzten Tag", { if (now) acts.back() else want = days.last().toString() }, loop = false, look = rad.wheel, ground = bg) }) {
         val chips = listOf(Area.ALL to "Alles") + views.map { it.area to it.area.label }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips.forEach { (a, t) -> val on = a == area
+        // Der gewählte Bereich soll in der Reihe zu sehen sein
+        val row = rememberScrollState(); LaunchedEffect(area, row.maxValue) { if (row.maxValue in 1 until Int.MAX_VALUE) row.animateScrollTo(row.maxValue * chips.indexOfFirst { it.first == area }.coerceAtLeast(0) / chips.lastIndex) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(row), horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips.forEach { (a, t) -> val on = a == area
             Box(Modifier.height(42.dp).tile(if (on) rad.ink else Color.White, 21, t) { area = a }.padding(horizontal = 13.dp), contentAlignment = Alignment.Center) { T(t, 15.5, if (on) Color.White else rad.ink, FontWeight.Bold, lines = 1) }
         } }
         if (v == null) all(day)

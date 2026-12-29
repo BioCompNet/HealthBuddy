@@ -106,6 +106,7 @@ object Coach {
             if (facts.sleep.isNotEmpty()) facts.sleep.forEach(::appendLine)
             else d.sleepHoursAvg?.let { appendLine("Schlaf Schnitt letzte Nächte: ${f(it)} h.") }
         }
+        facts.mind.forEach(::appendLine)
         if (all || CoachTopic.ROUTINE in topics || CoachTopic.NUTRITION in topics) facts.anchors.forEach(::appendLine)
     }
 

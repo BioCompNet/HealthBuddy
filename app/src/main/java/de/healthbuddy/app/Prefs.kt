@@ -299,6 +299,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("asked_workout_perms", false)
         set(value) = sp.edit().putBoolean("asked_workout_perms", value).apply()
 
+    /** Stimmung und Zyklus (mind/MindLog) und was damit geschehen darf (mind/MindSettings). */
+    var mindLog: String
+        get() = sp.getString("mind_log", "") ?: ""
+        set(value) = sp.edit().putString("mind_log", value).apply()
+    var mindSettings: String
+        get() = sp.getString("mind_settings", "") ?: ""
+        set(value) = sp.edit().putString("mind_settings", value).apply()
+
     /** Eigene Stückgewichte („zimtstern=12.0;…“). */
     var waterLog: String
         get() = sp.getString("water_log", "") ?: ""

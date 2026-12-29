@@ -29,6 +29,18 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.MealType
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import de.healthbuddy.app.goal.Sex
+import de.healthbuddy.app.mind.CycleAnalysis
+import de.healthbuddy.app.mind.CyclePause
+import de.healthbuddy.app.mind.DayNote
+import de.healthbuddy.app.mind.Feeling
+import de.healthbuddy.app.mind.Flow
+import de.healthbuddy.app.mind.MindData
+import de.healthbuddy.app.mind.MindLog
+import de.healthbuddy.app.mind.MindSettings
+import de.healthbuddy.app.mind.Symptom
+import de.healthbuddy.app.mind.WellCheck
+import de.healthbuddy.app.ui.design.MindActs
 import de.healthbuddy.app.ai.CostSummary
 import de.healthbuddy.app.analysis.CompositionReport
 import de.healthbuddy.app.analysis.DayValue
@@ -146,6 +158,21 @@ internal class DesignSamples {
     }
 
     val full = dash()
+
+    /** Erfundene Einträge einer Frau: 40 Tage Stimmung, vier Perioden, Beschwerden davor. */
+    fun mind(cycle: Boolean = true): Dash {
+        val moods = listOf(4, 4, 5, 3, 2, 4, 3)
+        var log = MindLog(checks = listOf(WellCheck(today.minusDays(33), listOf(2, 3, 3, 2, 3))))
+        for (i in 0L..40L) log = log.put(DayNote(today.minusDays(i), moods[(i % 7).toInt()], if (i == 0L) setOf(Feeling.CALM, Feeling.TIRED) else emptySet(), 1 + ((i * 3 + 2) % 5).toInt(), if (i % 7 in 3..4) 4 else 2))
+        val sleep = (0L..40L).associate { today.minusDays(it) to if (moods[(it % 7).toInt()] >= 4) 455 else 340 }
+        val data = MindData(sleep, (0L..40L step 3).associate { today.minusDays(it) to 40 }, (0L..40L).associate { today.minusDays(it) to if (it % 7 in 3..4) 410.0 else 230.0 }, sleep.keys)
+        if (!cycle) return full.copy(mind = log, mindData = data)
+        listOf(105L to 5, 77L to 5, 47L to 5, 18L to 5).forEach { (ago, n) ->
+            repeat(n) { x -> val day = today.minusDays(ago - x); log = log.put(log.on(day).copy(flow = if (x == 0 || x == n - 1) Flow.LIGHT else if (x == 1) Flow.HEAVY else Flow.MEDIUM, symptoms = if (x < 2) setOf(Symptom.CRAMPS) else emptySet(), pain = if (x == 0) 3 else null)) }
+            if (ago < 100) log = log.put(log.on(today.minusDays(ago + 2)).copy(symptoms = setOf(Symptom.HEADACHE), energy = 2))
+        }
+        return full.copy(sex = Sex.FEMALE, budget = 1900.0, eaten = 1020.0, mind = log, mindData = data, cycle = CycleAnalysis.analyze(log.days.values, today))
+    }
 }
 
 /** Bilder aller Seiten der vier Designs, 412 × 915 dp, mit erfundenen Beispielwerten. */
@@ -174,6 +201,36 @@ class DesignShotTest {
     @Test fun tage() = listOf(AppDesign.KACHELRAD, AppDesign.DREHRAD).forEach { x -> pages(x, listOf("FOOD", "SPORT", "SLEEP", "BODY").flatMap { a -> listOf("day@$a:2026-12-27", "day@$a:2026-12-28") }.map { it to full }); AppTheme.design = x; listOf("FOOD", "SPORT", "SLEEP", "BODY").forEach { a -> shot("tage_leer_${x.name.lowercase()}_$a") { DesignPage(x, "day@$a:2026-12-28", dash(false), Acts()) } } }
 
     @Test fun drehrad_koerper() = pages(AppDesign.DREHRAD, listOf("measure:WAIST", "forecast", "stats").map { it to full })
+
+    private val mindPages = listOf("moodadd", "moodwhy", "good", "breathe", "muscles", "three", "worry", "check", "cycleadd:2026-12-11", "cyclecal", "mindata")
+    /** Stimmung und Zyklus in allen Designs; das bisherige hat dafür eigene Seiten. */
+    @Test fun stimmung() = AppDesign.entries.forEach { design ->
+        val d = data.mind(); val n = design.name.lowercase()
+        AppTheme.design = design
+        (listOf("mood", "cycle") + mindPages).forEach { p -> shot("mind_${n}_${p.replace(":", "_")}") { DesignPage(design, p, d, Acts(mind = MindActs(listen = {}))) } }
+        if (design != AppDesign.CLASSIC) shot("mind_${n}_start") { DesignPage(design, "", d, Acts()) }
+        AppTheme.design = AppDesign.CLASSIC
+    }
+
+    /** Noch nichts eingetragen, ohne Zyklus, spät dran, gerade Periode, Pause, schwere Wochen, jede Kachelgröße. */
+    @Test fun stimmung_raender() {
+        AppTheme.design = AppDesign.KACHELRAD
+        val d = data.mind(); val day = d.today
+        val empty = full.copy(sex = Sex.FEMALE, cycle = CycleAnalysis.analyze(emptyList(), day))
+        fun at(log: MindLog) = d.copy(mind = log, cycle = CycleAnalysis.analyze(log.days.values, day))
+        val late = MindLog(d.mind.days.filterKeys { it < day.minusDays(30) }); val now = MindLog((0L..2L).associate { day.minusDays(it) to DayNote(day.minusDays(it), flow = Flow.MEDIUM) })
+        val pause = d.copy(mindSet = MindSettings(pause = CyclePause.PREGNANT, coachCloudMood = true), cycle = CycleAnalysis.analyze(d.mind.days.values, day, pause = CyclePause.PREGNANT))
+        val low = data.mind(false).let { x -> x.copy(mind = MindLog((0L..9L).associate { day.minusDays(it) to DayNote(day.minusDays(it), 2, stress = 5) })) }
+        listOf("leer" to empty, "spaet" to at(late), "jetzt" to at(now), "pause" to pause).forEach { (n, x) -> listOf("mood", "cycle", "cyclecal", "moodwhy", "mindata").forEach { p -> shot("mindrand_${n}_$p") { DesignPage(AppDesign.KACHELRAD, p, x, Acts()) } } }
+        listOf("mood", "mindata", "").forEach { p -> shot("mindrand_mann_${p.ifEmpty { "start" }}") { DesignPage(AppDesign.KACHELRAD, p, data.mind(false), Acts()) } }
+        listOf(AppDesign.KACHELRAD, AppDesign.DREHRAD).forEach { g -> AppTheme.design = g; listOf("MOOD", "CYCLE").forEach { a -> shot("mindtag_${g.name.lowercase()}_$a") { DesignPage(g, "day@$a:${day.minusDays(17)}", d, Acts()) } } }; AppTheme.design = AppDesign.KACHELRAD
+        shot("mindrand_schwer") { DesignPage(AppDesign.KACHELRAD, "mood", low, Acts()) }
+        shot("mindrand_fruchtbar") { DesignPage(AppDesign.KACHELRAD, "cyclecal", d.copy(cycle = CycleAnalysis.analyze(d.mind.days.values, day, fertile = true)), Acts()) }
+        listOf(1 to 1, 2 to 1, 1 to 2, 2 to 2).forEach { (w, h) -> listOf(Area.MOOD, Area.CYCLE).forEach { a ->
+            val kinds = if (a == Area.MOOD) Brick.MOOD..Brick.PRIVACY else Brick.CYCLE..Brick.CYCCAL
+            shot("kachel_${a.name.lowercase()}_${w}x$h") { DesignPage(AppDesign.KACHELRAD, a.name.lowercase(), d.copy(boards = Boards().with(a, Board(Brick.entries.filter { it in kinds }.map { Tile(it, w, h) })).toText()), Acts()) }
+        } }
+    }
 
     /** Körper ohne Messungen, mit wenigen, ohne Ziel und für Jugendliche. */
     @Test fun koerper_raender() {
@@ -221,6 +278,12 @@ class TileShotTest {
 class DesignLongShotTest {
     @get:Rule
     val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1133, screenHeight = 5600), maxPercentDifference = 100.0)
+
+    @Test fun stimmung_lang() = AppDesign.entries.forEach { design ->
+        AppTheme.design = design; val d = DesignSamples().mind()
+        listOf("mood", "cycle", "cyclecal", "good", "moodadd").forEach { p -> paparazzi.snapshot("mindlang_${design.name.lowercase()}_$p") { HealthBuddyTheme { DesignPage(design, p, d, Acts()) } } }
+        AppTheme.design = AppDesign.CLASSIC
+    }
 
     @Test fun lang() = AppDesign.entries.drop(1).forEach { design ->
         AppTheme.design = design

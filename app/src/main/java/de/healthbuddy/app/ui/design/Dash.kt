@@ -130,6 +130,11 @@ data class Dash(
     val scale: List<CompPoint> = emptyList(),
     val comp: CompositionReport? = null,
     val recentSports: List<Sport> = emptyList(),
+    /** Stimmung und Zyklus; [cycle] ist null, wenn der Bereich aus ist. */
+    val mind: de.healthbuddy.app.mind.MindLog = de.healthbuddy.app.mind.MindLog(),
+    val cycle: de.healthbuddy.app.mind.CycleReport? = null,
+    val mindSet: de.healthbuddy.app.mind.MindSettings = de.healthbuddy.app.mind.MindSettings(),
+    val mindData: de.healthbuddy.app.mind.MindData = de.healthbuddy.app.mind.MindData(),
     val notices: List<Notice> = emptyList(),
     val version: String = "",
     val updateReady: Boolean = false,
@@ -259,6 +264,7 @@ data class Acts(
     val bedReminder: (Boolean) -> Unit = {},
     val update: () -> Unit = {},
     val share: (String) -> Unit = {},
+    val mind: MindActs = MindActs(),
 )
 
 val WorkoutEntry.minutes: Int get() = Duration.between(start, end).toMinutes().toInt()

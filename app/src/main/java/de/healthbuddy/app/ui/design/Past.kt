@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -254,6 +255,8 @@ internal fun glance(d: Dash, acts: Acts, go: (String) -> Unit = acts.open): List
     add(Glance(name?.let { workoutIcon(it) } ?: Icons.AutoMirrored.Rounded.DirectionsRun, "Sport", if (min > 0) "$min min" else "${n0(d.sportWeek().sum())} min", if (min > 0) name ?: "heute" else "in 7 Tagen", { it.sport }, d.sportWeek()) { go("sport") })
     add(Glance(Icons.Rounded.EggAlt, "Eiweiß", if (d.simple) (if (d.proteinShare >= .95f) "genug" else "noch offen") else "${n0(d.protein)} g", if (d.simple) "für heute" else "von ${d.proteinGoal} g", { it.protein }, if (d.simple) emptyList() else week.map { d.proteinOn(it) }) { acts.classic("protein") })
     add(Glance(Icons.Rounded.MonitorWeight, "Gewicht", d.kg?.let { "${n1(it)} kg" } ?: "–", d.remaining?.let { "noch ${kgText(it)} kg" } ?: if (d.kg == null) "eintragen" else "zuletzt", { it.weight }, d.weights.takeLast(7).map { it.second }, true) { go("weight") })
+    add(Glance(Icons.Rounded.Mood, "Stimmung", d.moodToday.ifEmpty { "–" }, d.moodSub, { Teal }, d.last7.takeLast(5).map { d.mind.on(it).mood?.toDouble() ?: 0.0 }) { go("mood") })
+    d.cycle?.let { c -> add(Glance(Icons.Rounded.WaterDrop, "Zyklus", c.dayText, c.nextText, { Coral }) { go("cycle") }) }
     add(Glance(Icons.AutoMirrored.Rounded.DirectionsWalk, "Schritte", n0(d.steps.toDouble()), "von ${n0(d.stepGoal.toDouble())}", { it.sport }, week.map { d.stepsOn(it).toDouble() }, onClick = acts.stepsInfo))
     add(Glance(Icons.Rounded.WaterDrop, "Wasser", liters(d.waterMl), "von ${liters(d.waterGoal)}", { it.water }, onClick = acts.waterInfo))
     add(Glance(Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", d.recoveryHint ?: "braucht Schlaf", { it.weight }) { acts.classic("recovery") })

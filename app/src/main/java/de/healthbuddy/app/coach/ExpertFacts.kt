@@ -20,6 +20,8 @@ data class ExpertFacts(
     val fitness: List<String> = emptyList(),
     /** Verlässlicher Moment am Tag, an den man eine Gewohnheit hängen kann. */
     val anchors: List<String> = emptyList(),
+    /** Stimmung und Zyklus, schon auf das Erlaubte gekürzt (mind/MindFacts). */
+    val mind: List<String> = emptyList(),
 )
 
 object Habits {

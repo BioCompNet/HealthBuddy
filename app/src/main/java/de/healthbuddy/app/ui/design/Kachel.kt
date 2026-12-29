@@ -29,11 +29,13 @@ import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CalendarViewWeek
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EggAlt
@@ -43,22 +45,27 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.ShoppingBasket
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Timer
@@ -96,21 +103,29 @@ enum class Area(val label: String, val icon: ImageVector, val color: Color, val 
     SPORT("Sport", Icons.Rounded.FitnessCenter, Mint, Color(0xFFDDF6E7)),
     SLEEP("Schlaf", Icons.Rounded.Bedtime, Lavender, Color(0xFFEAE4FF)),
     BODY("Körper", Icons.Rounded.AccessibilityNew, Rose, Color(0xFFFFE6F0)),
+    MOOD("Stimmung", Icons.Rounded.Mood, Color(0xFF5FD3CC), Color(0xFFDDF6F4)),
+    CYCLE("Zyklus", Icons.Rounded.WaterDrop, Color(0xFFFF7F8E), Color(0xFFFFE7EA)),
     COACH("Coach", Icons.AutoMirrored.Rounded.Chat, Sky, Color(0xFFE0F0FF)),
     STATS("Statistiken", Icons.Rounded.QueryStats, Sky, Color(0xFFFFE6F0));
 
     /** Kacheln, mit denen ein Bereich anfängt. */
     val start: Board<Brick> get() = Board(when (this) {
-        ALL -> listOf(Tile(Brick.FREE, 2, 2), Tile(Brick.SLEEP), Tile(Brick.SPORT), Tile(Brick.WEIGHT), Tile(Brick.PROTEIN), Tile(Brick.WATER), Tile(Brick.STEPS), Tile(Brick.DAYS, 2, 1), Tile(Brick.RECOVERY), Tile(Brick.STREAK), Tile(Brick.TRAININGS, 2, 2))
+        ALL -> listOf(Tile(Brick.FREE, 2, 2), Tile(Brick.SLEEP), Tile(Brick.SPORT), Tile(Brick.WEIGHT), Tile(Brick.PROTEIN), Tile(Brick.WATER), Tile(Brick.STEPS), Tile(Brick.MOOD), Tile(Brick.CYCLE), Tile(Brick.DAYS, 2, 1), Tile(Brick.RECOVERY), Tile(Brick.STREAK), Tile(Brick.TRAININGS, 2, 2))
         FOOD -> listOf(Tile(Brick.PLANNED, 2, 2), Tile(Brick.MEALS, 1, 2), Tile(Brick.PROTEIN), Tile(Brick.SHOP), Tile(Brick.WATER), Tile(Brick.FRIDGE), Tile(Brick.IDEAS), Tile(Brick.WEEK), Tile(Brick.DAYS, 2, 1))
         SPORT -> listOf(Tile(Brick.SPORT, 1, 2), Tile(Brick.SPORTWEEK), Tile(Brick.STRENGTH), Tile(Brick.TRAININGS, 2, 2), Tile(Brick.RECOVERY), Tile(Brick.ACTIVE), Tile(Brick.NEXT), Tile(Brick.STEPS))
         SLEEP -> listOf(Tile(Brick.SLEEP, 2, 1), Tile(Brick.HYPNO, 2, 2), Tile(Brick.DEEP), Tile(Brick.REM), Tile(Brick.BED), Tile(Brick.PULSE), Tile(Brick.NIGHTS, 2, 2))
         BODY -> listOf(Tile(Brick.FIGURE, 1, 3), Tile(Brick.WEIGHT), Tile(Brick.BELLY), Tile(Brick.FAT), Tile(Brick.MUSCLE), Tile(Brick.STATS), Tile(Brick.FORECAST, 2, 1), Tile(Brick.SIZES, 2, 2), Tile(Brick.PHOTOS), Tile(Brick.MEDAL))
+        MOOD -> listOf(Tile(Brick.MOODWEEK, 2, 2), Tile(Brick.ENERGY), Tile(Brick.STRESS), Tile(Brick.GOODFOR, 2, 1), Tile(Brick.BREATHE), Tile(Brick.HELP), Tile(Brick.CHECK), Tile(Brick.PRIVACY))
+        CYCLE -> listOf(Tile(Brick.CYCLE, 2, 2), Tile(Brick.CYCWEIGHT), Tile(Brick.APPETITE), Tile(Brick.CYCLEN), Tile(Brick.PERIOD), Tile(Brick.BEFORE, 2, 1), Tile(Brick.CYCCAL), Tile(Brick.PRIVACY))
         COACH -> listOf(Tile(Brick.DAY, 2, 2), Tile(Brick.STEP), Tile(Brick.STREAK), Tile(Brick.ASK, 2, 1), Tile(Brick.IDEAS), Tile(Brick.KNOW), Tile(Brick.MEDAL), Tile(Brick.RECOVERY))
         STATS -> listOf(Tile(Brick.RATIO, 2, 2), Tile(Brick.GIRTHS, 2, 2), Tile(Brick.LOST), Tile(Brick.BUTTER), Tile(Brick.CURVE, 2, 2))
     })
 
-    companion object { val WHEEL = entries - STATS }
+    companion object {
+        val WHEEL = entries - STATS
+        /** Felder auf dem Rad; der Zyklus nur, wenn der Bereich an ist. */
+        internal fun wheel(d: Dash) = if (d.cycle != null) WHEEL else WHEEL - CYCLE
+    }
 }
 
 /** Alle Kacheln des Kachelrads. Jede darf in jeden Bereich. */
@@ -131,6 +146,10 @@ enum class Brick(val label: String, val icon: ImageVector, val color: Color, val
     BUTTER("So viel Butter", Icons.Rounded.ShoppingBasket, Sun), CURVE("Gewicht im Verlauf", Icons.AutoMirrored.Rounded.ShowChart, Color.White),
     DAY("Dein Tag", Icons.AutoMirrored.Rounded.Chat, Sky), STEP("Kleiner Schritt", Icons.Rounded.Flag, Color.White), STREAK("Serie", Icons.Rounded.LocalFireDepartment, Sun),
     ASK("Frag mich etwas", Icons.Rounded.Edit, Color.White), KNOW("Coach-Verlauf", Icons.Rounded.School, Color.White), MEDAL("Medaille", Icons.Rounded.EmojiEvents, Sun),
+    MOOD("Stimmung", Icons.Rounded.Mood, Color(0xFF5FD3CC)), MOODWEEK("Deine Woche", Icons.Rounded.Mood, Color(0xFF5FD3CC)), ENERGY("Energie", Icons.Rounded.Bolt, Color.White), STRESS("Stress", Icons.Rounded.Psychology, Color.White),
+    GOODFOR("Was dir guttut", Icons.Rounded.Insights, Sun), BREATHE("Durchatmen", Icons.Rounded.Air, Lavender), HELP("Gut für dich", Icons.Rounded.Spa, Mint), CHECK("Monats-Check", Icons.Rounded.Checklist, Color.White), PRIVACY("Deine Daten", Icons.Rounded.Lock, Color.White),
+    CYCLE("Zyklus", Icons.Rounded.WaterDrop, Color(0xFFFF7F8E)), CYCWEIGHT("Zyklusgewicht", Icons.Rounded.MonitorWeight, Color.White), APPETITE("Appetit", Icons.Rounded.Restaurant, Color.White), CYCLEN("Zykluslänge", Icons.Rounded.Timeline, Color.White),
+    PERIOD("Periode", Icons.Rounded.WaterDrop, Color.White), BEFORE("Oft kurz davor", Icons.Rounded.Insights, Sun), CYCCAL("Kalender", Icons.Rounded.CalendarMonth, Color.White),
     DAYS("Letzte Tage", Icons.Rounded.CalendarMonth, Color.White), COSTS("KI-Kosten", Icons.Rounded.Payments, Color.White),
 }
 

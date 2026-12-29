@@ -6,7 +6,7 @@ import de.healthbuddy.app.R
 import java.time.LocalDate
 
 /** Wohin „Ausprobieren“ führt. */
-enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN }
+enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, MOOD, CYCLE }
 
 /** Eine Neuerung. [id] bleibt für immer gleich, daran merkt sich die App, was schon gezeigt wurde. */
 data class NewsItem(
@@ -23,6 +23,9 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("stimmung", dec(29), "🙂", "Wie geht’s dir?", "Einmal am Tag antippen, wie es dir geht. Gefühle, Energie, Stress und eine Notiz nur, wenn du magst. Nach 14 Tagen siehst du, was dir guttut: Schlaf, Sport oder weniger Stress.", NewsTarget.MOOD),
+        NewsItem("gut-fuer-dich", dec(29), "🌬️", "Gut für dich", "Durchatmen, Muskeln lösen, drei gute Dinge oder Gedanken loswerden: kurze Übungen für schwere Tage, und eine Nummer, wenn du lieber mit einem Menschen redest.", NewsTarget.MOOD),
+        NewsItem("zyklus", dec(29), "🩸", "Zyklus und Periode", "Periode und Beschwerden eintragen, Kalender ansehen, und die nächste Periode als Zeitraum geschätzt. Bei „weiblich“ ist der Bereich da, sonst schaltest du ihn bei „Deine Daten“ ein.", NewsTarget.CYCLE),
         NewsItem("kachelgroessen", dec(29), "🧩", "Größere Kachel, mehr Info", "Klein zeigt nur das Wichtigste. Hoch, breit oder groß kommen Schlafphasen, Wochenbalken, Mahlzeiten und mehr dazu, im Kachelrad und in den Bausteinen.", NewsTarget.DESIGN),
         NewsItem("kacheln-halten", dec(29), "👆", "Kacheln direkt verschieben", "Halte eine Kachel gedrückt und zieh sie an ihren Platz. Die Größe wählst du danach unten.", NewsTarget.DESIGN),
         NewsItem("tage-am-rad", dec(29), "🗂️", "Rad halten zeigt die Tage", "Halte Essen, Sport, Schlaf oder Körper auf dem Rad gedrückt: Du blätterst durch genau diese Tage, mit zwei Wochen als Übersicht.", NewsTarget.DESIGN),

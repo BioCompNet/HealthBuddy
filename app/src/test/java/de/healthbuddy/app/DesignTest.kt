@@ -101,7 +101,7 @@ class DesignTest {
 
     @Test fun brett_packt_dicht_und_uebersteht_speichern() {
         val b = Board.DEFAULT
-        assertEquals(11, b.rows)
+        assertEquals(12, b.rows)
         assertEquals(b, Board.fromText(b.toText()))
         assertEquals(b, Board.fromText(""))
         val leer = TileKind.entries.fold(b) { x, k -> x.remove(k) }
@@ -221,7 +221,7 @@ class DesignTest {
 
     @Test fun ueberblick_nennt_jedes_thema_auch_ohne_daten() {
         val l = de.healthbuddy.app.ui.design.glance(de.healthbuddy.app.ui.design.Dash(today = mon), de.healthbuddy.app.ui.design.Acts())
-        assertEquals(listOf("Schlaf", "Sport", "Eiweiß", "Gewicht", "Schritte", "Wasser", "Erholung", "Aktiv", "Ziel", "Woche"), l.map { it.label })
+        assertEquals(listOf("Schlaf", "Sport", "Eiweiß", "Gewicht", "Stimmung", "Schritte", "Wasser", "Erholung", "Aktiv", "Ziel", "Woche"), l.map { it.label })
         // Modus ohne Zahlen: keine kcal und kein Eiweiß in Gramm
         val s = de.healthbuddy.app.ui.design.glance(de.healthbuddy.app.ui.design.Dash(today = mon, simple = true, protein = 50.0), de.healthbuddy.app.ui.design.Acts())
         assertTrue(s.none { "kcal" in it.value || it.value.endsWith(" g") })
