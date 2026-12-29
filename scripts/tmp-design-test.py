@@ -37,7 +37,7 @@ def crash(path):
         print("::error::ABSTURZ " + " > ".join(path) + " :: " + " // ".join(x.split("AndroidRuntime: ")[-1] for x in m)); crashes.append(path)
         open(f"shots/{D}_crash{len(crashes)}.txt", "w").write(c); adb("logcat", "-b", "crash", "-c"); return True
     return False
-def start(): sh(f"am force-stop {P}"); sh(f"am start -W -n {P}/.MainActivity"); time.sleep(2.5)
+def start(): sh("input keyevent BACK"); sh("am force-stop com.google.android.googlequicksearchbox"); sh(f"am force-stop {P}"); sh(f"am start -W -n {P}/.MainActivity"); time.sleep(2.5)
 def tap(l):
     r = nodes()
     if r is None: return False
@@ -91,9 +91,9 @@ WD = "Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag".split()[t.wee
 T3 = f"{WD}, {t.day}. {MO}"
 TYPE = ["Tippen", "@", "=lachs%s150", "Dazulegen"]
 SAVE = ["up", "min eintragen"]
-F = {"KACHELRAD": [("sport-gestern", "rad:Sport", "Sport eintragen", "Gym", "Gestern", *SAVE), ("sport-3", "Sport", "rad:Sport", "< Tag", "Sport nachtragen", "Gym", *SAVE), ("sporttag", "rad:Sport"), ("alle", "Menü", "Alle Trainings"), ("ueberblick",)],
- "CLASSIC": [("essen-gestern", "Mittag", "Gestern", "shot:leer", "up", "Käse", "Dazulegen", "shot:korb", "Sache", "shot:pruefen", "eintragen ·"), ("start-2", "up", "up"),
-  ("sport-gestern", "Sport", "Gym", "Gestern", *SAVE), ("verlauf", "Verlauf"), ("verlauf-2", "Verlauf", "up"), ("wieder-heute", "Mittag"), ("schritte", "Schritte"), ("tag", "Schritte", "Mo"), ("tag-essen", "Schritte", "Mo", "＋ Essen"), ("tag-sport", "Schritte", "Mo", "＋ Sport")]}
+F = {"KACHELRAD": [("sport-tippen", "Sport", "shot:s1", "rad:Sport", "shot:s2", "< Tag"), ("sport-3", "rad:Sport", "shot:s3", "< Tag", "shot:s4", "Sport nachtragen", "Gym", *SAVE)],
+ "CLASSIC": [("essen-gestern", "up", "Mittag", "Gestern", "shot:leer", "Käse", "shot:gewaehlt", "Dazulegen", "shot:korb", "Sache", "shot:pruefen", "eintragen ·"), ("start-2", "up", "up"),
+  ("sport-gestern", "Sport", "Gym", "Gestern", *SAVE), ("verlauf", "Verlauf"), ("verlauf-2", "Verlauf", "up"), ("wieder-heute", "up", "Mittag"), ("schritte", "up", "up", "Schritte"), ("tag", "up", "up", "Schritte", "shot:woche", "Mo", "shot:tag", "up", "＋ Sport"), ("tag-essen", "up", "up", "Schritte", "Mo", "up", "＋ Essen")]}
 for f in F[D]: flow(*f)
 print('::notice::Bretter: ' + ' '.join(re.findall(r'name="wheel_boards">([^<]*)', sh(f'run-as {P} cat shared_prefs/healthbuddy.xml'))))
 sys.exit(1 if crashes else 0)
