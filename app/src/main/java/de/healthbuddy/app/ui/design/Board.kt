@@ -1,5 +1,8 @@
 package de.healthbuddy.app.ui.design
 
+import kotlin.math.abs
+import kotlin.math.hypot
+
 /** Kacheln im Design „Bausteine“. */
 enum class TileKind(val label: String) {
     KCAL("Noch frei"), PROTEIN("Eiweiß"), WATER("Wasser"), SLEEP("Schlaf"), STEPS("Schritte"), WEIGHT("Gewicht"), SPORT("Sport"), RECOVERY("Erholung"),
@@ -36,12 +39,24 @@ data class Board<K : Enum<K>>(val tiles: List<Tile<K>>) {
     fun add(k: K) = if (tiles.any { it.kind == k }) this else Board(tiles + Tile(k))
     fun put(t: Tile<K>) = if (tiles.any { it.kind == t.kind }) this else Board(tiles + t)
     fun resize(k: K, maxH: Int = 2) = Board(tiles.map { if (it.kind == k) it.next(maxH) else it })
-    /** [k] an die Stelle von [target] setzen. */
-    fun move(k: K, target: K): Board<K> {
-        val from = tiles.indexOfFirst { it.kind == k }; val to = tiles.indexOfFirst { it.kind == target }
-        if (from < 0 || to < 0 || from == to) return this
-        return Board(tiles.toMutableList().apply { add(to, removeAt(from)) })
+    fun size(k: K, w: Int, h: Int) = Board(tiles.map { if (it.kind == k) it.copy(w = w, h = h) else it })
+    /**
+     * [k] so einsortieren, dass ihre Mitte möglichst nah an ([x], [y]) liegt (in Rasterfeldern); die anderen rücken so wenig wie möglich.
+     * Nur vom Ziel abhängig, nicht vom Weg dorthin: Beim Ziehen springt deshalb nichts hin und her.
+     */
+    fun place(k: K, x: Float, y: Float): Board<K> {
+        val from = tiles.indexOfFirst { it.kind == k }; if (from < 0) return this
+        val old = spots().associateBy { it.tile.kind }; val rest = tiles.filterNot { it.kind == k }
+        val ways = (0..rest.size).map { i -> rest.toMutableList().apply { add(i, tiles[from]) } } + tiles.indices.filter { it != from }.map { i -> tiles.toMutableList().apply { this[from] = tiles[i]; this[i] = tiles[from] } }
+        return ways.map { Board<K>(it) }.minBy { b ->
+            val s = b.spots()
+            b.away(k, x, y, s) + .001f * s.sumOf { p -> if (p.tile.kind == k) 0 else old.getValue(p.tile.kind).let { abs(it.col - p.col) + abs(it.row - p.row) } }
+        }
     }
+    /** Abstand der Mitte von [k] zu ([x], [y]). */
+    fun away(k: K, x: Float, y: Float, at: List<Spot<K>> = spots()): Float = at.firstOrNull { it.tile.kind == k }?.let { hypot(it.col + it.tile.w / 2f - x, it.row + it.tile.h / 2f - y) } ?: 0f
+    /** Reihenfolge von [other] übernehmen; Kacheln, die dort fehlen, behalten ihren Platz in der Liste. */
+    fun like(other: Board<K>): Board<K> { val next = other.tiles.filter { o -> tiles.any { it.kind == o.kind } }.iterator(); val known = other.tiles.map { it.kind }.toSet(); return Board(tiles.map { if (it.kind in known) next.next() else it }) }
     fun toText() = if (tiles.isEmpty()) "-" else tiles.joinToString(",") { "${it.kind.name}:${it.w}x${it.h}" }
 
     companion object {

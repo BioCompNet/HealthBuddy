@@ -18,10 +18,8 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -68,6 +66,10 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -133,7 +135,13 @@ enum class Brick(val label: String, val icon: ImageVector, val color: Color, val
 }
 
 /** Schrift, Rad und Grundfarbe der Kachelseiten; das Drehrad zeigt „Körper“ damit in seinem eigenen Aussehen. */
-internal class RadStyle(val font: androidx.compose.ui.text.font.FontFamily, val ink: Color, val wheel: WheelLook, val ground: Color?)
+internal class RadStyle(
+    val font: androidx.compose.ui.text.font.FontFamily, val ink: Color, val wheel: WheelLook, val ground: Color?, val radius: Int = 26,
+    /** Hat das Design die Seiten zum Planen der Woche? */
+    val planner: Boolean = true,
+    /** Farbe eines Bereichs auf dem Rad. */
+    val paint: (Area) -> Color = { it.color },
+)
 internal val RAD_WHEEL = WheelLook(Color(0xFF1A1530), 280, 266, 238, 94, 18, 72, 174, 160)
 internal val RAD_STYLE = RadStyle(Outfit, Color(0xFF1A1530), RAD_WHEEL, null)
 internal val LocalRad = staticCompositionLocalOf { RAD_STYLE }
@@ -146,17 +154,20 @@ internal const val SPACE = 10
 
 /** Oben die Leiste, in der Mitte die Kacheln, unten das Rad; die Kacheln laufen unter das Rad. Beim Tippen macht das Rad der Tastatur Platz. */
 @Composable
-internal fun RadFrame(tint: Color, place: Any, head: @Composable RowScope.() -> Unit, wheel: (@Composable (Color) -> Unit)?, below: Int = LocalRad.current.wheel.height, content: @Composable ColumnScope.() -> Unit) {
+internal fun RadFrame(tint: Color, place: Any, head: @Composable RowScope.() -> Unit, wheel: (@Composable (Color) -> Unit)?, below: Int = LocalRad.current.wheel.height, port: Port = rememberPort(), content: @Composable ColumnScope.() -> Unit) {
     val bg by animateColorAsState(LocalRad.current.ground ?: tint, label = "Grund")
     val dens = LocalDensity.current
+    // Ein neuer Bereich oder Tag fängt oben an
+    var seen by rememberSaveable { mutableStateOf(place.toString()) }
+    LaunchedEffect(place) { if (seen != place.toString()) { seen = place.toString(); port.scroll.scrollTo(0) } }
     val typing = WindowInsets.ime.getBottom(dens) > 0
     // Die schmale Gestenleiste darf auf dem Rad liegen, die Leiste mit drei Tasten nicht
     val bar = with(dens) { WindowInsets.navigationBars.getBottom(this).toDp() }.let { if (it > 30.dp) it else 0.dp }
     Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().imePadding().padding(bottom = if (typing) 0.dp else bar)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 8.dp).height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = head)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().port(port)) {
             key(place) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (typing || wheel == null) 14.dp else (below + 4).dp), verticalArrangement = Arrangement.spacedBy(SPACE.dp), content = content)
+                Column(Modifier.fillMaxSize().verticalScroll(port.scroll).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (typing || wheel == null) 14.dp else (below + 4).dp), verticalArrangement = Arrangement.spacedBy(SPACE.dp), content = content)
             }
             if (wheel != null && !typing) Box(Modifier.align(Alignment.BottomCenter)) { wheel(bg) }
         }
@@ -171,17 +182,28 @@ internal fun HeadPill(icon: ImageVector?, text: String, dark: Boolean = false, o
     Row(Modifier.height(46.dp).tile(if (dark) ink else Color.White, 23, text, onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { icon?.let { Ic(it, 21, fg, Modifier.padding(end = 2.dp)) }; T(text, 16.5, fg, FontWeight.Bold, Modifier.padding(start = 4.dp), lines = 1) }
 }
 
-/** Eine Kachel: Zeichen und Name, große Zahl, eine Zeile dazu; [body] füllt den Rest, [end] liegt frei darüber. */
+/**
+ * Eine Kachel: Zeichen und Name, große Zahl, eine Zeile dazu; [body] füllt den Rest darunter, [side] den Platz rechts daneben
+ * (nur in breiten Kacheln), [back] liegt dahinter und [end] frei darüber.
+ */
 @Composable
 internal fun Kachel(
     color: Color, icon: ImageVector?, label: String, value: String = "", sub: String = "", modifier: Modifier = Modifier, big: Int = 31, bars: List<Double> = emptyList(), zoom: Boolean = false, subLines: Int = 1,
-    end: (@Composable BoxScope.() -> Unit)? = null, onClick: (() -> Unit)? = null, body: (@Composable ColumnScope.() -> Unit)? = null,
-) = Box(modifier.fillMaxSize().tile(color, 26, label, onClick)) {
-    val mini = bars.takeLast(5).takeIf { l -> l.count { it > 0 } > 1 }
-    Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 13.dp, top = 11.dp, bottom = 9.dp)) {
+    end: (@Composable BoxScope.() -> Unit)? = null, onClick: (() -> Unit)? = null, back: (@Composable BoxScope.() -> Unit)? = null, sideW: Int = 180, side: (@Composable ColumnScope.() -> Unit)? = null, body: (@Composable ColumnScope.() -> Unit)? = null,
+) = Box(modifier.fillMaxSize().tile(color, LocalRad.current.radius, label, onClick)) {
+    back?.invoke(this)
+    val narrow = LocalDensity.current.fontScale > 1.15f
+    val mini = bars.takeLast(5).takeIf { !narrow }.orEmpty().takeIf { l -> side == null && l.count { it > 0 } > 1 }
+    val head: @Composable ColumnScope.() -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) { icon?.let { Ic(it, 19, modifier = Modifier.padding(end = 1.dp)) }; T(label, 15, lines = 1, line = 19, modifier = Modifier.padding(start = if (icon != null) 5.dp else 0.dp)) }
         if (value.isNotEmpty()) Big(value, big, weight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp, end = if (mini != null) 46.dp else 0.dp))
         if (sub.isNotEmpty()) T(sub, 14.5, weight = FontWeight.Medium, lines = subLines, line = 18)
+    }
+    Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 13.dp, top = 11.dp, bottom = 9.dp)) {
+        if (side == null) head() else Row(if (body == null) Modifier.weight(1f) else Modifier) {
+            Column(Modifier.weight(1f), content = head)
+            Column(Modifier.padding(start = 10.dp).width(sideW.dp).then(if (body == null) Modifier.fillMaxHeight() else Modifier), verticalArrangement = Arrangement.SpaceEvenly, content = side)
+        }
         body?.invoke(this)
     }
     if (mini != null) Box(Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 14.dp)) { MiniBars(mini, zoom) }

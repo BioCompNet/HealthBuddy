@@ -24,6 +24,7 @@ import de.healthbuddy.app.ui.design.Brick
 import de.healthbuddy.app.ui.design.pastDays
 import de.healthbuddy.app.ui.design.sportOn
 import de.healthbuddy.app.ui.design.stepsOn
+import de.healthbuddy.app.ui.design.Tile
 import de.healthbuddy.app.ui.design.TileKind
 import de.healthbuddy.app.ui.design.splitLead
 import org.junit.Assert.assertEquals
@@ -109,7 +110,7 @@ class DesignTest {
         val cells = spots.flatMap { s -> (0 until s.tile.w).flatMap { x -> (0 until s.tile.h).map { y -> (s.col + x) to (s.row + y) } } }
         assertEquals("keine Kachel liegt auf einer anderen", cells.size, cells.toSet().size)
         assertTrue(spots.all { it.col + it.tile.w <= 2 })
-        assertEquals(TileKind.STEPS, b.move(TileKind.STEPS, TileKind.KCAL).tiles.first().kind)
+        assertEquals(TileKind.STEPS, b.place(TileKind.STEPS, .5f, .5f).tiles.first().kind)
         assertEquals(listOf(TileKind.WATER), Board.fromText("NEUEKACHEL:1x1,WATER:9x9").tiles.map { it.kind })
     }
 
@@ -230,5 +231,33 @@ class DesignTest {
         assertEquals(mon, de.healthbuddy.app.ui.design.dateIn("day:2026-12-28"))
         assertNull(de.healthbuddy.app.ui.design.dateIn("nights"))
         assertNull(de.healthbuddy.app.ui.design.dateIn("day:kaputt"))
+    }
+
+    @Test fun groesse_setzen_laesst_den_rest_liegen() {
+        val b = Board.DEFAULT.size(TileKind.SLEEP, 2, 2)
+        assertEquals(2 to 2, b.tiles.first { it.kind == TileKind.SLEEP }.let { it.w to it.h })
+        assertEquals(Board.DEFAULT.tiles.map { it.kind }, b.tiles.map { it.kind })
+    }
+
+    @Test fun ziehen_landet_unter_dem_finger() {
+        // Neben eine große Kachel getauscht: Die Nachbarin rückt auf, nichts springt zurück
+        val b = Board(listOf(Tile(Brick.FREE, 2, 2), Tile(Brick.WEIGHT), Tile(Brick.PROTEIN, 2, 2), Tile(Brick.WATER), Tile(Brick.STEPS)))
+        val c = b.place(Brick.WEIGHT, 1.5f, 2.5f); val at = c.spots().associateBy { it.tile.kind }
+        assertEquals(1 to 2, at.getValue(Brick.WEIGHT).let { it.col to it.row }); assertEquals(0 to 2, at.getValue(Brick.WATER).let { it.col to it.row })
+        assertEquals(c.spots().toSet(), c.place(Brick.WEIGHT, 1.5f, 2.5f).spots().toSet()); assertEquals(b, b.place(Brick.WEIGHT, .5f, 2.5f))
+        // Jede Kachel ist überall in der Nähe des Fingers und keine geht verloren
+        Board.DEFAULT.tiles.forEach { t -> (0 until Board.DEFAULT.rows).forEach { y -> val x = Board.DEFAULT.place(t.kind, .5f, y + .5f); assertEquals(Board.DEFAULT.tiles.toSet(), x.tiles.toSet()); assertTrue(x.away(t.kind, .5f, y + .5f) <= Board.DEFAULT.away(t.kind, .5f, y + .5f)) } }
+        // Ausgeblendete Kacheln behalten ihren Platz in der Liste
+        assertEquals(listOf(Brick.WATER, Brick.FREE, Brick.WEIGHT), Board(listOf(Tile(Brick.WEIGHT), Tile(Brick.FREE), Tile(Brick.WATER))).like(Board(listOf(Tile(Brick.WATER), Tile(Brick.WEIGHT)))).tiles.map { it.kind })
+    }
+
+    @Test fun rad_halten_oeffnet_die_tage_des_bereichs() {
+        val p = de.healthbuddy.app.ui.design.daysOf(Area.SLEEP, mon)
+        assertEquals(Area.SLEEP, de.healthbuddy.app.ui.design.areaIn(p)); assertEquals(mon, de.healthbuddy.app.ui.design.dateIn(p))
+        assertEquals("day:$mon", de.healthbuddy.app.ui.design.daysOf(Area.COACH, mon))
+        assertEquals(Area.ALL, de.healthbuddy.app.ui.design.areaIn("day:$mon"))
+        // Koerper: nur Tage mit Werten, jeder einmal
+        val d = de.healthbuddy.app.ui.design.Dash(today = mon, weights = listOf(mon.minusDays(9) to 80.0, mon.minusDays(2) to 79.5), body = listOf(waist(-2, 90.0), waist(-5, 91.0)))
+        assertEquals(listOf(mon.minusDays(9), mon.minusDays(5), mon.minusDays(2)), de.healthbuddy.app.ui.design.DAY_VIEWS.first { it.area == Area.BODY }.days(d))
     }
 }

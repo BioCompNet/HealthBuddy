@@ -23,6 +23,9 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("kachelgroessen", dec(29), "🧩", "Größere Kachel, mehr Info", "Klein zeigt nur das Wichtigste. Hoch, breit oder groß kommen Schlafphasen, Wochenbalken, Mahlzeiten und mehr dazu, im Kachelrad und in den Bausteinen.", NewsTarget.DESIGN),
+        NewsItem("kacheln-halten", dec(29), "👆", "Kacheln direkt verschieben", "Halte eine Kachel gedrückt und zieh sie an ihren Platz. Die Größe wählst du danach unten.", NewsTarget.DESIGN),
+        NewsItem("tage-am-rad", dec(29), "🗂️", "Rad halten zeigt die Tage", "Halte Essen, Sport, Schlaf oder Körper auf dem Rad gedrückt: Du blätterst durch genau diese Tage, mit zwei Wochen als Übersicht.", NewsTarget.DESIGN),
         NewsItem("kachelrad", dec(29), "🎡", "Neues Design: Kachelrad", "Unten drehst du am Rad, oben stehen Kacheln. Jeder Bereich hat eigene: verschieben, größer machen, wegnehmen oder neue vom Rad holen. Es ersetzt den Wochenplan.", NewsTarget.DESIGN),
         NewsItem("koerper-rad", dec(29), "📏", "Körper messen mit dem Rad", "Im Kachelrad und im Drehrad wird das Rad zum Maßband für Gewicht und alle sieben Umfänge. Der letzte Wert ist schon eingestellt.", NewsTarget.DESIGN),
         NewsItem("koerper-vorhersage", dec(29), "🔮", "Statistiken und Vorhersagen", "Dreh in die Zukunft: Gewicht, Bauch und Zieltag, immer mit Spanne. Dazu Bauch im Verhältnis zur Größe, Fettanteil und wie viel Umfang schon weg ist.", NewsTarget.DESIGN),

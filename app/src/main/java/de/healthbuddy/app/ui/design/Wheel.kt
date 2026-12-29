@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -83,11 +84,12 @@ private class DiscShape(private val look: WheelLook) : Shape {
 
 /**
  * Das Rad. Drehen wählt aus, ein Tipp auf ein Feld ebenso ([onTap] überschreibt das), die Mitte ist die große Taste.
+ * [onLong]: ein Feld gedrückt halten; auf der Mitte zählt das gewählte Feld.
  * Die Felder laufen im Kreis, egal wie viele es sind.
  */
 @Composable
 internal fun Wheel(
-    items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: ImageVector, hubLabel: String, onHub: () -> Unit, onTap: ((Int) -> Unit)? = null, onLong: () -> Unit = {}, loop: Boolean = true,
+    items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: ImageVector, hubLabel: String, onHub: () -> Unit, onTap: ((Int) -> Unit)? = null, onLong: ((Int) -> Unit)? = null, loop: Boolean = true,
     look: WheelLook = BIG_WHEEL, ground: Color = Color.Transparent,
 ) {
     val step = 38f
@@ -111,10 +113,14 @@ internal fun Wheel(
         val disc = remember(look) { DiscShape(look) }
         Canvas(
             Modifier.fillMaxSize().clip(disc).background(ground)
-                .pointerInput(items.size) {
+                .pointerInput(items.size, onLong != null) {
                     val c = Offset(cx.toPx(), cy.toPx())
                     detectTapGestures(
-                        onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); long() },
+                        onLongPress = if (long == null) null else { p ->
+                            val v = p - c
+                            val k = if (hypot(v.x, v.y) < (look.hub + 4).dp.toPx()) rot.value.roundToInt() else (rot.value + (Math.toDegrees(atan2(v.y, v.x).toDouble()) + 90).toFloat() / step).roundToInt()
+                            if (there(k)) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); long?.invoke(mod(k)) }
+                        },
                         onTap = { p ->
                             val v = p - c
                             val r = hypot(v.x, v.y)
@@ -168,7 +174,7 @@ internal fun Wheel(
             val fg = if (s.white) Color.White else look.ink
             Column(
                 Modifier.offset(cx + (len * cos(m)).dp - 60.dp, cy + (len * sin(m)).dp - (if (s.value.isEmpty()) 34 else 42).dp).width(120.dp).rotate(off * step * .8f)
-                    .semantics(mergeDescendants = true) { role = Role.Tab; selected = on; onClick(s.label) { (onTap ?: onSel)(mod(k)); true } },
+                    .semantics(mergeDescendants = true) { role = Role.Tab; selected = on; onClick(s.label) { (onTap ?: onSel)(mod(k)); true }; if (onLong != null) onLongClick("${s.label}: Tage ansehen") { onLong(mod(k)); true } },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Ic(s.icon, if (s.value.isEmpty()) (if (on) 40 else 32) else if (on) 34 else 27, fg)
