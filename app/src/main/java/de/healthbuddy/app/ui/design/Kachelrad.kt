@@ -125,7 +125,7 @@ private fun KrHome(page: String, d: Dash, acts: Acts) {
     val rest = Brick.entries.filter { k -> k.fits(d) && board.tiles.none { it.kind == k } }.sortedBy { k -> if (at.start.tiles.any { it.kind == k }) 0 else 1 }
     val picked = shown.tiles.firstOrNull { it.kind == chosen }
     RadFrame(at.tint, at, port = port, head = {
-        HeadTitle(if (edit) "Umbauen" else at.label)
+        if (edit) Column(Modifier.weight(1f).padding(start = 6.dp)) { T("Umbauen", 21, weight = FontWeight.Bold, lines = 1, line = 24); T(if (picked != null) "Größe am Rad drehen" else "Halten und ziehen", 14.5, weight = FontWeight.Medium, lines = 1, line = 18) } else HeadTitle(at.label)
         if (edit) {
             if (board.toText() != old) HeadPill(Icons.Rounded.RestartAlt, "Zurück") { chosen = null; save(Board.parse(old, at.start, Brick.entries, 3)) }
             else if (board != at.start) HeadPill(Icons.Rounded.RestartAlt, "Anfang") { chosen = null; save(null) }

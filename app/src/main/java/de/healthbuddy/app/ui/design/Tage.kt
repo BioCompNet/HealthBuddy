@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -191,8 +192,8 @@ private fun SleepDay(d: Dash, acts: Acts, day: LocalDate) {
     val n = d.nightOn(day); val min = d.sleepOn(day); val usual = d.usualSleep(day); val stages = n?.takeIf { it.hasStages }
     val vs = if (min == null) "An diesem Tag hat keine Uhr gemessen." else usual?.let { u -> val x = min - u; if (abs(x) < 10) "so lang wie sonst" else "${abs(x)} min ${if (x < 0) "weniger" else "mehr"} als sonst" } ?: "gemessen"
     Pair2(if (stages != null) 2 else 1) {
-        Kachel(LocalRad.current.paint(Area.SLEEP), Icons.Rounded.Bedtime, "Nacht auf ${dayName(day, day.minusDays(9))}", min?.let { "${hm(it)} h" } ?: "–", vs, big = if (stages != null) 42 else 31, onClick = { acts.open("nights:$day") }, sideW = 118,
-            side = if (n != null) { { T("${clock(n.start.toLocalTime())} bis ${clock(n.end.toLocalTime())}", 14.5, align = TextAlign.End, lines = 1, modifier = Modifier.fillMaxWidth()) } } else null, body = if (stages != null) { { Night(stages, Modifier.weight(1f)) } } else null)
+        Kachel(if (LocalRad.current.paint(Area.SLEEP) == Lavender) Lavender else Color.White, Icons.Rounded.Bedtime, "Nacht auf ${dayName(day, day.minusDays(9))}", min?.let { "${hm(it)} h" } ?: "–", vs, big = if (stages != null) 42 else 31, onClick = { acts.open("nights:$day") }, sideW = (118 * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)).toInt(),
+            side = if (n != null) { { T("${clock(n.start.toLocalTime())} bis ${clock(n.end.toLocalTime())}", 14.5, align = TextAlign.End, lines = 1, modifier = Modifier.fillMaxWidth()) } } else null, body = if (stages != null) { { Night(stages, Modifier.weight(1f), if (LocalRad.current.paint(Area.SLEEP) == Lavender) Lavender else Color.White) } } else null)
     }
     val others = d.nights.filter { it.date != day }; val hr = others.mapNotNull { it.restingHr }.takeIf { it.size > 2 }?.average(); val hv = others.mapNotNull { it.hrvMs }.takeIf { it.size > 2 }?.average()
     if (n != null) Pair2 {
