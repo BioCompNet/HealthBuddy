@@ -159,7 +159,7 @@ def prepare(design="KACHELRAD", sex="MALE", watch=True, days=30, scale=1.3, **ov
     tap("Einlesen", exact=True, wait=3)
     if not find("sicherung.json"): tap("Root-Verzeichnis", pic=False); tap("Downloads", wait=2)
     tap("sicherung.json", wait=3)
-    wait("Eingelesen", 60); time.sleep(3); shot("eingelesen"); see("nach dem Einlesen")
+    time.sleep(15); shot("eingelesen"); log("Backup eingelesen, Stand:", re.findall(r"foods|Mittag", texts())[:1], "Design", pref("design_choice"))
     font(scale); start(); see("Startseite")
 def setup():
     for c in ("root",): adb(c); time.sleep(3)

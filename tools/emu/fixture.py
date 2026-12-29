@@ -23,7 +23,7 @@ def build(design="KACHELRAD", sex="MALE", days=30, **over):
             mind.append(n)
     T = lambda v: dict(t="b" if isinstance(v, bool) else "i" if isinstance(v, int) else "f" if isinstance(v, float) else "s", v=v)
     p = dict(daily_kcal_goal=2100, target_weight=82.0, listen_on_open=False, user_name="Max", start_weight=92.4, plan_done=True, sex=sex, age=42, height_cm=181.0,
-             activity="SITTING", direction="LOSE", plan_protein=150, plan_weight=90.0, celebrated_kg=0, design_choice=design, water_log="", mind_log=json.dumps(dict(days=mind, checks=[])))
+             activity="SITTING", direction="LOSE", plan_protein=150, plan_weight=90.0, celebrated_kg=3, design_choice=design, water_log="", mind_log=json.dumps(dict(days=mind, checks=[])))
     p.update(over)
     body = [dict(id=i + 1, d=str(today - dt.timedelta(days=30 - 14 * i)), v=dict(zip(PARTS, [float(x - i) for x in (104, 99, 106, 60, 36, 40)]))) for i in range(3)]
     return json.dumps(dict(app="HealthBuddy", version=2, hadKeys=False, prefs=dict(healthbuddy={k: T(v) for k, v in p.items()}, healthbuddy_costs={}, healthbuddy_body=dict(measurements=T(json.dumps(body))))
