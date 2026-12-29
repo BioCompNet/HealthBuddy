@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("essen-tag", dec(29), "🥪", "Essen nach Mahlzeiten", "Die Essen-Seite zeigt deinen Tag nach Frühstück, Mittag, Abend und Snacks, mit allem, was du gegessen hast. Zum Ändern antippen."),
         NewsItem("nachtragen", dec(29), "⏪", "Essen und Sport nachtragen", "Beim Eintragen wählst du oben heute, gestern oder einen Tag aus dem Kalender, für Sagen, Foto, Scan und Suche. Hat die Uhr das Training schon, fragt die App nach."),
         NewsItem("stimmung", dec(29), "🙂", "Wie geht’s dir?", "Einmal am Tag antippen, wie es dir geht. Gefühle, Energie, Stress und eine Notiz nur, wenn du magst. Nach 14 Tagen siehst du, was dir guttut: Schlaf, Sport oder weniger Stress.", NewsTarget.MOOD),
         NewsItem("gut-fuer-dich", dec(29), "🌬️", "Gut für dich", "Durchatmen, Muskeln lösen, drei gute Dinge oder Gedanken loswerden: kurze Übungen für schwere Tage, und eine Nummer, wenn du lieber mit einem Menschen redest.", NewsTarget.MOOD),

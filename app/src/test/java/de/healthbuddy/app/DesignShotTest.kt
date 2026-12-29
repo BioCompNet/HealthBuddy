@@ -194,7 +194,7 @@ class DesignShotTest {
     }
 
     @Test fun cockpit() = pages(AppDesign.COCKPIT, listOf("", "weight", "sleep", "sport", "coach", "week", "tech").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
-    @Test fun drehrad() = pages(AppDesign.DREHRAD, listOf("", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
+    @Test fun drehrad() = pages(AppDesign.DREHRAD, listOf("", "eat", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun bausteine() = pages(AppDesign.BAUSTEINE, listOf("", "edit", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun kachelrad() = pages(AppDesign.KACHELRAD, listOf("", "eat", "sport", "sleep", "body", "coach", "stats", "edit", "other", "measure", "measure:WAIST", "forecast", "plan", "plansport", "shop", "bed").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     /** Beim Umbauen und die Tage je Bereich. */
@@ -294,7 +294,7 @@ class DesignLongShotTest {
 
     @Test fun lang() = AppDesign.entries.drop(1).forEach { design ->
         AppTheme.design = design
-        (listOf("" to "start", "sport" to "sport", "sleep" to "schlaf") + (if (design == AppDesign.KACHELRAD) listOf("eat" to "essen", "body" to "koerper", "coach" to "coach", "stats" to "statistik", "forecast" to "vorhersage") else if (design == AppDesign.DREHRAD) listOf("weight" to "koerper") else emptyList())).forEach { (p, n) -> paparazzi.snapshot("lang_${design.name.lowercase()}_$n") { HealthBuddyTheme { DesignPage(design, p, DesignSamples().full, Acts()) } } }
+        (listOf("" to "start", "sport" to "sport", "sleep" to "schlaf") + (if (design == AppDesign.KACHELRAD) listOf("eat" to "essen", "body" to "koerper", "coach" to "coach", "stats" to "statistik", "forecast" to "vorhersage") else if (design == AppDesign.DREHRAD) listOf("eat" to "essen", "weight" to "koerper") else emptyList())).forEach { (p, n) -> paparazzi.snapshot("lang_${design.name.lowercase()}_$n") { HealthBuddyTheme { DesignPage(design, p, DesignSamples().full, Acts()) } } }
         AppTheme.design = AppDesign.CLASSIC
     }
 }

@@ -203,14 +203,10 @@ private fun DrEat(d: Dash, acts: Acts) {
         d.proteinLeft >= 1 -> "kcal, dazu fehlen ${n0(d.proteinLeft)} g Eiweiß"
         else -> "kcal, Eiweiß geschafft"
     }
-    Giant(d.leftBig, "", rest, 140, acts.todayInfo)
+    Giant(d.leftBig, "", rest, 84, acts.todayInfo)
+    // Der Tag nach Mahlzeiten, wie in der Tagesansicht
+    DayMeals(WHEEL_SKIN, d, acts, d.today)
     Column {
-        d.foods.sortedByDescending { it.time }.take(3).sortedBy { it.time }.forEach { f ->
-            Box(Modifier.fillMaxWidth().height(2.dp).background(Ink.copy(alpha = .13f)))
-            Row(Modifier.fillMaxWidth().height(56.dp).tile(Color.Transparent, 8, f.name) { acts.editFood(f) }, verticalAlignment = Alignment.CenterVertically) {
-                Dish(f.name, 42); T(f.name, 19, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), lines = 1); T(d.num(f.kcal), 21, weight = FontWeight.Bold)
-            }
-        }
         Box(Modifier.fillMaxWidth().height(2.dp).background(Ink.copy(alpha = .13f)))
         Row(Modifier.fillMaxWidth().height(56.dp).tile(Color.Transparent, 8, "Wasser", acts.waterInfo), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.WaterDrop, 28, Color(0xFF3F78D6)) }
@@ -218,7 +214,6 @@ private fun DrEat(d: Dash, acts: Acts) {
             IconBox(Icons.Rounded.Add, "250 ml Wasser dazu", 42, 21, Ink, Color.White) { acts.water(250) }
         }
     }
-    Pill("Alle Mahlzeiten ansehen und ändern") { acts.open("day:${d.today}") }
     DayStrip(WHEEL_SKIN, d) { acts.open("day:$it") }
     Extras(WHEEL_SKIN, d, acts)
 }
@@ -237,9 +232,6 @@ private fun DrSleep(d: Dash, acts: Acts) {
     T(if (d.bedReminder) "Erinnerung ans Bett um ${d.reminderAt} ist an" else "Um ${d.reminderAt} ans Bett erinnern", 17, modifier = Modifier.tile(Color.White.copy(alpha = .7f), 24, "Erinnerung ans Bett") { acts.bedReminder(!d.bedReminder) }.padding(horizontal = 18.dp, vertical = 12.dp))
     RecentNights(WHEEL_SKIN, d, acts)
 }
-
-@Composable
-private fun Pill(text: String, onClick: () -> Unit) = T("$text ›", 17, modifier = Modifier.tile(Color.White.copy(alpha = .7f), 24, text, onClick).padding(horizontal = 18.dp, vertical = 12.dp), lines = 1)
 
 @Composable
 private fun DrSport(d: Dash, acts: Acts) {
