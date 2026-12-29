@@ -169,6 +169,7 @@ internal fun InfoWindows(vm: MainViewModel) {
                     DayWindow(
                         w.date, day, vm.prefs.dailyKcalGoal, vm.prefs.sportCreditPct, close, failed = failed,
                         onFood = { vm.foodForm = it }, onSport = { open("sport") },
+                        onAddFood = { meal -> close(); vm.jumpTo(0); vm.openQuickAdd(meal, w.date) }, onAddSport = { close(); vm.sportDay = w.date },
                     )
                 }
                 is InfoWindow.Session -> SessionWindow(
@@ -186,6 +187,20 @@ internal fun InfoWindows(vm: MainViewModel) {
                 is InfoWindow.Explain -> ExplainWindow(w, close)
             }
         }
+    }
+    vm.sportDay?.let { day ->
+        WorkoutDialog(
+            onDismiss = { vm.sportDay = null },
+            onSave = { sport, minutes, kcal, start ->
+                vm.addWorkout(sport.type, minutes, kcal, start)
+                vm.prefs.recentSports = de.healthbuddy.app.sport.SportCatalog.remember(vm.prefs.recentSports, sport.key)
+                vm.sportDay = null
+            },
+            existing = vm.summary.workouts,
+            weightKg = vm.weights.lastOrNull()?.kg ?: vm.prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 80.0,
+            recentKeys = vm.prefs.recentSports, strengthDone = vm.strengthWeek, strengthGoal = vm.prefs.strengthPerWeek,
+            restKcalPerDay = vm.restKcalPerDay(), initialDay = day,
+        )
     }
     vm.foodForm?.let { f ->
         FoodDialog(
@@ -457,6 +472,8 @@ internal fun StepsWindow(days: List<Pair<LocalDate, Long>>, goal: Int, onClose: 
 internal fun DayWindow(
     date: LocalDate, s: DaySummary?, goal: Int, creditPct: Int, onClose: () -> Unit, failed: Boolean = false,
     onFood: (FoodEntry) -> Unit, onSport: () -> Unit,
+    /** Für diesen Tag nachtragen; mit der ersten Mahlzeit, die noch fehlt. */
+    onAddFood: ((Int) -> Unit)? = null, onAddSport: (() -> Unit)? = null,
 ) {
     val sub = s?.let { de("%,.0f von %,.0f kcal · %.0f g Eiweiß", it.eatenKcal, goal + it.workoutKcal * creditPct / 100.0, it.proteinG) }
     WindowFrame(date.format(longDay), onClose, subtitle = sub) {
@@ -474,9 +491,23 @@ internal fun DayWindow(
             ValueRow("${workoutIcon(w)} ${w.title}, ${Duration.between(w.start, w.end).toMinutes()} min ›", if (w.kcal >= 1) de("%,.0f kcal", w.kcal) else "", onClick = onSport)
         }
         ValueRow("👟 Schritte", de("%,d", s.steps))
+        if (onAddFood != null && onAddSport != null) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { AddPill("＋ Essen") { onAddFood(firstMissingMeal(s.foods)) } }
+            Box(Modifier.weight(1f)) { AddPill("＋ Sport", onAddSport) }
+        }
         if (s.foods.any { it.ownEntry }) Hint("Eigene Einträge antippen, um sie zu ändern.", Modifier.padding(top = 6.dp))
     }
 }
+
+@Composable
+private fun AddPill(text: String, onClick: () -> Unit) = Box(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable(onClickLabel = "$text nachtragen", onClick = onClick),
+    contentAlignment = Alignment.Center,
+) { Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+
+/** Die erste Mahlzeit des Tages ohne Eintrag, sonst Snack. */
+internal fun firstMissingMeal(foods: List<FoodEntry>): Int =
+    listOf(MealType.MEAL_TYPE_BREAKFAST, MealType.MEAL_TYPE_LUNCH, MealType.MEAL_TYPE_DINNER).firstOrNull { m -> foods.none { it.mealType == m } } ?: MealType.MEAL_TYPE_SNACK
 
 private fun mealIcon(type: Int) = when (type) {
     MealType.MEAL_TYPE_BREAKFAST -> "🥐"

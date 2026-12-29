@@ -93,12 +93,15 @@ fun QuickAddDialog(
     /** Zahl aller gemerkten Gerichte und der Weg zu ihrer Seite. */
     dishCount: Int = 0,
     onDishes: () -> Unit = {},
+    /** Tag, für den eingetragen wird; ohne [onDay] keine Auswahl. */
+    day: java.time.LocalDate = java.time.LocalDate.now(),
+    onDay: ((java.time.LocalDate) -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         QuickAddCard(
             mealType, mealLabel, favorites, recent, yesterday, onTemplate, onPick, onQuick, onToggleFavorite,
             onCopyYesterday, onSpeak, onPhoto, onManual, onDismiss, Modifier.padding(horizontal = 14.dp), onBarcode, onRecipes, onOwnFoods, onMenu,
-            basket, onNext, dishCount, onDishes,
+            basket, onNext, dishCount, onDishes, day, onDay,
         )
     }
 }
@@ -131,6 +134,9 @@ internal fun QuickAddCard(
     /** Zahl aller gemerkten Gerichte und der Weg zu ihrer Seite. */
     dishCount: Int = 0,
     onDishes: () -> Unit = {},
+    /** Tag, für den eingetragen wird; ohne [onDay] keine Auswahl. */
+    day: java.time.LocalDate = java.time.LocalDate.now(),
+    onDay: ((java.time.LocalDate) -> Unit)? = null,
 ) {
     val look = mealLook(mealType)
     val favKeys = favorites.map { it.key }.toSet()
@@ -140,6 +146,7 @@ internal fun QuickAddCard(
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             MealHead(look, look.icon, "$mealLabel eintragen", "Tippe alles an, was es gab.", onDismiss)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                onDay?.let { DayPills(day, Palette.Food, Modifier.padding(bottom = 12.dp), onDay = it) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BigAction("🎙️", "Sagen", Brush.linearGradient(listOf(Color(0xFF4FC6B3), Color(0xFF86A8F0))), Modifier.weight(1f), onSpeak)
                     BigAction("📷", "Foto", Brush.linearGradient(listOf(Color(0xFFFFB38A), Color(0xFFFF8A70))), Modifier.weight(1f), onPhoto)
@@ -163,7 +170,7 @@ internal fun QuickAddCard(
                         Text("🔁", fontSize = 18.sp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Wie gestern", fontWeight = FontWeight.Bold, color = look.ink)
+                            Text(if (day == java.time.LocalDate.now()) "Wie gestern" else "Wie am Tag davor", fontWeight = FontWeight.Bold, color = look.ink)
                             Text(yesterday.joinToString(", ") { it.name }, fontSize = 12.sp, color = look.ink.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text("$kcal kcal", fontWeight = FontWeight.Bold, color = look.ink)

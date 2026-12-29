@@ -295,8 +295,9 @@ private fun BsFood(d: Dash, acts: Acts) {
         C(Orange) {
             Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).tile(Color.Transparent, 12, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp)) { G(Icons.Rounded.Restaurant, HealthConnectManager.mealName(d.meal)) }; IconBox(Icons.Rounded.Close, "Schließen", 40, 20, Color.Transparent, Ink, 28, onClick = acts.back) }
             if (d.simple) Hero(if (items.isEmpty()) "leer" else "${items.size}", "", if (items.isEmpty()) "tippe an, was es gab" else d.basket.countText)
-            else Hero(n0(d.basket.kcal), "", "${n0(d.basket.proteinG)} g Eiweiß\n" + (d.left - d.basket.kcal).let { if (it >= 0) "${n0(it)} kcal bleiben" else "${n0(-it)} kcal über Plan" })
+            else Hero(n0(d.basket.kcal), "", "${n0(d.basket.proteinG)} g Eiweiß\n" + d.afterLeft.let { if (it >= 0) "${n0(it)} kcal bleiben" else "${n0(-it)} kcal über Plan" })
         }
+        EntryDayRow(TILE_SKIN, d, acts)
         if (find) Row(Modifier.fillMaxWidth().height(60.dp).tile(Color.White, 30).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Line(q, { q = it }, "Lachs 150, Kartoffeln 250", Ink, Ink.copy(alpha = .6f), 18, Modifier.weight(1f), onDone = send); IconBox(Icons.AutoMirrored.Rounded.Send, "Dazulegen", 44, 22, Ink, Color.White, 24, onClick = send)
         }

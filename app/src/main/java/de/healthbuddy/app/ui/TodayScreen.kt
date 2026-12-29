@@ -123,9 +123,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
             val dayActions = ScreenActions(
                 requestHealthPermissions = actions.requestHealthPermissions,
                 installHealthConnect = actions.installHealthConnect,
-                speak = { vm.pendingMealType = null; actions.speak() },
-                camera = { vm.pendingMealType = null; actions.camera() },
-                gallery = { vm.pendingMealType = null; actions.gallery() },
+                speak = { vm.forgetMeal(); actions.speak() },
+                camera = { vm.forgetMeal(); actions.camera() },
+                gallery = { vm.forgetMeal(); actions.gallery() },
             )
             var mealsCollapsed by remember { mutableStateOf(vm.prefs.mealsCollapsed) }
             if (designed) de.healthbuddy.app.ui.design.DesignHost(
@@ -199,7 +199,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
                     de.healthbuddy.app.mind.moodWord(vm.mindLog.on(java.time.LocalDate.now()).mood) ?: "",
                     vm.cycle()?.let { c -> with(de.healthbuddy.app.ui.design.CycleWords) { c.day() to c.next() } },
                 ) { vm.openDetail(it) },
-                onScan = { vm.pendingMealType = null; startBarcodeScan(context) { code -> vm.scanned(code) } },
+                onScan = { vm.forgetMeal(); startBarcodeScan(context) { code -> vm.scanned(code) } },
             )
             if (adjustOpen) home.adjustNote?.let { note ->
                 SheetDialog({ adjustOpen = false }) {
@@ -234,18 +234,20 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
             recent = remember(vm.favorites, vm.recentFoods, vm.dishes, vm.ownFoods) {
                 de.healthbuddy.app.food.Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, own = vm.ownFoods.map { it.key }.toSet())
             },
-            yesterday = vm.yesterdayFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) },
+            yesterday = vm.beforeFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) },
             onTemplate = { toggleDish(it, meal) },
             onPick = { t -> pickDish(t, meal); vm.quickMeal = null },
             onQuick = { n -> manualName = n; manualMeal = meal; vm.quickMeal = null; manual = Manual.Food },
             onToggleFavorite = { vm.toggleFavorite(it) },
             onCopyYesterday = {
-                vm.collect(vm.yesterdayFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }.map { it.asTemplate() }, meal)
+                vm.collect(vm.beforeFoods.filter { it.mealType == meal || (meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }.map { it.asTemplate() }, meal)
             },
             onSpeak = { vm.pendingMealType = meal; vm.quickMeal = null; actions.speak() },
             onPhoto = { vm.pendingMealType = meal; vm.quickMeal = null; actions.camera() },
             onManual = { manualName = ""; manualMeal = meal; vm.quickMeal = null; manual = Manual.Food },
-            onDismiss = { vm.quickMeal = null },
+            onDismiss = { vm.quickMeal = null; vm.endEntry() },
+            day = vm.entryDay,
+            onDay = vm::chooseDay,
             onBarcode = {
                 vm.pendingMealType = meal; vm.quickMeal = null
                 startBarcodeScan(context) { code -> vm.scanned(code) }

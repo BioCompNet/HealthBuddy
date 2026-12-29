@@ -216,6 +216,7 @@ private val Brick.short: String get() = when (this) {
 private fun KrDay(day: LocalDate, d: Dash, acts: Acts) {
     val sleep = d.sleepOn(day); val kg = d.kgOn(day); val s = d.stepsOn(day)
     Workouts(d, acts, day)
+    SkinAdd(RAD_SKIN, "Sport", d, day) { acts.sportOn(day) }
     Pair2 {
         Box(Modifier.weight(1f)) { Kachel(Lavender, Icons.Rounded.Bedtime, "Schlaf", sleep?.let { "${hm(it)} h" } ?: "–", d.night(day)?.let { "${clock(it.start.toLocalTime())} bis ${clock(it.end.toLocalTime())}" } ?: "nichts gemessen", onClick = { acts.open("nights:$day") }) }
         Box(Modifier.weight(1f)) { Kachel(if (kg != null) Rose else Color.White, Icons.Rounded.MonitorWeight, "Gewicht", kg?.let { "${n1(it)} kg" } ?: "–", if (kg == null) "nicht gewogen" else "an diesem Tag", onClick = { acts.open("body") }) }
@@ -249,6 +250,7 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
         Big(HealthConnectManager.mealName(d.basket.meal), 29, weight = FontWeight.Bold, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails), tight = -0.02)
         HeadPill(Icons.Rounded.Check, "Eintragen", dark = true, onClick = save); HeadButton(Icons.Rounded.Close, "Schließen", acts.back)
     }, wheel = { Dial(a.count, a.step, i, { n -> acts.basket(d.basket.replace(i, a.with(n))) }, save, FOOD_DIAL) }) {
+        if (d.forDay != d.today) EntryDayRow(RAD_SKIN, d, acts)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEachIndexed { n, it ->
                 val x = remember(it) { Amounts(it.food) }
@@ -278,6 +280,7 @@ private fun KrPick(d: Dash, acts: Acts, planned: PlanItem?, onDone: () -> Unit, 
         Wheel(WAYS, way, { way = it }, WAYS[way].icon, WAYS[way].label, { run(way) }, onTap = { way = it; run(it) }, look = RAD_WHEEL, ground = bg)
     }) {
         val food = planned?.food
+        if (planned == null) EntryDayRow(RAD_SKIN, d, acts)
         if (typing) Row(Modifier.fillMaxWidth().height(58.dp).tile(Color.White, 26).padding(start = 18.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Line(q, { q = it }, "Lachs 150, Kartoffeln 250", Ink, Dim, 18, Modifier.weight(1f), onDone = send); IconBox(Icons.AutoMirrored.Rounded.Send, "Dazulegen", 44, 22, Ink, Color.White, 23, onClick = send)
         }
@@ -296,8 +299,8 @@ private fun KrPick(d: Dash, acts: Acts, planned: PlanItem?, onDone: () -> Unit, 
         if (list.isEmpty()) Pair2 { Kachel(Color.White, Icons.Rounded.Restaurant, "Deine Gerichte", "Noch keine", "Was du einträgst, steht beim nächsten Mal hier.", subLines = 2, big = 25) }
         DishRows(list.take(4), d, pick)
         if (q.isBlank()) Pair2 {
-            val y = d.yesterday.filter { it.mealType == d.meal || (d.meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }
-            Box(Modifier.weight(1f)) { if (y.isEmpty()) Kachel(Color.White, Icons.Rounded.Inventory2, "Lebensmittel", "Meine", "gemerkte Produkte", big = 25, onClick = acts.ownFoods) else Kachel(Color.White, Icons.Rounded.Replay, "Wie gestern", if (d.simple) "${y.size} Einträge" else "${n0(y.sumOf { it.kcal })} kcal", y.first().name, big = 27, onClick = acts.likeYesterday) }
+            val y = d.before.filter { it.mealType == d.meal || (d.meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }
+            Box(Modifier.weight(1f)) { if (y.isEmpty()) Kachel(Color.White, Icons.Rounded.Inventory2, "Lebensmittel", "Meine", "gemerkte Produkte", big = 25, onClick = acts.ownFoods) else Kachel(Color.White, Icons.Rounded.Replay, d.likeBefore, if (d.simple) "${y.size} Einträge" else "${n0(y.sumOf { it.kcal })} kcal", y.first().name, big = 27, onClick = acts.likeYesterday) }
             Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Edit, "Von Hand", "pro 100 g", "oder ganze Menge", big = 25, onClick = acts.manualFood) }
         }
         DishRows(list.drop(4), d, pick)

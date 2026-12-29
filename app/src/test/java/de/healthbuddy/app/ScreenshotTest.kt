@@ -1464,6 +1464,36 @@ class ScreenshotTest {
         )
     }
 
+    // ================= Nachtragen für vergangene Tage =================
+
+    private val vorgestern = LocalDate.now().minusDays(2)
+    private fun am(h: Int, m: Int) = vorgestern.atTime(h, m).atZone(java.time.ZoneId.systemDefault()).toInstant()
+    private val uhrGym = de.healthbuddy.app.WorkoutEntry("u", "Krafttraining", androidx.health.connect.client.records.ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING, am(11, 10), am(11, 50), false, kcal = 240.0)
+    private fun nach(content: @Composable () -> Unit) = sheet {
+        val days = (1L..40L).map { LocalDate.now().minusDays(it) }
+        androidx.compose.runtime.CompositionLocalProvider(
+            de.healthbuddy.app.ui.LocalEntryDays provides de.healthbuddy.app.ui.EntryDays(days.filter { it.dayOfMonth % 6 != 0 }.toSet(), days.filter { it.dayOfMonth % 3 == 0 }.toSet(), { listOf(uhrGym) }),
+        ) { content() }
+    }
+    @Test fun nachtragen_1_essen() = nach {
+        de.healthbuddy.app.ui.QuickAddCard(
+            MealType.MEAL_TYPE_DINNER, "Abendessen", demoFavorites, de.healthbuddy.app.food.Dishes.short(demoFavorites, emptyList(), demoDishes), emptyList(),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, onBarcode = {}, onRecipes = {}, onOwnFoods = {}, onMenu = {}, dishCount = demoDishes.size, day = vorgestern, onDay = {},
+        )
+    }
+    @Test fun nachtragen_2_pruefen() = nach { de.healthbuddy.app.ui.BasketCard(demoBasket.copy(meal = MealType.MEAL_TYPE_DINNER, at = am(19, 0).toEpochMilli()), {}, {}, {}, { _, _ -> }, {}, {}, {}) }
+    @Test fun nachtragen_3_sport_auswahl() = nach { de.healthbuddy.app.ui.SportSheet({}, { _, _, _, _ -> }, emptyList(), 98.0, emptyList(), 1, 2, initialDay = vorgestern) }
+    @Test fun nachtragen_4_sport_uhr() = nach {
+        de.healthbuddy.app.ui.SportSheet({}, { _, _, _, _ -> }, emptyList(), 98.0, emptyList(), 1, 2, initialSport = de.healthbuddy.app.sport.SportCatalog.byKey("gym"), initialDay = vorgestern, maxHeight = 2000.dp)
+    }
+    @Test fun nachtragen_5_kalender() = nach { de.healthbuddy.app.ui.DayCalendar(vorgestern, LocalDate.now(), {}, {}) }
+    @Test fun nachtragen_6_sprache() = nach {
+        AnalysisCard(Analysis.Result(FoodAnalysis(true, "Pizza", listOf(FoodItem("Pizza Margherita", 350.0, 875.0, 35.0)), "Gemini Nano (lokal)"), fromVoice = true, photo = null), MealType.MEAL_TYPE_DINNER, vorgestern)
+    }
+    @Test fun nachtragen_7_tag() = windows {
+        de.healthbuddy.app.ui.DayWindow(vorgestern, summary, 2000, 50, {}, onFood = {}, onSport = {}, onAddFood = {}, onAddSport = {})
+    }
+
     private val goudas = listOf(
         de.healthbuddy.app.food.OwnFood(1, "Milbona Gouda jung", 350.0, 24.0, fatG = 28.0, code = "1"), de.healthbuddy.app.food.OwnFood(2, "Bio Gouda alt", 402.0, 27.0, fatG = 33.0, code = "2"),
     )

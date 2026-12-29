@@ -174,7 +174,8 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
         is Analysis.Result -> AnalysisDialog(
             result = a,
             onSave = { a2, meal, time -> vm.saveAnalysis(a2, meal, time) },
-            initialMeal = vm.pendingMealType,
+            initialMeal = vm.analysisMeal,
+            initialDay = vm.analysisDay,
             onDismiss = { val back = vm.collecting; vm.dismissAnalysis(); if (back) vm.backToBasket() },
             collect = vm.collecting,
             onRefine = a.photo?.let { bmp -> { hint: String -> vm.analyzePhoto(bmp, hint = hint) } },
@@ -250,6 +251,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             recentKeys = vm.prefs.recentSports,
             strengthDone = vm.strengthWeek,
             strengthGoal = vm.prefs.strengthPerWeek,
+            initialDay = sp.day ?: java.time.LocalDate.now(),
             initialSport = sp.sport,
             initialMinutes = sp.minutes,
             initialIntensity = sp.intensity,

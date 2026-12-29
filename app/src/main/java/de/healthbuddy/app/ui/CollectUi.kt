@@ -136,16 +136,14 @@ internal fun BasketCard(
     val today = LocalDate.now()
     val day = at.toLocalDate()
     var whenOpen by remember { mutableStateOf(false) }
-    var past by remember { mutableStateOf(day.isBefore(today)) }
     var time by remember { mutableStateOf(at.format(hm)) }
-    val pastLabel = if (day.isBefore(today.minusDays(1))) "${day.dayOfMonth}.${day.monthValue}." else "Gestern"
     val timeOk = !whenOpen || parseTime(time) != null
-    fun moved(meal: Int, yesterday: Boolean, text: String) {
-        past = yesterday
+    var pick by remember { mutableStateOf(day) }
+    fun moved(meal: Int, to: LocalDate, text: String) {
+        pick = to
         time = text
         val t = parseTime(text) ?: return
-        val instant = if (yesterday && day.isBefore(today)) day.atTime(t).atZone(ZoneId.systemDefault()).toInstant() else mealInstant(yesterday, t, today)
-        onWhen(meal, instant)
+        onWhen(meal, mealInstant(to, t))
     }
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.heightIn(max = 720.dp)) {
@@ -178,14 +176,14 @@ internal fun BasketCard(
                     contentAlignment = Alignment.Center,
                 ) { Text("＋ Noch etwas dazu", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                 if (whenOpen) MealTimePicker(
-                    basket.meal, { moved(it, past, time) }, past, { moved(basket.meal, it, time) }, time, { moved(basket.meal, past, it) }, pastLabel,
+                    basket.meal, { moved(it, pick, time) }, pick, { moved(basket.meal, it, time) }, time, { moved(basket.meal, pick, it) },
                 ) else Row(
                     Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp))
                         .clickable(onClickLabel = "Mahlzeit und Zeit ändern") { whenOpen = true }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "${look.icon} ${HealthConnectManager.mealName(basket.meal)} · ${if (day.isBefore(today)) pastLabel else "Heute"} · ${at.format(hm)}",
+                        "${look.icon} ${HealthConnectManager.mealName(basket.meal)} · ${dayText(day, today)} · ${at.format(hm)}",
                         fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, modifier = Modifier.weight(1f),
                     )
                     Text("Ändern", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
@@ -201,7 +199,7 @@ internal fun BasketCard(
                         .background(if (timeOk) Go else Brush.linearGradient(listOf(Color(0xFFC9CDD6), Color(0xFFC9CDD6))))
                         .clickable(enabled = timeOk, onClick = onSave),
                     contentAlignment = Alignment.Center,
-                ) { Text("${if (basket.items.size == 1) "Eintragen" else "Alles eintragen"} · ${basket.kcal.roundToInt()} kcal", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp) }
+                ) { Text("${forDay(day, if (basket.items.size == 1 || day != today) "Eintragen" else "Alles eintragen", today)} · ${basket.kcal.roundToInt()} kcal", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp) }
                 TextButton(onClick = onDiscard, modifier = Modifier.align(Alignment.End)) { Text("Verwerfen") }
             }
         }

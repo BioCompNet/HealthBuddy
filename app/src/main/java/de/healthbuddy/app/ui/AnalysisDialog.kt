@@ -164,8 +164,9 @@ fun AnalysisDialog(
     onRefine: ((String) -> Unit)? = null,
     /** Zu schon Gesammeltem dazulegen; Mahlzeit und Uhrzeit stehen dann auf der Prüfseite. */
     collect: Boolean = false,
+    initialDay: java.time.LocalDate = java.time.LocalDate.now(),
 ) {
-    val state = rememberAnalysisState(result.analysis, initialMeal)
+    val state = rememberAnalysisState(result.analysis, initialMeal, initialDay)
     state.onRefine = onRefine
     state.collect = collect
     androidx.compose.ui.window.Dialog(
@@ -178,8 +179,8 @@ fun AnalysisDialog(
 
 /** Gleicher Inhalt wie der Dialog (für Vorschaubilder). */
 @Composable
-internal fun AnalysisCard(result: Analysis.Result, initialMeal: Int? = null) {
-    val state = rememberAnalysisState(result.analysis, initialMeal)
+internal fun AnalysisCard(result: Analysis.Result, initialMeal: Int? = null, initialDay: java.time.LocalDate = java.time.LocalDate.now()) {
+    val state = rememberAnalysisState(result.analysis, initialMeal, initialDay)
     AnalysisSheet(result, state, {}, {}, Modifier.padding(horizontal = 12.dp))
 }
 
@@ -208,7 +209,7 @@ private fun AnalysisSheet(result: Analysis.Result, state: AnalysisState, onSave:
                     )
                     .clickable(enabled = state.canSave, onClick = onSave),
                 contentAlignment = Alignment.Center,
-            ) { Text("${if (state.collect) "Dazulegen" else "Eintragen"} · ${total.roundToInt()} kcal", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp) }
+            ) { Text("${if (state.collect) "Dazulegen" else forDay(state.day, "Eintragen")} · ${total.roundToInt()} kcal", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp) }
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Verwerfen") }
         }
     }
@@ -220,19 +221,28 @@ internal const val YESTERDAY_REF = "Gestern: "
 
 private fun dialogTitle(a: FoodAnalysis) = if (a.isFood) "Soll ich das eintragen?" else "Kein Essen erkannt"
 
-private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?) {
+private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?, initialDay: java.time.LocalDate) {
     var title by mutableStateOf(analysis.title)
     val items = mutableStateListOf<EditableItem>().apply { addAll(analysis.items.map { EditableItem(it) }) }
     var meal by mutableStateOf(initialMeal ?: de.healthbuddy.app.HealthConnectManager.guessMealType())
     var onRefine: ((String) -> Unit)? = null
     var collect = false
     var hint by mutableStateOf("")
-    var yesterday by mutableStateOf(false)
-    var time by mutableStateOf(nowHm())
+    var day by mutableStateOf(initialDay)
+        private set
+    var time by mutableStateOf(usual(initialDay, meal))
+    /** Vergangene Tage schlagen die übliche Uhrzeit der Mahlzeit vor, bis man selbst eine tippt. */
+    private var suggested = time
+    private fun usual(d: java.time.LocalDate, m: Int) = if (d == java.time.LocalDate.now()) nowHm() else de.healthbuddy.app.food.EntryDay.usualTime(m).format(hm)
+    fun pick(d: java.time.LocalDate, m: Int) {
+        val untouched = time == suggested
+        day = d; meal = m
+        if (untouched) { suggested = usual(d, m); time = suggested }
+    }
     val canSave: Boolean get() = items.any { it.name.isNotBlank() } && items.all { it.name.isBlank() || it.valid } &&
         title.isNotBlank() && parseTime(time) != null
     fun instant(): java.time.Instant {
-        return mealInstant(yesterday, parseTime(time) ?: java.time.LocalTime.now())
+        return mealInstant(day, parseTime(time) ?: java.time.LocalTime.now())
     }
     /** Korrekturen merken, damit es beim nächsten Mal gleich stimmt. */
     fun learn() {
@@ -249,7 +259,7 @@ private class AnalysisState(val analysis: FoodAnalysis, initialMeal: Int?) {
 }
 
 @Composable
-private fun rememberAnalysisState(a: FoodAnalysis, initialMeal: Int? = null) = remember(a) { AnalysisState(a, initialMeal) }
+private fun rememberAnalysisState(a: FoodAnalysis, initialMeal: Int? = null, initialDay: java.time.LocalDate = java.time.LocalDate.now()) = remember(a) { AnalysisState(a, initialMeal, initialDay) }
 
 @Composable
 private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
@@ -345,7 +355,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.height(6.dp))
-        if (!state.collect) MealTimePicker(state.meal, { state.meal = it }, state.yesterday, { state.yesterday = it }, state.time, { state.time = it })
+        if (!state.collect) MealTimePicker(state.meal, { state.pick(state.day, it) }, state.day, { state.pick(it, state.meal) }, state.time, { state.time = it })
         Spacer(Modifier.height(4.dp))
         Text(
             a.source + if (a.costUsd > 0) " · Kosten: %.4f $".format(a.costUsd) else " · kostenlos",
