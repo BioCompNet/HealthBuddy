@@ -127,7 +127,9 @@ internal fun AreaDays(d: Dash, acts: Acts, start: Area, first: LocalDate, all: @
         HeadButton(Icons.Rounded.CalendarMonth, "Alle Tage") { acts.tab(1, null) }; HeadButton(Icons.Rounded.Close, "Schließen", acts.back)
     }, wheel = { bg -> Wheel(items, i, { want = days[it].toString() }, if (now) Icons.AutoMirrored.Rounded.KeyboardReturn else Icons.Rounded.Today, if (now) "Zurück" else "Zum letzten Tag", { if (now) acts.back() else want = days.last().toString() }, loop = false, look = rad.wheel, ground = bg) }) {
         val chips = listOf(Area.ALL to "Alles") + views.map { it.area to it.area.label }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips.forEach { (a, t) -> val on = a == area
+        // Der gewählte Bereich soll in der Reihe zu sehen sein
+        val row = rememberScrollState(); LaunchedEffect(area, row.maxValue) { if (row.maxValue in 1 until Int.MAX_VALUE) row.animateScrollTo(row.maxValue * chips.indexOfFirst { it.first == area }.coerceAtLeast(0) / chips.lastIndex) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(row), horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips.forEach { (a, t) -> val on = a == area
             Box(Modifier.height(42.dp).tile(if (on) rad.ink else Color.White, 21, t) { area = a }.padding(horizontal = 13.dp), contentAlignment = Alignment.Center) { T(t, 15.5, if (on) Color.White else rad.ink, FontWeight.Bold, lines = 1) }
         } }
         if (v == null) all(day)
