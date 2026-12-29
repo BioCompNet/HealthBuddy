@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -79,7 +80,7 @@ internal val CycleReport.nextText: String get() = when {
     bleeding -> "Periode"
     lateDays > 0 -> later(lateDays)
     next != null && today >= next.start -> "kann bald kommen"
-    else -> next?.let { "ab ${it.start.dayOfMonth}. ${month(it.start)}" } ?: ""
+    else -> next?.let { "Periode ab ${it.start.dayOfMonth}.${it.start.monthValue}." } ?: ""
 }
 /** Dieselben Worte für die Übersicht des bisherigen Designs. */
 internal object CycleWords {
@@ -103,6 +104,9 @@ internal fun CycleBrick(t: Tile<Brick>, c: Color, d: Dash, acts: Acts) {
         return
     }
     val r = d.cycle ?: return
+    // Breit steht die Erklärung rechts, hoch und groß darunter
+    fun more(text: String): (@Composable ColumnScope.() -> Unit)? = if (wide && !tall && text.isNotEmpty()) { { T(text, 14.5, weight = FontWeight.Medium, lines = 4, line = 18) } } else null
+    val foot: @Composable ColumnScope.(String) -> Unit = { x -> Box(Modifier.weight(1f)); T(x, if (wide) 16 else 14.5, weight = FontWeight.Medium, lines = 4) }
     when (k) {
         Brick.CYCLE -> when {
             tall && wide -> Box(Modifier.fillMaxSize().tile(c, LocalRad.current.radius, k.label) { if (r.day == null || r.bleeding) acts.open("cycleadd") else if (r.lateDays > 0) explainLate(acts) else acts.open("cyclecal") }) {
@@ -118,22 +122,24 @@ internal fun CycleBrick(t: Tile<Brick>, c: Color, d: Dash, acts: Acts) {
             tall -> Box(Modifier.fillMaxSize().tile(c, LocalRad.current.radius, k.label) { acts.open("cycleadd") }, contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Ring(r, 138); T(r.nextText, 15, lines = 1, modifier = Modifier.padding(top = 6.dp)) } }
             else -> Kachel(c, ic, k.label, r.dayText, if (wide && r.next != null && !r.bleeding && r.lateDays == 0) "nächste Periode ${span(r.next)}" else r.nextText, onClick = { acts.open("cycleadd") })
         }
-        Brick.CYCWEIGHT -> Kachel(c, ic, k.label, if (r.waterDays) "± 0,5 kg" else "wie sonst", if (r.waterDays) "oft nur Wasser" else "in der Periode oft mehr", big = if (r.waterDays) 31 else 24, onClick = { explainWeight(acts) }) { if (tall) { Box(Modifier.weight(1f)); T("Vergleiche dein Gewicht mit demselben Zyklustag im Monat davor.", 14.5, weight = FontWeight.Medium, lines = 4) } }
+        Brick.CYCWEIGHT -> Kachel(c, ic, k.label, if (r.waterDays) "+ 0,5 kg" else "wie sonst", if (r.waterDays) "oft nur Wasser" else "mehr in der Periode", big = if (r.waterDays) 31 else 24, onClick = { explainWeight(acts) }, side = more("Vergleiche mit demselben Zyklustag im Monat davor.")) { if (tall) foot(if (wide) "In der Periode hält der Körper oft Wasser. Vergleiche dein Gewicht mit demselben Zyklustag im Monat davor." else "Vergleiche dein Gewicht mit demselben Zyklustag im Monat davor.") }
         Brick.APPETITE -> Kachel(c, ic, k.label, onClick = { explainHunger(acts) }) {
             T(if (r.secondHalf) "Mehr Hunger ist jetzt normal" else "Mehr Hunger erst vor der Periode", if (wide) 22 else 18.5, weight = FontWeight.Bold, line = if (wide) 26 else 22, lines = 2, modifier = Modifier.padding(top = 3.dp))
-            if (tall) { Box(Modifier.weight(1f)); T("Eiweiß und Ballaststoffe halten länger satt.", 14.5, weight = FontWeight.Medium, lines = 3) }
+            if (wide && !tall) T("Eiweiß und Ballaststoffe halten länger satt.", 14.5, weight = FontWeight.Medium, lines = 1)
+            if (tall) foot(if (wide) "In den zwei Wochen vor der Periode sind es im Schnitt rund 170 kcal mehr am Tag. Eiweiß und Ballaststoffe halten länger satt." else "Eiweiß und Ballaststoffe halten länger satt.")
         }
         Brick.CYCLEN -> { val l = r.lengths
-            Kachel(c, ic, k.label, if (l.isEmpty()) "–" else days(r.length), if (l.isEmpty()) "ab der 2. Periode" else if (l.min() == l.max()) "bisher immer" else "${l.min()} bis ${l.max()}", bars = if (tall) emptyList() else l.map { it.toDouble() }.takeIf { wide }.orEmpty(), zoom = true, onClick = { acts.open("cyclecal") }) { if (tall) { Box(Modifier.weight(1f)); T(if (l.size > 1) "Zuletzt ${l.joinToString(", ")}" else "Mit jedem Zyklus genauer", 14.5, weight = FontWeight.Medium, lines = 3) } }
+            Kachel(c, ic, k.label, if (l.isEmpty()) "–" else days(r.length), if (l.isEmpty()) "ab der 2. Periode" else if (l.min() == l.max()) "bisher immer" else "${l.min()} bis ${l.max()}", onClick = { acts.open("cyclecal") }, side = more(if (l.size > 1) "Zuletzt ${l.takeLast(4).joinToString(", ")} Tage" else "Mit jedem Zyklus genauer")) { if (tall) foot(if (l.size > 1) "Zuletzt ${l.takeLast(4).joinToString(", ")} Tage" else "Mit jedem Zyklus genauer") }
         }
-        Brick.PERIOD -> Kachel(c, ic, k.label, r.periodLength?.let(::days) ?: "–", if (r.periodLength == null) "noch kein Wert" else "im Schnitt", onClick = { acts.open("cyclecal") }) { if (tall) { Box(Modifier.weight(1f)); T(r.periods.lastOrNull()?.let { "Zuletzt ab ${dayMonth(it.start)}" } ?: "", 14.5, weight = FontWeight.Medium, lines = 3) } }
+        Brick.PERIOD -> { val last = r.periods.lastOrNull()?.let { "Zuletzt ab ${dayMonth(it.start)}" } ?: ""
+            Kachel(c, ic, k.label, r.periodLength?.let(::days) ?: "–", if (r.periodLength == null) "noch kein Wert" else "im Schnitt", onClick = { acts.open("cyclecal") }, side = more(last)) { if (tall) foot(last) } }
         Brick.BEFORE -> { val b = r.before
             Kachel(c, ic, k.label, onClick = { acts.open("cycleadd") }) {
                 T(b?.what?.joinToString(" und ") ?: "Noch kein Muster", if (wide) 21 else 18, weight = FontWeight.Bold, line = if (wide) 25 else 21, lines = if (wide && !tall) 1 else 2, modifier = Modifier.padding(top = 3.dp))
-                T(b?.let { "vor ${it.times} von ${it.of} Perioden" } ?: if (wide) "Trag Beschwerden ein, dann siehst du es hier." else "", 14.5, weight = FontWeight.Medium, lines = if (tall) 3 else 1)
+                if (wide || tall) T(b?.let { "vor ${it.times} von ${it.of} Perioden" } ?: if (wide) "Trag Beschwerden ein, dann siehst du es hier." else "", 14.5, weight = FontWeight.Medium, lines = if (tall) 3 else 1)
             }
         }
-        Brick.CYCCAL -> Kachel(c, ic, k.label, if (r.periods.isEmpty()) "leer" else "${r.periods.size}", if (r.periods.size == 1) "Periode" else if (r.periods.isEmpty()) "noch nichts da" else "Perioden", onClick = { acts.open("cyclecal") }) { if (tall) { Box(Modifier.weight(1f)); T("Alle Tage im Überblick", 14.5, weight = FontWeight.Medium, lines = 2) } }
+        Brick.CYCCAL -> Kachel(c, ic, k.label, if (r.periods.isEmpty()) "leer" else "${r.periods.size}", if (r.periods.size == 1) "Periode" else if (r.periods.isEmpty()) "noch nichts da" else "Perioden", onClick = { acts.open("cyclecal") }, side = more("Alle Tage im Überblick")) { if (tall) { Box(Modifier.weight(1f)); T("Alle Tage im Überblick", 14.5, weight = FontWeight.Medium, lines = 2) } }
         else -> Unit
     }
 }

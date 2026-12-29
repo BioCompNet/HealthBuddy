@@ -133,6 +133,7 @@ internal fun MindBrick(t: Tile<Brick>, d: Dash, acts: Acts) {
 /** Sieben Gesichter; mit [rise] stehen gute Tage höher. Ein Tipp öffnet den Tag. */
 @Composable
 private fun Week(k: Brick, c: Color, d: Dash, acts: Acts, rise: Int) = Kachel(c, k.icon, "Deine Woche") {
+    if (rise > 0 && d.last7.all { d.mind.on(it).mood == null }) T("Wie geht’s dir? Tippe auf einen Tag.", 19, weight = FontWeight.Bold, lines = 2, modifier = Modifier.padding(top = 4.dp))
     Row(Modifier.fillMaxSize()) { d.last7.forEach { x -> val m = d.mind.on(x).mood
         Column(Modifier.weight(1f).fillMaxHeight().tile(Color.Transparent, 8, "${longDay(x)} eintragen") { acts.open("moodadd:$x") }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
             Dot(m, if (rise > 0) 40 else 34); if (rise > 0) Box(Modifier.height((((m ?: 3) - 1) * rise / 4 + 8).dp)); T(x.short, 14, lines = 1, line = 18)

@@ -148,7 +148,7 @@ enum class Brick(val label: String, val icon: ImageVector, val color: Color, val
     ASK("Frag mich etwas", Icons.Rounded.Edit, Color.White), KNOW("Coach-Verlauf", Icons.Rounded.School, Color.White), MEDAL("Medaille", Icons.Rounded.EmojiEvents, Sun),
     MOOD("Stimmung", Icons.Rounded.Mood, Color(0xFF5FD3CC)), MOODWEEK("Deine Woche", Icons.Rounded.Mood, Color(0xFF5FD3CC)), ENERGY("Energie", Icons.Rounded.Bolt, Color.White), STRESS("Stress", Icons.Rounded.Psychology, Color.White),
     GOODFOR("Was dir guttut", Icons.Rounded.Insights, Sun), BREATHE("Durchatmen", Icons.Rounded.Air, Lavender), HELP("Gut für dich", Icons.Rounded.Spa, Mint), CHECK("Monats-Check", Icons.Rounded.Checklist, Color.White), PRIVACY("Deine Daten", Icons.Rounded.Lock, Color.White),
-    CYCLE("Zyklus", Icons.Rounded.WaterDrop, Color(0xFFFF7F8E)), CYCWEIGHT("Gewicht im Zyklus", Icons.Rounded.MonitorWeight, Color.White), APPETITE("Appetit", Icons.Rounded.Restaurant, Color.White), CYCLEN("Zykluslänge", Icons.Rounded.Timeline, Color.White),
+    CYCLE("Zyklus", Icons.Rounded.WaterDrop, Color(0xFFFF7F8E)), CYCWEIGHT("Zyklusgewicht", Icons.Rounded.MonitorWeight, Color.White), APPETITE("Appetit", Icons.Rounded.Restaurant, Color.White), CYCLEN("Zykluslänge", Icons.Rounded.Timeline, Color.White),
     PERIOD("Periode", Icons.Rounded.WaterDrop, Color.White), BEFORE("Oft kurz davor", Icons.Rounded.Insights, Sun), CYCCAL("Kalender", Icons.Rounded.CalendarMonth, Color.White),
     DAYS("Letzte Tage", Icons.Rounded.CalendarMonth, Color.White), COSTS("KI-Kosten", Icons.Rounded.Payments, Color.White),
 }

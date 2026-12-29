@@ -223,6 +223,7 @@ class DesignShotTest {
         val low = data.mind(false).let { x -> x.copy(mind = MindLog((0L..9L).associate { day.minusDays(it) to DayNote(day.minusDays(it), 2, stress = 5) })) }
         listOf("leer" to empty, "spaet" to at(late), "jetzt" to at(now), "pause" to pause).forEach { (n, x) -> listOf("mood", "cycle", "cyclecal", "moodwhy", "mindata").forEach { p -> shot("mindrand_${n}_$p") { DesignPage(AppDesign.KACHELRAD, p, x, Acts()) } } }
         listOf("mood", "mindata", "").forEach { p -> shot("mindrand_mann_${p.ifEmpty { "start" }}") { DesignPage(AppDesign.KACHELRAD, p, data.mind(false), Acts()) } }
+        listOf(AppDesign.KACHELRAD, AppDesign.DREHRAD).forEach { g -> AppTheme.design = g; listOf("MOOD", "CYCLE").forEach { a -> shot("mindtag_${g.name.lowercase()}_$a") { DesignPage(g, "day@$a:${day.minusDays(17)}", d, Acts()) } } }; AppTheme.design = AppDesign.KACHELRAD
         shot("mindrand_schwer") { DesignPage(AppDesign.KACHELRAD, "mood", low, Acts()) }
         shot("mindrand_fruchtbar") { DesignPage(AppDesign.KACHELRAD, "cyclecal", d.copy(cycle = CycleAnalysis.analyze(d.mind.days.values, day, fertile = true)), Acts()) }
         listOf(1 to 1, 2 to 1, 1 to 2, 2 to 2).forEach { (w, h) -> listOf(Area.MOOD, Area.CYCLE).forEach { a ->

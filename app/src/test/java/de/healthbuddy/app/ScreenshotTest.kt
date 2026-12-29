@@ -1370,6 +1370,13 @@ class ScreenshotTest {
         }
     }
 
+    /** Stimmung und Zyklus auf der bisherigen Startseite. */
+    @Test fun heute_stimmung_zyklus() = paparazzi.snapshot {
+        HealthBuddyTheme(dark = false, dynamic = false) {
+            Frame(0) { DayContent(home, summary, 2000, noActions, {}, {}, {}, {}, {}, hour = 19, proteinGoal = 150, onResync = {}, waterMl = 1250, waterGoalMl = 2000, onWater = {}, mealsCollapsed = true, mind = de.healthbuddy.app.ui.MindTiles("gut", "Tag 19" to "Periode ab 6.1.") {}) }
+        }
+    }
+
     private val update = de.healthbuddy.app.update.UpdateInfo(
         code = 512, name = "0.3.0", url = "", sha256 = "", size = 28_400_000, builtAt = today(9, 28).toEpochMilli(),
         title = "Scanner und Nährwertfoto",
