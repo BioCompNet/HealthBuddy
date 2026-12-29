@@ -1,5 +1,6 @@
 package de.healthbuddy.app.ui.design
 
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -261,7 +262,8 @@ private fun PulseDay(d: Dash, acts: Acts) = Column(Modifier.fillMaxWidth().tile(
 
 @Composable
 private fun CkFood(d: Dash, acts: Acts) {
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(d.typed ?: "") }
+    val keys = LocalFocusManager.current
     var sel by rememberSaveable { mutableIntStateOf(0) }
     var typed by rememberSaveable { mutableStateOf("") }
     val items = d.basket.items
@@ -272,24 +274,25 @@ private fun CkFood(d: Dash, acts: Acts) {
         typed = when (k) { "" -> typed.dropLast(1); "," -> if ("," in typed || typed.isEmpty()) typed else "$typed,"; else -> (typed + k).take(5) }
         typed.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { set(it) }
     }
-    fun pick(t: FoodTemplate) { acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); sel = items.size; typed = ""; query = "" }
-    val submit = { if (query.isNotBlank()) { acts.search(query); sel = items.size; typed = ""; query = "" } }
-    Page(Bg, gap = 11, bottom = { if (items.isNotEmpty()) WideButton("Eintragen", 64, 20, Lime, Bg, size = 21, onClick = acts.saveBasket) }) {
+    fun pick(t: FoodTemplate) { acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); sel = items.size; typed = ""; query = ""; keys.clearFocus() }
+    val submit = { if (query.isNotBlank()) { acts.search(query); sel = items.size; typed = ""; query = ""; keys.clearFocus() } }
+    Page(Bg, gap = 11, bottom = { if (items.isNotEmpty() && query.isBlank()) WideButton("Eintragen", 64, 20, Lime, Bg, size = 21, onClick = acts.saveBasket) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("${HealthConnectManager.mealName(d.meal)}, ${if (d.basket.isEmpty) (if (d.forDay == d.today) clock(d.now) else clock(de.healthbuddy.app.food.EntryDay.usualTime(d.meal))) else clock(java.time.Instant.ofEpochMilli(d.basket.at))}", 19, Mute, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 8.dp), lines = 1)
             IconBox(Icons.Rounded.Close, "Schließen", 44, 14, Color.Transparent, Color.White, 28, onClick = acts.back)
         }
-        EntryDayRow(DARK_SKIN, d, acts)
+        if (query.isBlank()) EntryDayRow(DARK_SKIN, d, acts)
         Row(Modifier.fillMaxWidth().height(60.dp).border(2.dp, Lime, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Ic(Icons.Rounded.Search, 25)
-            Line(query, { query = it }, "lachs 150 kartoffeln 250 salat", Color.White, Mute, 18, Modifier.weight(1f).padding(horizontal = 9.dp), onDone = submit)
+            Line(query, { query = it }, FIND_HINT, Color.White, Mute, 18, Modifier.weight(1f).padding(horizontal = 9.dp), onDone = submit)
             if (query.isBlank()) IconBox(Icons.Rounded.Mic, "Sagen", 46, 14, Color.Transparent, Color.White, onClick = acts.speak)
             else IconBox(Icons.AutoMirrored.Rounded.Send, "Dazulegen", 46, 14, Lime, Bg, onClick = submit)
         }
-        val hits = if (query.isBlank()) d.often.filter { it.key !in d.basket.keys } else (d.often + d.dishes).distinctBy { it.key }.known(query)
-        if (items.isEmpty() || query.isNotBlank()) {
+        if (query.isNotBlank()) { FindHits(DARK_SKIN, query, d, acts, { query = "" }, submit, ::pick); return@Page }
+        val hits = d.often.filter { it.key !in d.basket.keys }
+        if (items.isEmpty()) {
             hits.take(7).takeIf { it.isNotEmpty() }?.let { list ->
-                T(if (query.isBlank()) "Oft bei dir" else "Schon einmal gegessen", 15, Mute)
+                T("Oft bei dir", 15, Mute)
                 C { list.forEachIndexed { n, t ->
                     if (n > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Off))
                     Row(Modifier.fillMaxWidth().tile(Color.Transparent, 8, "${t.name} dazulegen") { pick(t) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -327,7 +330,7 @@ private fun CkFood(d: Dash, acts: Acts) {
                     Column { T(t, 15, Mute); T(v, 29, c, FontWeight.Bold) }
                 }
             } }
-            if (query.isBlank() && amount != null) {
+            if (amount != null) {
                 RowOf(9) {
                     amount.quick.forEach { q -> Box(Modifier.weight(1f).height(42.dp).tile(Btn, 14, "Menge $q") { typed = ""; set(q) }, contentAlignment = Alignment.Center) { T(n1(q).removeSuffix(",0"), 17) } }
                     Box(Modifier.weight(1f).height(42.dp).tile(Btn, 14, "${amount.base} entfernen") { typed = ""; acts.basket(d.basket.removeAt(i)) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Close, 22, Orange, label = "Entfernen") }

@@ -192,6 +192,6 @@ object OpenFoodFacts {
             if (ratio < 0.25 || ratio > 4) return item
         }
         val g = item.grams / 100
-        return item.copy(kcal = p.kcal * g, proteinG = p.protein * g, carbsG = p.carbs * g, fatG = p.fat * g, ref = "Open Food Facts: ${p.name} (${p.brand})")
+        return item.copy(kcal = p.kcal * g, proteinG = p.protein * g, carbsG = p.carbs * g, fatG = p.fat * g, ref = "Open Food Facts: ${p.name}, ${p.brand}")
     }
 }

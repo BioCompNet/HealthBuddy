@@ -1,7 +1,9 @@
 package de.healthbuddy.app
 
 import de.healthbuddy.app.ai.OpenFoodFacts
+import de.healthbuddy.app.food.Amounts
 import de.healthbuddy.app.food.OwnFoods
+import de.healthbuddy.app.food.QuickLine
 import de.healthbuddy.app.food.Product
 import de.healthbuddy.app.food.Products
 import de.healthbuddy.app.food.ProductsInfo
@@ -99,6 +101,22 @@ class ProductsTest {
         val sha = "a".repeat(64)
         assertEquals(ProductsInfo("2026-12-29", 5, 9, sha), ProductsInfo.parse("""{"date":"2026-12-29","count":5,"size":9,"sha256":"$sha"}"""))
         assertNull(ProductsInfo.parse("""{"date":"2026-12-29","count":5,"size":9,"sha256":"kurz"}""")); assertNull(ProductsInfo.parse("<html>"))
+    }
+
+    @Test fun gewaehltes_produkt_mit_menge_im_namen() {
+        val skyr = p.byCode("4056489000001")!!
+        val t = QuickLine.portion(skyr.title, skyr.per100, QuickLine.usual(skyr))
+        assertEquals("Milbona Skyr Vanille, 125 g", t.name); assertEquals(67.5, t.kcal, 0.01); assertEquals(11.0, t.proteinG, 0.01)
+        // die Menge lässt sich danach am Rad ändern
+        assertEquals("Milbona Skyr Vanille, 200 g", Amounts(t).with(200.0).name); assertEquals(108.0, Amounts(t).with(200.0).kcal, 0.01)
+    }
+
+    @Test fun gemerkt_wird_nur_was_eingetragen_wird() {
+        val a = p.byCode("4056489000001")!!; val b = p.byCode("4056489000002")!!
+        val keys = setOf(OwnFoods.key(QuickLine.portion(a.title, a.per100, 150.0).key))
+        val saved = OwnFoods.fromPicked(emptyList(), listOf(a, b, a), keys, 7)
+        assertEquals(listOf(a.title), saved.map { it.name }); assertEquals(a.code, saved.single().code)
+        assertTrue(OwnFoods.fromPicked(saved, listOf(a), keys, 8).isEmpty())
     }
 
     @Test fun ausgelieferte_datei_ist_in_ordnung() {

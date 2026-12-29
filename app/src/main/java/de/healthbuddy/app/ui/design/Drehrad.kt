@@ -1,5 +1,10 @@
 package de.healthbuddy.app.ui.design
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -328,20 +333,18 @@ private fun DrFood(d: Dash, acts: Acts) {
 @Composable
 private fun DrPlus(d: Dash, acts: Acts, onDone: () -> Unit, onClose: () -> Unit) {
     var way by rememberSaveable { mutableIntStateOf(2) }
-    var typing by rememberSaveable { mutableStateOf(false) }
-    var q by rememberSaveable { mutableStateOf("") }
-    val run = { n: Int -> when (n) { 0 -> typing = true; 1 -> acts.camera(); 2 -> acts.speak(); 3 -> acts.scan(); else -> acts.recipes() } }
-    val pick = { t: FoodTemplate -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); onDone() }
-    val send = { if (q.isNotBlank()) { acts.search(q); q = ""; onDone() } }
-    Frame(Sand, 11, wheel = { Wheel(WAYS, way, { way = it }, WAYS[way].icon, WAYS[way].label, { run(way) }, onTap = { way = it; run(it) }) }) {
+    var q by rememberSaveable { mutableStateOf(d.typed ?: "") }
+    val focus = remember { FocusRequester() }; val keys = LocalFocusManager.current
+    val run = { n: Int -> when (n) { 0 -> { focus.requestFocus(); Unit }; 1 -> acts.camera(); 2 -> acts.speak(); 3 -> acts.scan(); else -> acts.recipes() } }
+    val pick = { t: FoodTemplate -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); q = ""; keys.clearFocus(); onDone() }
+    val send = { if (q.isNotBlank()) { acts.search(q); q = ""; keys.clearFocus(); onDone() } }
+    Frame(Sand, 11, wheel = { if (q.isBlank() && WindowInsets.ime.getBottom(LocalDensity.current) == 0) Wheel(WAYS, way, { way = it }, WAYS[way].icon, WAYS[way].label, { run(way) }, onTap = { way = it; run(it) }) }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { T(HealthConnectManager.mealName(d.meal), 23, weight = FontWeight.Bold, modifier = Modifier.weight(1f)); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.Transparent, Ink, 30, onClick = onClose) }
-        EntryDayRow(WHEEL_SKIN, d, acts)
-        if (typing) Row(Modifier.fillMaxWidth().height(60.dp).tile(Color.White, 30).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Line(q, { q = it }, "Lachs 150, Kartoffeln 250", Ink, Ink.copy(alpha = .6f), 18, Modifier.weight(1f), onDone = send)
-            IconBox(Icons.AutoMirrored.Rounded.Send, "Dazulegen", 44, 22, Ink, Color.White, 24, onClick = send)
-        } else Big("Was gab es?", 62)
+        if (q.isBlank()) EntryDayRow(WHEEL_SKIN, d, acts)
+        FindField(WHEEL_SKIN, q, { q = it }, focus, send)
+        if (q.isNotBlank()) { FindHits(WHEEL_SKIN, q, d, acts, { q = "" }, send, pick); return@Frame }
         MoreWays(WHEEL_SKIN, d, acts)
-        val list = if (q.isBlank()) d.often else (d.often + d.dishes).distinctBy { it.key }.known(q)
+        val list = d.often
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(if (list.isEmpty()) "Dreh am Rad, wie du es eintragen willst" else "Oft bei dir", 18, modifier = Modifier.weight(1f))
             if (list.isNotEmpty()) T("alle ›", 17, modifier = Modifier.tile(Color.Transparent, 10, "Alle Gerichte", acts.allDishes).padding(8.dp))

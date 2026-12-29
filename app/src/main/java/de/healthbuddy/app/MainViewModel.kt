@@ -659,7 +659,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Sagen, Foto und Barcode aus dem Eintragen-Fenster gehören zum Gesammelten. */
     val collecting: Boolean get() = pendingMealType != null && (!basket.isEmpty || detail == "d:food" || detail == "d:other")
 
+    /** Auf einer Essensseite gewählte Supermarkt-Produkte, bis alles eingetragen ist. */
+    private val pickedProducts = mutableListOf<de.healthbuddy.app.food.Product>()
+    fun pickProduct(p: de.healthbuddy.app.food.Product) { pickedProducts += p }
+
     fun discardBasket() {
+        pickedProducts.clear()
         changeBasket(de.healthbuddy.app.food.Basket())
         chosenDay = null
         basketOpen = false
@@ -669,6 +674,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveBasket() {
         val b = basket
         if (b.isEmpty) return
+        // Produkte aus dem Supermarkt merken: beim nächsten Tippen stehen sie ganz oben
+        de.healthbuddy.app.food.OwnFoods.fromPicked(ownFoods, pickedProducts, b.items.map { de.healthbuddy.app.food.OwnFoods.key(it.food.key) }.toSet(), System.currentTimeMillis()).forEach { saveOwnFood(it) }
         discardBasket() // gleich leeren, damit ein zweiter Tipp nichts doppelt einträgt
         write {
             try {

@@ -54,6 +54,11 @@ object OwnFoods {
         return OwnFood(same?.id ?: id, name, item.kcal * x, item.proteinG * x, item.carbsG * x, item.sugarG * x, item.fatG * x, code)
     }
 
+    /** Beim Tippen gewählte Supermarkt-Produkte, die jetzt wirklich eingetragen werden ([keys]) und noch nicht gemerkt sind. */
+    fun fromPicked(list: List<OwnFood>, picked: Collection<Product>, keys: Set<String>, id: Long): List<OwnFood> =
+        picked.distinctBy { it.code }.filter { key(it.title) in keys && find(list, it.title) == null && byCode(list, it.code) == null }
+            .mapIndexed { i, p -> p.toOwn(id + i) }
+
     /** Gescanntes Produkt; führende Nullen zählen nicht (UPC „0123…“ und EAN „00123…“ meinen dasselbe). */
     fun byCode(list: List<OwnFood>, code: String): OwnFood? =
         cleanCode(code).takeIf { it.isNotEmpty() }?.let { c -> list.firstOrNull { cleanCode(it.code) == c } }

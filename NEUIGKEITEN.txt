@@ -1,7 +1,8 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Verbessert: Jede Kachel führt jetzt zur passenden Seite, Mahlzeiten zu deinem Essen
+Verbessert: Vorschläge schon beim Tippen, auch von Lidl, Aldi und Rewe
+🔎 Suchfeld oben beim Essen: Vorschläge erscheinen, während du tippst, in allen Designs
 🧇 Rezepte vom Screenshot: Bild auswählen oder teilen, dann halbe, doppelte oder dreifache Menge und Portionen angeben
 🏃 Sport-Kalorien: jeder Anteil von 0 bis 100 %, per Regler oder als Zahl
 🛒 Supermarkt-Produkte in der Suche: Lidl, Aldi, Rewe und Marken, auch ohne Internet

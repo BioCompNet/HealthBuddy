@@ -150,6 +150,21 @@ class DesignTest {
         assertEquals(listOf(0L, 14L, 30L), BodyStats.forecastDays(mon, mon.plusDays(30)).map { it.toEpochDay() - mon.toEpochDay() })
     }
 
+    @Test fun suchtext_beim_tippen() {
+        assertEquals(QuickLine.Ask("skyr", null), QuickLine.ask("skyr")); assertEquals(QuickLine.Ask("skyr lidl", null), QuickLine.ask(" skyr lidl "))
+        assertEquals(QuickLine.Ask("skyr", 200.0), QuickLine.ask("skyr 200 g")); assertEquals(QuickLine.Ask("skyr", 150.0), QuickLine.ask("skyr 150"))
+        // „2“ sind Stück, keine Gramm; mehrere Sachen oder ein Buchstabe geben keine Vorschläge
+        assertEquals(QuickLine.Ask("eier", null), QuickLine.ask("2 eier"))
+        listOf("", "s", "lachs 150 kartoffeln 250").forEach { org.junit.Assert.assertNull(it, QuickLine.ask(it)) }
+    }
+
+    @Test fun eigenes_steht_vor_gegessenem() {
+        val own = listOf(de.healthbuddy.app.food.OwnFood(1, "Skyr Mango", 80.0, 9.0))
+        val eaten = listOf(de.healthbuddy.app.food.FoodTemplate("Skyr mit Apfel, 1 Schale", 220.0), de.healthbuddy.app.food.FoodTemplate("Skyr Mango, 200 g", 160.0, 18.0), de.healthbuddy.app.food.FoodTemplate("Linsensuppe", 390.0))
+        assertEquals(listOf("Skyr Mango, 200 g", "Skyr mit Apfel, 1 Schale"), QuickLine.mine(QuickLine.Ask("skyr", null), own, eaten).map { it.name })
+        assertEquals(80.0, QuickLine.mine(QuickLine.Ask("skyr mango", 100.0), own, eaten).first().kcal, 0.01)
+    }
+
     @Test fun eingabezeile_wird_zerlegt() {
         assertEquals(listOf("lachs" to 150.0, "kartoffeln" to 250.0, "salat" to null), QuickLine.split("lachs 150 kartoffeln 250 salat").map { it.name to it.amount })
         assertEquals(listOf("eier" to 2.0, "brot" to 1.0), QuickLine.split("2 eier, 1 brot").map { it.name to it.amount })

@@ -1,5 +1,7 @@
 package de.healthbuddy.app.ui.design
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -286,21 +288,21 @@ private fun TileBody(t: Tile<TileKind>, d: Dash, acts: Acts) {
 
 @Composable
 private fun BsFood(d: Dash, acts: Acts) {
-    var find by rememberSaveable { mutableStateOf(false) }
-    var q by rememberSaveable { mutableStateOf("") }
+    var q by rememberSaveable { mutableStateOf(d.typed ?: "") }
+    val focus = remember { FocusRequester() }; val keys = LocalFocusManager.current
     var sel by rememberSaveable { mutableIntStateOf(-1) }
     val items = d.basket.items
-    val send = { if (q.isNotBlank()) { acts.search(q); q = ""; find = false } }
-    Page(Bg, pad = 12, gap = 10, bottom = { if (items.isNotEmpty()) Main("Eintragen", onClick = acts.saveBasket) }) {
-        C(Orange) {
+    val send = { if (q.isNotBlank()) { acts.search(q); q = ""; keys.clearFocus() } }
+    Page(Bg, pad = 12, gap = 10, bottom = { if (items.isNotEmpty() && q.isBlank()) Main("Eintragen", onClick = acts.saveBasket) }) {
+        if (q.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) { T(HealthConnectManager.mealName(d.meal), 25, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp).weight(1f), lines = 1); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.White, Ink, 24, onClick = acts.back) }
+        else C(Orange) {
             Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).tile(Color.Transparent, 12, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp)) { G(Icons.Rounded.Restaurant, HealthConnectManager.mealName(d.meal)) }; IconBox(Icons.Rounded.Close, "Schließen", 40, 20, Color.Transparent, Ink, 28, onClick = acts.back) }
             if (d.simple) Hero(if (items.isEmpty()) "leer" else "${items.size}", "", if (items.isEmpty()) "tippe an, was es gab" else d.basket.countText)
             else Hero(n0(d.basket.kcal), "", "${n0(d.basket.proteinG)} g Eiweiß\n" + d.afterLeft.let { if (it >= 0) "${n0(it)} kcal bleiben" else "${n0(-it)} kcal über Plan" })
         }
-        EntryDayRow(TILE_SKIN, d, acts)
-        if (find) Row(Modifier.fillMaxWidth().height(60.dp).tile(Color.White, 30).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Line(q, { q = it }, "Lachs 150, Kartoffeln 250", Ink, Ink.copy(alpha = .6f), 18, Modifier.weight(1f), onDone = send); IconBox(Icons.AutoMirrored.Rounded.Send, "Dazulegen", 44, 22, Ink, Color.White, 24, onClick = send)
-        }
+        if (q.isBlank()) EntryDayRow(TILE_SKIN, d, acts)
+        FindField(TILE_SKIN, q, { q = it }, focus, send)
+        if (q.isNotBlank()) { FindHits(TILE_SKIN, q, d, acts, { q = "" }, send) { t -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); sel = items.size; q = ""; keys.clearFocus() }; return@Page }
         val i = if (sel in items.indices) sel else items.lastIndex
         if (i >= 0) {
             val a = remember(items[i]) { Amounts(items[i].food) }
@@ -310,7 +312,7 @@ private fun BsFood(d: Dash, acts: Acts) {
                 IconBox(Icons.Rounded.Add, "Mehr", 48, 24, Ink, Color.White) { acts.basket(d.basket.replace(i, a.with(a.count + a.step))) }
             }
         }
-        val pool = if (q.isBlank()) d.often else (d.often + d.dishes).distinctBy { it.key }.known(q)
+        val pool = d.often
         val cells: List<Pair<Int, FoodTemplate>> = items.mapIndexed { n, it -> n to it.food } + pool.filter { it.key !in d.basket.keys }.take(if (items.size > 4) 6 else 11 - items.size).map { -1 to it }
         val rows = buildList { if (cells.isNotEmpty()) { add(cells.take(2)); addAll(cells.drop(2).chunked(3)) } }
         rows.forEachIndexed { r, row -> RowOf {
@@ -328,7 +330,7 @@ private fun BsFood(d: Dash, acts: Acts) {
             repeat(empty) { Box(Modifier.weight(1f)) }
         } }
         RowOf(8) {
-            listOf(Triple(Icons.Rounded.Mic, "Sagen", acts.speak) to Lilac, Triple(Icons.Rounded.PhotoCamera, "Foto", acts.camera) to Green, Triple(Icons.Rounded.QrCodeScanner, "Scan", acts.scan) to Blue, Triple(Icons.Rounded.Search, "Suchen", { find = !find }) to Pink).forEach { (x, c) ->
+            listOf(Triple(Icons.Rounded.Mic, "Sagen", acts.speak) to Lilac, Triple(Icons.Rounded.PhotoCamera, "Foto", acts.camera) to Green, Triple(Icons.Rounded.QrCodeScanner, "Scan", acts.scan) to Blue, Triple(Icons.Rounded.Search, "Suchen", { focus.requestFocus(); Unit }) to Pink).forEach { (x, c) ->
                 Column(Modifier.weight(1f).height(72.dp).tile(c, 26, x.second, x.third), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(x.first, 27); T(x.second, 14.5, lines = 1) }
             }
         }

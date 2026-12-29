@@ -142,6 +142,10 @@ data class Dash(
     val version: String = "",
     val updateReady: Boolean = false,
     val syncing: Boolean = false,
+    /** Supermarkt-Produkte für die Suche beim Tippen. */
+    val market: de.healthbuddy.app.ui.Market? = null,
+    /** Vorbelegter Suchtext, nur für Vorschaubilder. */
+    val typed: String? = null,
 ) {
     val gain get() = direction == GoalDirection.GAIN
     val left get() = budget - eaten
@@ -230,6 +234,8 @@ data class Acts(
     val camera: () -> Unit = {},
     val scan: () -> Unit = {},
     val search: (String) -> Unit = {},
+    /** Gewähltes Supermarkt-Produkt vormerken; beim Eintragen kommt es zu den eigenen Lebensmitteln. */
+    val product: (de.healthbuddy.app.food.Product) -> Unit = {},
     val recipes: () -> Unit = {},
     val allDishes: () -> Unit = {},
     val fridge: () -> Unit = {},
@@ -307,4 +313,3 @@ internal fun dayName(d: LocalDate, today: LocalDate): String = when (d) {
 internal fun liters(ml: Int): String = String.format(Locale.GERMANY, "%.2f", ml / 1000.0).trimEnd('0').trimEnd(',') + " l"
 internal fun paceText(perWeek: Double?): String = perWeek?.let { signed(it, 2) } ?: "–"
 internal fun Double.r() = roundToInt()
-internal fun List<FoodTemplate>.known(q: String) = filter { it.key.contains(q.trim().lowercase()) }
