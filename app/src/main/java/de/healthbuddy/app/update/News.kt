@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("mengen-masse", dec(29), "🤏", "Handvoll statt Gramm", "Beim Einstellen der Menge stehen jetzt passende Maße zum Antippen: Handvoll, Scheibe, Portion oder die ganze Packung. Noch einmal tippen macht zwei daraus. Ganz genau geht es weiter mit dem Rad."),
         NewsItem("suche-sofort", dec(29), "🔎", "Vorschläge schon beim Tippen", "Das Suchfeld steht jetzt immer oben auf der Essen-Seite. Beim Tippen erscheinen deine Lebensmittel, allgemeine und die von Lidl, Aldi, Rewe, Penny und Netto. Antippen, Menge einstellen, fertig."),
         NewsItem("rezept-screenshot", dec(29), "🧇", "Rezepte vom Screenshot, auch doppelt", "Die App liest Rezepte jetzt auch von Webseiten: Screenshot auswählen oder mit HealthBuddy teilen. Danach sagst du, ob du die halbe, doppelte oder dreifache Menge gemacht hast und wie viele Portionen es wurden.", NewsTarget.RECIPES),
         NewsItem("sport-prozent", dec(29), "🏃", "Sport-Kalorien in Prozent", "Stell frei ein, wie viel von deinen Sport-Kalorien zum Tagesbudget dazukommt: jeder Wert von 0 bis 100 %, mit dem Regler oder als Zahl. Dein bisheriger Wert bleibt.", NewsTarget.SPORT_CREDIT),

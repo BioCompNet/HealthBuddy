@@ -660,7 +660,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val collecting: Boolean get() = pendingMealType != null && (!basket.isEmpty || detail == "d:food" || detail == "d:other")
 
     /** Auf einer Essensseite gewählte Supermarkt-Produkte, bis alles eingetragen ist. */
-    private val pickedProducts = mutableListOf<de.healthbuddy.app.food.Product>()
+    val pickedProducts = androidx.compose.runtime.mutableStateListOf<de.healthbuddy.app.food.Product>()
     fun pickProduct(p: de.healthbuddy.app.food.Product) { pickedProducts += p }
 
     fun discardBasket() {

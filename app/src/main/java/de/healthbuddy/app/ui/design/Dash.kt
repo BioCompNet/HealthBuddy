@@ -144,6 +144,8 @@ data class Dash(
     val syncing: Boolean = false,
     /** Supermarkt-Produkte für die Suche beim Tippen. */
     val market: de.healthbuddy.app.ui.Market? = null,
+    /** Gerade gewählte Supermarkt-Produkte, für Portion und Packung beim Einstellen der Menge. */
+    val picked: List<de.healthbuddy.app.food.Product> = emptyList(),
     /** Vorbelegter Suchtext, nur für Vorschaubilder. */
     val typed: String? = null,
 ) {

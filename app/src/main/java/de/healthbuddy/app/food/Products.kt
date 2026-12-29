@@ -24,7 +24,14 @@ data class Product(
     val liquid: Boolean = false,
 ) {
     /** „Milbona Skyr Vanille“; die Marke nur, wenn sie nicht schon im Namen steht. */
-    val title: String get() = if (brand.isBlank() || Products.fold(name).contains(Products.fold(brand))) name else "$brand $name"
+    val title: String get() {
+        if (brand.isBlank() || Products.fold(name).contains(Products.fold(brand))) return name
+        // „Lays Chips“ von „Lay's“ oder „Capri Sun Orange“ von „Capri-Sun“: dieselbe Marke, nur anders geschrieben
+        val b = plain(brand); val words = name.split(' ').filter { it.isNotBlank() }
+        if (b.isNotEmpty()) for (i in words.indices) for (j in i + 1..minOf(words.size, i + 5)) if (words.subList(i, j).joinToString("") { plain(it) } == b)
+            return if (i == 0) (listOf(brand) + words.drop(j)).joinToString(" ") else name
+        return "$brand $name"
+    }
     val unit: String get() = if (liquid) "ml" else "g"
     internal val per100 get() = NutritionTable.Per100(kcal, proteinG, carbsG, fatG, sugarG)
 
@@ -43,7 +50,10 @@ data class Product(
 
     fun toOwn(id: Long) = OwnFood(id, title, kcal, proteinG, carbsG, sugarG, fatG, code)
 
-    private companion object { const val SMALL_PACK = 250.0 }
+    private companion object {
+        const val SMALL_PACK = 250.0
+        fun plain(s: String) = Products.fold(s).filter { it in 'a'..'z' || it in '0'..'9' }
+    }
 }
 
 /**

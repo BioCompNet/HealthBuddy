@@ -74,6 +74,16 @@ class ProductsTest {
         assertTrue(titles("skyr pizza").isEmpty()); assertTrue(titles("s").isEmpty()); assertTrue(titles("  ").isEmpty())
     }
 
+    @Test fun marke_steht_nicht_doppelt() {
+        fun title(brand: String, name: String) = Product("1", name, brand, emptyList(), 1.0, 1.0, 1.0, 1.0).title
+        assertEquals("Lay's Chips", title("Lay's", "Lays Chips"))
+        assertEquals("Capri-Sun Orange", title("Capri-Sun", "Capri Sun Orange"))
+        assertEquals("Super Tictac Mix", title("Tic Tac", "Super Tictac Mix"))
+        assertEquals("Milbona Skyr", title("Milbona", "Skyr"))
+        assertEquals("Lay's Playsticks", title("Lay's", "Playsticks"))
+        assertEquals("Coca-Cola", title("Coca-Cola", "Coca Cola"))
+    }
+
     @Test fun grenze_wird_eingehalten() = assertEquals(2, titles("skyr", 2).size)
 
     @Test fun einheiten_von_der_packung() {

@@ -305,12 +305,13 @@ private fun BsFood(d: Dash, acts: Acts) {
         if (q.isNotBlank()) { FindHits(TILE_SKIN, q, d, acts, { q = "" }, send) { t -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); sel = items.size; q = ""; keys.clearFocus() }; return@Page }
         val i = if (sel in items.indices) sel else items.lastIndex
         if (i >= 0) {
-            val a = remember(items[i]) { Amounts(items[i].food) }
+            val a = remember(items[i]) { Amounts(items[i].food) }; val m = rememberMeasures(d, i, a)
             Row(Modifier.fillMaxWidth().tile(Color.White, 30).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconBox(Icons.Rounded.Remove, "Weniger", 48, 24, Ink, Color.White) { if (a.count - a.step > 0) acts.basket(d.basket.replace(i, a.with(a.count - a.step))) }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { T(a.base, 16.5, lines = 1); T(a.text, 22, weight = FontWeight.Bold, lines = 1) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { T(a.base, 16.5, lines = 1); T(a.text, 22, weight = FontWeight.Bold, lines = 1); if (m.hint.isNotEmpty()) T(m.hint, 14.5, weight = FontWeight.Medium, lines = 1) }
                 IconBox(Icons.Rounded.Add, "Mehr", 48, 24, Ink, Color.White) { acts.basket(d.basket.replace(i, a.with(a.count + a.step))) }
             }
+            MeasureRow(TILE_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
         }
         val pool = d.often
         val cells: List<Pair<Int, FoodTemplate>> = items.mapIndexed { n, it -> n to it.food } + pool.filter { it.key !in d.basket.keys }.take(if (items.size > 4) 6 else 11 - items.size).map { -1 to it }

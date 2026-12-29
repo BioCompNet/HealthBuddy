@@ -331,6 +331,7 @@ private fun CkFood(d: Dash, acts: Acts) {
                 }
             } }
             if (amount != null) {
+                MeasureRow(DARK_SKIN, rememberMeasures(d, i, amount)) { typed = ""; acts.basket(d.basket.replace(i, it)) }
                 RowOf(9) {
                     amount.quick.forEach { q -> Box(Modifier.weight(1f).height(42.dp).tile(Btn, 14, "Menge $q") { typed = ""; set(q) }, contentAlignment = Alignment.Center) { T(n1(q).removeSuffix(",0"), 17) } }
                     Box(Modifier.weight(1f).height(42.dp).tile(Btn, 14, "${amount.base} entfernen") { typed = ""; acts.basket(d.basket.removeAt(i)) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Close, 22, Orange, label = "Entfernen") }

@@ -212,6 +212,15 @@ class DesignShotTest {
         shot("suche_nichts") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "laugenecke pikant"), Acts()) }
         shot("suche_mehrere") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "lachs 150 kartoffeln 250"), Acts()) }
         val p = ProductSamples.products.byCode("4056489000001")!!
+        val lays = de.healthbuddy.app.food.Product("4062139005864", "Lays Chips", "Lay's", emptyList(), 526.0, 6.6, 51.0, 32.0, 0.7, 30.0, 150.0)
+        fun chips(g: Double) = shop.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.QuickLine.portion(lays.title, lays.per100, g)))), picked = listOf(lays))
+        AppDesign.entries.drop(1).forEach { x -> AppTheme.design = x; val n = x.name.lowercase()
+            shot("mass_${n}_chips") { DesignPage(x, "food", chips(25.0), Acts()) }
+            shot("mass_${n}_ei") { DesignPage(x, "food", shop.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.FoodTemplate("Ei, 2 Eier", 186.0, 15.0))))), Acts()) }
+        }
+        AppTheme.design = AppDesign.KACHELRAD
+        shot("mass_zwei") { DesignPage(AppDesign.KACHELRAD, "food", chips(50.0), Acts()) }
+        shot("mass_unbekannt") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.FoodTemplate("Salat, 1 Schale", 105.0, 2.0))))), Acts()) }
         shot("suche_menge") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.QuickLine.portion(p.title, p.per100, 125.0))))), Acts()) }
     }
 
@@ -331,6 +340,8 @@ class DesignBigFontShotTest {
     @Test fun suche() = AppDesign.entries.drop(1).forEach { x ->
         AppTheme.design = x
         de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        val walnut = de.healthbuddy.app.food.FoodTemplate("Walnusskerne, 30 g", 214.0, 4.7)
+        paparazzi.snapshot("gross_mass_${x.name.lowercase()}") { HealthBuddyTheme { DesignPage(x, "food", DesignSamples().full.copy(basket = Basket(3, 0, listOf(BasketItem(walnut)))), Acts()) } }
         paparazzi.snapshot("gross_suche_${x.name.lowercase()}") { HealthBuddyTheme { DesignPage(x, "food", DesignSamples().full.copy(typed = "skyr", market = de.healthbuddy.app.ui.Market(ProductSamples.products)), Acts()) } }
         AppTheme.design = AppDesign.CLASSIC
     }
