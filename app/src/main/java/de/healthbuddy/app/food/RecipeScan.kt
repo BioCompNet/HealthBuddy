@@ -118,6 +118,7 @@ Ist kein Rezept zu sehen: {"zutaten":[]}
         val items = (0 until arr.length()).mapNotNull { i ->
             val z = arr.optJSONObject(i) ?: return@mapNotNull null
             val name = z.word("name").ifBlank { z.word("text") }.ifBlank { return@mapNotNull null }
+            if (RecipeText.negligible(name)) return@mapNotNull null
             val g = z.num("gramm")?.takeIf { it in 0.5..20_000.0 }
             val food = FoodItem(
                 name, g ?: 0.0, z.num("kcal") ?: 0.0, z.num("protein") ?: 0.0, z.num("carbs") ?: 0.0, z.num("fat") ?: 0.0,

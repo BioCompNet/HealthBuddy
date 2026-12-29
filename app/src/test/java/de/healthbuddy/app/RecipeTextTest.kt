@@ -49,6 +49,8 @@ class RecipeTextTest {
         assertEquals(d, d.times(1.0))
         val s = RecipeSamples.draft()
         assertEquals(listOf("150 g Linsen", "200 g Kartoffeln", "1½ Karotten", "½ Zwiebel", "2 Wiener Würstchen", "10 g Öl"), s.times(0.5).items.map { it.text })
+        assertEquals(listOf("6 Karotten", "2 Zwiebeln"), s.times(2.0).items.slice(2..3).map { it.text })
+        assertEquals("1½ Zwiebeln", s.times(1.5).items[3].text)
         assertTrue(two.items.all { it.sure })
     }
 
@@ -88,6 +90,17 @@ class RecipeTextTest {
         val two = listOf(TextRow("300 g Linsen", 60, 500, 300, 534), TextRow("3 Karotten", 500, 503, 700, 537))
         assertEquals(listOf("300 g Linsen", "3 Karotten"), RecipeText.order(two))
         assertEquals(3, RecipeText.parse(rows("300 g Linsen", "3 Karotten, 1 Zwiebel"))!!.items.size)
+    }
+
+    @Test fun verdeckte_und_verlesene_stellen() {
+        // ein Knopf liegt über „Waffeln“
+        val d = RecipeText.parseLines(listOf("Für etwa 3 große", "MENÜ =", "15g Vanillepuddingpulver (1 EL)", "8g Backpulver (2 TL)"))!!
+        assertEquals(3.0, d.portions!!, 0.0)
+        assertEquals("", d.name)
+        val l = RecipeText.ingredient("11 Gemüsebrühe")!!
+        assertEquals("1 l Gemüsebrühe" to 1000.0, l.text to l.food.grams)
+        assertFalse(l.sure)
+        assertEquals(660.0, RecipeText.ingredient("11 Eier")!!.food.grams, 0.0)
     }
 
     @Test fun kein_rezept() {

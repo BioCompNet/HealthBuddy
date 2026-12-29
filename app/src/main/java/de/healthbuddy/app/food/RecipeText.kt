@@ -69,8 +69,12 @@ object RecipeText {
         val t = i.text.replace(Regex("\\s*\\([^)]*\\)?"), "").trim()
         val m = Regex("^$NUM(?:\\s*(?:-|–|—|bis)\\s*$NUM)?").find(t)
         val n = m?.let { count(it.value) } ?: return "${Math.round(i.food.grams * f)} ${Units.short(i.food.name)} ${i.food.name}"
-        return amount(n * f) + t.substring(m.range.last + 1)
+        val rest = t.substring(m.range.last + 1)
+        // „1 Zwiebel“ doppelt sind „2 Zwiebeln“
+        return amount(n * f) + if (n <= 1 && n * f > 1) rest.replace(ONE) { it.value + "n" } else rest
     }
+
+    private val ONE = Regex("^\\s*(?:\\p{Ll}+\\s)?(?:\\p{L}*zwiebel|Kartoffel|Karotte|Möhre|\\p{L}*[Tt]omate|Zitrone|Limette|Banane|Gurke|Aubergine|Schalotte|Zehe|Dose|Scheibe|Tasse|Stange|Prise)\\b", RegexOption.IGNORE_CASE)
 
     private fun amount(v: Double): String {
         val whole = v.toInt()
@@ -123,6 +127,9 @@ object RecipeText {
         return RecipeDraft(what, n, text, items)
     }
 
+    /** Salz, Wasser, Gewürze: ohne Bedeutung für die Kalorien. */
+    fun negligible(name: String) = SKIP.matches(name.trim())
+
     fun ingredient(raw: String): Ingredient? {
         val line = raw.trim().replace(BULLET, "").replace(Regex("^[lI](?=\\d)"), "1").replace(Regex("\\s+"), " ").trimEnd(',', ';', '.', ' ')
         // „1. Mehl sieben“ ist ein Arbeitsschritt
@@ -147,6 +154,9 @@ object RecipeText {
         if ((unit == "g" || unit == "gr") && NUTRIENT.matches(name)) return null
         // ohne Einheit muss etwas Zählbares dastehen, kein Satz („2 bis 3 mal wenden“, „3 große Fehler beim …“)
         if (unit.isEmpty() && (name.split(' ').size > 3 || name.split(' ').none { it.first().isUpperCase() })) return null
+        // „1 l Brühe“ wird leicht als „11 Brühe“ gelesen
+        val litres = if (unit.isEmpty()) Regex("^(\\d)1$").find(m.groupValues[1].trim())?.takeIf { Units.isLiquid(name) }?.groupValues?.get(1) else null
+        if (litres != null) return ingredient("$litres l $rest")?.copy(sure = false)
         val food = known(name)
         val each = inner.firstNotNullOfOrNull { Regex("(\\d+(?:[.,]\\d+)?)\\s*(kg|g|ml)\\b", RegexOption.IGNORE_CASE).find(it) }
             ?.let { g -> number(g.groupValues[1])?.times(if (g.groupValues[2].lowercase() == "kg") 1000 else 1) }
@@ -241,7 +251,7 @@ object RecipeText {
 
     private val NUMBERED = "(\\d{1,2})(?:\\s*(?:-|–|—|bis)\\s*\\d{1,2})?"
     private val PEOPLE = Regex("(?:für|ergibt|reicht für)?\\s*(?:etwa|ca\\.?|circa|rund|ungefähr)?\\s*$NUMBERED\\s*(Personen|Person|Portionen|Portion|Stücke?|Pers\\.?)(?!\\p{L})", RegexOption.IGNORE_CASE)
-    private val MAKES = Regex("(?:[Ff]ür|[Ee]rgibt)\\s+(?:etwa|ca\\.?|circa|rund|ungefähr)?\\s*$NUMBERED\\s+((?:\\p{Ll}+\\s)?\\p{Lu}\\p{L}+)")
+    private val MAKES = Regex("(?:[Ff]ür|[Ee]rgibt)\\s+(?:etwa|ca\\.?|circa|rund|ungefähr)?\\s*$NUMBERED\\s+((?:\\p{Ll}+\\s)?\\p{Lu}\\p{L}+|(?:große|kleine|mittlere|mittelgroße|dicke|dünne)\\b)")
     private val LABEL = Regex("(?:Portionen|Personen)\\s*:?\\s*(\\d{1,2})(?!\\d)", RegexOption.IGNORE_CASE)
     private val TIME = Regex("minute|stunde|tage?\\b|woche|grad|euro|std|jahre|monate", RegexOption.IGNORE_CASE)
 
@@ -251,7 +261,7 @@ object RecipeText {
         for (l in lines) {
             PEOPLE.find(l)?.let { m -> ok(m.groupValues[1])?.let { return Triple(it, tidy(m.value), "") } }
             MAKES.find(l)?.takeIf { !TIME.containsMatchIn(it.groupValues[2]) }?.let { m ->
-                ok(m.groupValues[1])?.let { return Triple(it, tidy(m.value), m.groupValues[2].substringAfterLast(' ')) }
+                ok(m.groupValues[1])?.let { return Triple(it, tidy(m.value), m.groupValues[2].substringAfterLast(' ').takeIf { w -> w.first().isUpperCase() }.orEmpty()) }
             }
             LABEL.find(l)?.let { m -> ok(m.groupValues[1])?.let { return Triple(it, tidy(m.value), "") } }
         }

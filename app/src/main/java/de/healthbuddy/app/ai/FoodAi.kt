@@ -144,7 +144,9 @@ class FoodAi(context: Context, private val prefs: Prefs) {
         val text = de.healthbuddy.app.food.RecipeText.order(rows).joinToString("\n")
         if (useGroq && text.length >= 20) {
             val (sys, user) = scan.promptText(text)
-            attempt { scan.parse(groq.chat(sys, user, json = true, kind = "Rezept")) }?.takeIf { it.items.size * 2 >= (listed?.items?.size ?: 0) }?.let { return it }
+            attempt { scan.parse(groq.chat(sys, user, json = true, kind = "Rezept")) }?.takeIf { it.items.size * 2 >= (listed?.items?.size ?: 0) }?.let { d ->
+                return if (d.portions == null && listed?.portions != null) d.copy(portions = listed.portions, portionsText = listed.portionsText) else d
+            }
         }
         if (listed != null && listed.items.size >= de.healthbuddy.app.food.RecipeText.SURE) return listed
         val copied = attempt { de.healthbuddy.app.food.RecipeText.parseLines(nano.generate(scan.COPY, bmp, 0f).lines()) }
