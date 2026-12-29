@@ -151,18 +151,20 @@ private fun Frame(tint: Color, gap: Int = 14, wheel: @Composable () -> Unit, con
  * Die Felder laufen im Kreis, egal wie viele es sind.
  */
 @Composable
-private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: ImageVector, hubLabel: String, onHub: () -> Unit, onTap: ((Int) -> Unit)? = null, onLong: () -> Unit = {}) {
+private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: ImageVector, hubLabel: String, onHub: () -> Unit, onTap: ((Int) -> Unit)? = null, onLong: () -> Unit = {}, loop: Boolean = true) {
     val step = 38f
     val rot = remember(items.size) { Animatable(sel.toFloat()) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val select by rememberUpdatedState(onSel); val tap by rememberUpdatedState(onTap); val long by rememberUpdatedState(onLong); val press by rememberUpdatedState(onHub)
-    fun mod(k: Int) = ((k % items.size) + items.size) % items.size
+    // ohne [loop] hat das Rad einen Anfang und ein Ende (Tage: nach heute kommt nichts mehr)
+    fun mod(k: Int) = if (loop) ((k % items.size) + items.size) % items.size else k.coerceIn(0, items.size - 1)
+    fun there(k: Int) = loop || k in items.indices
     LaunchedEffect(sel, items.size) {
         // kürzester Weg um das Rad
         val n = items.size; val at = rot.value
-        var diff = (sel - at) % n
-        if (diff > n / 2f) diff -= n; if (diff < -n / 2f) diff += n
+        var diff = if (loop) (sel - at) % n else sel - at
+        if (!loop) Unit else if (diff > n / 2f) diff -= n else if (diff < -n / 2f) diff += n
         if (abs(diff) > 0.001f) rot.animateTo(at + diff)
     }
     BoxWithConstraints(Modifier.fillMaxWidth().height(312.dp).clipToBounds()) {
@@ -179,7 +181,7 @@ private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: Image
                             if (r < 84.dp.toPx()) press()
                             else if (r < 290.dp.toPx()) {
                                 val k = (rot.value + (Math.toDegrees(atan2(v.y, v.x).toDouble()) + 90).toFloat() / step).roundToInt()
-                                if (tap != null) tap!!(mod(k)) else select(mod(k))
+                                if (!there(k)) Unit else if (tap != null) tap!!(mod(k)) else select(mod(k))
                             }
                         },
                     )
@@ -193,7 +195,7 @@ private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: Image
                         ch.consume()
                         if (abs(turn) < 90) {
                             val before = rot.value.roundToInt()
-                            scope.launch { rot.snapTo(rot.value - turn / step) }
+                            scope.launch { (rot.value - turn / step).let { rot.snapTo(if (loop) it else it.coerceIn(0f, items.size - 1f)) } }
                             if (rot.value.roundToInt() != before) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                     }
@@ -202,6 +204,7 @@ private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: Image
             val c = Offset(cx.toPx(), cy.toPx())
             val from = floor(rot.value).toInt() - 2
             for (k in from..from + 5) {
+                if (!there(k)) continue
                 val off = k - rot.value
                 val mid = -90f + off * step
                 val big = (1 - abs(off)).coerceIn(0f, 1f) * 20.dp.toPx()
@@ -217,14 +220,14 @@ private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: Image
         val from = floor(rot.value).toInt() - 2
         for (k in from..from + 5) {
             val off = k - rot.value
-            if (abs(off) > 2.3f) continue
+            if (abs(off) > 2.3f || !there(k)) continue
             val m = Math.toRadians((-90 + off * step).toDouble())
             val len = if (abs(off) < 1.5f) 196 else 163
             val s = items[mod(k)]
             val on = abs(off) < 0.5f
             val fg = if (s.color == Red || s.color == Green) Color.White else Ink
             Column(
-                Modifier.offset(cx + (len * cos(m)).dp - 50.dp, cy + (len * sin(m)).dp - (if (s.value.isEmpty()) 34 else 42).dp).width(100.dp).rotate(off * step * .8f)
+                Modifier.offset(cx + (len * cos(m)).dp - 60.dp, cy + (len * sin(m)).dp - (if (s.value.isEmpty()) 34 else 42).dp).width(120.dp).rotate(off * step * .8f)
                     .semantics(mergeDescendants = true) { role = Role.Tab; selected = on; onClick(s.label) { (onTap ?: onSel)(mod(k)); true } },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -313,7 +316,7 @@ private fun DrDays(d: Dash, acts: Acts, start: java.time.LocalDate) {
         val sport = d.sportOn(t).maxByOrNull { it.minutes }
         Spoke("${t.short} ${t.dayOfMonth}.", sport?.let { workoutIcon(it.type) } ?: if (t == d.today) Icons.Rounded.Today else if (d.eatenOn(t) > 0) Icons.Rounded.Restaurant else Icons.Rounded.Remove, listOf(Yellow, Blue, Pink, Red)[i % 4], value = if (d.simple || d.eatenOn(t) < 1) "" else n0(d.eatenOn(t)))
     } }
-    Frame(Sand, wheel = { Wheel(items, at, { at = it }, Icons.AutoMirrored.Rounded.KeyboardReturn, "Zurück", acts.back) }) {
+    Frame(Sand, wheel = { Wheel(items, at, { at = it }, Icons.AutoMirrored.Rounded.KeyboardReturn, "Zurück", acts.back, loop = false) }) {
         Top(dayTitle(day, d.today), acts)
         DayBody(WHEEL_SKIN, d, acts, day)
     }

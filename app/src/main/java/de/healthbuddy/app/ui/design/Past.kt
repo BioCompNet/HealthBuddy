@@ -202,7 +202,7 @@ internal fun DayStrip(s: Skin, d: Dash, sel: LocalDate? = null, all: Boolean = f
 internal fun SportRow(s: Skin, d: Dash, w: Workout, acts: Acts, withDay: Boolean = true) =
     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).tile(Color.Transparent, 10, "${w.type} ansehen") { acts.session(w) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Sign(s, workoutIcon(w.type), s.sport)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row { T(w.type, 17, weight = FontWeight.Bold, modifier = Modifier.weight(1f), lines = 1); T(if (withDay) dayShort(w.start.toLocalDate(), d.today) else clock(w.start.toLocalTime()), 15, s.mute, lines = 1) }
             T(w.facts(), 15, s.mute, FontWeight.Medium, lines = 1)
         }
@@ -248,17 +248,18 @@ internal class Glance(val icon: ImageVector, val label: String, val value: Strin
 internal fun glance(d: Dash, acts: Acts, go: (String) -> Unit = acts.open): List<Glance> = buildList {
     val week = d.last7
     val nights = week.map { d.sleepOn(it)?.toDouble() ?: 0.0 }
-    add(Glance(Icons.Rounded.Bedtime, "Schlaf", d.sleepMin?.let { "${hm(it.toInt())} h" } ?: "–", d.sleepVs?.first?.substringBefore(" deinem")?.let { if (it == "wie sonst") it else "$it Schnitt" } ?: if (d.nights.isEmpty()) "keine Nacht da" else if (d.sleepMin == null) "heute noch nichts" else "letzte Nacht", { it.sleep }, nights) { go("sleep") })
+    add(Glance(Icons.Rounded.Bedtime, "Schlaf", d.sleepMin?.let { "${hm(it.toInt())} h" } ?: "–", d.sleepVs?.first?.substringBefore(" deinem")?.replace("unter", "weniger")?.replace("über", "mehr") ?: if (d.sleepMin != null) "letzte Nacht" else if (d.nights.isEmpty()) "keine Nacht da" else "heute offen", { it.sleep }, nights) { go("sleep") })
     val min = d.minutesOn(d.today)
     val name = d.sportOn(d.today).maxByOrNull { it.minutes }?.type
     add(Glance(name?.let { workoutIcon(it) } ?: Icons.AutoMirrored.Rounded.DirectionsRun, "Sport", if (min > 0) "$min min" else "${n0(d.sportWeek().sum())} min", if (min > 0) name ?: "heute" else "in 7 Tagen", { it.sport }, d.sportWeek()) { go("sport") })
     add(Glance(Icons.Rounded.EggAlt, "Eiweiß", if (d.simple) (if (d.proteinShare >= .95f) "genug" else "noch offen") else "${n0(d.protein)} g", if (d.simple) "für heute" else "von ${d.proteinGoal} g", { it.protein }, if (d.simple) emptyList() else week.map { d.proteinOn(it) }) { acts.classic("protein") })
-    add(Glance(Icons.Rounded.MonitorWeight, "Gewicht", d.kg?.let { "${n1(it)} kg" } ?: "–", d.remaining?.let { "noch ${kgText(it)} kg" } ?: if (d.kg == null) "noch nie gewogen" else "zuletzt", { it.weight }, d.weights.takeLast(7).map { it.second }, true) { go("weight") })
+    add(Glance(Icons.Rounded.MonitorWeight, "Gewicht", d.kg?.let { "${n1(it)} kg" } ?: "–", d.remaining?.let { "noch ${kgText(it)} kg" } ?: if (d.kg == null) "eintragen" else "zuletzt", { it.weight }, d.weights.takeLast(7).map { it.second }, true) { go("weight") })
     add(Glance(Icons.AutoMirrored.Rounded.DirectionsWalk, "Schritte", n0(d.steps.toDouble()), "von ${n0(d.stepGoal.toDouble())}", { it.sport }, week.map { d.stepsOn(it).toDouble() }, onClick = acts.stepsInfo))
     add(Glance(Icons.Rounded.WaterDrop, "Wasser", liters(d.waterMl), "von ${liters(d.waterGoal)}", { it.water }, onClick = acts.waterInfo))
     add(Glance(Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", d.recoveryHint ?: "braucht Schlaf", { it.weight }) { acts.classic("recovery") })
     if (!d.simple) add(Glance(Icons.Rounded.Bolt, "Aktiv", "${n0(d.activeKcal)} kcal", "von ${n0(d.activeGoal.toDouble())}", { it.protein }, week.map { if (it == d.today) d.activeKcal else d.totals(it)?.activeKcal ?: 0.0 }) { acts.classic("sport") })
     if (!d.simple) add(Glance(Icons.Rounded.Flag, "Ziel", d.trend?.forecast?.let { dayMonth(it) } ?: "offen", if (d.trend?.forecast != null) "bei dem Tempo" else "keine Prognose", { it.weight }) { acts.classic("trend") })
+    if (!d.simple) add(Glance(Icons.Rounded.CalendarMonth, "Woche", d.avgOf { d.eatenOn(it) }?.let { "Ø ${n0(it)}" } ?: "–", "kcal am Tag", { it.food }, week.map { d.eatenOn(it) }) { acts.classic("week") })
     d.fasting?.let { f -> add(Glance(Icons.Rounded.Timer, "Fasten", "${f.clock} h", if (f.done) "geschafft" else "von ${f.goalHours} h", { it.protein }) { acts.classic("fasting") }) }
 }
 
