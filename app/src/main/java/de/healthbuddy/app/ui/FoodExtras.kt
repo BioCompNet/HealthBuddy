@@ -270,7 +270,7 @@ internal fun RecipesCard(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(r.name, fontWeight = FontWeight.Bold, color = Ink)
-                            Text("1 Portion: ${k(r.kcalPerPortion)} · ${p(r.proteinPerPortion)} · ${r.items.size} Zutaten", fontSize = 11.5.sp, color = Soft)
+                            Text("1 Portion: ${k(r.kcalPerPortion)} · ${p(r.proteinPerPortion)}", fontSize = 11.5.sp, color = Soft)
                         }
                         TextButton(onClick = { onEdit(r) }) { Text("Ändern", fontSize = 12.sp) }
                     }

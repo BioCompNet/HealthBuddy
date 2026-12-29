@@ -45,9 +45,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.healthbuddy.app.HealthConnectManager
@@ -159,7 +162,7 @@ internal fun RecipeCheckCard(
             if (photos.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 photos.forEachIndexed { n, p ->
                     Box(
-                        Modifier.weight(1f).height(120.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFDFE9EF))
+                        Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFDFE9EF))
                             .clickable(onClickLabel = "Foto größer ansehen") { zoom = p },
                     ) {
                         Image(remember(p) { p.asImageBitmap() }, "Foto vom Rezept, Seite ${n + 1}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -171,23 +174,30 @@ internal fun RecipeCheckCard(
                 draft.name, { onChange(draft.copy(name = it)) }, label = { Text("Name des Rezepts") }, singleLine = true,
                 shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
             )
+            val ask = RecipeScan.toAsk(draft)
             draft.items.forEachIndexed { i, z ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable(onClickLabel = "${z.food.name} ändern") { edit = i }.padding(vertical = 5.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClickLabel = "${z.food.name} ändern") { edit = i }.padding(vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(z.emoji, fontSize = 18.sp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(z.text, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = scheme.onSurface)
                         val g = "${z.food.grams.roundToInt()} "
-                        when {
-                            !z.sure -> Text("unsicher gelesen, bitte prüfen", fontSize = 12.sp, color = warnColor(), fontWeight = FontWeight.SemiBold)
-                            z.food.grams >= 1 && !z.text.startsWith(g) -> Text("etwa $g${de.healthbuddy.app.food.Units.short(z.food.name)}", fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                        }
+                        Text(
+                            buildAnnotatedString {
+                                append(z.text)
+                                if (z.food.grams >= 1 && !z.text.startsWith(g)) withStyle(SpanStyle(fontWeight = FontWeight.Normal, fontSize = 12.sp, color = scheme.onSurfaceVariant)) {
+                                    append("  etwa $g${de.healthbuddy.app.food.Units.short(z.food.name)}")
+                                }
+                            },
+                            fontWeight = FontWeight.Bold, fontSize = 14.5.sp, lineHeight = 19.sp, color = scheme.onSurface,
+                        )
+                        if (!z.sure) Text("unsicher gelesen, bitte prüfen", fontSize = 12.sp, lineHeight = 15.sp, color = warnColor(), fontWeight = FontWeight.SemiBold)
                     }
                     Text((if (z.known) "" else "≈ ") + n0(z.food.kcal) + " kcal", fontSize = 13.5.sp, color = scheme.onSurfaceVariant)
                 }
+                if (i in ask) AskAmount(z, { g -> put(i, z.withGrams(g, z.text)) }) { edit = i }
                 HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
             }
             Row(Modifier.fillMaxWidth()) {
@@ -195,9 +205,8 @@ internal fun RecipeCheckCard(
                 Spacer(Modifier.weight(1f))
                 if (photos.size in 1..2) TextButton(onClick = onPage) { Text("📷 Nächste Seite") }
             }
-            RecipeScan.toAsk(draft).forEach { i -> AskAmount(draft.items[i], { g -> put(i, draft.items[i].withGrams(g, draft.items[i].text)) }) { edit = i } }
             val ready = draft.name.isNotBlank() && draft.items.isNotEmpty()
-            RecipeButton(if (draft.items.isEmpty()) "Bitte eine Zutat eintragen" else if (ready) "Weiter" else "Bitte noch den Namen eintragen", Modifier.padding(top = 10.dp), ready, onClick = onNext)
+            RecipeButton(if (draft.items.isEmpty()) "Bitte eine Zutat eintragen" else if (ready) "Weiter" else "Bitte noch den Namen eintragen", Modifier.padding(top = 2.dp), ready, onClick = onNext)
             Hint(if (draft.items.all { it.known }) "Antippen ändert Zutat oder Menge." else "Antippen ändert Zutat oder Menge. ≈ ist geschätzt.")
         }
     }
@@ -216,8 +225,8 @@ internal fun RecipeCheckCard(
 @Composable
 private fun AskAmount(z: Ingredient, onGrams: (Double) -> Unit, onOther: () -> Unit) {
     val dark = Color(0xFF6B4700)
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFFFF0CF)).padding(12.dp)) {
-        Text("${z.food.name}: Im Rezept steht keine Menge. Wie viel nimmst du?", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = dark)
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFFFF0CF)).padding(10.dp)) {
+        Text("Ohne Menge im Rezept. Wie viel nimmst du?", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = dark)
         FlowRow(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val c = RecipeScan.choices(z)
             (c.map { (t, g) -> Triple(t, abs(g - z.food.grams) < 0.5) { onGrams(g) } } + Triple("Andere", c.none { abs(it.second - z.food.grams) < 0.5 } && z.food.grams > 0, onOther)).forEach { (t, on, tap) ->
