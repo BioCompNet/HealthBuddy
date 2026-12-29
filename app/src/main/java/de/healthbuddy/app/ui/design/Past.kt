@@ -109,7 +109,7 @@ internal fun PastPage(design: AppDesign, page: String, d: Dash, acts: Acts) {
         when {
             page == "trainings" -> TrainingsPage(s, d, acts)
             page.startsWith("nights") -> NightsPage(s, d, acts, dateIn(page))
-            else -> DaysPage(s, d, acts, dateIn(page) ?: d.today.minusDays(1))
+            else -> DaysPage(s, d, acts, dateIn(page) ?: d.today.minusDays(1), areaIn(page) == Area.FOOD)
         }
     }
 }
@@ -361,26 +361,46 @@ internal fun MoreWays(s: Skin, d: Dash, acts: Acts) {
 private class Slot(val type: Int, val label: String, val share: Double)
 private val SLOTS = listOf(Slot(MealType.MEAL_TYPE_BREAKFAST, "Frühstück", .25), Slot(MealType.MEAL_TYPE_LUNCH, "Mittag", .35), Slot(MealType.MEAL_TYPE_DINNER, "Abendessen", .30), Slot(MealType.MEAL_TYPE_SNACK, "Snacks", .10))
 
-/** Ein Tag im Einzelnen: Werte, Sport, Nacht und jede Mahlzeit zum Ändern und Löschen. */
+/** Ein Tag im Einzelnen: Werte, Sport, Nacht und jede Mahlzeit zum Ändern und Löschen. [foodFirst]: die Mahlzeiten stehen oben. */
 @Composable
-internal fun DayBody(s: Skin, d: Dash, acts: Acts, day: LocalDate) {
+internal fun DayBody(s: Skin, d: Dash, acts: Acts, day: LocalDate, foodFirst: Boolean = false, onWeight: () -> Unit = { acts.open("weight") }) {
     val eaten = d.eatenOn(day); val sport = d.sportOn(day); val sleep = d.sleepOn(day); val kg = d.kgOn(day)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         RowOf(8) {
             val ok = d.kcalOk(day)
-            Value(s, if (d.simple) "Essen" else "kcal", if (eaten < 1) "–" else if (d.simple) (if (ok == true) "passt" else "naja") else n0(eaten), if (d.simple || eaten < 1) "" else "von ${n0(d.budgetOn(day))}") { if (day == d.today) acts.todayInfo() else acts.tab(1, null) }
-            Value(s, "Eiweiß", if (eaten < 1) "–" else if (d.simple) (if (d.proteinOn(day) >= d.proteinGoal * .8) "gut" else "wenig") else "${n0(d.proteinOn(day))} g", if (d.simple || eaten < 1) "" else "von ${d.proteinGoal} g") { acts.classic("protein") }
-            Value(s, "Schritte", d.stepsOn(day).takeIf { it > 0 }?.let { n0(it.toDouble()) } ?: "–", "von ${n0(d.stepGoal.toDouble())}", acts.stepsInfo)
+            Value(s, if (d.simple) "Essen" else "kcal", if (eaten < 1) "–" else if (d.simple) (if (ok == true) "passt" else "naja") else n0(eaten), if (d.simple || eaten < 1) "" else "von ${n0(d.budgetOn(day))}") { tellFood(d, acts, day) }
+            Value(s, "Eiweiß", if (eaten < 1) "–" else if (d.simple) (if (d.proteinOn(day) >= d.proteinGoal * .8) "gut" else "wenig") else "${n0(d.proteinOn(day))} g", if (d.simple || eaten < 1) "" else "von ${d.proteinGoal} g") { tellProtein(d, acts, day) }
+            Value(s, "Schritte", d.stepsOn(day).takeIf { it > 0 }?.let { n0(it.toDouble()) } ?: "–", "von ${n0(d.stepGoal.toDouble())}") { tellSteps(d, acts, day) }
         }
+        if (foodFirst) DayMeals(s, d, acts, day)
         RowOf(8) {
             Value(s, "Schlaf", sleep?.let { "${hm(it)} h" } ?: "–", d.night(day)?.let { "${clock(it.start.toLocalTime())} bis ${clock(it.end.toLocalTime())}" } ?: "Nacht davor") { acts.open("nights:$day") }
             Value(s, "Sport", if (sport.isEmpty()) "–" else "${sport.sumOf { it.minutes }} min", (d.credit[day] ?: 0.0).takeIf { it >= 1 && !d.simple && day != d.today }?.let { "+${n0(it)} kcal" } ?: if (sport.isEmpty()) "Pause" else if (sport.size == 1) "1 Einheit" else "${sport.size} Einheiten") { if (sport.size == 1) acts.session(sport[0]) else acts.open("trainings") }
-            Value(s, "Gewicht", kg?.let { "${n1(it)}" } ?: "–", if (kg == null) "nicht gewogen" else "kg") { acts.open("weight") }
+            Value(s, "Gewicht", kg?.let { "${n1(it)}" } ?: "–", if (kg == null) "nicht gewogen" else "kg", onWeight)
         }
         if (sport.isNotEmpty()) Card(s) { sport.forEach { SportRow(s, d, it, acts, withDay = false) } }
         SkinAdd(s, "Sport", d, day) { acts.sportOn(day) }
-        DayMeals(s, d, acts, day)
+        if (!foodFirst) DayMeals(s, d, acts, day)
     }
+}
+
+/** Was hinter kcal, Eiweiß und Schritten eines Tages steckt: heute die eigene Seite, sonst die Werte genau dieses Tages. */
+internal fun tellFood(d: Dash, acts: Acts, day: LocalDate) = if (day == d.today) acts.todayInfo() else {
+    val bonus = d.budgetOn(day) - d.kcalGoal
+    val sum = if (d.eatenOn(day) < 1) "An diesem Tag ist nichts eingetragen." else if (d.simple) "" else "Zusammen ${n0(d.eatenOn(day))} von ${n0(d.budgetOn(day))} kcal" + if (bonus >= 1) ", davon ${n0(bonus)} durch Sport." else "."
+    acts.explain("🍽️", "Gegessen, ${dayShort(day, d.today)}", (d.perMeal(day) { "${n0(it.sumOf { f -> f.kcal })} kcal" } + sum).filter { it.isNotEmpty() }.joinToString("\n"))
+}
+internal fun tellProtein(d: Dash, acts: Acts, day: LocalDate) = if (day == d.today) acts.classic("protein") else {
+    val sum = if (d.eatenOn(day) < 1) "An diesem Tag ist nichts eingetragen." else if (d.simple) (if (d.proteinOn(day) >= d.proteinGoal * .8) "An diesem Tag war es genug Eiweiß." else "An diesem Tag war es eher wenig Eiweiß.") else "Zusammen ${n0(d.proteinOn(day))} von ${d.proteinGoal} g."
+    acts.explain("🥚", "Eiweiß, ${dayShort(day, d.today)}", ((if (d.simple) emptyList() else d.perMeal(day) { "${n0(it.sumOf { f -> f.proteinG })} g" }) + sum).joinToString("\n"))
+}
+internal fun tellSteps(d: Dash, acts: Acts, day: LocalDate) = if (day == d.today) acts.stepsInfo() else {
+    val n = d.stepsOn(day); val goal = n0(d.stepGoal.toDouble())
+    acts.explain("👟", "Schritte, ${dayShort(day, d.today)}", if (n < 1) "Für diesen Tag sind keine Schritte da." else "${n0(n.toDouble())} Schritte, " + if (n >= d.stepGoal) "Ziel von $goal erreicht." else "dein Ziel sind $goal.")
+}
+/** Je Mahlzeit eine Zeile, ohne Zahlen nur der Name dessen, was es gab. */
+private fun Dash.perMeal(day: LocalDate, value: (List<FoodEntry>) -> String): List<String> = SLOTS.mapNotNull { s ->
+    foodsOn(day).orEmpty().filter { it.mealType == s.type || (s.type == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }.takeIf { it.isNotEmpty() }?.let { l -> "${s.label}: ${if (simple) l.joinToString(", ") { it.name } else value(l)}" }
 }
 
 /** Die Mahlzeiten eines Tages, jede zum Ändern und Löschen. Lädt den Tag bei Bedarf nach. */
@@ -434,7 +454,7 @@ private fun Meal(s: Skin, d: Dash, acts: Acts, day: LocalDate, slot: Slot, all: 
 }
 
 @Composable
-private fun DaysPage(s: Skin, d: Dash, acts: Acts, start: LocalDate) {
+private fun DaysPage(s: Skin, d: Dash, acts: Acts, start: LocalDate, foodFirst: Boolean) {
     var at by rememberSaveable { mutableStateOf(start.toString()) }
     val day = LocalDate.parse(at); val first = d.pastDays.first()
     val go = { to: LocalDate -> at = to.coerceIn(minOf(first, start), d.today).toString() }
@@ -447,7 +467,7 @@ private fun DaysPage(s: Skin, d: Dash, acts: Acts, start: LocalDate) {
     }) {
         Head(s, dayTitle(day, d.today), acts.back)
         DayStrip(s, d, day, all = true, onDay = go)
-        DayBody(s, d, acts, day)
+        DayBody(s, d, acts, day, foodFirst)
     }
 }
 

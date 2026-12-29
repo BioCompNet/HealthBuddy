@@ -103,7 +103,7 @@ internal fun Drehrad(page: String, d: Dash, acts: Acts) = DesignText(Bricolage, 
         page == "forecast" -> CompositionLocalProvider(LocalRad provides STYLE) { ForecastPage(d, acts) }
         page == "stats" -> CompositionLocalProvider(LocalRad provides STYLE) { StatsPage(d, acts) }
         page.startsWith("measure") -> CompositionLocalProvider(LocalRad provides STYLE) { MeasurePage(d, acts, BodyPart.entries.firstOrNull { it.name == page.substringAfter(':', "") }) }
-        page == "week" || page.startsWith("day") -> CompositionLocalProvider(LocalRad provides STYLE) { AreaDays(d, acts, areaIn(page), dateIn(page) ?: d.today) { DayBody(WHEEL_SKIN, d, acts, it) } }
+        page == "week" || page.startsWith("day") -> CompositionLocalProvider(LocalRad provides STYLE) { AreaDays(d, acts, areaIn(page), dateIn(page) ?: d.today) { day -> DayBody(WHEEL_SKIN, d, acts, day) { acts.open(if (d.kgOn(day) != null) daysOf(Area.BODY, day) else "body") } } }
         else -> DrHome(page, d, acts)
     }
 }
@@ -214,7 +214,7 @@ private fun DrEat(d: Dash, acts: Acts) {
             IconBox(Icons.Rounded.Add, "250 ml Wasser dazu", 42, 21, Ink, Color.White) { acts.water(250) }
         }
     }
-    DayStrip(WHEEL_SKIN, d) { acts.open("day:$it") }
+    DayStrip(WHEEL_SKIN, d) { acts.open(daysOf(Area.FOOD, it)) }
     Extras(WHEEL_SKIN, d, acts)
 }
 

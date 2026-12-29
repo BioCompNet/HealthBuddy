@@ -125,7 +125,7 @@ internal fun AreaDays(d: Dash, acts: Acts, start: Area, first: LocalDate, all: @
     val now = i == days.lastIndex
     RadFrame(if (v != null) area.tint else TURN[i % 4].tint, "$area $day", below = rad.wheel.height, head = {
         HeadTitle(if (day == d.today) "Heute" else if (day == d.today.minusDays(1)) "Gestern" else "${day.short}, ${day.dayOfMonth}.${day.monthValue}.")
-        HeadButton(Icons.Rounded.CalendarMonth, "Alle Tage") { acts.tab(1, null) }; HeadButton(Icons.Rounded.Close, "Schließen", acts.back)
+        HeadButton(Icons.Rounded.CalendarMonth, "Alle Tage") { when (area) { Area.SPORT -> acts.open("trainings"); Area.SLEEP -> acts.open("nights"); Area.CYCLE -> acts.open("cyclecal"); else -> acts.tab(1, null) } }; HeadButton(Icons.Rounded.Close, "Schließen", acts.back)
     }, wheel = { bg -> Wheel(items, i, { want = days[it].toString() }, if (now) Icons.AutoMirrored.Rounded.KeyboardReturn else Icons.Rounded.Today, if (now) "Zurück" else "Zum letzten Tag", { if (now) acts.back() else want = days.last().toString() }, loop = false, look = rad.wheel, ground = bg) }) {
         val chips = listOf(Area.ALL to "Alles") + views.map { it.area to it.area.label }
         // Der gewählte Bereich soll in der Reihe zu sehen sein
@@ -171,8 +171,8 @@ private val skin @Composable get() = skinOf(if (LocalRad.current.radius == RAD_S
 internal fun FoodDay(d: Dash, acts: Acts, day: LocalDate) {
     val e = d.eatenOn(day); val ok = d.kcalOk(day)
     Pair2 {
-        Box(Modifier.weight(1f)) { Kachel(LocalRad.current.paint(Area.FOOD), Icons.Rounded.Restaurant, "Gegessen", if (e < 1) "–" else if (d.simple) (if (ok == true) "passt" else "eingetragen") else n0(e), if (e < 1) "nichts eingetragen" else if (d.simple) "" else "von ${n0(d.budgetOn(day))} kcal", big = if (d.simple) 25 else 31, onClick = { if (day == d.today) acts.todayInfo() else acts.tab(1, null) }) }
-        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.EggAlt, "Eiweiß", if (e < 1) "–" else if (d.simple) (if (d.proteinOn(day) >= d.proteinGoal * .8) "gut" else "eher wenig") else "${n0(d.proteinOn(day))} g", if (d.simple) "" else "von ${d.proteinGoal} g", big = if (d.simple) 25 else 31, onClick = { acts.classic("protein") }) }
+        Box(Modifier.weight(1f)) { Kachel(LocalRad.current.paint(Area.FOOD), Icons.Rounded.Restaurant, "Gegessen", if (e < 1) "–" else if (d.simple) (if (ok == true) "passt" else "eingetragen") else n0(e), if (e < 1) "nichts eingetragen" else if (d.simple) "" else "von ${n0(d.budgetOn(day))} kcal", big = if (d.simple) 25 else 31, onClick = { tellFood(d, acts, day) }) }
+        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.EggAlt, "Eiweiß", if (e < 1) "–" else if (d.simple) (if (d.proteinOn(day) >= d.proteinGoal * .8) "gut" else "eher wenig") else "${n0(d.proteinOn(day))} g", if (d.simple) "" else "von ${d.proteinGoal} g", big = if (d.simple) 25 else 31, onClick = { tellProtein(d, acts, day) }) }
     }
     DayMeals(skin, d, acts, day)
 }
@@ -191,8 +191,8 @@ private fun SportDay(d: Dash, acts: Acts, day: LocalDate) {
     SkinAdd(skin, "Sport", d, day) { acts.sportOn(day) }
     val s = d.stepsOn(day); val a = if (day == d.today) d.activeKcal else d.totals(day)?.activeKcal ?: 0.0
     Pair2 {
-        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.AutoMirrored.Rounded.DirectionsWalk, "Schritte", if (s > 0) n0(s.toDouble()) else "–", if (s >= d.stepGoal) "Ziel erreicht" else "von ${n0(d.stepGoal.toDouble())}", onClick = acts.stepsInfo) }
-        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Bolt, "Aktiv", if (a < 1) "–" else if (d.simple) (if (a >= d.activeGoal) "geschafft" else "bewegt") else "${n0(a)} kcal", if (d.simple) "Bewegung am Tag" else "von ${n0(d.activeGoal.toDouble())}", big = 29, onClick = { acts.classic("sport") }) }
+        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.AutoMirrored.Rounded.DirectionsWalk, "Schritte", if (s > 0) n0(s.toDouble()) else "–", if (s >= d.stepGoal) "Ziel erreicht" else "von ${n0(d.stepGoal.toDouble())}", onClick = { tellSteps(d, acts, day) }) }
+        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Bolt, "Aktiv", if (a < 1) "–" else if (d.simple) (if (a >= d.activeGoal) "geschafft" else "bewegt") else "${n0(a)} kcal", if (d.simple) "Bewegung am Tag" else "von ${n0(d.activeGoal.toDouble())}", big = 29, onClick = { if (day == d.today) acts.classic("sport") else acts.explain("⚡", "Aktiv, ${dayShort(day, d.today)}", if (a < 1) "Für diesen Tag ist keine Bewegung gemessen." else if (d.simple) "An diesem Tag hast du dich bewegt." else "${n0(a)} kcal durch Bewegung, dein Ziel sind ${n0(d.activeGoal.toDouble())} kcal am Tag.") }) }
     }
 }
 

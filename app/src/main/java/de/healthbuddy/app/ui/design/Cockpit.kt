@@ -558,7 +558,7 @@ private fun monthRows(d: Dash) = (3 downTo 0).map { k ->
 @Composable
 private fun CkTech(d: Dash, acts: Acts, onHome: () -> Unit) = Page(Bg) {
     Hd("Technik", d.version, onHome)
-    d.costs?.let { c -> C(label = "KI und Kosten", onClick = { acts.tab(3, "ai") }) {
+    d.costs?.let { c -> C(label = "KI und Kosten", onClick = { acts.tab(3, "costs") }) {
         T("KI-Kosten in diesem Monat", 15, Mute)
         Row(verticalAlignment = Alignment.Bottom) { T("${usd(c.monthUsd)} $", 42, weight = FontWeight.Bold); T("von ${usd(c.limitUsd)} $ Grenze", 15, Mute, modifier = Modifier.padding(start = 10.dp, bottom = 9.dp)) }
         Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(14.dp).clip(CircleShape).background(Off)) { Box(Modifier.fillMaxWidth(c.monthShare.toFloat().coerceIn(0f, 1f)).height(14.dp).background(Lime)) }
