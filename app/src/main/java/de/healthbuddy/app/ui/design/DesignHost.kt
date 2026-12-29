@@ -56,6 +56,7 @@ import de.healthbuddy.app.ui.AppDesign
 import de.healthbuddy.app.ui.AppTheme
 import de.healthbuddy.app.ui.InfoWindow
 import de.healthbuddy.app.ui.ScreenActions
+import de.healthbuddy.app.ui.asTemplate
 import de.healthbuddy.app.ui.SheetDialog
 import de.healthbuddy.app.ui.startBarcodeScan
 import java.time.LocalDate
@@ -64,7 +65,7 @@ import java.time.ZoneId
 
 /** Ein Design mit einer seiner Seiten zeichnen. Ohne ViewModel, damit sich alles als Bild prüfen lässt. */
 @Composable
-internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = when (design) {
+internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = if (isPastPage(page) && !(design == AppDesign.DREHRAD && page.startsWith("day"))) PastPage(design, page, d, acts) else when (design) {
     AppDesign.COCKPIT -> Cockpit(page, d, acts)
     AppDesign.DREHRAD -> Drehrad(page, d, acts)
     AppDesign.BAUSTEINE -> Bausteine(page, d, acts)
@@ -75,7 +76,7 @@ internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = 
 /** Fenster, die der Startbildschirm für alle Designs bereithält. */
 internal class HostHooks(
     val workout: () -> Unit, val editFood: (FoodEntry) -> Unit, val review: () -> Unit, val recipes: (Int) -> Unit, val ownFoods: (Int) -> Unit,
-    val dishes: (Int) -> Unit, val adjust: () -> Unit,
+    val dishes: (Int) -> Unit, val adjust: () -> Unit, val manual: (Int) -> Unit = {},
 )
 
 private fun onFoodPage(vm: MainViewModel) = vm.detail == "d:food" || vm.detail == "d:other"
@@ -136,10 +137,24 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
             else vm.designMeal = MEALS[(MEALS.indexOf(vm.designMeal) + 1) % MEALS.size]
         },
         editFood = hooks.editFood,
+        deleteFood = { vm.deleteFood(it) },
+        needDay = { vm.needDay(it) },
+        likeYesterday = { vm.collect(vm.yesterdayFoods.filter { it.mealType == d.meal || (d.meal == 4 && it.mealType == 0) }.map { it.asTemplate() }, d.meal) },
+        manualFood = { hooks.manual(d.meal) },
+        ownFoods = { hooks.ownFoods(d.meal) },
+        menuPhoto = { vm.menuMeal = d.meal; actions.menuCamera() },
+        gallery = { meal(); actions.gallery() },
+        ideas = { vm.suggestOpen = true },
+        streakInfo = {
+            vm.window = InfoWindow.Explain("🔥", "Deine Serie", "Jeder Tag mit einem Eintrag zählt. Ein Tag Pause pro Woche ist mit dem Joker okay.", value = if (d.streak == 1) "1 Tag" else "${d.streak} Tage")
+        },
+        medalInfo = { vm.window = InfoWindow.Medal },
+        stepDone = vm::stepDone,
+        otherStep = vm::otherStep,
         water = { vm.addWater(it) },
         waterInfo = { vm.window = InfoWindow.Water },
         stepsInfo = { vm.window = InfoWindow.Steps },
-        dayInfo = { vm.window = InfoWindow.Day(it) },
+        dayInfo = { vm.openDetail("d:day:$it") },
         todayInfo = { vm.window = InfoWindow.Today },
         weightInfo = { vm.window = InfoWindow.Weight },
         addWeight = { vm.addWeight(it) },
@@ -166,6 +181,7 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
             when (it) {
                 "history" -> vm.jumpTo(1); "body" -> vm.jumpTo(2); "settings" -> vm.jumpTo(3); "own" -> hooks.ownFoods(HealthConnectManager.guessMealType()); "recipes" -> hooks.recipes(HealthConnectManager.guessMealType())
                 "ideas" -> vm.suggestOpen = true; "fridge" -> actions.fridgeCamera(); "gallery" -> { vm.pendingMealType = null; actions.gallery() }
+                "days" -> vm.openDetail("d:day:${LocalDate.now().minusDays(1)}"); "trainings" -> vm.openDetail("d:trainings"); "nights" -> vm.openDetail("d:nights")
                 "refresh" -> vm.resync(actions.requestHealthPermissions)
                 else -> vm.openDetail(it)
             }
@@ -182,12 +198,18 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
     val today = LocalDate.now()
     val gain = p.direction == GoalDirection.GAIN
     val teen = p.age in 1..17
+    val explain = { e: String, t: String, x: String -> vm.window = InfoWindow.Explain(e, t, x) }
     val notices = buildList {
         vm.updater.offer?.let { add(Notice("Neue Version ist da") { vm.window = InfoWindow.Update }) }
         if (!vm.basket.isEmpty) add(Notice("${vm.basket.countText} gesammelt, noch nicht eingetragen") { openFoodPage(vm, vm.basket.meal) })
         vm.illness?.let { add(Notice(it.title) { vm.openDetail("recovery") }) }
         if (home.adjustNote != null) add(Notice(if (home.adjustOfferKcal > 0) "Vorschlag für dein Tagesziel ansehen" else "Dein Tagesziel wurde angepasst") { hooks.adjust() })
         if (vm.toReview.isNotEmpty() && LocalTime.now().hour >= 18) add(Notice(if (vm.toReview.size == 1) "1 Schätzung von heute prüfen" else "${vm.toReview.size} Schätzungen von heute prüfen", hooks.review))
+        if (home.welcomeBack) add(Notice("Schön, dass du wieder da bist") { explain("👋", "Schön, dass du wieder da bist", "Pausen gehören dazu. Trag heute einfach eine Mahlzeit ein, das reicht für den Neustart.") })
+        val sleepy = home.hungerHint ?: home.sleepHint?.let { "Mehr Schlaf hilft" to it }
+        sleepy?.let { (t, x) -> add(Notice(t) { explain("🌙", t, x) }) }
+        home.weightHint?.let { (t, x) -> add(Notice(t) { explain("💧", t, x) }) }
+        if (s.foods.isNotEmpty() && LocalTime.now().hour >= 16 && (vm.kcalLeft >= 150 || gain)) add(Notice("Was passt heute noch?") { vm.suggestOpen = true })
         if (vm.week != null && today.dayOfWeek.value in listOf(1, 7)) add(Notice("Dein Wochenbericht ist da") { vm.openDetail("week") })
     }
     return Dash(
@@ -197,7 +219,9 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         waterMl = vm.waterOwnMl + vm.waterOtherMl, waterGoal = Hydration.goalMl(p.sex, p.age, s.workouts.sumOf { it.minutes }),
         weights = vm.weights.groupBy { it.time.atZone(ZoneId.systemDefault()).toLocalDate() }.map { (day, l) -> day to l.last().kg }.sortedBy { it.first },
         startKg = p.startWeightKg.toDouble(), targetKg = p.targetWeightKg.toDouble(), trend = vm.trend, readiness = vm.readiness, illness = vm.illness,
-        sleep = vm.sleepReport?.takeIf { s.sleepMinutes == null || it.night.date == today }, sport = vm.sportReport, trainings = vm.trainings, pulse = vm.dayPulse, history = vm.history, credit = vm.creditByDay, week = vm.week, streak = home.streak.days,
+        sleep = vm.sleepReport?.takeIf { s.sleepMinutes == null || it.night.date == today }, sport = vm.sportReport, trainings = vm.trainings, pulse = vm.dayPulse, history = vm.history, credit = vm.creditByDay, week = vm.week, streak = home.streak.days, jokers = home.streak.jokersLeft,
+        medal = home.milestone?.let { m -> if (m.goalReached) "Ziel erreicht" to "ab jetzt halten" else "noch ${n1(m.remainingKg)} kg" to "bis zur Medaille" }, step = home.step, stepDone = home.stepDone,
+        activeKcal = s.activeBurnedKcal, activeGoal = p.activeGoalKcal, nights = vm.nights, days = vm.dayCache, yesterday = vm.yesterdayFoods, writes = vm.writes,
         strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, enduranceMin = vm.enduranceWeek, enduranceGoal = p.enduranceMinutesGoal,
         often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
         basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),
@@ -216,7 +240,7 @@ internal fun MenuCard(teen: Boolean, onClose: () -> Unit, onDesign: (AppDesign) 
         Text("Schließen", Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClose).padding(10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     }
     val entries = listOf(
-        "history" to "📈 Verlauf", "body" to "📏 Körper", "photos" to "📷 Fotos", "trend" to "🎯 Prognose", "protein" to "🥚 Eiweiß", "recovery" to "💚 Erholung", "sleep" to "🌙 Schlaf", "sport" to "🏃 Sport", "week" to "🗓️ Woche",
+        "days" to "📅 Vortage", "trainings" to "🏅 Alle Trainings", "nights" to "🛏️ Alle Nächte", "history" to "📈 Verlauf", "body" to "📏 Körper", "photos" to "📷 Fotos", "trend" to "🎯 Prognose", "protein" to "🥚 Eiweiß", "recovery" to "💚 Erholung", "sleep" to "🌙 Schlaf", "sport" to "🏃 Sport", "week" to "🗓️ Woche",
         "coach" to "💬 Coach", "ideas" to "🍽️ Was esse ich?", "fridge" to "🧊 Kühlschrank", "gallery" to "🖼️ Foto wählen", "recipes" to "🍲 Rezepte", "own" to "📦 Lebensmittel", "fasting" to "⏳ Fasten", "news" to "✨ Neues", "refresh" to "🔄 Neu laden", "settings" to "⚙️ Einstellungen",
     ).filter { !(teen && it.first == "fasting") }
     entries.chunked(2).forEach { two ->

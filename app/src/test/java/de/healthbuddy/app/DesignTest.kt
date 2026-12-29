@@ -14,6 +14,9 @@ import de.healthbuddy.app.plan.ShopGroup
 import de.healthbuddy.app.plan.WeekPlan
 import de.healthbuddy.app.ui.AppDesign
 import de.healthbuddy.app.ui.design.Board
+import de.healthbuddy.app.ui.design.pastDays
+import de.healthbuddy.app.ui.design.sportOn
+import de.healthbuddy.app.ui.design.stepsOn
 import de.healthbuddy.app.ui.design.TileKind
 import de.healthbuddy.app.ui.design.splitLead
 import org.junit.Assert.assertEquals
@@ -90,7 +93,7 @@ class DesignTest {
 
     @Test fun brett_packt_dicht_und_uebersteht_speichern() {
         val b = Board.DEFAULT
-        assertEquals(6, b.rows)
+        assertEquals(11, b.rows)
         assertEquals(b, Board.fromText(b.toText()))
         assertEquals(b, Board.fromText(""))
         val leer = TileKind.entries.fold(b) { x, k -> x.remove(k) }
@@ -142,5 +145,46 @@ class DesignTest {
         assertEquals(AppDesign.CLASSIC, AppDesign.of("GIBTSNICHT"))
         AppDesign.entries.forEach { assertEquals(it, AppDesign.of(it.name)) }
         assertFalse(AppDesign.entries.drop(1).any { it.scheme == null })
+    }
+
+    private val zone = java.time.ZoneId.systemDefault()
+    private fun entry(day: LocalDate, h: Int, title: String) = WorkoutEntry(title + h, title, 0, day.atTime(h, 0).atZone(zone).toInstant(), day.atTime(h, 40).atZone(zone).toInstant(), true, kcal = 200.0)
+
+    @Test fun vortage_zeigen_sport_ohne_doppelte() {
+        val gestern = mon.minusDays(1)
+        val d = de.healthbuddy.app.ui.design.Dash(
+            today = mon, trainings = listOf(de.healthbuddy.app.analysis.Workout("Gym", "", gestern.atTime(18, 5), 40)),
+            days = mapOf(gestern to DaySummary(steps = 9000, eatenKcal = 1800.0, workouts = listOf(entry(gestern, 18, "Gym"), entry(gestern, 7, "Laufen")))),
+            workouts = listOf(entry(mon, 8, "Schwimmen")),
+        )
+        assertEquals(listOf("Laufen", "Gym"), d.sportOn(gestern).map { it.type })
+        assertEquals(80, d.minutesOn(gestern))
+        assertEquals(1800.0, d.eatenOn(gestern), 0.1)
+        assertEquals(9000L, d.stepsOn(gestern))
+        // heute ist noch nicht in der Auswertung, gehört aber trotzdem in die Liste
+        assertEquals("Schwimmen", d.lastTraining!!.type)
+        assertEquals(28, d.pastDays.size)
+        assertEquals(mon, d.pastDays.last())
+    }
+
+    @Test fun fruehere_naechte_bleiben_ohne_die_letzte() {
+        val n = de.healthbuddy.app.analysis.SleepNight(mon.minusDays(1), mon.minusDays(2).atTime(23, 0), mon.minusDays(1).atTime(6, 30))
+        val d = de.healthbuddy.app.ui.design.Dash(today = mon, sleepMin = 400, sleep = null, nights = listOf(n))
+        assertEquals(450, d.sleepOn(mon.minusDays(1)))
+        assertEquals(400, d.sleepOn(mon))
+    }
+
+    @Test fun ueberblick_nennt_jedes_thema_auch_ohne_daten() {
+        val l = de.healthbuddy.app.ui.design.glance(de.healthbuddy.app.ui.design.Dash(today = mon), de.healthbuddy.app.ui.design.Acts())
+        assertEquals(listOf("Schlaf", "Sport", "Eiweiß", "Gewicht", "Schritte", "Wasser", "Erholung", "Aktiv", "Ziel", "Woche"), l.map { it.label })
+        // Modus ohne Zahlen: keine kcal und kein Eiweiß in Gramm
+        val s = de.healthbuddy.app.ui.design.glance(de.healthbuddy.app.ui.design.Dash(today = mon, simple = true, protein = 50.0), de.healthbuddy.app.ui.design.Acts())
+        assertTrue(s.none { "kcal" in it.value || it.value.endsWith(" g") })
+    }
+
+    @Test fun seitennamen_mit_datum() {
+        assertEquals(mon, de.healthbuddy.app.ui.design.dateIn("day:2026-12-28"))
+        assertNull(de.healthbuddy.app.ui.design.dateIn("nights"))
+        assertNull(de.healthbuddy.app.ui.design.dateIn("day:kaputt"))
     }
 }

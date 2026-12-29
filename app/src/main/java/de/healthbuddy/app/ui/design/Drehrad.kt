@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Menu
@@ -45,7 +46,7 @@ import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.runtime.Composable
@@ -103,11 +104,23 @@ private val Pink = Color(0xFFF7A8C4)
 private val Green = Color(0xFF2F7D6B)
 private val Sand = Color(0xFFFCE9D2)
 
-internal class Spoke(val label: String, val icon: ImageVector, val color: Color, val tint: Color = Sand)
+internal class Spoke(val label: String, val icon: ImageVector, val color: Color, val tint: Color = Sand, val value: String = "")
 
-private val TOPICS = listOf(
-    Spoke("Coach", Icons.AutoMirrored.Rounded.Chat, Green, Color(0xFFD2EBE0)), Spoke("Schlaf", Icons.Rounded.Bedtime, Blue, Color(0xFFDDE9FC)), Spoke("Essen", Icons.Rounded.Restaurant, Red),
-    Spoke("Sport", Icons.Rounded.FitnessCenter, Yellow, Color(0xFFFFEDB8)), Spoke("Gewicht", Icons.Rounded.MonitorWeight, Pink, Color(0xFFFDE1EB)),
+private const val ALL = 0
+private const val EAT = 1
+private const val SPORT = 2
+private const val WEIGHT = 3
+private const val COACH = 4
+private const val SLEEP = 5
+
+/** Themen des Rads, jedes mit seinem Wert von heute: so steht das Wichtigste schon auf dem Rad. */
+private fun topics(d: Dash) = listOf(
+    Spoke("Überblick", Icons.Rounded.Dashboard, Color(0xFFFFF7EA)),
+    Spoke("Essen", Icons.Rounded.Restaurant, Red, value = if (d.simple) "" else n0(d.eaten)),
+    Spoke("Sport", Icons.Rounded.FitnessCenter, Yellow, Color(0xFFFFEDB8), d.minutesOn(d.today).let { if (it > 0) "$it min" else "" }),
+    Spoke("Gewicht", Icons.Rounded.MonitorWeight, Pink, Color(0xFFFDE1EB), d.kg?.let { n1(it) } ?: ""),
+    Spoke("Coach", Icons.AutoMirrored.Rounded.Chat, Green, Color(0xFFD2EBE0)),
+    Spoke("Schlaf", Icons.Rounded.Bedtime, Blue, Color(0xFFDDE9FC), d.sleepMin?.let { hm(it.toInt()) } ?: ""),
 )
 private val WAYS = listOf(
     Spoke("Tippen", Icons.Rounded.Keyboard, Blue), Spoke("Foto", Icons.Rounded.PhotoCamera, Yellow), Spoke("Sagen", Icons.Rounded.Mic, Red),
@@ -116,7 +129,11 @@ private val WAYS = listOf(
 
 @Composable
 internal fun Drehrad(page: String, d: Dash, acts: Acts) = DesignText(Bricolage, Ink) {
-    if (page == "food") DrFood(d, acts) else DrHome(page, d, acts)
+    when {
+        page == "food" -> DrFood(d, acts)
+        page == "week" || page.startsWith("day") -> DrDays(d, acts, dateIn(page) ?: d.today)
+        else -> DrHome(page, d, acts)
+    }
 }
 
 /** Oben der Inhalt, unten fest das Rad. */
@@ -134,18 +151,20 @@ private fun Frame(tint: Color, gap: Int = 14, wheel: @Composable () -> Unit, con
  * Die Felder laufen im Kreis, egal wie viele es sind.
  */
 @Composable
-private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: ImageVector, hubLabel: String, onHub: () -> Unit, onTap: ((Int) -> Unit)? = null, onLong: () -> Unit = {}) {
+private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: ImageVector, hubLabel: String, onHub: () -> Unit, onTap: ((Int) -> Unit)? = null, onLong: () -> Unit = {}, loop: Boolean = true) {
     val step = 38f
     val rot = remember(items.size) { Animatable(sel.toFloat()) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val select by rememberUpdatedState(onSel); val tap by rememberUpdatedState(onTap); val long by rememberUpdatedState(onLong); val press by rememberUpdatedState(onHub)
-    fun mod(k: Int) = ((k % items.size) + items.size) % items.size
+    // ohne [loop] hat das Rad einen Anfang und ein Ende (Tage: nach heute kommt nichts mehr)
+    fun mod(k: Int) = if (loop) ((k % items.size) + items.size) % items.size else k.coerceIn(0, items.size - 1)
+    fun there(k: Int) = loop || k in items.indices
     LaunchedEffect(sel, items.size) {
         // kürzester Weg um das Rad
         val n = items.size; val at = rot.value
-        var diff = (sel - at) % n
-        if (diff > n / 2f) diff -= n; if (diff < -n / 2f) diff += n
+        var diff = if (loop) (sel - at) % n else sel - at
+        if (!loop) Unit else if (diff > n / 2f) diff -= n else if (diff < -n / 2f) diff += n
         if (abs(diff) > 0.001f) rot.animateTo(at + diff)
     }
     BoxWithConstraints(Modifier.fillMaxWidth().height(312.dp).clipToBounds()) {
@@ -162,7 +181,7 @@ private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: Image
                             if (r < 84.dp.toPx()) press()
                             else if (r < 290.dp.toPx()) {
                                 val k = (rot.value + (Math.toDegrees(atan2(v.y, v.x).toDouble()) + 90).toFloat() / step).roundToInt()
-                                if (tap != null) tap!!(mod(k)) else select(mod(k))
+                                if (!there(k)) Unit else if (tap != null) tap!!(mod(k)) else select(mod(k))
                             }
                         },
                     )
@@ -176,7 +195,7 @@ private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: Image
                         ch.consume()
                         if (abs(turn) < 90) {
                             val before = rot.value.roundToInt()
-                            scope.launch { rot.snapTo(rot.value - turn / step) }
+                            scope.launch { (rot.value - turn / step).let { rot.snapTo(if (loop) it else it.coerceIn(0f, items.size - 1f)) } }
                             if (rot.value.roundToInt() != before) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                     }
@@ -185,6 +204,7 @@ private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: Image
             val c = Offset(cx.toPx(), cy.toPx())
             val from = floor(rot.value).toInt() - 2
             for (k in from..from + 5) {
+                if (!there(k)) continue
                 val off = k - rot.value
                 val mid = -90f + off * step
                 val big = (1 - abs(off)).coerceIn(0f, 1f) * 20.dp.toPx()
@@ -200,19 +220,20 @@ private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: Image
         val from = floor(rot.value).toInt() - 2
         for (k in from..from + 5) {
             val off = k - rot.value
-            if (abs(off) > 2.3f) continue
+            if (abs(off) > 2.3f || !there(k)) continue
             val m = Math.toRadians((-90 + off * step).toDouble())
             val len = if (abs(off) < 1.5f) 196 else 163
             val s = items[mod(k)]
             val on = abs(off) < 0.5f
             val fg = if (s.color == Red || s.color == Green) Color.White else Ink
             Column(
-                Modifier.offset(cx + (len * cos(m)).dp - 50.dp, cy + (len * sin(m)).dp - 34.dp).width(100.dp).rotate(off * step * .8f)
+                Modifier.offset(cx + (len * cos(m)).dp - 60.dp, cy + (len * sin(m)).dp - (if (s.value.isEmpty()) 34 else 42).dp).width(120.dp).rotate(off * step * .8f)
                     .semantics(mergeDescendants = true) { role = Role.Tab; selected = on; onClick(s.label) { (onTap ?: onSel)(mod(k)); true } },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Ic(s.icon, if (on) 40 else 32, fg)
+                Ic(s.icon, if (s.value.isEmpty()) (if (on) 40 else 32) else if (on) 34 else 27, fg)
                 T(s.label, if (on) 18 else 15.5, fg, FontWeight.Bold, lines = 1)
+                if (s.value.isNotEmpty()) T(s.value, if (on) 16 else 14, fg, lines = 1, line = if (on) 18 else 16)
             }
         }
         Box(Modifier.offset(cx - 30.dp, cy - 58.dp).size(60.dp).semantics { role = Role.Button; contentDescription = hubLabel; onClick(hubLabel) { onHub(); true } }, contentAlignment = Alignment.Center) { Ic(hub, 44, Color.White) }
@@ -249,22 +270,55 @@ private fun Facts(vararg x: KV) = RowOf(14) { x.forEach { k ->
 
 @Composable
 private fun DrHome(page: String, d: Dash, acts: Acts) {
-    var topic by rememberSaveable { mutableIntStateOf(when (page) { "coach" -> 0; "sleep" -> 1; "sport" -> 3; "weight" -> 4; else -> 2 }) }
-    var week by rememberSaveable { mutableStateOf(page == "week") }
-    var day by rememberSaveable { mutableIntStateOf(6) }
-    BackHandler(enabled = week || topic != 2) { if (week) week = false else topic = 2 }
-    if (week) {
-        val days = remember(d) { d.last7.mapIndexed { i, t -> Spoke(t.short, if (t == d.today) Icons.Rounded.Today else if (d.minutesOn(t) > 0) Icons.Rounded.FitnessCenter else Icons.Rounded.Star, listOf(Yellow, Blue, Pink, Red, Green)[i % 5]) } }
-        Frame(Sand, wheel = { Wheel(days, day, { day = it }, Icons.AutoMirrored.Rounded.KeyboardReturn, "Zurück", { week = false }) }) { DrDay(d, acts, day) }
-        return
-    }
+    val start = when (page) { "coach" -> COACH; "sleep" -> SLEEP; "sport" -> SPORT; "weight" -> WEIGHT; "eat" -> EAT; else -> ALL }
+    var topic by rememberSaveable { mutableIntStateOf(start) }
+    BackHandler(enabled = topic != start) { topic = start }
+    val items = topics(d)
+    val days = { acts.open("day:${d.today}") }
     // Beim Coach und beim Schlaf bleibt die Mitte das Plus fürs Essen
-    val plus = { when (topic) { 3 -> acts.addSport(null, null); 4 -> acts.weightInfo(); else -> acts.eat(HealthConnectManager.guessMealType()) } }
-    Frame(TOPICS[topic].tint, wheel = {
-        Wheel(TOPICS, topic, { topic = it }, Icons.Rounded.Add, listOf("Essen eintragen", "Essen eintragen", "Essen eintragen", "Training eintragen", "Gewicht eintragen")[topic], plus, onLong = { day = 6; week = true })
+    val plus = { when (topic) { SPORT -> acts.addSport(null, null); WEIGHT -> acts.weightInfo(); else -> acts.eat(HealthConnectManager.guessMealType()) } }
+    Frame(items[topic].tint, wheel = {
+        Wheel(items, topic, { topic = it }, Icons.Rounded.Add, when (topic) { SPORT -> "Training eintragen"; WEIGHT -> "Gewicht eintragen"; else -> "Essen eintragen" }, plus, onLong = days)
     }) {
         NoticeStrip(d, Color.White.copy(alpha = .75f), Ink, 22)
-        when (topic) { 0 -> DrCoach(d, acts); 1 -> DrSleep(d, acts); 3 -> DrSport(d, acts); 4 -> DrWeight(d, acts); else -> DrEat(d, acts) }
+        when (topic) {
+            ALL -> DrAll(d, acts) { p -> when (p) { "sleep" -> { topic = SLEEP }; "sport" -> { topic = SPORT }; "weight" -> { topic = WEIGHT }; else -> acts.open(p) } }
+            COACH -> DrCoach(d, acts); SLEEP -> DrSleep(d, acts); SPORT -> DrSport(d, acts); WEIGHT -> DrWeight(d, acts); else -> DrEat(d, acts)
+        }
+    }
+}
+
+private val WHEEL_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.DREHRAD)
+
+/** Alles auf einen Blick, ohne zu drehen: heute, die letzten Tage und die letzten Trainings. */
+@Composable
+private fun DrAll(d: Dash, acts: Acts, go: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.weight(1f).tile(Color.Transparent, 12, "Heute im Einzelnen", acts.todayInfo), verticalAlignment = Alignment.Bottom) {
+            Big(d.leftBig, 58, tight = -0.05, modifier = Modifier.weight(1f, fill = false))
+            Column(Modifier.padding(start = 9.dp, bottom = 9.dp)) { T(d.leftWord, 17, weight = FontWeight.Bold, lines = 1); if (!d.simple) T("von ${n0(d.budget)}", 14.5, lines = 1) }
+        }
+        IconBox(Icons.Rounded.Menu, "Menü", 44, 22, Color.Transparent, Ink, 28, Modifier.offset(x = 10.dp).align(Alignment.Top), acts.menu)
+    }
+    GlanceGrid(WHEEL_SKIN, glance(d, acts, go))
+    DayStrip(WHEEL_SKIN, d) { acts.open("day:$it") }
+    RecentSport(WHEEL_SKIN, d, acts)
+    Extras(WHEEL_SKIN, d, acts)
+}
+
+/** Durch die letzten vier Wochen drehen. */
+@Composable
+private fun DrDays(d: Dash, acts: Acts, start: java.time.LocalDate) {
+    val list = d.pastDays
+    var at by rememberSaveable { mutableIntStateOf(list.indexOf(start).coerceAtLeast(0)) }
+    val day = list[at.coerceIn(list.indices)]
+    val items = remember(d) { list.mapIndexed { i, t ->
+        val sport = d.sportOn(t).maxByOrNull { it.minutes }
+        Spoke("${t.short} ${t.dayOfMonth}.", sport?.let { workoutIcon(it.type) } ?: if (t == d.today) Icons.Rounded.Today else if (d.eatenOn(t) > 0) Icons.Rounded.Restaurant else Icons.Rounded.Remove, listOf(Yellow, Blue, Pink, Red)[i % 4], value = if (d.simple || d.eatenOn(t) < 1) "" else n0(d.eatenOn(t)))
+    } }
+    Frame(Sand, wheel = { Wheel(items, at, { at = it }, Icons.AutoMirrored.Rounded.KeyboardReturn, "Zurück", acts.back, loop = false) }) {
+        Top(dayTitle(day, d.today), acts)
+        DayBody(WHEEL_SKIN, d, acts, day)
     }
 }
 
@@ -278,7 +332,7 @@ private fun DrEat(d: Dash, acts: Acts) {
     }
     Giant(d.leftBig, "", rest, 140, acts.todayInfo)
     Column {
-        d.foods.sortedByDescending { it.time }.take(4).sortedBy { it.time }.forEach { f ->
+        d.foods.sortedByDescending { it.time }.take(3).sortedBy { it.time }.forEach { f ->
             Box(Modifier.fillMaxWidth().height(2.dp).background(Ink.copy(alpha = .13f)))
             Row(Modifier.fillMaxWidth().height(56.dp).tile(Color.Transparent, 8, f.name) { acts.editFood(f) }, verticalAlignment = Alignment.CenterVertically) {
                 Dish(f.name, 42); T(f.name, 19, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), lines = 1); T(d.num(f.kcal), 21, weight = FontWeight.Bold)
@@ -291,6 +345,9 @@ private fun DrEat(d: Dash, acts: Acts) {
             IconBox(Icons.Rounded.Add, "250 ml Wasser dazu", 42, 21, Ink, Color.White) { acts.water(250) }
         }
     }
+    Pill("Alle Mahlzeiten ansehen und ändern") { acts.open("day:${d.today}") }
+    DayStrip(WHEEL_SKIN, d) { acts.open("day:$it") }
+    Extras(WHEEL_SKIN, d, acts)
 }
 
 @Composable
@@ -305,7 +362,11 @@ private fun DrSleep(d: Dash, acts: Acts) {
     }
     Facts(KV(n?.restingHr?.toString() ?: "–", "Ruhepuls") { acts.classic("sleep") }, KV(n?.hrvMs?.let { "${n0(it)} ms" } ?: "–", "HRV") { acts.classic("sleep") }, KV(d.recovery ?: "–", "Erholung") { acts.classic("recovery") })
     T(if (d.bedReminder) "Erinnerung ans Bett um ${d.reminderAt} ist an" else "Um ${d.reminderAt} ans Bett erinnern", 17, modifier = Modifier.tile(Color.White.copy(alpha = .7f), 24, "Erinnerung ans Bett") { acts.bedReminder(!d.bedReminder) }.padding(horizontal = 18.dp, vertical = 12.dp))
+    RecentNights(WHEEL_SKIN, d, acts)
 }
+
+@Composable
+private fun Pill(text: String, onClick: () -> Unit) = T("$text ›", 17, modifier = Modifier.tile(Color.White.copy(alpha = .7f), 24, text, onClick).padding(horizontal = 18.dp, vertical = 12.dp), lines = 1)
 
 @Composable
 private fun DrSport(d: Dash, acts: Acts) {
@@ -315,6 +376,7 @@ private fun DrSport(d: Dash, acts: Acts) {
     Bars(wk, d.last7.map { it.short }, 118, Color(0xFFE0A400), Ink, 6, radius = 12, top = wk.map { if (it > 0) n0(it) else "" }, labelSize = 16) { acts.classic("sport") }
     Facts(KV("${n0(wk.sum())} min", "in 7 Tagen") { acts.classic("sport") }, KV("${d.strengthWeek()} ×", "Kraft") { acts.classic("sport") }, KV(n0(d.steps.toDouble()), "Schritte", acts.stepsInfo))
     d.nextSport()?.let { T(it, 17) }
+    RecentSport(WHEEL_SKIN, d, acts, skipLast = true)
 }
 
 @Composable
@@ -351,18 +413,6 @@ private fun DrCoach(d: Dash, acts: Acts) {
         IconBox(Icons.AutoMirrored.Rounded.Send, "Fragen", 44, 22, Color.Transparent, Ink, onClick = send)
     }
     if (a == null && !waiting) d.starters.take(3).forEach { s -> T(s, 17, modifier = Modifier.tile(Color.White.copy(alpha = .7f), 24, s) { acts.ask(s) }.padding(horizontal = 18.dp, vertical = 11.dp)) }
-}
-
-@Composable
-private fun DrDay(d: Dash, acts: Acts, index: Int) {
-    val day = d.last7[index]; val e = d.eatenOn(day); val m = d.minutesOn(day)
-    Top(longDay(day), acts)
-    val ok = d.kcalOk(day)
-    val word = when { ok == null -> "Nichts eingetragen"; ok -> if (d.gain) "Ziel erreicht" else "Im Plan"; else -> if (d.gain) "Noch unter dem Ziel" else "Über dem Plan" }
-    Giant(if (d.simple) (if (ok == true) "passt" else if (ok == null) "–" else "naja") else n0(e), if (d.simple) "" else "kcal", word + if (m > 0) ", dazu $m Minuten Sport" else "", 104) { acts.dayInfo(day) }
-    Bars(d.last7.map { if (d.simple) (if (d.eatenOn(it) > 0) 1.0 else 0.0) else d.eatenOn(it) }, d.last7.map { it.short }, 128, Ink.copy(alpha = .2f), Red, index, radius = 12, labelSize = 16) { acts.dayInfo(d.last7[it]) }
-    Facts(KV(if (d.simple) (if (d.proteinOn(day) >= d.proteinGoal * .8) "gut" else "–") else "${n0(d.proteinOn(day))} g", "Eiweiß") { acts.dayInfo(day) }, KV(d.sleepOn(day)?.let { "${hm(it)} h" } ?: "–", "Schlaf"), KV(d.kgOn(day)?.let { n1(it) } ?: "–", "kg"))
-    T("Ganzer Verlauf", 17, modifier = Modifier.tile(Color.White.copy(alpha = .7f), 24, "Verlauf") { acts.tab(1, null) }.padding(horizontal = 18.dp, vertical = 12.dp))
 }
 
 // ---------- Essen eintragen ----------
@@ -420,6 +470,7 @@ private fun DrPlus(d: Dash, acts: Acts, onDone: () -> Unit, onClose: () -> Unit)
             Line(q, { q = it }, "Lachs 150, Kartoffeln 250", Ink, Ink.copy(alpha = .6f), 18, Modifier.weight(1f), onDone = send)
             IconBox(Icons.AutoMirrored.Rounded.Send, "Dazulegen", 44, 22, Ink, Color.White, 24, onClick = send)
         } else Big("Was gab es?", 62)
+        MoreWays(WHEEL_SKIN, d, acts)
         val list = if (q.isBlank()) d.often else (d.often + d.dishes).distinctBy { it.key }.known(q)
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(if (list.isEmpty()) "Dreh am Rad, wie du es eintragen willst" else "Oft bei dir", 18, modifier = Modifier.weight(1f))

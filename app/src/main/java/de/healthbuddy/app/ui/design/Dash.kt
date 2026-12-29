@@ -1,6 +1,7 @@
 package de.healthbuddy.app.ui.design
 
 import de.healthbuddy.app.AiProvider
+import de.healthbuddy.app.DaySummary
 import de.healthbuddy.app.DayTotals
 import de.healthbuddy.app.FoodEntry
 import de.healthbuddy.app.WorkoutEntry
@@ -77,6 +78,21 @@ data class Dash(
     val credit: Map<LocalDate, Double> = emptyMap(),
     val week: WeekReport? = null,
     val streak: Int = 0,
+    val jokers: Int = 0,
+    /** Nächste Medaille: Wert und kurze Erklärung. */
+    val medal: Pair<String, String>? = null,
+    /** Kleiner Schritt für heute. */
+    val step: String = "",
+    val stepDone: Boolean = false,
+    val activeKcal: Double = 0.0,
+    val activeGoal: Int = 500,
+    /** Alle gemessenen Nächte, älteste zuerst; unabhängig davon, ob letzte Nacht schon da ist. */
+    val nights: List<SleepNight> = emptyList(),
+    /** Nachgeladene Vortage mit Essen und Sport. */
+    val days: Map<LocalDate, DaySummary> = emptyMap(),
+    val yesterday: List<FoodEntry> = emptyList(),
+    /** Zählt Änderungen, damit offene Vortage neu gelesen werden. */
+    val writes: Int = 0,
     val strengthDone: Int = 0,
     val strengthGoal: Int = 2,
     val enduranceMin: Int = 0,
@@ -147,15 +163,12 @@ data class Dash(
 
     val last7: List<LocalDate> get() = (6L downTo 0L).map { today.minusDays(it) }
     fun totals(d: LocalDate) = history.firstOrNull { it.date == d }
-    fun eatenOn(d: LocalDate): Double = if (d == today) eaten else totals(d)?.eatenKcal ?: 0.0
-    fun proteinOn(d: LocalDate): Double = if (d == today) protein else totals(d)?.proteinG ?: 0.0
+    fun eatenOn(d: LocalDate): Double = if (d == today) eaten else days[d]?.eatenKcal ?: totals(d)?.eatenKcal ?: 0.0
+    fun proteinOn(d: LocalDate): Double = if (d == today) protein else days[d]?.proteinG ?: totals(d)?.proteinG ?: 0.0
     fun budgetOn(d: LocalDate): Double = if (d == today) budget else kcalGoal + (credit[d] ?: 0.0)
-    fun night(d: LocalDate): SleepNight? = sleep?.history?.lastOrNull { it.date == d }
-    fun sleepOn(d: LocalDate): Int? = if (d == today && sleepMin != null) sleepMin.toInt() else night(d)?.asleepMin
-    fun minutesOn(d: LocalDate): Int = maxOf(
-        trainings.filter { it.start.toLocalDate() == d }.sumOf { it.minutes },
-        if (d == today) workouts.sumOf { it.minutes } else 0,
-    )
+    fun night(d: LocalDate): SleepNight? = nights.lastOrNull { it.date == d }
+    fun sleepOn(d: LocalDate): Int? = if (d == today && sleepMin != null) sleepMin.toInt() else night(d)?.asleepMin ?: days[d]?.sleepMinutes?.toInt()?.takeIf { it > 0 }
+    fun minutesOn(d: LocalDate): Int = sportOn(d).sumOf { it.minutes }
     fun kgOn(d: LocalDate): Double? = weights.lastOrNull { it.first == d }?.second
     /** Schnitt der letzten zwei Wochen gegen letzte Nacht: „41 min unter deinem Schnitt“. */
     val sleepVs: Pair<String, Boolean>? get() {
@@ -163,7 +176,7 @@ data class Dash(
         val diff = n - avg
         return when { abs(diff) < 10 -> "wie sonst" to true; diff < 0 -> "${-diff} min unter deinem Schnitt" to false; else -> "$diff min über deinem Schnitt" to true }
     }
-    val lastTraining: Workout? get() = trainings.maxByOrNull { it.start }
+    val lastTraining: Workout? get() = allSport.firstOrNull()
     val recovery: String? get() = readiness?.light?.let { when (it) { Light.GREEN -> "gut"; Light.YELLOW -> "mittel"; Light.RED -> "niedrig" } }
     val recoveryHint: String? get() = readiness?.light?.let { when (it) { Light.GREEN -> "bereit für Sport"; Light.YELLOW -> "heute locker"; Light.RED -> "heute ausruhen" } }
 
@@ -177,7 +190,7 @@ data class Dash(
 
 /** Alles, was die Designs auslösen können. */
 class Acts(
-    /** Seite des Designs: "food", "weight", "sleep", "sport", "coach", "week", "edit", "plan", "other". */
+    /** Seite des Designs: "food", "weight", "sleep", "sport", "coach", "week", "edit", "plan", "other", "trainings", "nights:Datum", "day:Datum". */
     val open: (String) -> Unit = {},
     val back: () -> Unit = {},
     /** Bisherige Seite: "protein", "trend", "recovery", "fasting", "photos", "news", "coach", "sleep", "sport", "week". */
@@ -200,6 +213,19 @@ class Acts(
     val saveBasket: () -> Unit = {},
     val basketDetails: () -> Unit = {},
     val editFood: (FoodEntry) -> Unit = {},
+    val deleteFood: (FoodEntry) -> Unit = {},
+    /** Einen Vortag mit Essen und Sport nachladen. */
+    val needDay: (LocalDate) -> Unit = {},
+    val likeYesterday: () -> Unit = {},
+    val manualFood: () -> Unit = {},
+    val ownFoods: () -> Unit = {},
+    val menuPhoto: () -> Unit = {},
+    val gallery: () -> Unit = {},
+    val ideas: () -> Unit = {},
+    val streakInfo: () -> Unit = {},
+    val medalInfo: () -> Unit = {},
+    val stepDone: () -> Unit = {},
+    val otherStep: () -> Unit = {},
     val water: (Int) -> Unit = {},
     val waterInfo: () -> Unit = {},
     val stepsInfo: () -> Unit = {},

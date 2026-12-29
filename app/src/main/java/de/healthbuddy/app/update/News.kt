@@ -23,6 +23,9 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("ueberblick", dec(29), "👀", "Überblick auf einen Blick", "In den neuen Designs siehst du Schlaf, Sport, Eiweiß, Gewicht und mehr sofort auf dem Start. Das Drehrad hat dafür ein eigenes Feld und zeigt die Werte schon auf dem Rad.", NewsTarget.DESIGN),
+        NewsItem("vortage", dec(29), "📅", "Vortage ansehen und ändern", "Tippe in einem neuen Design auf einen Tag: Du siehst Essen, Sport, Schlaf, Schritte und Gewicht und kannst Mahlzeiten ändern oder löschen.", NewsTarget.DESIGN),
+        NewsItem("alle-trainings", dec(29), "🏅", "Alle Trainings und Nächte", "Die letzten 12 Wochen Sport nach Wochen sortiert, mit Filter nach Sportart. Bei den Nächten klappst du jede einzeln auf.", NewsTarget.DESIGN),
         NewsItem("designs", dec(29), "🎨", "Vier neue Designs", "Cockpit, Drehrad, Bausteine und Wochenplan: Wechsle in den Einstellungen, sooft du willst. Deine Daten bleiben gleich, und das bisherige Design ist weiter da.", NewsTarget.DESIGN),
         NewsItem("wochenplan", dec(29), "🗓️", "Woche planen", "Im Design „Wochenplan“ planst du Abendessen und Sport, tauschst Tage durch Ziehen und bekommst die Einkaufsliste dazu.", NewsTarget.DESIGN),
         NewsItem("ans-bett", dec(29), "🌙", "Erinnerung ans Bett", "Auf den Schlafseiten der neuen Designs kannst du dich eine halbe Stunde vor deiner Schlafenszeit erinnern lassen.", NewsTarget.DESIGN),

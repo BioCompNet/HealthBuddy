@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.EggAlt
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.Menu
@@ -105,7 +106,7 @@ private val Pink = Color(0xFFFFB3D1)
 
 private val TileKind.color: Color get() = when (this) {
     TileKind.KCAL, TileKind.WEEK -> Orange; TileKind.PROTEIN, TileKind.GOAL -> Yellow; TileKind.WATER -> Color(0xFFCBE6FF); TileKind.SLEEP -> Lilac
-    TileKind.STEPS, TileKind.SPORT, TileKind.COACH -> Green; TileKind.WEIGHT, TileKind.PHOTOS, TileKind.RECOVERY -> Pink; TileKind.FASTING -> Color(0xFFFFD9C9)
+    TileKind.STEPS, TileKind.SPORT, TileKind.COACH, TileKind.TRAININGS -> Green; TileKind.MEALS -> Color(0xFFFFD9C9); TileKind.WEIGHT, TileKind.PHOTOS, TileKind.RECOVERY -> Pink; TileKind.FASTING -> Color(0xFFFFD9C9)
     TileKind.COSTS -> Color(0xFFD9D3EA); TileKind.FRIDGE -> Color(0xFFCBEBDD)
 }
 private val TileKind.icon: ImageVector get() = when (this) {
@@ -113,6 +114,7 @@ private val TileKind.icon: ImageVector get() = when (this) {
     TileKind.STEPS -> Icons.AutoMirrored.Rounded.DirectionsWalk; TileKind.WEIGHT -> Icons.Rounded.MonitorWeight; TileKind.SPORT -> Icons.AutoMirrored.Rounded.DirectionsRun; TileKind.RECOVERY -> Icons.Rounded.Favorite
     TileKind.FASTING -> Icons.Rounded.Timer; TileKind.GOAL -> Icons.Rounded.Flag; TileKind.COACH -> Icons.AutoMirrored.Rounded.Chat; TileKind.COSTS -> Icons.Rounded.Payments
     TileKind.PHOTOS -> Icons.Rounded.PhotoLibrary; TileKind.FRIDGE -> Icons.Rounded.Kitchen; TileKind.WEEK -> Icons.Rounded.CalendarViewWeek
+    TileKind.MEALS -> Icons.Rounded.Restaurant; TileKind.TRAININGS -> Icons.Rounded.FitnessCenter
 }
 
 @Composable
@@ -159,6 +161,7 @@ private fun Hero(value: String, unit: String, right: String) = Row(verticalAlign
 
 // ---------- Brett ----------
 
+private val TILE_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.BAUSTEINE)
 private const val UNIT = 97
 private const val GAP = 10
 
@@ -178,6 +181,7 @@ private fun BsHome(d: Dash, acts: Acts) {
             Row(Modifier.height(46.dp).tile(Color.White, 23, "Umbauen") { acts.open("edit") }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.DashboardCustomize, 22); T("Umbauen", 16.5, modifier = Modifier.padding(start = 6.dp)) }
         }
         NoticeStrip(d, Color.White, Ink, 22)
+        DayStrip(TILE_SKIN, d) { acts.open("day:$it") }
         if (board.tiles.isEmpty()) C(Color.White) { T("Dein Brett ist leer. Tippe auf Umbauen und hol dir Kacheln.", 17) }
         BoxWithConstraints(Modifier.fillMaxWidth().height((board.rows * (UNIT + GAP)).dp)) {
             val col = (maxWidth - GAP.dp) / 2
@@ -185,6 +189,7 @@ private fun BsHome(d: Dash, acts: Acts) {
                 Box(Modifier.offset((col + GAP.dp) * s.col, ((UNIT + GAP) * s.row).dp).size(if (s.tile.w == 2) maxWidth else col, (UNIT * s.tile.h + GAP * (s.tile.h - 1)).dp)) { TileBody(s.tile, d, acts) }
             }
         }
+        Extras(TILE_SKIN, d, acts)
     }
 }
 
@@ -192,6 +197,7 @@ private fun openTile(k: TileKind, d: Dash, acts: Acts) = when (k) {
     TileKind.KCAL, TileKind.WEEK -> acts.open("week"); TileKind.PROTEIN -> acts.classic("protein"); TileKind.WATER -> acts.waterInfo(); TileKind.SLEEP -> acts.open("sleep")
     TileKind.STEPS -> acts.stepsInfo(); TileKind.WEIGHT -> acts.open("weight"); TileKind.SPORT -> acts.open("sport"); TileKind.RECOVERY -> acts.classic("recovery"); TileKind.FASTING -> acts.classic("fasting")
     TileKind.GOAL -> acts.classic("trend"); TileKind.COACH -> acts.open("coach"); TileKind.COSTS -> acts.tab(3, "ai"); TileKind.PHOTOS -> acts.classic("photos"); TileKind.FRIDGE -> acts.fridge()
+    TileKind.MEALS -> acts.open("day:${d.today}"); TileKind.TRAININGS -> acts.open("trainings")
 }
 
 private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
@@ -209,6 +215,8 @@ private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
     TileKind.COSTS -> (d.costs?.let { String.format(java.util.Locale.GERMANY, "%.2f $", it.monthUsd) } ?: "–") to "diesen Monat"
     TileKind.PHOTOS -> "${d.photos}" to (if (d.photos == 1) "Foto" else "Fotos")
     TileKind.FRIDGE -> "Was geht?" to "Foto vom Kühlschrank"
+    TileKind.MEALS -> (if (d.simple) "${d.foods.size} Einträge" else n0(d.eaten)) to (if (d.simple) "heute" else "kcal gegessen")
+    TileKind.TRAININGS -> "${d.allSport.size}" to "in 12 Wochen"
     TileKind.WEEK -> (if (d.simple) "Woche" else d.avgOf { d.eatenOn(it) }?.let { n0(it) } ?: "–") to (if (d.simple) "ansehen" else "kcal im Schnitt")
 }
 
@@ -217,9 +225,31 @@ private fun TileBody(t: Tile, d: Dash, acts: Acts) {
     val (value, sub) = head(t.kind, d)
     val tall = t.h == 2; val wide = t.w == 2
     Box(Modifier.fillMaxSize().tile(t.kind.color, 30, t.kind.label) { openTile(t.kind, d, acts) }) {
+        // Große Kacheln mit Zeilen statt einer Zahl
+        if (tall && wide && t.kind == TileKind.TRAININGS && d.allSport.isNotEmpty()) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                G(t.kind.icon, "Letzte Trainings"); Box(Modifier.weight(1f))
+                d.allSport.take(3).forEach { w -> Row(Modifier.fillMaxWidth().height(46.dp).tile(Color.Transparent, 10, w.type) { acts.session(w) }, verticalAlignment = Alignment.CenterVertically) {
+                    Ic(workoutIcon(w.type), 27); Column(Modifier.weight(1f).padding(start = 11.dp)) { T(w.type, 16.5, weight = FontWeight.Bold, lines = 1); T(w.facts(), 14, weight = FontWeight.Medium, lines = 1) }; T(dayShort(w.start.toLocalDate(), d.today), 14.5, lines = 1)
+                } }
+            }
+            return@Box
+        }
+        if (tall && wide && t.kind == TileKind.MEALS) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Row { Box(Modifier.weight(1f)) { G(t.kind.icon, "Mahlzeiten") }; T(d.kcal(d.eaten), 16, lines = 1) }; Box(Modifier.weight(1f))
+                listOf(1, 2, 3, 4).chunked(2).forEach { two -> Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { two.forEach { m ->
+                    val l = d.foods.filter { it.mealType == m || (m == 4 && it.mealType == 0) }
+                    Column(Modifier.weight(1f).height(64.dp).tile(Color.White.copy(alpha = .7f), 20, if (l.isEmpty()) "${mealShort(m)} eintragen" else mealShort(m)) { if (l.isEmpty()) acts.eat(m) else acts.open("day:${d.today}") }.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        T(mealShort(m), 14, weight = FontWeight.Medium, lines = 1); T(if (l.isEmpty()) "+" else if (d.simple) "✓" else "${n0(l.sumOf { it.kcal })} kcal", 18, weight = FontWeight.Bold, lines = 1)
+                    }
+                } } }
+            }
+            return@Box
+        }
         if (t.kind == TileKind.WATER) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight((d.waterMl / d.waterGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).background(Water))
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            G(t.kind.icon, if (t.kind == TileKind.KCAL && !d.simple) d.leftWord.removePrefix("kcal ").replaceFirstChar { it.uppercase() }.let { if (it == "Frei") "Noch frei" else it } else if (t.kind == TileKind.KCAL) "Dein Tag" else t.kind.label)
+            G(t.kind.icon, if (t.kind == TileKind.KCAL && !d.simple) d.leftWord.removePrefix("kcal ").replaceFirstChar { it.uppercase() }.let { if (it == "Frei") "Noch frei" else it } else if (t.kind == TileKind.KCAL) "Dein Tag" else if (t.kind == TileKind.SPORT && !tall && !wide) "Sport, 7 Tage" else t.kind.label)
             Big(value, if (t.kind == TileKind.KCAL && wide && tall) 72 else 33, weight = FontWeight.Bold, tight = -0.05)
             if (sub.isNotEmpty() && t.kind != TileKind.KCAL && (tall || wide)) T(sub, 15, weight = FontWeight.Medium, lines = 1)
             if (tall) {
@@ -380,6 +410,7 @@ private fun BsFood(d: Dash, acts: Acts) {
             }
         }
         RowOf(8) { listOf("Rezepte" to acts.recipes, "Alle Gerichte" to acts.allDishes).forEach { (t, a) -> Box(Modifier.weight(1f).height(46.dp).tile(Color.White, 23, t, a), contentAlignment = Alignment.Center) { T(t, 15.5, lines = 1) } } }
+        MoreWays(TILE_SKIN, d, acts)
     }
 }
 
@@ -431,6 +462,7 @@ private fun BsSleep(d: Dash, acts: Acts) {
             Stat(Yellow, Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", d.recoveryHint ?: "braucht Schlafdaten") { acts.classic("recovery") }
             Stat(Green, Icons.Rounded.MonitorHeart, "Ruhepuls", n?.restingHr?.toString() ?: "–", n?.restingHr?.let { r -> d.sleep?.hrBaseline?.let { b -> if (kotlin.math.abs(r - b) < 2.5) "wie sonst" else "sonst ${n0(b)}" } } ?: "in der Nacht") { acts.classic("sleep") }
         }
+        RecentNights(TILE_SKIN, d, acts)
     }
 }
 
@@ -457,6 +489,7 @@ private fun BsSport(d: Dash, acts: Acts) = Page(Bg, pad = 12, gap = 10, bottom =
         Bars(wk, d.last7.map { it.short }, 78, Ink.copy(alpha = .19f), Ink, 6, radius = 12, top = wk.map { if (it > 0) n0(it) else "" }, labelSize = 15)
     }
     d.nextSport()?.let { C(Color.White) { G(Icons.Rounded.Event, it) } }
+    RecentSport(TILE_SKIN, d, acts, skipLast = true)
     T("Schnell eintragen", 17, modifier = Modifier.padding(start = 6.dp))
     RowOf(8) { d.recentSports.take(4).forEachIndexed { i, s ->
         Column(Modifier.weight(1f).tile(listOf(Yellow, Blue, Pink, Lilac)[i], 26, "${s.name} eintragen") { acts.addSport(s, null) }.padding(vertical = 12.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { Ic(sportIcon(s.key), 34); T(s.name, 14, lines = 1) }
