@@ -772,8 +772,8 @@ class HealthConnectManager(private val context: Context) {
         }.sortedBy { it.date }
     }
 
-    /** Trainings der letzten Wochen mit Puls pro Minute und Erholungspuls. */
-    suspend fun readAnalysisWorkouts(days: Long = 84): List<de.healthbuddy.app.analysis.Workout> {
+    /** Trainings der letzten Wochen mit Puls pro Minute und Erholungspuls; ohne [details] nur Art, Zeit und Dauer (eine Abfrage). */
+    suspend fun readAnalysisWorkouts(days: Long = 84, details: Boolean = true): List<de.healthbuddy.app.analysis.Workout> {
         val g = client.permissionController.getGrantedPermissions()
         val zone = ZoneId.systemDefault()
         val end = Instant.now()
@@ -788,7 +788,14 @@ class HealthConnectManager(private val context: Context) {
         val hasHr = has(HeartRateRecord::class, g)
         return kept.map { s ->
             val minutes = Duration.between(s.startTime, s.endTime).toMinutes().toInt().coerceAtLeast(1)
-            val samples = if (hasHr) heartSamples(s.startTime, s.endTime.plusSeconds(120)) else emptyList()
+            // ein einzelnes unlesbares Training darf nicht die ganze Liste kosten
+            val samples = if (hasHr && details) try {
+                heartSamples(s.startTime, s.endTime.plusSeconds(120))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            } else emptyList()
             val during = samples.filter { it.time.isBefore(s.endTime) }
             val perMin = (0 until minutes).mapNotNull { m ->
                 val a = s.startTime.plusSeconds(60L * m); val b = a.plusSeconds(60)
@@ -797,7 +804,7 @@ class HealthConnectManager(private val context: Context) {
             fun avgAround(t: Instant, sec: Long) = samples.filter { kotlin.math.abs(Duration.between(t, it.time).seconds) <= sec }.map { it.beatsPerMinute }.takeIf { it.isNotEmpty() }?.average()
             val atEnd = avgAround(s.endTime.minusSeconds(10), 20)
             val after = avgAround(s.endTime.plusSeconds(60), 12)
-            val kcal = runCatching {
+            val kcal = if (!details) null else runCatching {
                 workoutKcal(WorkoutEntry(s.metadata.id, "", s.exerciseType, s.startTime, s.endTime, false)).kcal.toInt()
             }.getOrNull()?.takeIf { it > 0 }
             val sport = de.healthbuddy.app.sport.SportCatalog.byType(s.exerciseType)
@@ -814,7 +821,7 @@ class HealthConnectManager(private val context: Context) {
                 hrPerMin = if (perMin.size >= minutes / 3) perMin else emptyList(),
                 recoveryDrop1Min = if (atEnd != null && after != null && atEnd > 100) (atEnd - after).toInt().takeIf { it in 0..80 } else null,
                 strength = s.exerciseType in STRENGTH_TYPES,
-                distanceKm = if (perMin.size >= minutes / 3 && s.exerciseType !in STRENGTH_TYPES) distanceKm(s.startTime, s.endTime) else null,
+                distanceKm = if (details && perMin.size >= minutes / 3 && s.exerciseType !in STRENGTH_TYPES) distanceKm(s.startTime, s.endTime) else null,
                 entry = entry,
             )
         }

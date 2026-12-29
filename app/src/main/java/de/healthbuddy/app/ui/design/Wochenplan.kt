@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -174,6 +177,8 @@ private fun openSport(d: Dash, day: LocalDate): PlanItem? = d.plan.sport(day)?.t
     !p.done && !(day == d.today && d.trainings.any { it.start.toLocalDate() == day && it.strength == (sportOf(p.sport)?.strength == true) })
 }
 
+private val PLAN_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.WOCHENPLAN)
+
 // ---------- Diese Woche ----------
 
 @Composable
@@ -182,21 +187,34 @@ private fun WpHome(d: Dash, acts: Acts, nav: @Composable () -> Unit) {
     var shift by rememberSaveable { mutableIntStateOf(0) }
     val day = d.today.plusDays(off.toLong()); val now = off == 0
     Page(Bg, pad = 12, gap = 8, bottom = nav) {
-        Hd("Diese Woche", end = {
+        Hd(if (off < 0) dayTitle(day, d.today) else "Diese Woche", end = {
             IconBox(Icons.Rounded.Menu, "Menü", 44, 16, Color.Transparent, Ink, onClick = acts.menu)
             IconBox(Icons.Rounded.Add, "Essen eintragen", 44, 16, Color.White, Ink, 28) { acts.eat(HealthConnectManager.guessMealType(d.now.hour)) }
             Box(Modifier.width(8.dp)); IconBox(Icons.Rounded.Mic, "Sagen", 44, 16, Yellow, Ink, 28, onClick = acts.speak)
         })
         NoticeStrip(d, Color.White, Ink, 20)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { (0..6).forEach { n -> val t = d.today.plusDays(n.toLong()); val c = if (n == off) Color.White else Ink
-            Column(Modifier.weight(1f).height(74.dp).tile(if (n == off) Blue else Color.White, 22, longDay(t)) { off = n }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { T(t.short, 14.5, c); T("${t.dayOfMonth}", 21, c, FontWeight.ExtraBold) }
-        } }
+        // Vier Wochen zurück und sechs Tage voraus; anfangs stehen drei vergangene Tage links von heute
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cell = (maxWidth - 36.dp) / 7
+            val scroll = rememberScrollState(with(LocalDensity.current) { ((cell + 6.dp) * (PAST_DAYS - 1 - 3)).roundToPx() })
+            Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) { (1 - PAST_DAYS..6).forEach { n -> val t = d.today.plusDays(n.toLong()); val c = if (n == off) Color.White else Ink
+                Column(Modifier.width(cell).height(80.dp).tile(if (n == off) Blue else if (n < 0) Color.White.copy(alpha = .62f) else Color.White, 20, longDay(t)) { off = n }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    T(if (n == 0) "heute" else t.short, 13.5, c, lines = 1, line = 16); T("${t.dayOfMonth}", 20, c, FontWeight.ExtraBold, line = 23)
+                    Row(Modifier.height(18.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (n <= 0) { if (d.eatenOn(t) > 0) Ic(Icons.Rounded.Restaurant, 14, c); d.sportOn(t).maxByOrNull { it.minutes }?.let { Ic(workoutIcon(it.type), 16, c, label = it.type) } }
+                        else { if (d.plan.dinner(t)?.food != null) Ic(Icons.Rounded.Restaurant, 14, c.copy(alpha = .45f)); d.plan.sport(t)?.let { Ic(sportIcon(it.sport), 16, c.copy(alpha = .45f)) } }
+                    }
+                }
+            } }
+        }
+        if (off < 0) { DayBody(PLAN_SKIN, d, acts, day); return@Page }
+        if (now) GlanceGrid(PLAN_SKIN, glance(d, acts).take(4))
         if (now) {
             d.workouts.sortedBy { it.start }.forEach { w -> Entry("${w.title}, ${w.minutes} min", clock(w.start) + if (w.ownEntry) ", von dir" else ", von der Uhr", null, workoutIcon(w.title), { acts.open("sport") }) { CheckBox(true, "erledigt", null) } }
             d.foods.groupBy { it.mealType }.values.sortedBy { l -> l.minOf { it.time } }.forEach { l ->
                 val top = l.maxBy { it.kcal }
                 val sub = listOf(d.kcal(l.sumOf { it.kcal }), if (l.size > 1) "dazu " + l.filter { it !== top }.joinToString(", ") { it.name } else "").filter { it.isNotEmpty() }.joinToString(", ")
-                Entry(top.name, sub.ifEmpty { HealthConnectManager.mealName(top.mealType) }, top.name, null, { if (l.size == 1) acts.editFood(top) else acts.dayInfo(d.today) }) { CheckBox(true, "gegessen", null) }
+                Entry(top.name, sub.ifEmpty { HealthConnectManager.mealName(top.mealType) }, top.name, null, { if (l.size == 1) acts.editFood(top) else acts.open("day:${d.today}") }) { CheckBox(true, "gegessen", null) }
             }
         }
         openSport(d, day)?.let { p -> Entry("${sportName(p.sport)}, ${p.minutes} min", "geplant um ${clock(p.at)}", null, sportIcon(p.sport), { acts.open("sport") }) { if (now) CheckBox(false, "Erledigt, eintragen") { acts.addSport(sportOf(p.sport), p.minutes) } } }
@@ -239,6 +257,9 @@ private fun WpHome(d: Dash, acts: Acts, nav: @Composable () -> Unit) {
                     clipRect(a, 0f, b, size.height) { drawRect(Blue.copy(alpha = .2f)); var x = a - 20.dp.toPx(); while (x < b) { drawLine(Blue.copy(alpha = .5f), Offset(x, size.height * 1.5f), Offset(x + 14.dp.toPx(), -size.height * .5f), 5.dp.toPx()); x += 11.dp.toPx() } }
                 }
             }
+            GlanceGrid(PLAN_SKIN, glance(d, acts).drop(6))
+            RecentSport(PLAN_SKIN, d, acts)
+            Extras(PLAN_SKIN, d, acts)
         }
     }
 }
@@ -267,6 +288,7 @@ private fun WpFood(d: Dash, acts: Acts, instead: Boolean) {
             val c = if (i == 0) Color.White else Ink
             Column(Modifier.weight(1f).height(72.dp).tile(if (i == 0) Blue else Color.White, 24, t, a), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(ic, 28, c); T(t, 15, c, FontWeight.Bold, lines = 1) }
         } }
+        if (!instead) MoreWays(PLAN_SKIN, d, acts)
         if (typing) Row(Modifier.fillMaxWidth().height(58.dp).tile(Color.White, 24).padding(start = 18.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Line(q, { q = it }, "Lachs 150, Kartoffeln 250", Ink, Mute, 18, Modifier.weight(1f), onDone = send); IconBox(Icons.AutoMirrored.Rounded.Send, "Dazulegen", 44, 18, Yellow, Ink, 24, onClick = send)
         }
@@ -364,7 +386,7 @@ private fun WpDays(d: Dash, acts: Acts, sport: Boolean) {
         if (!sport) {
             val k = days.mapNotNull { d.plan.dinner(it)?.food?.kcal }
             if (k.isNotEmpty() && !d.simple) C(Soft) { Row(verticalAlignment = Alignment.CenterVertically) { val ok = k.average() in d.kcalGoal * .18..d.kcalGoal * .38; Ic(if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Restaurant, 28, Blue); Two(if (ok) "Passt zu deinem Ziel" else "Abende sind eher ${if (k.average() > d.kcalGoal * .38) "üppig" else "klein"}", "im Schnitt ${n0(k.average())} kcal am Abend", Modifier.padding(start = 11.dp), size = 16.5) } }
-        } else d.lastTraining?.let { w -> C(Soft, label = "Training im Einzelnen", onClick = { acts.session(w) }) { Two("${w.type}, ${d.trainingWhen()}", listOfNotNull("${w.minutes} min", w.distanceKm?.let { "${n1(it)} km" }, w.kcal?.let { "$it kcal" }, w.avgHr?.let { "Puls $it" }).joinToString(", "), size = 17) } }
+        } else RecentSport(PLAN_SKIN, d, acts)
     }
 }
 
@@ -514,6 +536,7 @@ private fun WpSleep(d: Dash, acts: Acts) {
         if (n != null && n.hasStages) RowOf(8) { StageSum.of(n).forEach { (t, m) -> C(modifier = Modifier.weight(1f)) { T(hm(m), 22, weight = FontWeight.ExtraBold); T(t, 15, Mute, FontWeight.Medium) } } }
         C(label = "Erholung", onClick = { acts.classic("recovery") }) { Row(verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.Favorite, 28, Blue); Two("Erholung ${d.recovery ?: "noch offen"}", d.recoveryHint ?: "braucht Schlafdaten von der Uhr", Modifier.padding(start = 12.dp), size = 17) } }
         C(Soft, label = "Erinnerung", onClick = { acts.bedReminder(!d.bedReminder) }) { Row(verticalAlignment = Alignment.CenterVertically) { Two("Heute um ${clock(d.plan.bedMin)} ins Bett", if (d.bedReminder) "Erinnerung um ${d.reminderAt}" else "Erinnerung ist aus", Modifier.weight(1f), dim = Ink, size = 17); Toggle(d.bedReminder, Blue, Blue.copy(alpha = .3f), Color.White) } }
+        RecentNights(PLAN_SKIN, d, acts)
     }
 }
 

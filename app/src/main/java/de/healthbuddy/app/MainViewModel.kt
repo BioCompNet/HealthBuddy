@@ -109,6 +109,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Ein beliebiger Tag für das Tagesfenster. */
     suspend fun loadDay(date: java.time.LocalDate): DaySummary? = safely(null) { health.readDay(date) }
 
+    /** Angesehene Vortage der neuen Designs; [needDay] liest sie (neu) ein. */
+    var dayCache by mutableStateOf<Map<java.time.LocalDate, DaySummary>>(emptyMap())
+        private set
+    fun needDay(date: java.time.LocalDate) {
+        if (!health.isAvailable) return
+        viewModelScope.launch { loadDay(date)?.let { dayCache = dayCache + (date to it) } }
+    }
+
+    /** Alle Nächte der letzten Wochen, älteste zuerst. */
+    var nights by mutableStateOf<List<de.healthbuddy.app.analysis.SleepNight>>(emptyList())
+        private set
+
     var sleepReport by mutableStateOf<de.healthbuddy.app.analysis.SleepReport?>(null)
         private set
     var sportReport by mutableStateOf<de.healthbuddy.app.analysis.SportReport?>(null)
@@ -229,12 +241,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun readReports(sleep: Boolean, sport: Boolean) {
         val age = prefs.age.takeIf { it > 0 } ?: 35
         if (sleep) {
-            val nights = safely(emptyList()) { health.readAnalysisNights(30) }
-            val days = safely(emptyList()) { health.readAnalysisWorkouts(30) }.map { it.start.toLocalDate() }.toSet()
+            // Klappt das Lesen einmal nicht, bleibt der letzte Stand stehen
+            nights = safely(nights) { health.readAnalysisNights(30) }
+            val days = safely(emptyList()) { health.readAnalysisWorkouts(30, details = false) }.map { it.start.toLocalDate() }.toSet()
             sleepReport = de.healthbuddy.app.analysis.SleepAnalysis.analyze(nights, age, days)
         }
         if (sport) {
-            val workouts = safely(emptyList()) { health.readAnalysisWorkouts(84) }
+            // erst die Liste, dann Puls, Strecke und kcal: das braucht pro Training mehrere Abfragen
+            if (trainings.isEmpty()) trainings = safely(emptyList()) { health.readAnalysisWorkouts(84, details = false) }
+            val workouts = safely(trainings) { health.readAnalysisWorkouts(84) }
             val rest = safely(emptyList()) { health.readRestingSeries(90) }
             val vo2 = safely(emptyList()) { health.readVo2(180) }
             trainings = workouts

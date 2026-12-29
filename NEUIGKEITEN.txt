@@ -1,7 +1,7 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Vier neue Designs zum Ausprobieren
-🎨 Cockpit, Drehrad, Bausteine und Wochenplan: umschalten in den Einstellungen
-🗓️ Abendessen und Sport für die Woche planen, mit Einkaufsliste
-🌙 Erinnerung ans Bett auf den neuen Schlafseiten
+Neue Designs: jetzt mit Überblick und Vortagen
+👀 Schlaf, Sport, Eiweiß und Gewicht auf einen Blick auf jedem neuen Start
+📅 Vortage antippen: Essen, Sport und Schlaf ansehen und ändern
+🏅 Alle Trainings der letzten 12 Wochen und alle Nächte

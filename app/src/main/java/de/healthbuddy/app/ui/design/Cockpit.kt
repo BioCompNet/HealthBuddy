@@ -139,6 +139,8 @@ private fun Head(value: String, unit: String, right: String, color: Color) = Row
 @Composable
 private fun Ends(a: String, b: String, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { T(a, 14.5, Mute, lines = 1); T(b, 14.5, Mute, lines = 1) }
 
+private val DARK_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.COCKPIT)
+
 // ---------- Start ----------
 
 @Composable
@@ -159,7 +161,7 @@ private fun CkHome(d: Dash, acts: Acts, go: (Int) -> Unit) = Page(Bg, gap = 10, 
     }
     NoticeStrip(d, Btn, Color.White, 14)
     Gauge(d, acts)
-    PulseDay(d, acts)
+    DayStrip(DARK_SKIN, d) { acts.open("day:$it") }
     RowOf(12) {
         Tile("Gewicht", d.kg?.let { n1(it) } ?: "–", d.remaining?.let { "noch ${kgText(it)} kg" } ?: "eintragen", Lime, d.weights.takeLast(8).map { it.second }) { acts.open("weight") }
         Tile("Schlaf", d.sleepMin?.let { hm(it.toInt()) } ?: "–", d.sleepMin?.let { if (it >= d.sleepGoalH * 60 - 45) "genug" else "kurz" } ?: "keine Daten", if (d.sleepMin != null && d.sleepMin < d.sleepGoalH * 60 - 45) Orange else Cyan, d.last7.mapNotNull { d.sleepOn(it)?.toDouble() }) { acts.open("sleep") }
@@ -175,6 +177,9 @@ private fun CkHome(d: Dash, acts: Acts, go: (Int) -> Unit) = Page(Bg, gap = 10, 
             Box(Modifier.size(34.dp).tile(Btn, 11, "250 ml Wasser dazu") { acts.water(250) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 22, Cyan, label = "250 ml Wasser dazu") }
         }
     }
+    PulseDay(d, acts)
+    RecentSport(DARK_SKIN, d, acts)
+    Extras(DARK_SKIN, d, acts)
 }
 
 @Composable
@@ -292,6 +297,7 @@ private fun CkFood(d: Dash, acts: Acts) {
                     Box(Modifier.weight(1f).height(48.dp).tile(Btn, 14, t, a), contentAlignment = Alignment.Center) { T(t, 16) }
                 }
             }
+            MoreWays(DARK_SKIN, d, acts)
         }
         if (items.isNotEmpty()) {
             Column {
@@ -389,6 +395,7 @@ private fun CkSleep(d: Dash, acts: Acts) {
             }
             Ends(night?.restingHr?.let { "Ruhepuls $it" } ?: "", night?.hrvMs?.let { h -> "HRV ${n0(h)} ms" + (d.sleep?.hrvBaseline?.let { ", sonst ${n0(it)}" } ?: "") } ?: "", Modifier.padding(top = 8.dp))
         }
+        RecentNights(DARK_SKIN, d, acts)
     }
 }
 
@@ -426,6 +433,7 @@ private fun CkSport(d: Dash, acts: Acts) = Page(Bg, bottom = { WideButton("Train
         T("Letzte 7 Tage: ${n0(wk.sum())} min, ${d.strengthWeek()} × Kraft", 15, Mute, modifier = Modifier.padding(bottom = 8.dp))
         Bars(wk, d.last7.map { it.short }, 92, Bar, Cyan, 6, radius = 5, top = wk.map { if (it > 0) n0(it) else "" }, labelSize = 14)
     }
+    RecentSport(DARK_SKIN, d, acts, skipLast = true)
 }
 
 // ---------- Coach ----------

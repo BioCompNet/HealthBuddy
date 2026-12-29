@@ -46,11 +46,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Bilder aller Seiten der vier Designs, 412 × 915 dp, mit erfundenen Beispielwerten. */
-class DesignShotTest {
-    @get:Rule
-    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1133, screenHeight = 2516), maxPercentDifference = 100.0)
-
+/** Erfundene Beispielwerte für alle Bilder. */
+internal class DesignSamples {
     private val today = LocalDate.of(2026, 12, 28)
     private fun at(h: Int, m: Int) = today.atTime(h, m).atZone(ZoneId.systemDefault()).toInstant()
 
@@ -64,21 +61,28 @@ class DesignShotTest {
     private fun workouts(): List<Workout> {
         val run = (0 until 35).map { 100 + minOf(it * 6, 48) + if (it in 14..18 || it in 24..27) 18 else 0 }
         return listOf(
+            Workout("Volleyball", "🏐", today.minusDays(9).atTime(19, 0), 80, 460), Workout("Gym", "🏋️", today.minusDays(12).atTime(18, 0), 45, 260, strength = true), Workout("Schwimmen", "🏊", today.minusDays(16).atTime(18, 0), 40, 360),
             Workout("Schwimmen", "🏊", today.minusDays(6).atTime(18, 0), 45, 400), Workout("Gym", "🏋️", today.minusDays(4).atTime(18, 0), 30, 180, strength = true),
             Workout("Gym", "🏋️", today.minusDays(2).atTime(11, 0), 40, 240, strength = true), Workout("Laufband", "🏃", today.atTime(6, 30), 35, 480, run, distanceKm = 5.6),
         )
     }
 
+    private fun y(h: Int, m: Int) = today.minusDays(1).atTime(h, m).atZone(ZoneId.systemDefault()).toInstant()
+    private val gestern = listOf(
+        FoodEntry("y1", "Skyr mit Apfel", 320.0, y(8, 5), MealType.MEAL_TYPE_BREAKFAST, true, 31.0), FoodEntry("y2", "Hackpfanne", 640.0, y(13, 0), MealType.MEAL_TYPE_LUNCH, true, 52.0),
+        FoodEntry("y3", "Lachs mit Kartoffeln", 680.0, y(19, 0), MealType.MEAL_TYPE_DINNER, true, 45.0), FoodEntry("y4", "Käsebrot", 250.0, y(21, 30), MealType.MEAL_TYPE_SNACK, true, 15.0),
+    )
+
     private val dishes = listOf(
         FoodTemplate("Lachs mit Kartoffeln", 580.0, 38.0), FoodTemplate("Rührei mit Brot", 460.0, 27.0), FoodTemplate("Linsensuppe", 390.0, 24.0), FoodTemplate("Käsebrot", 280.0, 14.0),
         FoodTemplate("Brötchen", 160.0, 5.0), FoodTemplate("Hackpfanne", 560.0, 40.0), FoodTemplate("Skyr mit Apfel", 220.0, 22.0), FoodTemplate("Nudelsalat", 420.0, 12.0),
     )
-    private val collected = Basket(MealType.MEAL_TYPE_DINNER, at(18, 20).toEpochMilli(), listOf(FoodTemplate("Lachs, 150 g", 300.0, 31.0), FoodTemplate("Kartoffeln, 250 g", 175.0, 5.0), FoodTemplate("Salat, 1 Schale", 105.0, 2.0)).map { BasketItem(it) })
+    val collected = Basket(MealType.MEAL_TYPE_DINNER, at(18, 20).toEpochMilli(), listOf(FoodTemplate("Lachs, 150 g", 300.0, 31.0), FoodTemplate("Kartoffeln, 250 g", 175.0, 5.0), FoodTemplate("Salat, 1 Schale", 105.0, 2.0)).map { BasketItem(it) })
 
     private val plan = Planner.suggest(WeekPlan(bedMin = 22 * 60 + 10, bought = setOf("tomaten", "eier", "zwiebeln"), extra = listOf("Äpfel")), today, Planner.options(dishes, emptyList(), 600.0), 600.0, 2)
         .put(PlanItem(0, today, PlanKind.SPORT, meal = 0, sport = "gym", minutes = 40, at = 17 * 60 + 30))
 
-    private fun dash(full: Boolean = true): Dash {
+    fun dash(full: Boolean = true): Dash {
         if (!full) return Dash(today = today, now = LocalTime.of(9, 10), starters = Coach.starters(null, false, false), recentSports = SportCatalog.quick(emptyList(), 4))
         val kg = listOf(96.0, 95.2, 94.6, 93.6, 93.0, 92.1, 91.7, 91.0, 90.6, 90.4, 89.6, 89.2, 88.7, 88.1, 87.5, 87.0, 86.6).mapIndexed { i, v -> today.minusDays(112L - i * 7) to v } + listOf(today.minusDays(3) to 86.9, today.minusDays(1) to 86.7)
         val kcal = listOf(1980, 2110, 2350, 2480, 2220, 1890, 1240); val prot = listOf(121, 110, 104, 98, 132, 143, 48)
@@ -101,30 +105,60 @@ class DesignShotTest {
             coach = listOf(ChatMessage(true, "Soll ich heute noch Krafttraining machen?"), ChatMessage(false, "Lieber morgen. Die Nacht war kurz und du bist schon gelaufen. 15 Minuten spazieren reichen heute.")),
             starters = Coach.starters(null, false, false), costs = CostSummary(0.01, 0.42, 38, 5.0, emptyList()), provider = AiProvider.NANO, photos = 6, watchPhotos = true, bedReminder = true, plan = plan,
             recentSports = SportCatalog.quick(listOf("gym", "schwimmen", "volleyball", "gehen"), 4), version = "Build 514",
+            streak = 12, jokers = 1, medal = "noch 0,7 kg" to "bis zur Medaille", step = "Iss heute eine Portion Gemüse mehr als gestern.", activeKcal = 620.0, activeGoal = 600, nights = nights(),
+            yesterday = gestern, days = mapOf(today.minusDays(1) to DaySummary(steps = 10240, eatenKcal = 1890.0, proteinG = 143.0, foods = gestern, workouts = listOf(
+                WorkoutEntry("g", "Volleyball", ExerciseSessionRecord.EXERCISE_TYPE_VOLLEYBALL, today.minusDays(1).atTime(19, 0).atZone(ZoneId.systemDefault()).toInstant(), today.minusDays(1).atTime(20, 15).atZone(ZoneId.systemDefault()).toInstant(), true, kcal = 430.0)))),
         )
     }
+
+    val full = dash()
+}
+
+/** Bilder aller Seiten der vier Designs, 412 × 915 dp, mit erfundenen Beispielwerten. */
+class DesignShotTest {
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1133, screenHeight = 2516), maxPercentDifference = 100.0)
+
+    private val data = DesignSamples()
+    private val full = data.full
+    private val collected = data.collected
+    private fun dash(full: Boolean) = data.dash(full)
 
     @After fun back() { AppTheme.design = AppDesign.CLASSIC }
 
     private fun shot(name: String, content: @Composable () -> Unit) = paparazzi.snapshot(name) { HealthBuddyTheme { content() } }
     private fun pages(design: AppDesign, list: List<Pair<String, Dash>>) {
         AppTheme.design = design
-        list.forEach { (p, d) -> shot("${design.name.lowercase()}_${p.ifEmpty { "start" }.replace("+", "_leer")}") { DesignPage(design, p.removeSuffix("+"), d, Acts()) } }
+        list.forEach { (p, d) -> shot("${design.name.lowercase()}_${p.ifEmpty { "start" }.replace("+", "_leer").replace(":", "_")}") { DesignPage(design, p.removeSuffix("+"), d, Acts()) } }
     }
-    private val full = dash()
 
     @Test fun cockpit() = pages(AppDesign.COCKPIT, listOf("", "weight", "sleep", "sport", "coach", "week", "tech").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun drehrad() = pages(AppDesign.DREHRAD, listOf("", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun bausteine() = pages(AppDesign.BAUSTEINE, listOf("", "edit", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun wochenplan() = pages(AppDesign.WOCHENPLAN, listOf("", "plan", "other", "shop", "weight", "sleep", "sport", "coach").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
 
+    /** Vortage, alle Trainings und alle Nächte; lange Startseiten zusätzlich in voller Länge. */
+    @Test fun vortage() = AppDesign.entries.drop(1).forEach { design -> pages(design, listOf("day:2026-12-27", "day:2026-12-28", "trainings", "nights").map { it to full }) }
+
     /** Erster Tag ohne Daten, Modus ohne Zahlen und viele Hinweise dürfen nichts zerlegen. */
     @Test fun randfaelle() = AppDesign.entries.drop(1).forEach { design ->
         AppTheme.design = design
-        listOf("", "food", "weight", "sleep", "sport", "coach", "week").forEach { p -> shot("rand_${design.name.lowercase()}_leer_${p.ifEmpty { "start" }}") { DesignPage(design, p, dash(false), Acts()) } }
+        listOf("", "food", "weight", "sleep", "sport", "coach", "week", "day", "trainings", "nights").forEach { p -> shot("rand_${design.name.lowercase()}_leer_${p.ifEmpty { "start" }}") { DesignPage(design, p, dash(false), Acts()) } }
         shot("rand_${design.name.lowercase()}_ohnezahlen") { DesignPage(design, "", full.copy(simple = true, notices = listOf(Notice("Neue Version ist da") {}, Notice("2 Schätzungen prüfen") {})), Acts()) }
         shot("rand_${design.name.lowercase()}_ueberplan") { DesignPage(design, "", full.copy(eaten = 2600.0, plan = WeekPlan()), Acts()) }
         shot("rand_${design.name.lowercase()}_menue") { MenuCard(false, {}, {}, {}) }
+    }
+}
+
+/** Startseiten in voller Länge, damit auch zu sehen ist, was erst beim Schieben kommt. */
+class DesignLongShotTest {
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1133, screenHeight = 5600), maxPercentDifference = 100.0)
+
+    @Test fun lang() = AppDesign.entries.drop(1).forEach { design ->
+        AppTheme.design = design
+        listOf("" to "start", "sport" to "sport", "sleep" to "schlaf").forEach { (p, n) -> paparazzi.snapshot("lang_${design.name.lowercase()}_$n") { HealthBuddyTheme { DesignPage(design, p, DesignSamples().full, Acts()) } } }
+        AppTheme.design = AppDesign.CLASSIC
     }
 }
 

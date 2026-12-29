@@ -44,6 +44,10 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -274,10 +278,13 @@ internal fun Spark(values: List<Double>, color: Color, modifier: Modifier) {
 /** Schmaler Hinweis oben auf dem Start, einer nach dem anderen. */
 @Composable
 internal fun NoticeStrip(d: Dash, bg: Color, fg: Color, radius: Int, modifier: Modifier = Modifier) {
-    val n = d.notices.firstOrNull() ?: return
+    if (d.notices.isEmpty()) return
+    var at by rememberSaveable { mutableIntStateOf(0) }
+    val i = at % d.notices.size; val n = d.notices[i]
     Row(modifier.fillMaxWidth().tile(bg, radius, n.text, n.onClick).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         T(n.text, 14.5, fg, modifier = Modifier.weight(1f), lines = 2)
-        T(if (d.notices.size > 1) "1 von ${d.notices.size} ›" else "›", 14.5, fg, FontWeight.Bold, Modifier.padding(start = 8.dp))
+        if (d.notices.size > 1) T("${i + 1} von ${d.notices.size} ›", 14.5, fg, FontWeight.Bold, Modifier.padding(start = 4.dp).tile(Color.Transparent, 10, "Nächster Hinweis") { at = i + 1 }.padding(horizontal = 4.dp, vertical = 5.dp))
+        else T("›", 14.5, fg, FontWeight.Bold, Modifier.padding(start = 8.dp))
     }
 }
 

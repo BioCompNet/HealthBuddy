@@ -138,6 +138,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
                     ownFoods = { manualMeal = it; showOwnFoods = true },
                     dishes = { showDishes = it },
                     adjust = { adjustOpen = true },
+                    manual = { manualName = ""; manualCode = ""; manualMeal = it; manual = Manual.Food },
                 ),
             ) else DayContent(
                 update = vm.updater.offer,
