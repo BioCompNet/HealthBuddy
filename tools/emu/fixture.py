@@ -3,7 +3,7 @@ import json, datetime as dt, random
 def ms(d, h, m=0):
     return int(dt.datetime(d.year, d.month, d.day, h, m).astimezone().timestamp() * 1000)
 def build(design="KACHELRAD", sex="MALE", days=30, **over):
-    r = random.Random(3); today = dt.date.today(); off = 3600
+    r = random.Random(3); today = dt.date(2026, 12, 29); off = 3600
     foods, works, weights, mind = [], [], [], []
     B = [("Haferflocken, 60 g", 223, 8, 35, 4, 1), ("Vollkornbrot, 100 g", 220, 8, 40, 2, 2), ("Skyr, 200 g", 126, 22, 8, 0, 8)]
     L = [("Hähnchenbrust, 180 g", 190, 42, 0, 2, 0), ("Nudeln, gekocht, 250 g", 370, 13, 72, 2, 2), ("Kartoffeln, gekocht, 300 g", 220, 6, 45, 0, 2)]

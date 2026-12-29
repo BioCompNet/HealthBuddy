@@ -1,6 +1,7 @@
 """Fernbedienung für die App auf dem Emulator. Beschreibung in tools/emu/README.md."""
 import base64, os, re, subprocess, sys, time, traceback, xml.etree.ElementTree as ET
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ["TZ"] = "Europe/Berlin"; time.tzset()
 import fixture
 P = "de.healthbuddy.app"; OUT = "out"; N = 0; T0 = time.time(); os.makedirs(OUT, exist_ok=True)
 def log(*a):
@@ -151,11 +152,12 @@ def prepare(design="KACHELRAD", sex="MALE", watch=True, days=30, scale=1.3, **ov
     sh(f"am start -W -n {P}/.MainActivity"); time.sleep(6)
     prefs(plan_done=True, listen_on_open=False, design_choice="CLASSIC"); start(True)
     tap("Einstellungen", pic=False)
+    for _ in range(6): sh("input swipe 480 1700 480 300 180"); time.sleep(.3)
     for _ in range(14):
         if find("Einlesen", exact=True): break
         down(False, 1000)
     tap("Einlesen", exact=True, wait=3)
-    if not find("sicherung.json"): tap("Show roots", pic=False) or tap("Navigationsleiste", pic=False); tap("Downloads", nth=-1 if False else 0, wait=2)
+    if not find("sicherung.json"): tap("Root-Verzeichnis", pic=False); tap("Downloads", wait=2)
     tap("sicherung.json", wait=3)
     wait("Eingelesen", 60); time.sleep(3); shot("eingelesen"); see("nach dem Einlesen")
     font(scale); start(); see("Startseite")
@@ -164,11 +166,13 @@ def setup():
     adb("wait-for-device")
     sh("wm size 960x2142; wm density 360; settings put global hide_error_dialogs 1; settings put secure show_ime_with_hard_keyboard 1; settings put secure immersive_mode_confirmations confirmed")
     sh("setprop persist.sys.timezone Europe/Berlin; service call alarm 3 s16 Europe/Berlin; settings put system time_12_24 24")
-    sh("settings put global auto_time 0; date 122918302026.00; setprop persist.sys.locale de-DE; setprop ctl.restart zygote"); time.sleep(20)
+    sh("settings put global auto_time 0; setprop persist.sys.locale de-DE; setprop ctl.restart zygote"); time.sleep(20)
     for _ in range(90):
         if sh("getprop sys.boot_completed").strip() == "1" and "Displays" in sh("dumpsys window displays | head -3") + "Displays" and sh("pm path android").strip(): break
         time.sleep(1)
     time.sleep(12); sh("pm disable-user com.google.android.googlequicksearchbox; pm disable-user com.google.android.tts"); sh("input keyevent 82")
+    sh("cmd alarm set-timezone Europe/Berlin; settings put global auto_time 0; settings put global auto_time_zone 0"); time.sleep(1)
+    sh(f"cmd alarm set-time {fixture.ms(fixture.dt.date(2026, 12, 29), 18, 30)}"); time.sleep(1)
     log("GERÄT", sh("wm size; wm density; date; getprop persist.sys.locale").replace("\n", " "))
 
 if __name__ == "__main__":
