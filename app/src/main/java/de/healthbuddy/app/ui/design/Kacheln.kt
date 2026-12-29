@@ -490,13 +490,13 @@ private fun Planned(t: Tile<Brick>, d: Dash, acts: Acts, c: Color) {
 @Composable
 private fun Ask(t: Tile<Brick>, d: Dash, acts: Acts, c: Color) {
     var q by rememberSaveable { mutableStateOf("") }
-    val send = { if (q.isNotBlank()) { acts.ask(q); q = "" } }
-    if (t.w == 1) Kachel(c, t.kind.icon, t.kind.label, if (t.h > 1) "" else "Coach", if (t.h > 1) "" else "kennt deine Werte", big = 27, onClick = { acts.classic("coach") }) {
-        if (t.h > 1) Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceEvenly) { d.starters.take(3).forEach { s -> T("$s ›", 14.5, weight = FontWeight.Medium, lines = 2, line = 18, modifier = Modifier.fillMaxWidth().tile(Color.Transparent, 8, s) { acts.ask(s) }) } }
+    val send = { if (q.isNotBlank() && !d.coachBusy) { acts.ask(q); q = "" } }
+    if (t.w == 1) Kachel(c, t.kind.icon, t.kind.label, if (t.h > 1) "" else "Coach", big = 27, onClick = { acts.classic("coach") }, end = { Box(Modifier.align(Alignment.BottomEnd).padding(9.dp)) { AskButton("", d.coachBusy, acts, 42, 21, Ink, Color.White, 23) {} } }) {
+        if (t.h > 1) Column(Modifier.weight(1f).padding(bottom = 44.dp), verticalArrangement = Arrangement.SpaceEvenly) { d.starters.take(2).forEach { s -> T("$s ›", 14.5, weight = FontWeight.Medium, lines = 2, line = 18, modifier = Modifier.fillMaxWidth().tile(Color.Transparent, 8, s) { acts.ask(s) }) } }
     }
     else Kachel(c, t.kind.icon, t.kind.label) {
         Row(Modifier.padding(top = 5.dp).fillMaxWidth().height(44.dp).tile(Area.COACH.tint, 22).padding(start = 15.dp, end = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Line(q, { q = it }, d.starters.firstOrNull() ?: "Wie esse ich mehr Eiweiß?", Ink, Dim, 16, Modifier.weight(1f), onDone = send); IconBox(Icons.AutoMirrored.Rounded.Send, "Fragen", 38, 19, Ink, Color.White, 20, onClick = send)
+            Line(q, { q = it }, d.starters.firstOrNull() ?: "Wie esse ich mehr Eiweiß?", Ink, Dim, 16, Modifier.weight(1f), onDone = send); AskButton(q, d.coachBusy, acts, 38, 19, Ink, Color.White, 21, send)
         }
         if (t.h > 1) Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceEvenly) { d.starters.drop(1).take(2).forEach { s -> T("$s ›", 15, lines = 1, modifier = Modifier.fillMaxWidth().tile(Color.Transparent, 8, s) { acts.ask(s) }.padding(vertical = 5.dp)) } }
     }

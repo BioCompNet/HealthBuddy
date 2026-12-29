@@ -260,7 +260,7 @@ private fun DrBody(d: Dash, acts: Acts) {
 @Composable
 private fun DrCoach(d: Dash, acts: Acts) {
     var q by rememberSaveable { mutableStateOf("") }
-    val send = { if (q.isNotBlank()) { acts.ask(q); q = "" } }
+    val send = { if (q.isNotBlank() && !d.coachBusy) { acts.ask(q); q = "" } }
     val a = d.lastAnswer(); val tip = d.planTip()
     val waiting = d.coachBusy
     Top(if (waiting) d.coach.lastOrNull { it.fromUser }?.text ?: "Coach" else a?.first ?: "Coach", acts)
@@ -278,7 +278,7 @@ private fun DrCoach(d: Dash, acts: Acts) {
     if (tip != null && !waiting) WideButton(tip.button, 58, 29, Ink, Color.White, size = 19, weight = FontWeight.Bold) { acts.plan(tip.plan) }
     Row(Modifier.fillMaxWidth().height(56.dp).border(2.5.dp, Ink, RoundedCornerShape(28.dp)).padding(start = 20.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Line(q, { q = it }, if (a == null) "Frag etwas" else "Weiterfragen", Ink, Ink.copy(alpha = .7f), 18, Modifier.weight(1f), onDone = send)
-        IconBox(Icons.AutoMirrored.Rounded.Send, "Fragen", 44, 22, Color.Transparent, Ink, onClick = send)
+        AskButton(q, waiting, acts, 44, 22, Ink, Color.White, 24, send)
     }
     if (a == null && !waiting) d.starters.take(3).forEach { s -> T(s, 17, modifier = Modifier.tile(Color.White.copy(alpha = .7f), 24, s) { acts.ask(s) }.padding(horizontal = 18.dp, vertical = 11.dp)) }
 }

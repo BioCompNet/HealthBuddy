@@ -85,6 +85,7 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit)
         "coach" -> {
             CoachContent(
                 vm.coachMessages, vm.coachBusy, coachProvider(vm), gain, vm.prefs.age in 1..17, onAsk = vm::askCoach, onClear = vm::clearCoach, onBack = close,
+                onSpeak = rememberCoachVoice(vm),
             )
             return
         }

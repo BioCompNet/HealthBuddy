@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("coach-stimme", dec(29), "🎤", "Coach per Stimme fragen", "Tippe beim Coach auf das Mikrofon und sag deine Frage. Sie geht direkt los, ohne Bestätigen. Sobald du tippst, wird aus dem Mikrofon „Senden“.", NewsTarget.COACH),
         NewsItem("rezeptfoto", dec(29), "📖", "Rezept fotografieren", "Kochbuch oder Zettel fotografieren: Die App liest die Zutaten, rechnet Kalorien und alle Nährwerte aus und fragt, wie viele Portionen es werden. Danach steht es in „Meine Rezepte“.", NewsTarget.RECIPES, R.drawable.news_rezeptfoto),
         NewsItem("essen-tag", dec(29), "🥪", "Essen nach Mahlzeiten", "Die Essen-Seite zeigt deinen Tag nach Frühstück, Mittag, Abend und Snacks, mit allem, was du gegessen hast. Zum Ändern antippen."),
         NewsItem("nachtragen", dec(29), "⏪", "Essen und Sport nachtragen", "Beim Eintragen wählst du oben heute, gestern oder einen Tag aus dem Kalender, für Sagen, Foto, Scan und Suche. Hat die Uhr das Training schon, fragt die App nach."),

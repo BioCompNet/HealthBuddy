@@ -424,11 +424,11 @@ private fun BsSport(d: Dash, acts: Acts) = Page(Bg, pad = 12, gap = 10, bottom =
 @Composable
 private fun BsCoach(d: Dash, acts: Acts) {
     var q by rememberSaveable { mutableStateOf("") }
-    val send = { if (q.isNotBlank()) { acts.ask(q); q = "" } }
+    val send = { if (q.isNotBlank() && !d.coachBusy) { acts.ask(q); q = "" } }
     val a = d.lastAnswer(); val tip = d.planTip()
     Page(Bg, pad = 12, gap = 10, bottom = {
         Row(Modifier.fillMaxWidth().height(70.dp).tile(Ink, 32).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Line(q, { q = it }, "Frag etwas", Color.White, Color.White.copy(alpha = .75f), 18, Modifier.weight(1f), onDone = send); IconBox(Icons.AutoMirrored.Rounded.Send, "Fragen", 48, 24, Color.Transparent, Color.White, 27, onClick = send)
+            Line(q, { q = it }, "Frag etwas", Color.White, Color.White.copy(alpha = .75f), 18, Modifier.weight(1f), onDone = send); AskButton(q, d.coachBusy, acts, 50, 25, Yellow, Ink, 27, send)
         }
     }) {
         Hd("Coach", acts.back)
