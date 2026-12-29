@@ -2,6 +2,8 @@ package de.healthbuddy.app
 
 import androidx.health.connect.client.records.MealType
 import de.healthbuddy.app.food.EntryDay
+import de.healthbuddy.app.sport.SameWorkout
+import de.healthbuddy.app.sport.SportCatalog
 import de.healthbuddy.app.ui.dayText
 import de.healthbuddy.app.ui.firstMissingMeal
 import de.healthbuddy.app.ui.forDay
@@ -53,5 +55,18 @@ class EntryDayTest {
         assertEquals(MealType.MEAL_TYPE_BREAKFAST, firstMissingMeal(emptyList()))
         assertEquals(MealType.MEAL_TYPE_LUNCH, firstMissingMeal(listOf(f(1), f(3))))
         assertEquals(MealType.MEAL_TYPE_SNACK, firstMissingMeal(listOf(f(1), f(2), f(3))))
+    }
+
+    /** Uhr und Handeintrag am selben Tag: überlappt es, gibt es keine zweiten kcal; sonst fragt die App bei gleicher Art nach. */
+    @Test fun training_nicht_doppelt() {
+        val day = LocalDate.now().minusDays(3)
+        val gym = SportCatalog.byKey("gym")!!; val swim = SportCatalog.byKey("schwimmen")!!
+        fun at(h: Int, m: Int) = EntryDay.at(day, LocalTime.of(h, m))
+        val watch = WorkoutEntry("u", "Gym", gym.type, at(11, 10), at(11, 50), false, kcal = 240.0)
+        assertEquals(watch, SameWorkout.overlap(listOf(watch), at(11, 0), at(11, 45)))
+        assertNull(SameWorkout.overlap(listOf(watch), at(18, 0), at(18, 45)))
+        assertNull(SameWorkout.overlap(listOf(watch), at(11, 50), at(12, 30)))
+        assertNull("eigener Eintrag", SameWorkout.overlap(listOf(watch.copy(ownEntry = true)), at(11, 0), at(11, 45)))
+        assertEquals(watch, SameWorkout.alike(listOf(watch), gym)); assertNull(SameWorkout.alike(listOf(watch), swim))
     }
 }

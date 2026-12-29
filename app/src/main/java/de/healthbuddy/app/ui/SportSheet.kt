@@ -48,6 +48,7 @@ import de.healthbuddy.app.WorkoutEntry
 import de.healthbuddy.app.sport.DetailKind
 import de.healthbuddy.app.sport.EnergyCost
 import de.healthbuddy.app.sport.Intensity
+import de.healthbuddy.app.sport.SameWorkout
 import de.healthbuddy.app.sport.SportDetail
 import de.healthbuddy.app.sport.Stroke
 import de.healthbuddy.app.sport.Sport
@@ -272,11 +273,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     val endInstant = startInstant?.plusSeconds((minutes ?: 0) * 60)
     val endsInFuture = endInstant != null && endInstant.isAfter(java.time.Instant.now().plusSeconds(60))
     val movedToYesterday = !past && earlier && startInstant != null && startInstant.atZone(zone).toLocalDate().isBefore(java.time.LocalDate.now())
-    val overlap = if (startInstant != null && endInstant != null) existing.firstOrNull {
-        !it.ownEntry && it.start.isBefore(endInstant) && it.end.isAfter(startInstant)
-    } else null
+    val overlap = if (startInstant != null && endInstant != null) SameWorkout.overlap(existing, startInstant, endInstant) else null
     // Gleiche Zeit, gleiche Sportart oder gleiche Gruppe („Krafttraining“ und „Gym“): nachfragen, ob es dasselbe ist
-    val same = overlap ?: existing.filter { !it.ownEntry }.let { l -> l.firstOrNull { it.exerciseType == s.type } ?: l.firstOrNull { SportCatalog.byType(it.exerciseType)?.group == s.group } }
+    val same = overlap ?: SameWorkout.alike(existing, s)
     var another by remember(day) { mutableStateOf(false) }
     // Hat die Uhr das Training schon, keine zweiten kcal schreiben (sonst doppelt)
     val kcalToSave = if (overlap != null) null else kcalOwn ?: estimate

@@ -676,7 +676,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val day = start.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
         if (day == java.time.LocalDate.now()) return false
         val end = start.plusSeconds(minutes * 60)
-        return loadDay(day)?.workouts.orEmpty().any { !it.ownEntry && it.start.isBefore(end) && it.end.isAfter(start) }
+        return de.healthbuddy.app.sport.SameWorkout.overlap(loadDay(day)?.workouts.orEmpty(), start, end) != null
     }
 
     /** Eigener Ruheumsatz (Mifflin-St Jeor) für Sport-kcal; null, wenn das Profil fehlt oder unter 18. */

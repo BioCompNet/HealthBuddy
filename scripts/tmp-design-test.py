@@ -90,17 +90,10 @@ t = dt.date.today() - dt.timedelta(days=3)
 WD = "Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag".split()[t.weekday()]; MO = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()[t.month - 1]
 T3 = f"{WD}, {t.day}. {MO}"
 TYPE = ["Tippen", "@", "=lachs%s150", "Dazulegen"]
-F = {"KACHELRAD": [
-  ("essen-gestern", "Essen eintragen", "Gestern", "shot:leer", *TYPE, "shot:korb", "Eintragen"), ("tag-gestern", "rad:Essen", "< Tag"),
-  ("essen-kalender", "Essen eintragen", "Anderer Tag", "shot:kalender", T3, "Diesen Tag nehmen", *TYPE, "shot:korb3", "Eintragen"), ("tag-3", "rad:Essen", "< Tag", "< Tag", "< Tag"),
-  ("wieder-heute", "Essen eintragen"),
-  ("mahlzeit-plus", "rad:Essen", "< Tag", "< Tag", "Essen nachtragen", "shot:vorgewaehlt", *TYPE, "Eintragen"),
-  ("abbrechen", "rad:Essen", "< Tag", "< Tag", "Essen nachtragen", "<", "shot:zurueck", "<", "Essen eintragen"),
-  ("sport-gestern", "rad:Sport", "< Tag", "Sport nachtragen", "shot:auswahl", "Gym", "shot:sport", "min eintragen"), ("sporttag", "rad:Sport", "< Tag"),
-  ("korb-verschieben", "Essen eintragen", *TYPE, "Abendessen|Frühstück|Mittagessen|Snack", "Ändern", "Gestern", "shot:pruefen", "eintragen ·"), ("ganzer-tag", "Menü", "Vortage"), ("start-danach",)],
- "CLASSIC": [
-  ("anfang",), ("essen-gestern", "Abendessen", "Gestern", "shot:leer", "Käse", "Dazulegen", "shot:korb", "Sache", "shot:pruefen", "eintragen ·"), ("start-1", "up"), ("start-2", "up", "up"),
-  ("sport-gestern", "Sport", "Gym", "Gestern", "shot:sport", "min eintragen"), ("verlauf", "Verlauf"), ("verlauf-2", "Verlauf", "up"), ("wieder-heute", "Abendessen")]}
+SAVE = ["up", "min eintragen"]
+F = {"KACHELRAD": [("sport-gestern", "rad:Sport", "Sport eintragen", "Gym", "Gestern", *SAVE), ("sport-3", "Sport", "rad:Sport", "< Tag", "Sport nachtragen", "Gym", *SAVE), ("sporttag", "rad:Sport"), ("alle", "Menü", "Alle Trainings"), ("ueberblick",)],
+ "CLASSIC": [("essen-gestern", "Mittag", "Gestern", "shot:leer", "up", "Käse", "Dazulegen", "shot:korb", "Sache", "shot:pruefen", "eintragen ·"), ("start-2", "up", "up"),
+  ("sport-gestern", "Sport", "Gym", "Gestern", *SAVE), ("verlauf", "Verlauf"), ("verlauf-2", "Verlauf", "up"), ("wieder-heute", "Mittag"), ("schritte", "Schritte"), ("tag", "Schritte", "Mo"), ("tag-essen", "Schritte", "Mo", "＋ Essen"), ("tag-sport", "Schritte", "Mo", "＋ Sport")]}
 for f in F[D]: flow(*f)
 print('::notice::Bretter: ' + ' '.join(re.findall(r'name="wheel_boards">([^<]*)', sh(f'run-as {P} cat shared_prefs/healthbuddy.xml'))))
 sys.exit(1 if crashes else 0)
