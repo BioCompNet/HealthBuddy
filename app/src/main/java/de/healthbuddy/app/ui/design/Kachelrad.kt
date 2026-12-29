@@ -145,23 +145,24 @@ private fun Area.value(d: Dash): String = when (this) {
 @Composable
 private fun KrHome(page: String, d: Dash, acts: Acts) {
     val start = when (page.removePrefix("edit:")) { "eat", "week" -> Area.FOOD; "sport" -> Area.SPORT; "sleep" -> Area.SLEEP; "weight", "body" -> Area.BODY; "mood" -> Area.MOOD; "cycle" -> Area.CYCLE.takeIf { d.cycle != null } ?: Area.MOOD; "coach" -> Area.COACH; "stats" -> Area.STATS; else -> Area.ALL }
-    var at by rememberSaveable { mutableStateOf(start) }
+    var pick by rememberSaveable { mutableStateOf(start) }
+    val turns = Area.wheel(d)
+    val at = if (pick == Area.STATS || pick in turns) pick else Area.ALL // Der Zyklus kann inzwischen ausgeblendet sein
     var edit by rememberSaveable { mutableStateOf(page.startsWith("edit")) }
-    BackHandler(enabled = at != start || edit) { if (edit) edit = false else at = if (at == Area.STATS) Area.BODY else start }
+    BackHandler(enabled = at != start || edit) { if (edit) edit = false else pick = if (at == Area.STATS) Area.BODY else start }
     val boards = remember(d.boards) { Boards.fromText(d.boards) }
     val board = boards.of(at)
     if (edit) { KrEdit(at, board, d, onChange = { acts.boards(boards.with(at, it).toText()) }) { edit = false }; return }
     val tape = at == Area.BODY || at == Area.STATS
-    val turns = Area.wheel(d)
     val sel = turns.indexOf(if (at == Area.STATS) Area.BODY else at).coerceAtLeast(0)
     RadFrame(at.tint, at, head = {
         HeadTitle(at.label)
         if (at != Area.STATS) HeadButton(Icons.Rounded.CalendarMonth, "Vortage") { acts.open(if (at == Area.CYCLE) "cyclecal" else "day:${d.today.minusDays(1)}") }
         HeadButton(Icons.Rounded.DashboardCustomize, "Umbauen") { edit = true }
-        if (at == Area.STATS) HeadButton(Icons.Rounded.Close, "Schließen") { if (start == Area.STATS) acts.back() else at = Area.BODY } else HeadButton(Icons.Rounded.Menu, "Menü", acts.menu)
+        if (at == Area.STATS) HeadButton(Icons.Rounded.Close, "Schließen") { if (start == Area.STATS) acts.back() else pick = Area.BODY } else HeadButton(Icons.Rounded.Menu, "Menü", acts.menu)
     }, wheel = { bg ->
         Wheel(
-            turns.map { Spoke(it.label, it.icon, it.color, value = it.value(d)) }, sel, { at = turns[it] },
+            turns.map { Spoke(it.label, it.icon, it.color, value = it.value(d)) }, sel, { pick = turns[it] },
             if (tape) Icons.Rounded.Straighten else Icons.Rounded.Add, when { tape -> "Messen"; at == Area.SPORT -> "Training eintragen"; at == Area.MOOD -> "Stimmung eintragen"; at == Area.CYCLE -> "Zyklus eintragen"; else -> "Essen eintragen" },
             { when { tape -> acts.open("measure"); at == Area.SPORT -> acts.addSport(null, null); at == Area.MOOD -> acts.open("moodadd"); at == Area.CYCLE -> acts.open("cycleadd"); else -> acts.eat(HealthConnectManager.guessMealType(d.now.hour)) } },
             onLong = { acts.open("day:${d.today}") }, look = RAD_WHEEL, ground = bg,
@@ -172,7 +173,7 @@ private fun KrHome(page: String, d: Dash, acts: Acts) {
         if (at == Area.MOOD) LowHint(d, acts)
         val tiles = board.tiles.filter { it.kind.fits(d) }
         if (tiles.isEmpty()) Box(Modifier.fillMaxWidth().height(cell().dp)) { Kachel(Color.White, Icons.Rounded.DashboardCustomize, "Noch keine Kacheln", sub = "Tippe hier und hol dir welche vom Rad.", subLines = 2, onClick = { edit = true }) }
-        BrickGrid(Board(tiles)) { BrickBody(it, at, d, acts) { a -> at = a } }
+        BrickGrid(Board(tiles)) { BrickBody(it, at, d, acts) { a -> pick = a } }
     }
 }
 

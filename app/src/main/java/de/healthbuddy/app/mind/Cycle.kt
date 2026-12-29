@@ -91,7 +91,7 @@ object CycleAnalysis {
         // Nur Perioden, vor denen überhaupt etwas eingetragen ist
         val sets = periods.mapNotNull { p ->
             val five = (1L..5L).mapNotNull { byDay[p.start.minusDays(it)] }.filter { it.symptoms.isNotEmpty() || it.energy != null || it.mood != null }
-            if (five.isEmpty()) null else buildSet {
+            if (five.isEmpty()) null else buildSet<String> {
                 five.forEach { n -> addAll(n.symptoms.map { it.label }) }
                 if (five.any { (it.energy ?: 5) <= 2 }) add("wenig Energie")
                 if (five.any { (it.mood ?: 5) <= 2 }) add("schlechte Stimmung")
