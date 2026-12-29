@@ -1,7 +1,7 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Neu: Stimmung, Zyklus und Kacheln mit mehr Info
+Neu: Stimmung und Zyklus
 🙂 „Wie geht’s dir?“: einmal am Tag antippen und sehen, was dir guttut
 🌬️ Kurze Übungen für schwere Tage
 🩸 Zyklus und Periode mit Kalender, die nächste als Zeitraum geschätzt
