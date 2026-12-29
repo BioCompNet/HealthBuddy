@@ -258,7 +258,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---- Wochenplan ----
+    // ---- Planung ----
     var weekPlan by mutableStateOf(de.healthbuddy.app.plan.WeekPlan.fromJson(prefs.weekPlanJson))
         private set
 
@@ -293,6 +293,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var boardText by mutableStateOf(prefs.boardText)
         private set
     fun changeBoard(text: String) { boardText = text; prefs.boardText = text }
+    var wheelBoards by mutableStateOf(prefs.wheelBoards)
+        private set
+    fun changeWheelBoards(text: String) { wheelBoards = text; prefs.wheelBoards = text }
+
+    /** Neue Maße von heute; wer am selben Tag noch einmal misst, ergänzt oder korrigiert die Messung. */
+    fun measureToday(values: Map<de.healthbuddy.app.body.BodyPart, Double>) {
+        if (values.isEmpty()) return
+        val now = body.lastOrNull { it.date == java.time.LocalDate.now() }
+        if (now == null) addBody(values) else updateBody(now, now.values + values)
+    }
 
     fun changeBedReminder(on: Boolean) {
         prefs.bedReminder = on
@@ -1500,6 +1510,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         reviewKeys = loadReview()
         weekPlan = de.healthbuddy.app.plan.WeekPlan.fromJson(prefs.weekPlanJson)
         boardText = prefs.boardText
+        wheelBoards = prefs.wheelBoards
         de.healthbuddy.app.ui.AppTheme.design = de.healthbuddy.app.ui.AppDesign.of(prefs.designChoice)
         photos = progressPhotos.all()
         de.healthbuddy.app.food.Portions.loadCustom(prefs.customPieces)

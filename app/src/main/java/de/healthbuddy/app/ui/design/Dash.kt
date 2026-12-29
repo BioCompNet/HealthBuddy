@@ -6,6 +6,8 @@ import de.healthbuddy.app.DayTotals
 import de.healthbuddy.app.FoodEntry
 import de.healthbuddy.app.WorkoutEntry
 import de.healthbuddy.app.ai.CostSummary
+import de.healthbuddy.app.analysis.CompPoint
+import de.healthbuddy.app.analysis.CompositionReport
 import de.healthbuddy.app.analysis.FastingState
 import de.healthbuddy.app.analysis.IllnessWarning
 import de.healthbuddy.app.analysis.Light
@@ -25,6 +27,7 @@ import de.healthbuddy.app.food.OwnFood
 import de.healthbuddy.app.food.Recipe
 import de.healthbuddy.app.food.Suggestion
 import de.healthbuddy.app.goal.GoalDirection
+import de.healthbuddy.app.goal.Sex
 import de.healthbuddy.app.plan.PlanItem
 import de.healthbuddy.app.plan.WeekPlan
 import de.healthbuddy.app.sport.Sport
@@ -119,6 +122,13 @@ data class Dash(
     val bedReminder: Boolean = false,
     val plan: WeekPlan = WeekPlan(),
     val board: String = "",
+    /** Kacheln je Bereich des Kachelrads ([Boards]). */
+    val boards: String = "",
+    val heightCm: Double = 0.0,
+    val sex: Sex = Sex.MALE,
+    /** Werte einer Körperfettwaage und ihre Auswertung. */
+    val scale: List<CompPoint> = emptyList(),
+    val comp: CompositionReport? = null,
     val recentSports: List<Sport> = emptyList(),
     val notices: List<Notice> = emptyList(),
     val version: String = "",
@@ -241,6 +251,11 @@ class Acts(
     val plan: (WeekPlan) -> Unit = {},
     val eatPlanned: (PlanItem) -> Unit = {},
     val board: (String) -> Unit = {},
+    val boards: (String) -> Unit = {},
+    /** Umfänge von heute speichern. */
+    val measure: (Map<BodyPart, Double>) -> Unit = {},
+    /** Kurze Erklärung in einem Fenster: Zeichen, Titel, Text. */
+    val explain: (String, String, String) -> Unit = { _, _, _ -> },
     val bedReminder: (Boolean) -> Unit = {},
     val update: () -> Unit = {},
     val share: (String) -> Unit = {},

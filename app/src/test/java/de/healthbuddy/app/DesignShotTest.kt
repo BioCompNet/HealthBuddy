@@ -6,6 +6,7 @@ import androidx.health.connect.client.records.MealType
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import de.healthbuddy.app.ai.CostSummary
+import de.healthbuddy.app.analysis.CompositionReport
 import de.healthbuddy.app.analysis.DayValue
 import de.healthbuddy.app.analysis.Light
 import de.healthbuddy.app.analysis.Readiness
@@ -26,6 +27,7 @@ import de.healthbuddy.app.food.Basket
 import de.healthbuddy.app.food.BasketItem
 import de.healthbuddy.app.food.FoodTemplate
 import de.healthbuddy.app.food.Suggestion
+import de.healthbuddy.app.goal.GoalDirection
 import de.healthbuddy.app.plan.PlanItem
 import de.healthbuddy.app.plan.PlanKind
 import de.healthbuddy.app.plan.Planner
@@ -101,7 +103,13 @@ internal class DesignSamples {
             history = kcal.mapIndexed { i, k -> DayTotals(today.minusDays(6L - i), k.toDouble(), 400.0, 8000, prot[i].toDouble()) }, credit = mapOf(today.minusDays(6) to 200.0, today.minusDays(5) to 100.0),
             week = WeekReport(today.minusDays(6), today, 7, 2100.0, 0.3, -0.4, emptyList(), "An 5 von 7 Tagen warst du im Plan.", "Mehr Eiweiß zum Frühstück."),
             strengthDone = 1, enduranceMin = 80, often = dishes, dishes = dishes, meal = MealType.MEAL_TYPE_DINNER, ideas = listOf(Suggestion("🐟", dishes[0], "deine"), Suggestion("🍳", dishes[1], "deine")),
-            body = listOf(BodyMeasurement(1, today.minusDays(112), mapOf(BodyPart.CHEST to 110.0, BodyPart.WAIST to 108.0, BodyPart.HIPS to 112.0)), BodyMeasurement(2, today, mapOf(BodyPart.CHEST to 104.5, BodyPart.WAIST to 98.0, BodyPart.HIPS to 106.0))),
+            body = listOf(
+                BodyMeasurement(1, today.minusDays(112), mapOf(BodyPart.NECK to 41.5, BodyPart.CHEST to 110.0, BodyPart.UPPER_ARM to 35.5, BodyPart.WAIST to 108.0, BodyPart.HIPS to 112.0, BodyPart.THIGH to 64.0, BodyPart.CALF to 40.5)),
+                BodyMeasurement(2, today.minusDays(70), mapOf(BodyPart.CHEST to 108.0, BodyPart.WAIST to 104.5, BodyPart.HIPS to 110.0)),
+                BodyMeasurement(3, today.minusDays(42), mapOf(BodyPart.NECK to 40.6, BodyPart.CHEST to 106.0, BodyPart.WAIST to 101.8, BodyPart.HIPS to 108.2, BodyPart.THIGH to 62.0)),
+                BodyMeasurement(4, today.minusDays(14), mapOf(BodyPart.NECK to 40.0, BodyPart.CHEST to 104.5, BodyPart.UPPER_ARM to 35.0, BodyPart.WAIST to 98.8, BodyPart.HIPS to 106.0, BodyPart.THIGH to 61.0, BodyPart.CALF to 40.0)),
+            ),
+            heightCm = 183.0, comp = CompositionReport(emptyList(), 84, -6.4, -4.9, -1.5, .77, true, "Du verlierst vor allem Fett", "Weiter so: Kraft und Eiweiß halten die Muskeln."),
             coach = listOf(ChatMessage(true, "Soll ich heute noch Krafttraining machen?"), ChatMessage(false, "Lieber morgen. Die Nacht war kurz und du bist schon gelaufen. 15 Minuten spazieren reichen heute.")),
             starters = Coach.starters(null, false, false), costs = CostSummary(0.01, 0.42, 38, 5.0, emptyList()), provider = AiProvider.NANO, photos = 6, watchPhotos = true, bedReminder = true, plan = plan,
             recentSports = SportCatalog.quick(listOf("gym", "schwimmen", "volleyball", "gehen"), 4), version = "Build 514",
@@ -135,7 +143,17 @@ class DesignShotTest {
     @Test fun cockpit() = pages(AppDesign.COCKPIT, listOf("", "weight", "sleep", "sport", "coach", "week", "tech").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun drehrad() = pages(AppDesign.DREHRAD, listOf("", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun bausteine() = pages(AppDesign.BAUSTEINE, listOf("", "edit", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
-    @Test fun wochenplan() = pages(AppDesign.WOCHENPLAN, listOf("", "plan", "other", "shop", "weight", "sleep", "sport", "coach").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
+    @Test fun kachelrad() = pages(AppDesign.KACHELRAD, listOf("", "eat", "sport", "sleep", "body", "coach", "stats", "edit", "other", "measure", "measure:WAIST", "forecast", "plan", "plansport", "shop", "bed").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
+    @Test fun drehrad_koerper() = pages(AppDesign.DREHRAD, listOf("measure:WAIST", "forecast", "stats").map { it to full })
+
+    /** Körper ohne Messungen, mit wenigen, ohne Ziel und für Jugendliche. */
+    @Test fun koerper_raender() {
+        AppTheme.design = AppDesign.KACHELRAD
+        val few = full.copy(body = full.body.takeLast(2), trend = null, comp = null, weights = full.weights.takeLast(2))
+        listOf("leer" to dash(false), "wenig" to few, "jung" to full.copy(teen = true), "zunehmen" to full.copy(direction = GoalDirection.GAIN, targetKg = 90.0, trend = null), "halten" to full.copy(direction = GoalDirection.HOLD, targetKg = 0.0)).forEach { (n, d) ->
+            listOf("body", "stats", "forecast", "measure").forEach { p -> shot("koerper_${n}_$p") { DesignPage(AppDesign.KACHELRAD, p, d, Acts()) } }
+        }
+    }
 
     /** Vortage, alle Trainings und alle Nächte; lange Startseiten zusätzlich in voller Länge. */
     @Test fun vortage() = AppDesign.entries.drop(1).forEach { design -> pages(design, listOf("day:2026-12-27", "day:2026-12-28", "trainings", "nights").map { it to full }) }
@@ -157,7 +175,7 @@ class DesignLongShotTest {
 
     @Test fun lang() = AppDesign.entries.drop(1).forEach { design ->
         AppTheme.design = design
-        listOf("" to "start", "sport" to "sport", "sleep" to "schlaf").forEach { (p, n) -> paparazzi.snapshot("lang_${design.name.lowercase()}_$n") { HealthBuddyTheme { DesignPage(design, p, DesignSamples().full, Acts()) } } }
+        (listOf("" to "start", "sport" to "sport", "sleep" to "schlaf") + (if (design == AppDesign.KACHELRAD) listOf("eat" to "essen", "body" to "koerper", "coach" to "coach", "stats" to "statistik", "forecast" to "vorhersage") else if (design == AppDesign.DREHRAD) listOf("weight" to "koerper") else emptyList())).forEach { (p, n) -> paparazzi.snapshot("lang_${design.name.lowercase()}_$n") { HealthBuddyTheme { DesignPage(design, p, DesignSamples().full, Acts()) } } }
         AppTheme.design = AppDesign.CLASSIC
     }
 }

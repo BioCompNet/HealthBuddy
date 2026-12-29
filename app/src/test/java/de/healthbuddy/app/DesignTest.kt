@@ -1,11 +1,15 @@
 package de.healthbuddy.app
 
+import de.healthbuddy.app.analysis.BodyStats
+import de.healthbuddy.app.body.BodyMeasurement
+import de.healthbuddy.app.body.BodyPart
 import de.healthbuddy.app.food.Amounts
 import de.healthbuddy.app.food.FoodTemplate
 import de.healthbuddy.app.food.OwnFood
 import de.healthbuddy.app.food.QuickLine
 import de.healthbuddy.app.food.Recipe
 import de.healthbuddy.app.food.RecipeItem
+import de.healthbuddy.app.goal.Sex
 import de.healthbuddy.app.plan.BedReminder
 import de.healthbuddy.app.plan.PlanItem
 import de.healthbuddy.app.plan.PlanKind
@@ -13,7 +17,10 @@ import de.healthbuddy.app.plan.Planner
 import de.healthbuddy.app.plan.ShopGroup
 import de.healthbuddy.app.plan.WeekPlan
 import de.healthbuddy.app.ui.AppDesign
+import de.healthbuddy.app.ui.design.Area
 import de.healthbuddy.app.ui.design.Board
+import de.healthbuddy.app.ui.design.Boards
+import de.healthbuddy.app.ui.design.Brick
 import de.healthbuddy.app.ui.design.pastDays
 import de.healthbuddy.app.ui.design.sportOn
 import de.healthbuddy.app.ui.design.stepsOn
@@ -106,6 +113,42 @@ class DesignTest {
         assertEquals(listOf(TileKind.WATER), Board.fromText("NEUEKACHEL:1x1,WATER:9x9").tiles.map { it.kind })
     }
 
+    @Test fun jeder_bereich_hat_sein_eigenes_brett() {
+        val b = Boards().with(Area.FOOD, Area.FOOD.start.remove(Brick.SHOP)).with(Area.BODY, Area.BODY.start.resize(Brick.FIGURE, 3))
+        val c = Boards.fromText(b.toText())
+        assertEquals(b, c)
+        assertFalse(c.of(Area.FOOD).tiles.any { it.kind == Brick.SHOP })
+        assertEquals(Area.SPORT.start, c.of(Area.SPORT))
+        assertFalse(c.with(Area.FOOD, null).changed(Area.FOOD))
+        assertEquals(Area.ALL.start, Boards.fromText("KAPUTT;ALL=").of(Area.ALL))
+        Area.entries.forEach { a -> assertEquals(a.start.tiles.size, a.start.tiles.map { it.kind }.distinct().size) }
+    }
+
+    @Test fun koerperfett_nach_us_navy() {
+        assertEquals(23.9, BodyStats.navyFat(Sex.MALE, 183.0, 40.0, 98.8, null)!!, .1)
+        assertNull(BodyStats.navyFat(Sex.FEMALE, 170.0, 34.0, 80.0, null))
+        assertNull(BodyStats.navyFat(Sex.MALE, 0.0, 40.0, 98.0, null))
+    }
+
+    private fun waist(day: Long, v: Double) = BodyMeasurement(day, mon.plusDays(day), mapOf(BodyPart.WAIST to v))
+
+    @Test fun vorhersage_braucht_genug_messungen_und_wird_ungenauer() {
+        val l = listOf(waist(-42, 104.0), waist(-28, 102.0), waist(-14, 100.0), waist(0, 98.0))
+        assertNull(BodyStats.trend(l.drop(1), BodyPart.WAIST, mon))
+        assertNull(BodyStats.trend(listOf(waist(-3, 99.0), waist(-2, 99.0), waist(-1, 98.0), waist(0, 98.0)), BodyPart.WAIST, mon))
+        val t = BodyStats.trend(l, BodyPart.WAIST, mon)!!
+        assertEquals(-1.0, t.perWeek, .001)
+        val a = t.inDays(14); val b = t.inDays(84)
+        assertEquals(96.0, a.mid, .001)
+        assertTrue(b.high - b.low > a.high - a.low)
+        assertEquals(-6.0, BodyStats.changes(l).single().diff, .001)
+    }
+
+    @Test fun vorhersagetage_enden_am_ziel_oder_nach_zwoelf_wochen() {
+        assertEquals(listOf(0L, 14L, 28L, 42L, 56L, 70L, 84L), BodyStats.forecastDays(mon, null).map { it.toEpochDay() - mon.toEpochDay() })
+        assertEquals(listOf(0L, 14L, 30L), BodyStats.forecastDays(mon, mon.plusDays(30)).map { it.toEpochDay() - mon.toEpochDay() })
+    }
+
     @Test fun eingabezeile_wird_zerlegt() {
         assertEquals(listOf("lachs" to 150.0, "kartoffeln" to 250.0, "salat" to null), QuickLine.split("lachs 150 kartoffeln 250 salat").map { it.name to it.amount })
         assertEquals(listOf("eier" to 2.0, "brot" to 1.0), QuickLine.split("2 eier, 1 brot").map { it.name to it.amount })
@@ -143,6 +186,7 @@ class DesignTest {
         assertEquals("", splitLead("Das hier ist ein sehr langer erster Satz, der als große Überschrift niemals auf den Bildschirm passen würde. Rest.").first)
         assertEquals(AppDesign.CLASSIC, AppDesign.of(""))
         assertEquals(AppDesign.CLASSIC, AppDesign.of("GIBTSNICHT"))
+        assertEquals(AppDesign.KACHELRAD, AppDesign.of("WOCHENPLAN"))
         AppDesign.entries.forEach { assertEquals(it, AppDesign.of(it.name)) }
         assertFalse(AppDesign.entries.drop(1).any { it.scheme == null })
     }

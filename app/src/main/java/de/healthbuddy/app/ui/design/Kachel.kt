@@ -1,0 +1,214 @@
+package de.healthbuddy.app.ui.design
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CalendarViewWeek
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EggAlt
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Kitchen
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.Opacity
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.ShoppingBasket
+import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+internal val Apricot = Color(0xFFFF7A4D)
+internal val Sun = Color(0xFFFFD23F)
+internal val Mint = Color(0xFF6FDDA0)
+internal val Lavender = Color(0xFFB9A4FF)
+internal val Rose = Color(0xFFFF9CC6)
+internal val Sky = Color(0xFF8CC4FF)
+internal val Aqua = Color(0xFFCBE6FF)
+
+/** Bereiche des Kachelrads. [STATS] liegt hinter „Körper“ und steht nicht auf dem Rad. */
+enum class Area(val label: String, val icon: ImageVector, val color: Color, val tint: Color) {
+    ALL("Überblick", Icons.Rounded.Dashboard, Sun, Color(0xFFFFF4CF)),
+    FOOD("Essen", Icons.Rounded.Restaurant, Apricot, Color(0xFFFFE5DA)),
+    SPORT("Sport", Icons.Rounded.FitnessCenter, Mint, Color(0xFFDDF6E7)),
+    SLEEP("Schlaf", Icons.Rounded.Bedtime, Lavender, Color(0xFFEAE4FF)),
+    BODY("Körper", Icons.Rounded.AccessibilityNew, Rose, Color(0xFFFFE6F0)),
+    COACH("Coach", Icons.AutoMirrored.Rounded.Chat, Sky, Color(0xFFE0F0FF)),
+    STATS("Statistiken", Icons.Rounded.QueryStats, Sky, Color(0xFFFFE6F0));
+
+    /** Kacheln, mit denen ein Bereich anfängt. */
+    val start: Board<Brick> get() = Board(when (this) {
+        ALL -> listOf(Tile(Brick.FREE, 2, 2), Tile(Brick.SLEEP), Tile(Brick.SPORT), Tile(Brick.WEIGHT), Tile(Brick.PROTEIN), Tile(Brick.WATER), Tile(Brick.STEPS), Tile(Brick.DAYS, 2, 1), Tile(Brick.RECOVERY), Tile(Brick.STREAK), Tile(Brick.TRAININGS, 2, 2))
+        FOOD -> listOf(Tile(Brick.PLANNED, 2, 2), Tile(Brick.MEALS, 1, 2), Tile(Brick.PROTEIN), Tile(Brick.SHOP), Tile(Brick.WATER), Tile(Brick.FRIDGE), Tile(Brick.IDEAS), Tile(Brick.WEEK), Tile(Brick.DAYS, 2, 1))
+        SPORT -> listOf(Tile(Brick.SPORT, 1, 2), Tile(Brick.SPORTWEEK), Tile(Brick.STRENGTH), Tile(Brick.TRAININGS, 2, 2), Tile(Brick.RECOVERY), Tile(Brick.ACTIVE), Tile(Brick.NEXT), Tile(Brick.STEPS))
+        SLEEP -> listOf(Tile(Brick.SLEEP, 2, 1), Tile(Brick.HYPNO, 2, 2), Tile(Brick.DEEP), Tile(Brick.REM), Tile(Brick.BED), Tile(Brick.PULSE), Tile(Brick.NIGHTS, 2, 2))
+        BODY -> listOf(Tile(Brick.FIGURE, 1, 3), Tile(Brick.WEIGHT), Tile(Brick.BELLY), Tile(Brick.FAT), Tile(Brick.MUSCLE), Tile(Brick.STATS), Tile(Brick.FORECAST, 2, 1), Tile(Brick.SIZES, 2, 2), Tile(Brick.PHOTOS), Tile(Brick.MEDAL))
+        COACH -> listOf(Tile(Brick.DAY, 2, 2), Tile(Brick.STEP), Tile(Brick.STREAK), Tile(Brick.ASK, 2, 1), Tile(Brick.IDEAS), Tile(Brick.KNOW), Tile(Brick.MEDAL), Tile(Brick.RECOVERY))
+        STATS -> listOf(Tile(Brick.RATIO, 2, 2), Tile(Brick.GIRTHS, 2, 2), Tile(Brick.LOST), Tile(Brick.BUTTER), Tile(Brick.CURVE, 2, 2))
+    })
+
+    companion object { val WHEEL = entries - STATS }
+}
+
+/** Alle Kacheln des Kachelrads. Jede darf in jeden Bereich. */
+enum class Brick(val label: String, val icon: ImageVector, val color: Color, val maxH: Int = 2) {
+    FREE("Noch frei", Icons.Rounded.Restaurant, Apricot), MEALS("Mahlzeiten", Icons.Rounded.Restaurant, Apricot), PLANNED("Geplantes Essen", Icons.Rounded.Event, Color.White),
+    PROTEIN("Eiweiß", Icons.Rounded.EggAlt, Color.White), WATER("Wasser", Icons.Rounded.WaterDrop, Aqua), SHOP("Einkauf", Icons.Rounded.ShoppingCart, Sun),
+    FRIDGE("Kühlschrank", Icons.Rounded.Kitchen, Color.White), IDEAS("Was esse ich noch?", Icons.Rounded.Lightbulb, Mint), WEEK("Woche", Icons.Rounded.CalendarViewWeek, Color.White),
+    RECIPES("Rezepte", Icons.AutoMirrored.Rounded.MenuBook, Color.White), PRODUCTS("Lebensmittel", Icons.Rounded.Inventory2, Color.White), FASTING("Fasten", Icons.Rounded.Timer, Apricot),
+    SPORT("Sport", Icons.AutoMirrored.Rounded.DirectionsRun, Mint), SPORTWEEK("Diese 7 Tage", Icons.Rounded.CalendarViewWeek, Color.White), STRENGTH("Kraft", Icons.Rounded.FitnessCenter, Sun),
+    TRAININGS("Letzte Trainings", Icons.Rounded.History, Color.White), NEXT("Sportplan", Icons.Rounded.Event, Mint), STEPS("Schritte", Icons.AutoMirrored.Rounded.DirectionsWalk, Color.White),
+    ACTIVE("Aktiv", Icons.Rounded.Bolt, Color.White), RECOVERY("Erholung", Icons.Rounded.Favorite, Rose),
+    SLEEP("Schlaf", Icons.Rounded.Bedtime, Lavender), HYPNO("Verlauf", Icons.AutoMirrored.Rounded.ShowChart, Color.White), DEEP("Tief", Icons.Rounded.NightsStay, Color.White), REM("REM", Icons.Rounded.Visibility, Sky),
+    BED("Ins Bett", Icons.Rounded.Alarm, Sun), PULSE("Ruhepuls", Icons.Rounded.MonitorHeart, Color.White), NIGHTS("Nächte davor", Icons.Rounded.History, Color.White),
+    FIGURE("Deine Figur", Icons.Rounded.AccessibilityNew, Color.White, 3), WEIGHT("Gewicht", Icons.Rounded.MonitorWeight, Rose), BELLY("Bauch", Icons.Rounded.Straighten, Color.White),
+    FAT("Fettanteil", Icons.Rounded.Opacity, Color.White), MUSCLE("Muskeln", Icons.Rounded.FitnessCenter, Color.White), STATS("Statistiken", Icons.Rounded.QueryStats, Sky),
+    FORECAST("Vorhersage", Icons.Rounded.Timeline, Sun), SIZES("Alle Maße", Icons.Rounded.Straighten, Color.White), PHOTOS("Fotos", Icons.Rounded.PhotoLibrary, Rose),
+    RATIO("Bauch im Verhältnis zur Größe", Icons.Rounded.Straighten, Color.White), GIRTHS("Umfang", Icons.Rounded.Timeline, Color.White), LOST("Was weg ist", Icons.Rounded.PieChart, Apricot),
+    BUTTER("So viel Butter", Icons.Rounded.ShoppingBasket, Sun), CURVE("Gewicht im Verlauf", Icons.AutoMirrored.Rounded.ShowChart, Color.White),
+    DAY("Dein Tag", Icons.AutoMirrored.Rounded.Chat, Sky), STEP("Kleiner Schritt", Icons.Rounded.Flag, Color.White), STREAK("Serie", Icons.Rounded.LocalFireDepartment, Sun),
+    ASK("Frag mich etwas", Icons.Rounded.Edit, Color.White), KNOW("Coach-Verlauf", Icons.Rounded.School, Color.White), MEDAL("Medaille", Icons.Rounded.EmojiEvents, Sun),
+    DAYS("Letzte Tage", Icons.Rounded.CalendarMonth, Color.White), COSTS("KI-Kosten", Icons.Rounded.Payments, Color.White),
+}
+
+/** Schrift, Rad und Grundfarbe der Kachelseiten; das Drehrad zeigt „Körper“ damit in seinem eigenen Aussehen. */
+internal class RadStyle(val font: androidx.compose.ui.text.font.FontFamily, val ink: Color, val wheel: WheelLook, val ground: Color?)
+internal val RAD_WHEEL = WheelLook(Color(0xFF1A1530), 280, 266, 238, 94, 18, 72, 174, 160)
+internal val RAD_STYLE = RadStyle(Outfit, Color(0xFF1A1530), RAD_WHEEL, null)
+internal val LocalRad = staticCompositionLocalOf { RAD_STYLE }
+internal val RAD_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.KACHELRAD)
+
+internal const val CELL = 97
+internal const val SPACE = 10
+/** Bei großer Systemschrift werden auch die Kacheln höher. */
+@Composable internal fun cell(): Int = (CELL * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)).toInt()
+
+/** Oben die Leiste, in der Mitte die Kacheln, unten das Rad; die Kacheln laufen unter das Rad. Beim Tippen macht das Rad der Tastatur Platz. */
+@Composable
+internal fun RadFrame(tint: Color, place: Any, head: @Composable RowScope.() -> Unit, wheel: (@Composable (Color) -> Unit)?, below: Int = LocalRad.current.wheel.height, content: @Composable ColumnScope.() -> Unit) {
+    val bg by animateColorAsState(LocalRad.current.ground ?: tint, label = "Grund")
+    val dens = LocalDensity.current
+    val typing = WindowInsets.ime.getBottom(dens) > 0
+    // Die schmale Gestenleiste darf auf dem Rad liegen, die Leiste mit drei Tasten nicht
+    val bar = with(dens) { WindowInsets.navigationBars.getBottom(this).toDp() }.let { if (it > 30.dp) it else 0.dp }
+    Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().imePadding().padding(bottom = if (typing) 0.dp else bar)) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 8.dp).height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = head)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            key(place) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (typing || wheel == null) 14.dp else (below + 4).dp), verticalArrangement = Arrangement.spacedBy(SPACE.dp), content = content)
+            }
+            if (wheel != null && !typing) Box(Modifier.align(Alignment.BottomCenter)) { wheel(bg) }
+        }
+    }
+}
+
+@Composable internal fun RowScope.HeadTitle(text: String) = Big(text, 29, weight = FontWeight.Bold, modifier = Modifier.weight(1f), tight = -0.02)
+@Composable internal fun HeadButton(icon: ImageVector, label: String, onClick: () -> Unit) = IconBox(icon, label, 46, 23, Color.White, LocalRad.current.ink, 24, onClick = onClick)
+@Composable
+internal fun HeadPill(icon: ImageVector?, text: String, dark: Boolean = false, onClick: () -> Unit) {
+    val ink = LocalRad.current.ink; val fg = if (dark) Color.White else ink
+    Row(Modifier.height(46.dp).tile(if (dark) ink else Color.White, 23, text, onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { icon?.let { Ic(it, 21, fg, Modifier.padding(end = 2.dp)) }; T(text, 16.5, fg, FontWeight.Bold, Modifier.padding(start = 4.dp), lines = 1) }
+}
+
+/** Eine Kachel: Zeichen und Name, große Zahl, eine Zeile dazu; [body] füllt den Rest, [end] liegt frei darüber. */
+@Composable
+internal fun Kachel(
+    color: Color, icon: ImageVector?, label: String, value: String = "", sub: String = "", modifier: Modifier = Modifier, big: Int = 31, bars: List<Double> = emptyList(), zoom: Boolean = false, subLines: Int = 1,
+    end: (@Composable BoxScope.() -> Unit)? = null, onClick: (() -> Unit)? = null, body: (@Composable ColumnScope.() -> Unit)? = null,
+) = Box(modifier.fillMaxSize().tile(color, 26, label, onClick)) {
+    val mini = bars.takeLast(5).takeIf { l -> l.count { it > 0 } > 1 }
+    Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 13.dp, top = 11.dp, bottom = 9.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { icon?.let { Ic(it, 19, modifier = Modifier.padding(end = 1.dp)) }; T(label, 15, lines = 1, line = 19, modifier = Modifier.padding(start = if (icon != null) 5.dp else 0.dp)) }
+        if (value.isNotEmpty()) Big(value, big, weight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp, end = if (mini != null) 46.dp else 0.dp))
+        if (sub.isNotEmpty()) T(sub, 14.5, weight = FontWeight.Medium, lines = subLines, line = 18)
+        body?.invoke(this)
+    }
+    if (mini != null) Box(Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 14.dp)) { MiniBars(mini, zoom) }
+    end?.invoke(this)
+}
+
+/** Fünf schmale Balken, der letzte ist heute. */
+@Composable
+private fun MiniBars(v: List<Double>, zoom: Boolean) {
+    val ink = LocalRad.current.ink
+    val lo = if (zoom) v.min() else 0.0; val span = (v.max() - lo).coerceAtLeast(1e-6); val floor = if (zoom) 10 else 4
+    Row(Modifier.height(38.dp), horizontalArrangement = Arrangement.spacedBy(3.5.dp), verticalAlignment = Alignment.Bottom) {
+        v.forEachIndexed { i, x -> Box(Modifier.width(6.dp).height((floor + (38 - floor) * (x - lo) / span).dp).clip(CircleShape).background(if (i == v.lastIndex) ink else ink.copy(alpha = .28f))) }
+    }
+}
+
+/** Dunkle oder farbige Taste in einer Kachel. */
+@Composable
+internal fun TileButton(text: String, icon: ImageVector? = null, color: Color = LocalRad.current.ink, fg: Color = Color.White, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Row(modifier.height(44.dp).tile(color, 22, text, onClick).padding(horizontal = 15.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        icon?.let { Ic(it, 21, fg, Modifier.padding(end = 6.dp)) }; T(text, 16, fg, FontWeight.Bold, lines = 1)
+    }
+
+@Composable
+internal fun RadGauge(share: Float, color: Color = LocalRad.current.ink, modifier: Modifier = Modifier) =
+    Box(modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(LocalRad.current.ink.copy(alpha = .13f))) { Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0f, 1f)).clip(CircleShape).background(color)) }
+
+/** Zwei Kacheln nebeneinander, [h] Felder hoch. */
+@Composable
+internal fun Pair2(h: Int = 1, content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth().height((cell() * h + SPACE * (h - 1)).dp), horizontalArrangement = Arrangement.spacedBy(SPACE.dp), content = content)
