@@ -30,7 +30,7 @@ data class ProductsInfo(val date: String, val count: Int, val size: Long, val sh
 }
 
 /**
- * Holt die Supermarkt-Produkte einmal aufs Handy und schaut jede Woche nach, ob es neuere gibt. Die Datei
+ * Holt die Supermarkt-Produkte einmal aufs Handy und schaut jede Woche und nach jedem App-Update nach, ob es neuere gibt. Die Datei
  * lässt sich jederzeit neu laden, deshalb liegt sie außerhalb der Sicherung. Ohne sie sucht die App wie bisher.
  */
 class ProductStore(private val context: Context, private val scope: CoroutineScope) {
@@ -60,7 +60,9 @@ class ProductStore(private val context: Context, private val scope: CoroutineSco
         if (job?.isActive == true) return
         job = scope.launch {
             if (products == null) readFile()
-            val due = System.currentTimeMillis() - mark.lastModified() > WEEK
+            // nach einem App-Update sofort: es kann neue Läden mitbringen
+            val updated = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+            val due = System.currentTimeMillis() - mark.lastModified() > WEEK || updated > mark.lastModified()
             if (products == null || due) fetch(quiet = true)
         }
     }
