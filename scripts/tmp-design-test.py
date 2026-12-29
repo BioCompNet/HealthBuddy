@@ -69,7 +69,7 @@ ADD = {"COCKPIT": ["Essen eintragen", "@", "=lachs%s150", "Dazulegen", "Eintrage
   "BAUSTEINE": ["Frühstück|Mittag|Abend|Snack", "Suchen", "@", "=lachs%s150", "Dazulegen", "Eintragen"], "WOCHENPLAN": ["Essen eintragen", "Tippen", "@", "=lachs%s150", "Dazulegen", "Eintragen"]}[D]
 FOOD = ADD[:1]
 T = ["Di 29."] if D == "DREHRAD" else ["Heute"]
-F = {D: [("training-dazu", "Menü", "Alle Trainings", "Training eintragen", "Gym eintragen"), ("trainings-voll", "Menü", "Alle Trainings"), ("session", "Menü", "Alle Trainings", "45 min"), ("start-mit-sport", "up"),
+F = {D: [("training-dazu", "Menü", "Alle Trainings", "Training eintragen", "Gym", "Gym eintragen"), ("trainings-voll", "Menü", "Alle Trainings"), ("session", "Menü", "Alle Trainings", "45 min"), ("start-mit-sport", "up"),
   ("heute", "Menü", "Vortage", *T), ("mahlzeit-dazu", "Menü", "Vortage", *T, "Snacks eintragen"), ("gestern-dazu", "Menü", "Vortage", "Essen")]}
 if D == "BAUSTEINE": F[D] += [("karte", "Noch frei"), ("unten", "up", "up", "up", "up")]
 for f in F[D]: flow(*f)
