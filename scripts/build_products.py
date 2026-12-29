@@ -41,20 +41,29 @@ def extract(out):
 # Eigenmarken, die es nur bei diesem Händler gibt; mehrdeutige Namen („Gourmet“, „River“, „Grafschafter“) fehlen absichtlich
 OWN = {
     'L': 'lidl|milbona|vitasia|solevita|italiamo|combino|alesto|freeway|chef select|dulano|crownfield|belbake|snack day|'
-         'fin carre|bellarom|vemondo|sondey|mcennedy|kania|freshona|baresa|harvest basket|trattoria alfredo|alpenmark|'
+         'fin carre|bellarom|vemondo|sondey|mcennedy|kania|freshona|baresa|harvest basket|trattoria alfredo|'
          'lupilu|metzgerfrisch|culinea|ocean sea|favorina|j d gross|mister choc|gelatelli|saskia|el tequito|'
          'golden sun|eridanous|tastino|confiserie firenze|sol mar',
     'A': 'aldi|aldi sud|aldi nord|aldi sports|milsani|moser roth|gut bio|nur nur natur|trader joe s|knusperone|choceur|'
          'cucina nobile|mamma mancini|meine metzgerei|mein veggie tag|hofburger|farmer naturals|landfreude|sweet land|'
-         'goldahren|grandessa|back family|mike mitchell s|lyttos|asia green garden|biscotto|rio d oro|le gusto|kings crown|'
-         'quellbrunn|wonnemeyer|gut drei eichen|almare|all seasons|sun snacks|wiesgart',
+         'goldahren|grandessa|back family|lyttos|asia green garden|biscotto|rio d oro|le gusto|kings crown|'
+         'quellbrunn|wonnemeyer|gut drei eichen|almare|alpenmark|all seasons|sun snacks|wiesgart',
     'R': 'rewe|ja|rewe bio|rewe beste wahl|rewe feine welt|rewe to go|rewe regional|rewe frei von|wilhelm brandenburg',
+    'P': 'penny|penny ready|penny ready to go|penny to go|penny markt|food for future|naturgut|natur gut|douceur|best moments|muhlenhof|'
+         'san fabio|rios|backerkronung|chocola|covo|milprima|gustoria|marktliebe|marktliebe regional|taste of asia|berida|orto mio|puda|'
+         'greenland|simply sunny|mitakos|almtaler|wurz co|mike mitchell s',
+    'N': 'netto|netto md|netto marken discount|biobio|gutes land|hofmaier|lieblings|beste ernte|mondo italiano|clarkys|genusswelt|'
+         'genuss welt|biscoteria|santa claus in town|cafet|romanza|ice fantasy|sea gold|seagold|schokoliebe|korn muhle|kornmuhle|'
+         'backfee|stardrink|markttag|markt tag|gut ponholz|frija|carat|leichter genuss|gourmeat|pote|satori|premieur|grandiso|'
+         'botato|viva vital|symphonie|captains tea',
 }
 OWN = {k: set(v.split('|')) for k, v in OWN.items()}
 SPELL = {'ja': 'ja!', 'lidl': 'Lidl', 'aldi': 'Aldi', 'aldi sud': 'Aldi', 'aldi nord': 'Aldi', 'rewe': 'Rewe', 'rewe bio': 'Rewe Bio',
-         'rewe beste wahl': 'Rewe Beste Wahl', 'rewe feine welt': 'Rewe Feine Welt', 'rewe to go': 'Rewe to go'}
-CHAIN = {'L': 'lidl', 'A': 'aldi', 'R': 'rewe'}
-chains = set(CHAIN.values()) | {'aldi sud', 'aldi nord'}
+         'rewe beste wahl': 'Rewe Beste Wahl', 'rewe feine welt': 'Rewe Feine Welt', 'rewe to go': 'Rewe to go',
+         'penny': 'Penny', 'netto': 'Netto', 'netto md': 'Netto', 'netto marken discount': 'Netto', 'biobio': 'BioBio'}
+# „Netto“ meint fast immer Netto Marken-Discount; der andere Netto im Norden lässt sich in den Daten nicht trennen
+CHAIN = {'L': 'lidl', 'A': 'aldi', 'R': 'rewe', 'P': 'penny', 'N': 'netto'}
+chains = set(CHAIN.values()) | {'aldi sud', 'aldi nord', 'netto md', 'netto marken discount'}
 DRINK = re.compile(r'en:(beverages|milks?|plant-based-milk|juices|waters|sodas|beers|wines|smoothies)\b')
 SWEET = re.compile(r'en:(chewing-gum|candies|sweeteners|sugar-free|confectioneries|dietary-supplements)')
 
@@ -134,18 +143,18 @@ def build(src, out):
         if v is None:
             stats['ohne brauchbare Werte'] += 1
             continue
-        brands = [b for b in (latin(re.sub(r'\((lidl|aldi|rewe)[^)]*\)', '', b, flags=re.I)) for b in r['brands'].split(',')) if b]
+        brands = [b for b in (latin(re.sub(r'\((lidl|aldi|rewe|penny|netto)[^)]*\)|(?<=\S)\s*(-|\bby|\bvon)\s*(penny|netto)$', '', b.strip(), flags=re.I)) for b in r['brands'].split(',')) if b]
         keys = {fold(b) for b in r['brands'].split(',')} | {fold(b) for b in brands}
         # auch „Milbona (Lidl)“ und „Aldi, Trader Joe's“; das Feld „Geschäfte“ hilft bei Fremdmarken
-        shops = ''.join(k for k in 'LAR' if keys & OWN[k] or any(CHAIN[k] in b.split() for b in keys)
+        shops = ''.join(k for k in CHAIN if keys & OWN[k] or any(CHAIN[k] in b.split() for b in keys)
                         or CHAIN[k] in fold(r['stores']).split())
         # Eigenmarke vor Hersteller („ja!“ statt „Huber“), Händlername nur, wenn es sonst nichts gibt
-        shown = next((b for b in brands if any(fold(b) in OWN[k] for k in 'LAR') and fold(b) not in chains), None) or next(
+        shown = next((b for b in brands if any(fold(b) in OWN[k] for k in CHAIN) and fold(b) not in chains), None) or next(
             (b for b in brands if not set(fold(b).split()) & chains), brands[0] if brands else '')
         shown = SPELL.get(fold(shown)) or nice(shown)[:30].strip()
         # nur aus Zahlen bestehende Größen am Ende sind Beiwerk: „Skyr Natur 500g“
         name = re.sub(r'[\s,-]+\d+([.,]\d+)?\s?(g|kg|ml|l|cl)$', '', name, flags=re.I) or name
-        name = re.sub(r'^(aldi( nord| süd)?|lidl|rewe)[\s:,/-]+(?=\S{3})', '', name, flags=re.I)
+        name = re.sub(r'^(aldi( nord| süd)?|lidl|rewe|penny|netto)[\s:,/-]+(?=\S{3})', '', name, flags=re.I)
         scans = int(num(r['unique_scans_n']) or 0)
         if not scans and not shops:
             continue
@@ -171,7 +180,7 @@ def build(src, out):
     open(f'{out}/produkte.tsv.gz', 'wb').write(data)
     info = {'date': day, 'count': len(rows), 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
     json.dump(info, open(f'{out}/produkte.json', 'w'))
-    print(seen, 'Produkte in Deutschland,', stats, info, {k: sum(k in r[4] for r in rows) for k in 'LAR'})
+    print(seen, 'Produkte in Deutschland,', stats, info, {k: sum(k in r[4] for r in rows) for k in CHAIN})
 
 
 if __name__ == '__main__':

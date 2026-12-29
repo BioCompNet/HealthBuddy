@@ -13,7 +13,7 @@ Fitness-Tracker-Daten über **Health Connect** auslesen und die Kalorienbilanz i
 - **KI umschaltbar:** Gemini Nano direkt auf dem Pixel (kostenlos, offline) oder Gemini Cloud
   (API-Schlüssel aus Google AI Studio). „Automatisch“ nimmt lokal und fällt sonst auf die Cloud zurück.
   Für Nano ergänzt eine kleine Nährwerttabelle die Kalorien häufiger Lebensmittel.
-- **Supermarkt-Produkte beim Tippen:** Marken und Eigenmarken (Lidl, Aldi, Rewe) aus einem Auszug von
+- **Supermarkt-Produkte beim Tippen:** Marken und Eigenmarken (Lidl, Aldi, Rewe, Penny, Netto) aus einem Auszug von
   [Open Food Facts](https://world.openfoodfacts.org) (Lizenz [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)).
   Die Datei wird mit `scripts/build_products.py` gebaut, liegt im Ordner `produkte` und wird von der App getrennt geladen.
 - **Kostentracker:** jede Cloud-Anfrage wird mit den Tokenzahlen aus der Antwort berechnet;

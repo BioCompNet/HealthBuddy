@@ -31,6 +31,8 @@ internal object ProductSamples {
         4337256000003|Vollmilch 3,5 %|ja!|R|65|3.4|4.9|3.5|4.9|200|1000|1
         4061458000002|Ofenkäse|Hofburger|A|306|18|1|25.5|0.5||250|
         4056489000005|Lidl-freier Name|Testmarke||100|1|20|1||||
+        21400001|Skyr Natur|Milprima|P|63|11|4|0.2|4||500|
+        4316268000001|Skyr Pur|Gutes Land|N|62|11|4|0.2|4||500|
     """.trimIndent().lines().map { it.replace('|', '\t') }
 
     fun pack(lines: List<String> = rows, count: Int = lines.size): ByteArray = ByteArrayOutputStream().also { o ->
@@ -45,7 +47,7 @@ class ProductsTest {
     private fun titles(q: String, limit: Int = 4, shop: String? = null) = p.search(q, limit, shop).map { it.title }
 
     @Test fun liest_alle_felder() {
-        assertEquals(12, p.size); assertEquals("2026-12-29", p.date)
+        assertEquals(14, p.size); assertEquals("2026-12-29", p.date)
         assertEquals(Product("4337256000003", "Vollmilch 3,5 %", "ja!", listOf("Rewe"), 65.0, 3.4, 4.9, 3.5, 4.9, 200.0, 1000.0, true), p.byCode("04337256000003"))
         assertNull(p.byCode("433725600000")); assertNull(p.byCode(""))
     }
@@ -54,6 +56,8 @@ class ProductsTest {
         assertEquals(setOf("Milbona Skyr Vanille", "Milbona Skyr Natur", "Milbona Skyr Heidelbeere"), titles("lidl skyr").toSet())
         assertEquals(listOf("Milsani Skyr"), titles("skyr", shop = "Aldi"))
         assertEquals("Lidl", Products.shopIn("Lidl Skyr")); assertNull(Products.shopIn("lidlose skyr"))
+        assertEquals("Penny", Products.shopIn("penny joghurt")); assertEquals("Netto", Products.shopIn("Netto Skyr"))
+        assertEquals(listOf("Milprima Skyr Natur"), titles("penny skyr")); assertEquals(listOf("Gutes Land Skyr Pur"), titles("skyr", shop = "Netto"))
         // Händler nur im Namen: kein Treffer für den Filter
         assertTrue(titles("name", shop = "Lidl").isEmpty())
     }

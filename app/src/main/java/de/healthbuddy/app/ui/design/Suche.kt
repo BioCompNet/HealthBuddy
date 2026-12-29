@@ -2,17 +2,17 @@ package de.healthbuddy.app.ui.design
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
@@ -97,10 +97,11 @@ internal fun FindHits(s: Skin, q: String, d: Dash, acts: Acts, onClear: () -> Un
                 }
             }
         }
-        if (q.isNotBlank()) Hits(s, listOf(q.trim())) { HitRow(s, "„$it“ dazulegen", "✨", { Small(s, "Auch mehrere Sachen auf einmal. Unbekanntes schätzt die KI.", 2) }, onClick = send) }
+        if (q.isNotBlank()) Hits(s, listOf(q.trim())) { HitRow(s, "„$it“ dazulegen", "✨", { Small(s, "Auch mehrere Sachen auf einmal. Unbekanntes schätzt die KI.", 3) }, onClick = send) }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Shops(s: Skin, f: MarketFinder, d: Dash, q: String, scan: () -> Unit, online: (suspend (String) -> List<Product>?)?, pick: (Product) -> Unit) {
     val list = f.hits ?: return
@@ -118,11 +119,12 @@ private fun Shops(s: Skin, f: MarketFinder, d: Dash, q: String, scan: () -> Unit
             T("🛒 Aus dem Supermarkt", 16, s.ink, FontWeight.Bold, Modifier.weight(1f), lines = 1)
             if (f.all || f.more) T(if (f.all) "weniger" else "mehr zeigen", 15, s.ink, modifier = Modifier.tile(androidx.compose.ui.graphics.Color.Transparent, 10, "Mehr oder weniger Produkte") { f.all = !f.all }.padding(horizontal = 8.dp, vertical = 11.dp))
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        // bei großer Schrift in zwei Reihen, damit kein Laden versteckt ist
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             (listOf<String?>(null) + Products.SHOPS).forEach { shop ->
                 val on = f.chosen == shop
                 Box(
-                    Modifier.heightIn(min = 44.dp).tile(if (on) s.accent else if (s.dark) s.soft else s.card, 22, "Nur ${shop ?: "alle Händler"} zeigen") { f.chosen = shop }.padding(horizontal = 16.dp),
+                    Modifier.heightIn(min = 44.dp).tile(if (on) s.accent else if (s.dark) s.soft else s.card, 22, "Nur ${shop ?: "alle Händler"} zeigen") { f.chosen = shop }.padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) { T(shop ?: "Alle", 15.5, if (on) s.onAccent else s.ink, FontWeight.Bold, lines = 1) }
             }
@@ -151,12 +153,16 @@ private fun <A> Hits(s: Skin, list: List<A>, row: @Composable (A) -> Unit) = Col
     list.forEachIndexed { i, r -> if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(s.line)); row(r) }
 }
 
+/** Sonst stünde bei Skyr ein Stück Käse und bei „Skyr Heidelbeere“ ein Apfel. */
+private val BOWL = Regex("skyr|joghurt|quark(?!bäll)", RegexOption.IGNORE_CASE)
+
 @Composable
 private fun HitRow(s: Skin, title: String, icon: String? = null, sub: @Composable () -> Unit, plus: Boolean = true, onClick: () -> Unit) =
     Row(Modifier.fillMaxWidth().tile(androidx.compose.ui.graphics.Color.Transparent, 8, title, onClick).heightIn(min = 54.dp).padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon == null && dishArt(title) != null) Dish(title, 38)
+        val bowl = remember(title) { BOWL.containsMatchIn(title) }
+        if (icon == null && !bowl && dishArt(title) != null) Dish(title, 38)
         else Box(Modifier.size(38.dp).tile(s.ink.copy(alpha = .09f), 19), contentAlignment = Alignment.Center) {
-            T(icon ?: remember(title) { dishEmoji(title).takeIf { it != dishEmoji("") } ?: "🛒" }, 18)
+            T(icon ?: if (bowl) "🥣" else remember(title) { dishEmoji(title).takeIf { it != dishEmoji("") } ?: "🛒" }, 18)
         }
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             T(title, 16.5, s.ink, lines = 2, line = 19)

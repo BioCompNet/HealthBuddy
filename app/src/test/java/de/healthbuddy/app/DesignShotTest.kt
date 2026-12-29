@@ -207,6 +207,8 @@ class DesignShotTest {
             shot("suche_${n}_eigenes") { DesignPage(x, "food", shop.copy(typed = "skyr", ownFoods = listOf(de.healthbuddy.app.food.OwnFood(1, "Skyr Mango", 78.0, 9.4))), Acts()) }
         }
         AppTheme.design = AppDesign.KACHELRAD
+        shot("suche_penny") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "skyr penny"), Acts()) }
+        shot("suche_netto") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "skyr netto"), Acts()) }
         shot("suche_nichts") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "laugenecke pikant"), Acts()) }
         shot("suche_mehrere") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "lachs 150 kartoffeln 250"), Acts()) }
         val p = ProductSamples.products.byCode("4056489000001")!!

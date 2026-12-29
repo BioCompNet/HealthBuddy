@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -104,6 +106,7 @@ internal fun rememberMarketFinder(q: String, market: Market, own: List<OwnFood>,
  * Abschnitt „Aus dem Supermarkt“ unter den allgemeinen Treffern. Die stehen immer darüber, deshalb
  * bleiben „Milch“ und „Gouda“ auch neben hunderten Markenprodukten sichtbar.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MarketSection(q: String, market: Market, own: List<OwnFood>, others: Int, preview: Boolean = false, onPick: (Product) -> Unit) {
     val f = rememberMarketFinder(q, market, own, others, preview)
@@ -117,12 +120,12 @@ internal fun MarketSection(q: String, market: Market, own: List<OwnFood>, others
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { f.all = !f.all }.padding(horizontal = 10.dp, vertical = 14.dp),
             ) else Spacer(Modifier.heightIn(min = 40.dp))
         }
-        Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             (listOf<String?>(null) + Products.SHOPS).forEach { s ->
                 val on = f.chosen == s
                 Box(
                     Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(if (on) Palette.Food else Color.White)
-                        .clickable(onClickLabel = "Nur ${s ?: "alle Händler"} zeigen") { f.chosen = s }.padding(horizontal = 13.dp),
+                        .clickable(onClickLabel = "Nur ${s ?: "alle Händler"} zeigen") { f.chosen = s }.padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text(s ?: "Alle", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else BrownDark) }
             }
@@ -222,9 +225,9 @@ private fun ProductRow(p: Product, onClick: () -> Unit) {
 
 @Composable
 internal fun ShopTag(shop: String) = Text(
-    shop, color = Color.White, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.ExtraBold,
+    shop, color = if (shop == "Netto") Color(0xFF1A1A1A) else Color.White, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.ExtraBold,
     modifier = Modifier.clip(RoundedCornerShape(6.dp))
-        .background(when (shop) { "Lidl" -> Color(0xFF0B57A4); "Aldi" -> Color(0xFF1C3F72); else -> Color(0xFFB3122A) }).padding(horizontal = 6.dp, vertical = 1.dp),
+        .background(when (shop) { "Lidl" -> Color(0xFF0B57A4); "Aldi" -> Color(0xFF1C3F72); "Penny" -> Color(0xFFD5121E); "Netto" -> Color(0xFFFFDD00); else -> Color(0xFF8E1024) }).padding(horizontal = 6.dp, vertical = 1.dp),
 )
 
 /** Einstellungen: was auf dem Handy liegt, Quelle und Lizenz. */
@@ -235,7 +238,7 @@ internal fun ProductsCard(state: ProductStore.State, count: Int, date: String?, 
             Text("🛒  Supermarkt-Produkte", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Text(
                 if (count > 0) "%,d Produkte auf dem Handy, Stand %s, %.1f MB".format(java.util.Locale.GERMANY, count, date?.let(::germanDate).orEmpty(), sizeMb)
-                else "Noch nicht auf dem Handy. Damit findest du beim Tippen auch Marken und Produkte von Lidl, Aldi und Rewe.",
+                else "Noch nicht auf dem Handy. Damit findest du beim Tippen auch Marken und Produkte von Lidl, Aldi, Rewe, Penny und Netto.",
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp),
             )
             when (state) {
