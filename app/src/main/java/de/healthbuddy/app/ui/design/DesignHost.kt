@@ -167,6 +167,7 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
         addSport = { s, min -> if (s == null) hooks.workout() else vm.spokenSport = SpokenSport(s, min?.toLong(), null) },
         session = { w -> vm.window = InfoWindow.Session(w, vm.sportReport?.zones.orEmpty()) },
         ask = { vm.askCoach(it) },
+        askVoice = de.healthbuddy.app.ui.rememberCoachVoice(vm),
         provider = { p ->
             val ready = when (p) { AiProvider.GROQ -> vm.prefs.groqApiKey.isNotBlank() && vm.prefs.groqAllowed; AiProvider.CLOUD -> vm.prefs.geminiApiKey.isNotBlank(); else -> true }
             if (ready) vm.chooseAi(p) else vm.jumpTo(3, "ai")

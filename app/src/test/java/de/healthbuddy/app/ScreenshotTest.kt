@@ -1169,6 +1169,9 @@ class ScreenshotTest {
         )
     }
 
+    /** Beim Tippen wird aus dem Mikrofon „Senden“. */
+    @Test fun coach_6_getippt() = page { de.healthbuddy.app.ui.CoachContent(emptyList(), false, "Groq", false, false, {}, {}, {}, initialInput = "Wie schlafe ich besser?") }
+
     @Test fun coach_5_quellen() = sheet { de.healthbuddy.app.ui.SourceList(de.healthbuddy.app.coach.Knowledge.card("protein")!!.sources) }
 
     private val demoMenu = de.healthbuddy.app.coach.MenuResult(

@@ -448,11 +448,11 @@ private fun CkSport(d: Dash, acts: Acts) = Page(Bg, bottom = { WideButton("Train
 @Composable
 private fun CkCoach(d: Dash, acts: Acts, onHome: () -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
-    val send = { if (q.isNotBlank()) { acts.ask(q); q = "" } }
+    val send = { if (q.isNotBlank() && !d.coachBusy) { acts.ask(q); q = "" } }
     Page(Bg, bottom = {
         Row(Modifier.fillMaxWidth().height(62.dp).border(2.dp, Lime, RoundedCornerShape(20.dp)).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Line(q, { q = it }, if (d.coachBusy) "Der Coach überlegt …" else "Frag etwas", Color.White, Mute, 18, Modifier.weight(1f), onDone = send)
-            IconBox(Icons.AutoMirrored.Rounded.Send, "Fragen", 46, 14, Color.Transparent, Lime, onClick = send)
+            AskButton(q, d.coachBusy, acts, 46, 14, Lime, Bg, 25, send)
         }
     }) {
         Hd("Coach", "kennt deine Werte", onHome)
