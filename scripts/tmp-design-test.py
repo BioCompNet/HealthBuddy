@@ -2,6 +2,9 @@
 import subprocess, sys, time, re, os, hashlib, xml.etree.ElementTree as ET
 D = sys.argv[1]; P = "de.healthbuddy.app"; END = time.time() + 15 * 60
 os.makedirs("shots", exist_ok=True); n = 0; crashes = []
+import builtins
+def print(*a):
+    builtins.print(*a, flush=True); open("shots/log.txt", "a").write(" ".join(map(str, a)) + "\n")
 def adb(*a, inp=None): return subprocess.run(["adb", *a], input=inp, capture_output=True).stdout
 def sh(c, inp=None): return adb("shell", c, inp=inp).decode("utf8", "replace")
 def shot(name):
@@ -61,7 +64,7 @@ def flow(name, *labels):
         if l.startswith("board"): print(f"::notice::{D} {name}: " + " ".join(re.findall(r'name="(?:wheel_boards|board[^"]*|tiles[^"]*)">([^<]*)', sh(f"run-as {P} cat shared_prefs/healthbuddy.xml")))[:600]); continue
         if l.startswith(("hold:", "rad:", "move:")):
             w = l.split(":"); c = clicks(nodes())
-            f = lambda t: next((v for k, v in c if t in k and "eintragen" not in k and (v[1] > 1650) == (w[0] == "rad")), None)
+            f = lambda t: next((v for k, v in (c[::-1] if w[0] == "rad" else c) if t in k and (w[0] != "rad" or "eintragen" not in k)), None)
             p1 = f(w[1]); p2 = f(w[2]) if w[0] == "move" else p1; done.append(l)
             if not p1 or not p2: print(f"::warning::{D} {name}: '{l}' nicht gefunden: " + "; ".join(f"{k}@{v}" for k, v in c)[:900]); shot(name + "-fehlt"); return
             if w[0] == "move":
@@ -77,6 +80,7 @@ def flow(name, *labels):
         if not ok: r = nodes(); print(f"::warning::{D} {name}: '{l}' nicht gefunden. Da ist: " + "; ".join(k for k, _ in clicks(r))[:700]); shot(name + "-fehlt"); return
     shot(name); print(f"::notice::{D} {name}: ok")
 
+sh("settings put global hide_error_dialogs 1"); sh("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
 print(adb("install", "-g", "HealthBuddy.apk"))
 sh(f"am start -n {P}/.MainActivity"); time.sleep(5); prefs(D)
 for p in re.findall(r"android\.permission\.[\w.]+", open("app/src/main/AndroidManifest.xml").read()): sh(f"pm grant {P} {p}")

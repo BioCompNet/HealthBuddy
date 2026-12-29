@@ -166,12 +166,14 @@ internal fun <K : Enum<K>> TileBoard(
 /** Das Rad mit den Größen einer Kachel: Drehen ändert sie sofort, „Weg“ und „Neue“ brauchen noch einen Tipp. */
 @Composable
 internal fun SizeWheel(t: Tile<*>, maxH: Int, label: String, ground: Color, onSize: (Int, Int) -> Unit, onRemove: () -> Unit, onNew: () -> Unit, onDone: () -> Unit) {
-    val sizes = sizesFor(maxH); val gone = sizes.size
+    // Hoch steht links von Klein: So sind von Klein aus alle vier Größen zu sehen.
+    val all = sizesFor(maxH); val tall = all.first { it.w == 1 && it.h == 2 }; val sizes = all - tall
+    val gone = sizes.size; val fresh = gone + 1; val last = gone + 2
     var extra by remember(t.kind) { mutableIntStateOf(-1) }
-    val colors = listOf(Lavender, Sun, Sky, Mint, Rose)
-    val items = remember(maxH) { sizes.mapIndexed { i, s -> Spoke(s.label, s.icon, colors[i]) } + Spoke("Weg", Icons.Rounded.Delete, Apricot) + Spoke("Neue", Icons.Rounded.Add, Color.White) }
-    val at = if (extra >= 0) extra else sizes.indexOfFirst { it.w == t.w && it.h == t.h }.let { if (it < 0) 3 else it }
-    val pick = { i: Int -> if (i < gone) { extra = -1; onSize(sizes[i].w, sizes[i].h) } else extra = i }
-    Wheel(items, at, pick, if (at == gone) Icons.Rounded.Delete else if (at == gone + 1) Icons.Rounded.Add else Icons.Rounded.Check, if (at == gone) "$label wegnehmen" else if (at == gone + 1) "Neue Kachel holen" else "Fertig",
-        { if (at == gone) onRemove() else if (at == gone + 1) onNew() else onDone() }, onTap = { i -> if (i == gone) onRemove() else if (i == gone + 1) onNew() else pick(i) }, look = RAD_WHEEL, ground = ground)
+    val colors = listOf(Lavender, Sun, Mint, Rose)
+    val items = remember(maxH) { sizes.mapIndexed { i, s -> Spoke(s.label, s.icon, colors[i]) } + Spoke("Weg", Icons.Rounded.Delete, Apricot) + Spoke("Neue", Icons.Rounded.Add, Color.White) + Spoke(tall.label, tall.icon, Sky) }
+    val at = if (extra >= 0) extra else if (t.w == 1 && t.h == 2) last else sizes.indexOfFirst { it.w == t.w && it.h == t.h }.let { if (it < 0) 2 else it }
+    val pick = { i: Int -> if (i == gone || i == fresh) extra = i else { extra = -1; val s = if (i == last) tall else sizes[i]; onSize(s.w, s.h) } }
+    Wheel(items, at, pick, if (at == gone) Icons.Rounded.Delete else if (at == fresh) Icons.Rounded.Add else Icons.Rounded.Check, if (at == gone) "$label wegnehmen" else if (at == fresh) "Neue Kachel holen" else "Fertig",
+        { if (at == gone) onRemove() else if (at == fresh) onNew() else onDone() }, onTap = { i -> if (i == gone) onRemove() else if (i == fresh) onNew() else pick(i) }, look = RAD_WHEEL, ground = ground)
 }
