@@ -100,6 +100,8 @@ private fun Area.value(d: Dash): String = when (this) {
     Area.SPORT -> d.minutesOn(d.today).let { if (it > 0) "$it min" else "" }
     Area.SLEEP -> d.sleepMin?.let { hm(it.toInt()) } ?: ""
     Area.BODY -> d.kg?.let { n1(it) } ?: ""
+    Area.MOOD -> d.moodToday
+    Area.CYCLE -> d.cycle?.dayText?.takeIf { d.cycle.day != null } ?: ""
     else -> ""
 }
 
@@ -107,8 +109,10 @@ private fun Area.value(d: Dash): String = when (this) {
 
 @Composable
 private fun KrHome(page: String, d: Dash, acts: Acts) {
-    val start = when (page.removePrefix("edit:")) { "eat", "week" -> Area.FOOD; "sport" -> Area.SPORT; "sleep" -> Area.SLEEP; "weight", "body" -> Area.BODY; "coach" -> Area.COACH; "stats" -> Area.STATS; else -> Area.ALL }
-    var at by rememberSaveable { mutableStateOf(start) }
+    val start = when (page.removePrefix("edit:")) { "eat", "week" -> Area.FOOD; "sport" -> Area.SPORT; "sleep" -> Area.SLEEP; "weight", "body" -> Area.BODY; "mood" -> Area.MOOD; "cycle" -> Area.CYCLE.takeIf { d.cycle != null } ?: Area.MOOD; "coach" -> Area.COACH; "stats" -> Area.STATS; else -> Area.ALL }
+    var pick by rememberSaveable { mutableStateOf(start) }
+    val turns = Area.wheel(d)
+    val at = if (pick == Area.STATS || pick in turns) pick else Area.ALL // Der Zyklus kann inzwischen ausgeblendet sein
     var edit by rememberSaveable { mutableStateOf(page.startsWith("edit")) }
     val boards = remember(d.boards) { Boards.fromText(d.boards) }
     val board = boards.of(at); val shown = Board(board.tiles.filter { it.kind.fits(d) })
@@ -118,9 +122,9 @@ private fun KrHome(page: String, d: Dash, acts: Acts) {
     val begin = { k: Brick? -> if (!edit || before.isEmpty()) before = board.toText(); edit = true; chosen = k }
     val done = { edit = false; chosen = null; before = "" }
     val old = before.ifEmpty { board.toText() }
-    BackHandler(enabled = at != start || edit) { if (chosen != null) chosen = null else if (edit) done() else at = if (at == Area.STATS) Area.BODY else start }
+    BackHandler(enabled = at != start || edit) { if (chosen != null) chosen = null else if (edit) done() else pick = if (at == Area.STATS) Area.BODY else start }
     val tape = at == Area.BODY || at == Area.STATS
-    val sel = Area.WHEEL.indexOf(if (at == Area.STATS) Area.BODY else at)
+    val sel = turns.indexOf(if (at == Area.STATS) Area.BODY else at).coerceAtLeast(0)
     val port = rememberPort(); val scope = rememberCoroutineScope()
     val rest = Brick.entries.filter { k -> k.fits(d) && board.tiles.none { it.kind == k } }.sortedBy { k -> if (at.start.tiles.any { it.kind == k }) 0 else 1 }
     val picked = shown.tiles.firstOrNull { it.kind == chosen }
@@ -133,22 +137,23 @@ private fun KrHome(page: String, d: Dash, acts: Acts) {
         } else {
             if (at != Area.STATS) HeadButton(Icons.Rounded.CalendarMonth, "Vortage") { acts.open(daysOf(at, d.today)) }
             HeadButton(Icons.Rounded.DashboardCustomize, "Umbauen") { begin(null) }
-            if (at == Area.STATS) HeadButton(Icons.Rounded.Close, "Schließen") { if (start == Area.STATS) acts.back() else at = Area.BODY } else HeadButton(Icons.Rounded.Menu, "Menü", acts.menu)
+            if (at == Area.STATS) HeadButton(Icons.Rounded.Close, "Schließen") { if (start == Area.STATS) acts.back() else pick = Area.BODY } else HeadButton(Icons.Rounded.Menu, "Menü", acts.menu)
         }
     }, wheel = if (edit && picked == null && rest.isEmpty()) null else { bg ->
         if (edit && picked != null) SizeWheel(picked, picked.kind.maxH, picked.kind.label, bg, { w, h -> save(board.size(picked.kind, w, h)) }, { save(board.remove(picked.kind)); chosen = null }, { chosen = null }, done)
         else if (edit) PickWheel(rest, bg) { k -> save(board.put(at.start.tiles.firstOrNull { it.kind == k } ?: Tile(k))); scope.launch { delay(120); port.scroll.animateScrollTo(port.scroll.maxValue) } }
         else Wheel(
-            Area.WHEEL.map { Spoke(it.label, it.icon, it.color, value = it.value(d)) }, sel, { at = Area.WHEEL[it] },
-            if (tape) Icons.Rounded.Straighten else Icons.Rounded.Add, when { tape -> "Messen"; at == Area.SPORT -> "Training eintragen"; else -> "Essen eintragen" },
-            { when { tape -> acts.open("measure"); at == Area.SPORT -> acts.addSport(null, null); else -> acts.eat(HealthConnectManager.guessMealType(d.now.hour)) } },
-            onLong = { acts.open(daysOf(Area.WHEEL[it], d.today)) }, look = RAD_WHEEL, ground = bg,
+            turns.map { Spoke(it.label, it.icon, it.color, value = it.value(d)) }, sel, { pick = turns[it] },
+            if (tape) Icons.Rounded.Straighten else Icons.Rounded.Add, when { tape -> "Messen"; at == Area.SPORT -> "Training eintragen"; at == Area.MOOD -> "Stimmung eintragen"; at == Area.CYCLE -> "Zyklus eintragen"; else -> "Essen eintragen" },
+            { when { tape -> acts.open("measure"); at == Area.SPORT -> acts.addSport(null, null); at == Area.MOOD -> acts.open("moodadd"); at == Area.CYCLE -> acts.open("cycleadd"); else -> acts.eat(HealthConnectManager.guessMealType(d.now.hour)) } },
+            onLong = { acts.open(daysOf(turns[it], d.today)) }, look = RAD_WHEEL, ground = bg,
         )
     }) {
         NoticeStrip(d, Color.White, Ink, 22)
         if (at == Area.COACH) Answer(d, acts)
+        if (at == Area.MOOD && !edit) LowHint(d, acts)
         if (shown.tiles.isEmpty()) Box(Modifier.fillMaxWidth().height(cell().dp)) { Kachel(Color.White, Icons.Rounded.DashboardCustomize, "Noch keine Kacheln", sub = if (edit) "Mit dem Plus holst du dir welche vom Rad." else "Tippe hier und hol dir welche vom Rad.", subLines = 2, onClick = { begin(null) }) }
-        TileBoard(shown, edit, chosen, port, cell(), Ink, RAD_STYLE.radius, RAD_WHEEL.height - 20, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { save(board.like(it)) }, name = { it.label }) { BrickBody(it, at, d, acts) { a -> at = a } }
+        TileBoard(shown, edit, chosen, port, cell(), Ink, RAD_STYLE.radius, RAD_WHEEL.height - 20, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { save(board.like(it)) }, name = { it.label }) { BrickBody(it, at, d, acts) { a -> pick = a } }
         if (edit) T(if (picked != null) "Dreh am Rad für die Größe. Je größer die Kachel, desto mehr zeigt sie." else if (rest.isEmpty()) "Tippe eine Kachel an für die Größe, halte sie zum Verschieben." else "Tippe eine Kachel an für die Größe, halte sie zum Verschieben. Mit Plus holst du die Kachel vom Rad dazu.", 15, weight = FontWeight.Medium, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp))
     }
 }
@@ -167,7 +172,7 @@ internal fun Brick.fits(d: Dash): Boolean = when (this) {
     // Formeln und Grenzwerte gelten nur für Erwachsene
     Brick.FAT, Brick.RATIO -> !d.teen
     Brick.BUTTER, Brick.LOST -> !d.teen && d.direction == GoalDirection.LOSE
-    else -> true
+    else -> mindFits(d)
 }
 
 /** Kacheln im zweispaltigen Raster. */
@@ -201,7 +206,7 @@ private fun Answer(d: Dash, acts: Acts) {
 private val WHITE_TURN = listOf(Sky, Sun, Rose, Mint, Lavender, Apricot, Aqua)
 private val Brick.short: String get() = when (this) {
     Brick.IDEAS -> "Ideen"; Brick.PLANNED -> "Geplant"; Brick.TRAININGS -> "Trainings"; Brick.RATIO -> "Verhältnis"; Brick.LOST -> "Fett weg"; Brick.BUTTER -> "Butter"; Brick.CURVE -> "Kurve"; Brick.ASK -> "Fragen"; Brick.STEP -> "Schritt"
-    Brick.KNOW -> "Antworten"; Brick.DAYS -> "Tage"; Brick.SPORTWEEK -> "7 Tage"; Brick.NIGHTS -> "Nächte"; Brick.FIGURE -> "Figur"; Brick.SIZES -> "Maße"; Brick.PRODUCTS -> "Produkte"; else -> label
+    Brick.KNOW -> "Antworten"; Brick.DAYS -> "Tage"; Brick.SPORTWEEK -> "7 Tage"; Brick.NIGHTS -> "Nächte"; Brick.FIGURE -> "Figur"; Brick.SIZES -> "Maße"; Brick.PRODUCTS -> "Produkte"; Brick.MOODWEEK -> "Woche"; Brick.GOODFOR -> "Tut gut"; Brick.HELP -> "Übungen"; Brick.CHECK -> "Check"; Brick.PRIVACY -> "Daten"; Brick.CYCWEIGHT -> "Wasser"; Brick.CYCLEN -> "Länge"; Brick.BEFORE -> "Davor"; else -> label
 }
 
 // ---------- Vortage ----------

@@ -358,7 +358,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             }
         }
 
-        else -> BodyBrick(t, at, d, acts, c, go)
+        else -> if (k.isMind) MindBrick(t, d, acts) else BodyBrick(t, at, d, acts, c, go)
     }
 }
 

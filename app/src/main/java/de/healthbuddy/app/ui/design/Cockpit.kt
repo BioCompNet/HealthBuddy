@@ -172,6 +172,12 @@ private fun CkHome(d: Dash, acts: Acts, go: (Int) -> Unit) = Page(Bg, gap = 10, 
         Tile("Erholung", d.recovery ?: "–", d.recoveryHint ?: "braucht Schlafdaten", if (d.recovery == "gut") Lime else Orange, emptyList()) { acts.classic("recovery") }
     }
     RowOf(12) {
+        Tile("Stimmung", d.moodToday.ifEmpty { "–" }, d.moodSub, Lime, d.last7.mapNotNull { d.mind.on(it).mood?.toDouble() }) { acts.open("mood") }
+        val c = d.cycle
+        if (c != null) Tile("Zyklus", c.dayText, c.nextText, Coral, emptyList()) { acts.open("cycle") }
+        else Tile("Durchatmen", "3 min", "sofort starten", Violet, emptyList()) { acts.open("breathe") }
+    }
+    RowOf(12) {
         Slim("${n0(d.steps.toDouble())} Schritte", acts.stepsInfo) {}
         Slim("${liters(d.waterMl)} Wasser", acts.waterInfo) {
             Box(Modifier.size(34.dp).tile(Btn, 11, "250 ml Wasser dazu") { acts.water(250) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 22, Cyan, label = "250 ml Wasser dazu") }

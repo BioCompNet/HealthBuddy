@@ -195,6 +195,10 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
                 onOpenTrend = { vm.openDetail("trend") },
                 onOpenProtein = { vm.openDetail("protein") },
                 onOpenBody = { vm.jumpTo(2) },
+                mind = MindTiles(
+                    de.healthbuddy.app.mind.moodWord(vm.mindLog.on(java.time.LocalDate.now()).mood) ?: "",
+                    vm.cycle()?.let { c -> with(de.healthbuddy.app.ui.design.CycleWords) { c.day() to c.next() } },
+                ) { vm.openDetail(it) },
                 onScan = { vm.forgetMeal(); startBarcodeScan(context) { code -> vm.scanned(code) } },
             )
             if (adjustOpen) home.adjustNote?.let { note ->
@@ -549,6 +553,7 @@ internal fun DayContent(
     onOpenTrend: () -> Unit = {},
     onOpenProtein: () -> Unit = {},
     onOpenBody: () -> Unit = {},
+    mind: MindTiles? = null,
     /** Neue App-Version, die auf GitHub bereitliegt. */
     update: de.healthbuddy.app.update.UpdateInfo? = null,
     onScan: () -> Unit = {},
@@ -650,7 +655,7 @@ internal fun DayContent(
                     val ins = buildInsights(
                         layout, s, rings, readiness, illness, home, week, gain, waterMl, waterGoalMl, onWater,
                         onOpenRecovery, onOpenSleep, onOpenSport, onOpenWeek,
-                        fasting, onOpenFasting, trendTile, onOpenTrend, onOpenCoach, openWindow,
+                        fasting, onOpenFasting, trendTile, onOpenTrend, onOpenCoach, openWindow, mind,
                     )
                     if (layout == 1) InsightStrip(ins) else InsightGrid(ins)
                 }
@@ -968,6 +973,9 @@ private fun AdjustOfferCard(reason: String, newKcal: Int, oldKcal: Int, onAccept
 }
 
 
+/** Stimmung und Zyklus für die Übersicht: Wort von heute, Zyklustag mit kurzer Zeile. */
+internal class MindTiles(val mood: String, val cycle: Pair<String, String>?, val open: (String) -> Unit)
+
 /** Kacheln der reduzierten Übersicht; Warnungen färben ihre Kachel statt eigener großer Karten. */
 private fun buildInsights(
     layout: Int, s: de.healthbuddy.app.DaySummary, rings: List<DayRing>,
@@ -978,6 +986,7 @@ private fun buildInsights(
     fasting: de.healthbuddy.app.analysis.FastingState? = null, onOpenFasting: () -> Unit = {},
     trendTile: String? = null, onOpenTrend: () -> Unit = {}, onOpenCoach: (() -> Unit)? = null,
     openWindow: (InfoWindow) -> Unit = {},
+    mind: MindTiles? = null,
 ): List<Insight> = buildList {
     val red = Color(0xFFD64545); val orange = Color(0xFFE08A1E)
     when {
@@ -993,6 +1002,10 @@ private fun buildInsights(
     val sportKcal = s.workouts.sumOf { it.kcal }
     add(Insight("🏃", if (s.workouts.isEmpty()) "Noch nix" else "${s.workouts.size}× · ${sportKcal.roundToInt()}", if (s.workouts.isEmpty()) "Sport" else "Sport · kcal",
         AppTheme.colors.tileSport, null, onOpenSport))
+    mind?.let { m ->
+        add(Insight("🙂", m.mood.ifEmpty { "Wie geht’s?" }, "Stimmung", Color(0xFFDDF6F4), null, { m.open("mood") }))
+        m.cycle?.let { add(Insight("🩸", it.first, it.second, Color(0xFFFFE7EA), null, { m.open("cycle") })) }
+    }
     week?.let { add(Insight("📊", de.healthbuddy.app.analysis.WeekAnalysis.fatText(it, gain), "Wochenbericht", AppTheme.colors.tileWeek, Color(0xFF6B5BE0), onOpenWeek)) }
     home.weightHint?.let { (title, text) ->
         add(Insight("⚖️", "Wasser", "kein Fett", Color(0xFFE6F4FD), orange, { openWindow(InfoWindow.Explain("💧", title, text)) }))

@@ -147,6 +147,8 @@ internal fun tryNews(vm: MainViewModel, context: android.content.Context, target
         NewsTarget.PHOTOS, NewsTarget.BODY -> vm.jumpTo(2)
         NewsTarget.RECOVERY -> vm.openDetail("recovery")
         NewsTarget.WEEK -> vm.openDetail("week")
+        NewsTarget.MOOD -> vm.openDetail("mood")
+        NewsTarget.CYCLE -> vm.openDetail(if (vm.cycle() != null) "cycle" else "mindata")
         NewsTarget.WATER -> vm.window = InfoWindow.Water
     }
 }

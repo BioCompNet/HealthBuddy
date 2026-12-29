@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -96,14 +97,14 @@ private val Pink = Color(0xFFFFB3D1)
 private val TileKind.color: Color get() = when (this) {
     TileKind.KCAL, TileKind.WEEK -> Orange; TileKind.PROTEIN, TileKind.GOAL -> Yellow; TileKind.WATER -> Color(0xFFCBE6FF); TileKind.SLEEP -> Lilac
     TileKind.STEPS, TileKind.SPORT, TileKind.COACH, TileKind.TRAININGS -> Green; TileKind.MEALS -> Color(0xFFFFD9C9); TileKind.WEIGHT, TileKind.PHOTOS, TileKind.RECOVERY -> Pink; TileKind.FASTING -> Color(0xFFFFD9C9)
-    TileKind.COSTS -> Color(0xFFD9D3EA); TileKind.FRIDGE -> Color(0xFFCBEBDD)
+    TileKind.COSTS -> Color(0xFFD9D3EA); TileKind.FRIDGE -> Color(0xFFCBEBDD); TileKind.MOOD -> Teal; TileKind.CYCLE -> Coral
 }
 private val TileKind.icon: ImageVector get() = when (this) {
     TileKind.KCAL -> Icons.Rounded.Restaurant; TileKind.PROTEIN -> Icons.Rounded.EggAlt; TileKind.WATER -> Icons.Rounded.WaterDrop; TileKind.SLEEP -> Icons.Rounded.Bedtime
     TileKind.STEPS -> Icons.AutoMirrored.Rounded.DirectionsWalk; TileKind.WEIGHT -> Icons.Rounded.MonitorWeight; TileKind.SPORT -> Icons.AutoMirrored.Rounded.DirectionsRun; TileKind.RECOVERY -> Icons.Rounded.Favorite
     TileKind.FASTING -> Icons.Rounded.Timer; TileKind.GOAL -> Icons.Rounded.Flag; TileKind.COACH -> Icons.AutoMirrored.Rounded.Chat; TileKind.COSTS -> Icons.Rounded.Payments
     TileKind.PHOTOS -> Icons.Rounded.PhotoLibrary; TileKind.FRIDGE -> Icons.Rounded.Kitchen; TileKind.WEEK -> Icons.Rounded.CalendarViewWeek
-    TileKind.MEALS -> Icons.Rounded.Restaurant; TileKind.TRAININGS -> Icons.Rounded.FitnessCenter
+    TileKind.MEALS -> Icons.Rounded.Restaurant; TileKind.TRAININGS -> Icons.Rounded.FitnessCenter; TileKind.MOOD -> Icons.Rounded.Mood; TileKind.CYCLE -> Icons.Rounded.WaterDrop
 }
 
 @Composable
@@ -166,7 +167,9 @@ private fun BsHome(d: Dash, acts: Acts, start: Boolean = false) {
     val done = { edit = false; chosen = null; before = ""; if (start) acts.back() }
     BackHandler(enabled = edit) { if (chosen != null) chosen = null else done() }
     val port = rememberPort(); val scope = rememberCoroutineScope()
-    val picked = board.tiles.firstOrNull { it.kind == chosen }
+    // Der Zyklus bleibt auf dem Brett gemerkt, auch wenn der Bereich gerade aus ist
+    val shown = if (d.cycle == null) board.remove(TileKind.CYCLE) else board
+    val picked = shown.tiles.firstOrNull { it.kind == chosen }
     Page(Bg, pad = 12, gap = 10, port = port, bottom = {
         if (edit) BsTools(d, board, picked, onSize = { w, h -> acts.board(board.size(picked!!.kind, w, h).toText()) }, onRemove = { acts.board(board.remove(picked!!.kind).toText()); chosen = null }, onNew = { chosen = null }, onReset = { chosen = null; acts.board("") }) { k -> acts.board(board.add(k).toText()); chosen = k; scope.launch { delay(120); port.scroll.animateScrollTo(port.scroll.maxValue) } }
         else Row(Modifier.fillMaxWidth().height(82.dp).tile(Ink, 32), verticalAlignment = Alignment.CenterVertically) {
@@ -188,9 +191,9 @@ private fun BsHome(d: Dash, acts: Acts, start: Boolean = false) {
         }
         NoticeStrip(d, Color.White, Ink, 22)
         DayStrip(TILE_SKIN, d) { acts.open("day:$it") }
-        if (board.tiles.isEmpty()) C(Color.White) { T(if (edit) "Hol dir unten eine Kachel dazu." else "Dein Brett ist leer. Tippe auf Umbauen und hol dir Kacheln.", 17) }
+        if (shown.tiles.isEmpty()) C(Color.White) { T(if (edit) "Hol dir unten eine Kachel dazu." else "Dein Brett ist leer. Tippe auf Umbauen und hol dir Kacheln.", 17) }
         CompositionLocalProvider(LocalRad provides STYLE) {
-            TileBoard(board, edit, chosen, port, cell(), Ink, STYLE.radius, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { acts.board(it.toText()) }, name = { it.label }) { TileBody(it, d, acts) }
+            TileBoard(shown, edit, chosen, port, cell(), Ink, STYLE.radius, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { acts.board(board.like(it).toText()) }, name = { it.label }) { TileBody(it, d, acts) }
         }
         if (!edit) Extras(TILE_SKIN, d, acts)
     }
@@ -211,7 +214,7 @@ private fun BsTools(d: Dash, board: Board<TileKind>, picked: Tile<TileKind>?, on
             Column(Modifier.weight(1f).height(70.dp).tile(Orange, 22, "${picked.kind.label} wegnehmen", onRemove), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(Icons.Rounded.Delete, 27); T("Weg", 14.5, lines = 1) }
         }
     } else {
-        val rest = TileKind.entries.filter { k -> board.tiles.none { it.kind == k } && !(d.teen && k == TileKind.FASTING) }
+        val rest = TileKind.entries.filter { k -> board.tiles.none { it.kind == k } && !(d.teen && k == TileKind.FASTING) && !(d.cycle == null && k == TileKind.CYCLE) }
         T("Tippe eine Kachel an für die Größe, halte sie zum Verschieben.", 15, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
         if (rest.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             rest.forEach { k -> Row(Modifier.height(56.dp).tile(k.color, 22, "${k.label} dazuholen") { onAdd(k) }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) { Ic(k.icon, 24); T(k.label, 16.5, modifier = Modifier.padding(horizontal = 8.dp), lines = 1); Ic(Icons.Rounded.AddCircle, 24) } }
@@ -224,7 +227,7 @@ private fun openTile(k: TileKind, d: Dash, acts: Acts) = when (k) {
     TileKind.KCAL, TileKind.WEEK -> acts.open("week"); TileKind.PROTEIN -> acts.classic("protein"); TileKind.WATER -> acts.waterInfo(); TileKind.SLEEP -> acts.open("sleep")
     TileKind.STEPS -> acts.stepsInfo(); TileKind.WEIGHT -> acts.open("weight"); TileKind.SPORT -> acts.open("sport"); TileKind.RECOVERY -> acts.classic("recovery"); TileKind.FASTING -> acts.classic("fasting")
     TileKind.GOAL -> acts.classic("trend"); TileKind.COACH -> acts.open("coach"); TileKind.COSTS -> acts.tab(3, "ai"); TileKind.PHOTOS -> acts.classic("photos"); TileKind.FRIDGE -> acts.fridge()
-    TileKind.MEALS -> acts.open("day:${d.today}"); TileKind.TRAININGS -> acts.open("trainings")
+    TileKind.MEALS -> acts.open("day:${d.today}"); TileKind.TRAININGS -> acts.open("trainings"); TileKind.MOOD -> acts.open("mood"); TileKind.CYCLE -> acts.open("cycle")
 }
 
 private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
@@ -244,6 +247,8 @@ private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
     TileKind.FRIDGE -> "Was geht?" to "Foto vom Kühlschrank"
     TileKind.MEALS -> (if (d.simple) "${d.foods.size} Einträge" else n0(d.eaten)) to (if (d.simple) "heute" else "kcal gegessen")
     TileKind.TRAININGS -> "${d.allSport.size}" to "in 12 Wochen"
+    TileKind.MOOD -> d.moodToday.ifEmpty { "offen" } to d.moodSub
+    TileKind.CYCLE -> (d.cycle?.dayText ?: "aus") to (d.cycle?.nextText ?: "")
     TileKind.WEEK -> (if (d.simple) "Woche" else d.avgOf { d.eatenOn(it) }?.let { n0(it) } ?: "–") to (if (d.simple) "ansehen" else "kcal im Schnitt")
 }
 
@@ -251,7 +256,7 @@ private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
 private val TileKind.brick: Brick get() = when (this) {
     TileKind.KCAL -> Brick.FREE; TileKind.PROTEIN -> Brick.PROTEIN; TileKind.WATER -> Brick.WATER; TileKind.SLEEP -> Brick.SLEEP; TileKind.STEPS -> Brick.STEPS; TileKind.WEIGHT -> Brick.WEIGHT; TileKind.SPORT -> Brick.SPORTWEEK
     TileKind.RECOVERY -> Brick.RECOVERY; TileKind.FASTING -> Brick.FASTING; TileKind.GOAL -> Brick.FORECAST; TileKind.COACH -> Brick.DAY; TileKind.COSTS -> Brick.COSTS; TileKind.PHOTOS -> Brick.PHOTOS; TileKind.FRIDGE -> Brick.FRIDGE
-    TileKind.WEEK -> Brick.WEEK; TileKind.MEALS -> Brick.MEALS; TileKind.TRAININGS -> Brick.TRAININGS
+    TileKind.WEEK -> Brick.WEEK; TileKind.MEALS -> Brick.MEALS; TileKind.TRAININGS -> Brick.TRAININGS; TileKind.MOOD -> Brick.MOOD; TileKind.CYCLE -> Brick.CYCLE
 }
 
 @Composable

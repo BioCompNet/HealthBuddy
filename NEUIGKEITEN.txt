@@ -3,6 +3,9 @@
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
 Neu: Essen und Sport nachtragen
 ⏪ Nachtragen: für gestern oder jeden Tag aus dem Kalender
+🙂 „Wie geht’s dir?“: einmal am Tag antippen und sehen, was dir guttut
+🌬️ Kurze Übungen für schwere Tage
+🩸 Zyklus und Periode mit Kalender, die nächste als Zeitraum geschätzt
 🧩 Größere Kachel, mehr Info: in vier Größen, im Kachelrad und in den Bausteinen
 👆 Kachel gedrückt halten und direkt verschieben
 🗂️ Rad gedrückt halten: durch die Tage genau dieses Bereichs blättern

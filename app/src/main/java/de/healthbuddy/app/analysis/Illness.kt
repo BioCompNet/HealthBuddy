@@ -30,6 +30,8 @@ object IllnessAnalysis {
         temperature: List<DayValue>,
         spo2: List<DayValue>,
         today: LocalDate = LocalDate.now(),
+        /** Zweite Zyklushälfte: Temperatur (+0,3 bis 0,6 °C), Ruhepuls und Atmung liegen dann ohne Krankheit höher (10.2196/13404). */
+        secondHalf: Boolean = false,
     ): IllnessWarning? {
         val signals = mutableListOf<IllnessSignal>()
         val night = nights.firstOrNull { it.date == today }
@@ -39,7 +41,7 @@ object IllnessAnalysis {
         val rhr = night?.restingHr?.toDouble() ?: resting.firstOrNull { it.date == today }?.value
         val rhrBase = base.mapNotNull { it.restingHr?.toDouble() }.takeIf { it.size >= 7 } ?: past(resting)
         stats(rhrBase)?.let { (m, s) ->
-            if (rhr != null && rhr - m >= maxOf(5.0, 2 * s)) signals += IllnessSignal("💓", "Ruhepuls", "${rhr.roundToInt()} statt Ø ${m.roundToInt()} bpm")
+            if (rhr != null && rhr - m >= maxOf(if (secondHalf) 8.0 else 5.0, 2 * s)) signals += IllnessSignal("💓", "Ruhepuls", "${rhr.roundToInt()} statt Ø ${m.roundToInt()} bpm")
         }
         // HRV
         val hrv = night?.hrvMs?.takeIf { it > 0 }
@@ -49,12 +51,12 @@ object IllnessAnalysis {
         // Atemfrequenz
         val br = night?.breathsPerMin
         stats(base.mapNotNull { it.breathsPerMin })?.let { (m, s) ->
-            if (br != null && br - m >= maxOf(1.5, 2 * s)) signals += IllnessSignal("🌬️", "Atemfrequenz", String.format(java.util.Locale.GERMANY, "%.1f statt Ø %.1f pro Minute", br, m))
+            if (br != null && br - m >= maxOf(if (secondHalf) 2.0 else 1.5, 2 * s)) signals += IllnessSignal("🌬️", "Atemfrequenz", String.format(java.util.Locale.GERMANY, "%.1f statt Ø %.1f pro Minute", br, m))
         }
         // Temperatur
         val t = temperature.firstOrNull { it.date == today }?.value
         stats(past(temperature))?.let { (m, _) ->
-            if (t != null && t - m >= 0.5) signals += IllnessSignal("🌡️", "Temperatur", String.format(java.util.Locale.GERMANY, "+%.1f °C über normal", t - m))
+            if (t != null && t - m >= (if (secondHalf) 0.9 else 0.5)) signals += IllnessSignal("🌡️", "Temperatur", String.format(java.util.Locale.GERMANY, "+%.1f °C über normal", t - m))
         }
         // Sauerstoff
         val o = spo2.firstOrNull { it.date == today }?.value

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Straighten
@@ -76,15 +77,19 @@ private const val SPORT = 2
 private const val WEIGHT = 3
 private const val COACH = 4
 private const val SLEEP = 5
+private const val MOOD = 6
+private const val CYCLE = 7
 
 /** Themen des Rads, jedes mit seinem Wert von heute: so steht das Wichtigste schon auf dem Rad. */
-private fun topics(d: Dash) = listOf(
+private fun topics(d: Dash) = listOfNotNull(
     Spoke("Überblick", Icons.Rounded.Dashboard, Color(0xFFFFF7EA)),
     Spoke("Essen", Icons.Rounded.Restaurant, Red, value = if (d.simple) "" else n0(d.eaten), white = true),
     Spoke("Sport", Icons.Rounded.FitnessCenter, Yellow, Color(0xFFFFEDB8), d.minutesOn(d.today).let { if (it > 0) "$it min" else "" }),
     Spoke("Körper", Icons.Rounded.AccessibilityNew, Pink, Color(0xFFFDE1EB), d.kg?.let { n1(it) } ?: ""),
     Spoke("Coach", Icons.AutoMirrored.Rounded.Chat, Green, Color(0xFFD2EBE0), white = true),
     Spoke("Schlaf", Icons.Rounded.Bedtime, Blue, Color(0xFFDDE9FC), d.sleepMin?.let { hm(it.toInt()) } ?: ""),
+    Spoke("Stimmung", Icons.Rounded.Mood, Teal, TealTint, d.moodToday),
+    d.cycle?.let { c -> Spoke("Zyklus", Icons.Rounded.WaterDrop, Coral, CoralTint, if (c.day != null) c.dayText else "") },
 )
 private val WAYS = listOf(
     Spoke("Tippen", Icons.Rounded.Keyboard, Blue), Spoke("Foto", Icons.Rounded.PhotoCamera, Yellow), Spoke("Sagen", Icons.Rounded.Mic, Red, white = true),
@@ -105,7 +110,7 @@ internal fun Drehrad(page: String, d: Dash, acts: Acts) = DesignText(Bricolage, 
 
 /** „Körper“ kommt vom Kachelrad, hier in den Farben des Drehrads. */
 private val STYLE = RadStyle(Bricolage, Ink, BIG_WHEEL, Sand, paint = { when (it) { Area.FOOD -> Color(0xFFFF8A66); Area.SPORT -> Yellow; Area.SLEEP, Area.COACH -> Blue; Area.BODY -> Pink; Area.ALL -> Color(0xFF9FD3C1); else -> it.color } })
-private val AREAS = listOf(Area.ALL, Area.FOOD, Area.SPORT, Area.BODY, Area.COACH, Area.SLEEP)
+private val AREAS = listOf(Area.ALL, Area.FOOD, Area.SPORT, Area.BODY, Area.COACH, Area.SLEEP, Area.MOOD, Area.CYCLE)
 
 /** Oben der Inhalt, unten fest das Rad. */
 @Composable
@@ -147,21 +152,29 @@ private fun Facts(vararg x: KV) = RowOf(14) { x.forEach { k ->
 
 @Composable
 private fun DrHome(page: String, d: Dash, acts: Acts) {
-    val start = when (page) { "coach" -> COACH; "sleep" -> SLEEP; "sport" -> SPORT; "weight", "body" -> WEIGHT; "eat" -> EAT; else -> ALL }
+    val start = when (page) { "coach" -> COACH; "sleep" -> SLEEP; "sport" -> SPORT; "weight", "body" -> WEIGHT; "eat" -> EAT; "mood" -> MOOD; "cycle" -> if (d.cycle != null) CYCLE else MOOD; else -> ALL }
     var topic by rememberSaveable { mutableIntStateOf(start) }
     BackHandler(enabled = topic != start) { topic = start }
     val items = topics(d)
+    if (topic > items.lastIndex) topic = MOOD
     // Beim Coach und beim Schlaf bleibt die Mitte das Plus fürs Essen
-    val plus = { when (topic) { SPORT -> acts.addSport(null, null); WEIGHT -> acts.open("measure"); else -> acts.eat(HealthConnectManager.guessMealType()) } }
+    val plus = { when (topic) { SPORT -> acts.addSport(null, null); WEIGHT -> acts.open("measure"); MOOD -> acts.open("moodadd"); CYCLE -> acts.open("cycleadd"); else -> acts.eat(HealthConnectManager.guessMealType()) } }
     Frame(items[topic].tint, wheel = {
-        Wheel(items, topic, { topic = it }, if (topic == WEIGHT) Icons.Rounded.Straighten else Icons.Rounded.Add, when (topic) { SPORT -> "Training eintragen"; WEIGHT -> "Messen"; else -> "Essen eintragen" }, plus, onLong = { acts.open(daysOf(AREAS[it], d.today)) })
+        Wheel(items, topic, { topic = it }, if (topic == WEIGHT) Icons.Rounded.Straighten else Icons.Rounded.Add, when (topic) { SPORT -> "Training eintragen"; WEIGHT -> "Messen"; MOOD -> "Stimmung eintragen"; CYCLE -> "Zyklus eintragen"; else -> "Essen eintragen" }, plus, onLong = { acts.open(daysOf(AREAS[it], d.today)) })
     }) {
         NoticeStrip(d, Color.White.copy(alpha = .75f), Ink, 22)
         when (topic) {
-            ALL -> DrAll(d, acts) { p -> when (p) { "sleep" -> { topic = SLEEP }; "sport" -> { topic = SPORT }; "weight" -> { topic = WEIGHT }; else -> acts.open(p) } }
-            COACH -> DrCoach(d, acts); SLEEP -> DrSleep(d, acts); SPORT -> DrSport(d, acts); WEIGHT -> DrBody(d, acts); else -> DrEat(d, acts)
+            ALL -> DrAll(d, acts) { p -> when (p) { "sleep" -> { topic = SLEEP }; "sport" -> { topic = SPORT }; "weight" -> { topic = WEIGHT }; "mood" -> { topic = MOOD }; "cycle" -> { topic = CYCLE }; else -> acts.open(p) } }
+            COACH -> DrCoach(d, acts); SLEEP -> DrSleep(d, acts); SPORT -> DrSport(d, acts); WEIGHT -> DrBody(d, acts); MOOD -> DrMind(Area.MOOD, d, acts); CYCLE -> DrMind(Area.CYCLE, d, acts); else -> DrEat(d, acts)
         }
     }
+}
+
+/** Stimmung und Zyklus: dieselben Kacheln wie im Kachelrad, in den Farben des Drehrads. */
+@Composable
+private fun DrMind(area: Area, d: Dash, acts: Acts) {
+    Top(area.label, acts)
+    MindScope(de.healthbuddy.app.ui.AppDesign.DREHRAD) { Column(verticalArrangement = Arrangement.spacedBy(SPACE.dp)) { AreaTiles(area, d, acts) } }
 }
 
 private val WHEEL_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.DREHRAD)

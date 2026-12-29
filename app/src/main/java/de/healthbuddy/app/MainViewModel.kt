@@ -173,8 +173,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         readiness = de.healthbuddy.app.analysis.ReadinessAnalysis.compute(
             nights, rest, load, prefs.sleepGoalHours.toDouble(), java.time.LocalDate.now(),
         )
+        loadOtherFlow()
         val (temp, o2) = safely(emptyList<de.healthbuddy.app.analysis.DayValue>() to emptyList()) { health.readTempAndSpo2(35) }
-        illness = de.healthbuddy.app.analysis.IllnessAnalysis.check(nights, rest, temp, o2)
+        illness = de.healthbuddy.app.analysis.IllnessAnalysis.check(nights, rest, temp, o2, secondHalf = cycle()?.secondHalf == true)
         sleepHunger = de.healthbuddy.app.analysis.SleepHungerAnalysis.analyze(
             nights, safely(history) { health.readDailyTotals(31) }.associate { it.date to it.eatenKcal },
         )
@@ -198,6 +199,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             safely(emptyList()) { health.readComposition(120) },
             gain = prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN,
         )
+    }
+
+    // ---- Stimmung und Zyklus ----
+    var mindLog by mutableStateOf(de.healthbuddy.app.mind.MindLog.fromJson(prefs.mindLog))
+        private set
+    var mindSettings by mutableStateOf(de.healthbuddy.app.mind.MindSettings.fromJson(prefs.mindSettings))
+        private set
+    /** Schlaf, Sport und Snacks je Tag, zum Vergleich mit der Stimmung. */
+    var mindData by mutableStateOf(de.healthbuddy.app.mind.MindData())
+        private set
+    private var otherFlow by mutableStateOf<Map<java.time.LocalDate, de.healthbuddy.app.mind.Flow>>(emptyMap())
+    private var mindAt = 0L
+
+    /** null = der Bereich Zyklus ist aus. */
+    fun cycle(): de.healthbuddy.app.mind.CycleReport? {
+        if (!mindSettings.showsCycle(prefs.sex == de.healthbuddy.app.goal.Sex.FEMALE)) return null
+        return de.healthbuddy.app.mind.CycleAnalysis.analyze(mindLog.days.values, java.time.LocalDate.now(), otherFlow, mindSettings.fertile && !isTeen, mindSettings.pause)
+    }
+
+    fun saveMind(n: de.healthbuddy.app.mind.DayNote) = storeMind(mindLog.put(n))
+    fun saveCheck(c: de.healthbuddy.app.mind.WellCheck) = storeMind(mindLog.put(c))
+    private fun storeMind(l: de.healthbuddy.app.mind.MindLog) { mindLog = l; prefs.mindLog = l.toJson() }
+
+    fun changeMind(s: de.healthbuddy.app.mind.MindSettings) {
+        val read = s.healthConnect && !mindSettings.healthConnect
+        mindSettings = s
+        prefs.mindSettings = s.toJson()
+        if (!s.healthConnect) otherFlow = emptyMap()
+        if (read) viewModelScope.launch { loadOtherFlow() }
+    }
+
+    private suspend fun loadOtherFlow() {
+        if (mindSettings.healthConnect && health.isAvailable) otherFlow = safely(otherFlow) { health.readMenstruation() }
+    }
+
+    /** Vergleichswerte erst lesen, wenn eine der Seiten offen ist: Das sind viele Abfragen. */
+    private fun loadMind() {
+        val now = System.currentTimeMillis()
+        if (!health.isAvailable || now - mindAt < 5 * 60_000L) return
+        mindAt = now
+        viewModelScope.launch {
+            loadOtherFlow()
+            val zone = java.time.ZoneId.systemDefault()
+            val nights = safely(emptyList()) { health.readAnalysisNights(60) }
+            val sport = safely(emptyList()) { health.readAnalysisWorkouts(60, details = false) }
+            val foods = safely(emptyList()) { health.readRecentFoods(60) }.map { Triple(it.mealType, it.time.atZone(zone).toLocalDate(), it.kcal) }
+            val (snacks, days) = de.healthbuddy.app.mind.MoodAnalysis.snacks(foods, androidx.health.connect.client.records.MealType.MEAL_TYPE_SNACK)
+            mindData = de.healthbuddy.app.mind.MindData(nights.associate { it.date to it.asleepMin }, sport.groupBy { it.start.toLocalDate() }.mapValues { (_, l) -> l.sumOf { it.minutes } }, snacks, days)
+        }
     }
 
     /** Detailseite öffnen und ihre Daten (neu) lesen. */
@@ -313,6 +363,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun chooseAi(p: AiProvider) { prefs.aiProvider = p; settingsVersion++ }
 
     private fun loadDetail(page: String) {
+        if (de.healthbuddy.app.ui.design.isMindPage(page.removePrefix("d:"))) { loadMind(); return }
         // Seiten der Designs („d:sleep“) haben ihre Daten schon
         if (page.startsWith("d:")) return
         val which = page
@@ -1259,9 +1310,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         coachBusy = true
         viewModelScope.launch {
             val answer = try {
+                val data = coachData(); val facts = coachFacts(); val topics = cards.map { it.topic }.toSet()
+                fun mind(cloud: Boolean) = de.healthbuddy.app.mind.MindFacts.lines(mindLog, cycle(), mindSettings, java.time.LocalDate.now(), cloud)
+                // Antworten der KI auf dem Handy können Stimmung und Zyklus erwähnen: ohne volle Erlaubnis gehen sie nicht ins Internet
+                val open = mindLog.days.isEmpty() || (mindSettings.coachCloudMood && mindSettings.coachCloudCycle)
+                val shared = if (open) before else before.filter { it.fromUser || it.source != de.healthbuddy.app.ai.GeminiNanoAnalyzer.SOURCE }
                 val r = ai.ask(
                     de.healthbuddy.app.coach.Expert.system(cards, isTeen, prefs.simpleMode, review),
-                    de.healthbuddy.app.coach.Coach.user(coachData(), before, q, coachFacts(), cards.map { it.topic }.toSet(), prefs.simpleMode),
+                    de.healthbuddy.app.coach.Coach.user(data, before, q, facts.copy(mind = mind(false)), topics, prefs.simpleMode),
+                    cloudUser = de.healthbuddy.app.coach.Coach.user(data, shared, q, facts.copy(mind = mind(true)), topics, prefs.simpleMode),
                     json = true, kind = "Coach", ignoreLimit = ignoreLimit,
                 )
                 de.healthbuddy.app.coach.Coach.message(r.text, r.source, cards)
@@ -1578,6 +1635,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         coachMessages = de.healthbuddy.app.coach.Coach.fromJson(prefs.coachChat)
         reviewKeys = loadReview()
         weekPlan = de.healthbuddy.app.plan.WeekPlan.fromJson(prefs.weekPlanJson)
+        mindLog = de.healthbuddy.app.mind.MindLog.fromJson(prefs.mindLog)
+        mindSettings = de.healthbuddy.app.mind.MindSettings.fromJson(prefs.mindSettings)
         boardText = prefs.boardText
         wheelBoards = prefs.wheelBoards
         de.healthbuddy.app.ui.AppTheme.design = de.healthbuddy.app.ui.AppDesign.of(prefs.designChoice)
