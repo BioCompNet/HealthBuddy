@@ -294,7 +294,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, go: (Area)
         Brick.RECOVERY -> Kachel(c, ic, k.label, d.recovery ?: "–", d.recoveryHint ?: "braucht Schlaf", big = if (tall) 38 else 31, onClick = { acts.classic("recovery") }) { if (tall) Mark(ic) }
 
         Brick.SLEEP -> { val v = d.last7.map { d.sleepOn(it)?.toDouble() ?: 0.0 }
-            Kachel(c, ic, if (wide || at == Area.SLEEP) "Letzte Nacht" else k.label, d.sleepMin?.let { "${hm(it.toInt())} h" } ?: "–", d.sleepVs?.first?.replace("unter deinem Schnitt", "weniger")?.replace("über deinem Schnitt", "mehr") ?: if (d.sleepMin == null) "noch keine Daten" else "gemessen", bars = if (tall) emptyList() else v, big = if (wide || tall) 38 else 31, onClick = { if (at != Area.SLEEP) go(Area.SLEEP) else acts.classic("sleep") }) { if (tall) WeekBars(d, v, wide, Ink) }
+            Kachel(c, ic, if (wide || at == Area.SLEEP) "Letzte Nacht" else k.label, d.sleepMin?.let { "${hm(it.toInt())} h" } ?: "–", d.sleepVs?.first?.replace("unter deinem Schnitt", "weniger")?.replace("über deinem Schnitt", "mehr") ?: if (d.sleepMin == null) "noch keine Daten" else "gemessen", bars = if (tall) emptyList() else v, big = if (tall) 38 else 31, onClick = { if (at != Area.SLEEP) go(Area.SLEEP) else acts.classic("sleep") }) { if (tall) WeekBars(d, v, wide, Ink) }
         }
         Brick.HYPNO -> { val n = d.sleep?.night
             Kachel(c, ic, k.label, "", n?.let { "${clock(it.start.toLocalTime())} bis ${clock(it.end.toLocalTime())}" } ?: "Sobald deine Uhr eine Nacht gemessen hat, siehst du hier die Schlafphasen.", subLines = 3, onClick = { acts.classic("sleep") }) {

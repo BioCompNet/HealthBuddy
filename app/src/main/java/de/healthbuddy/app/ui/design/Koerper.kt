@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -141,7 +142,7 @@ internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, go: (Area)
         Brick.PHOTOS -> Kachel(c, ic, k.label, "${d.photos}", if (d.photos == 1) "Foto" else if (d.photos == 0) "erstes machen" else "Fotos vergleichen", onClick = { acts.classic("photos") }) { if (tall) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomEnd) { Ic(ic, 58, Ink.copy(alpha = .14f)) } }
         Brick.RATIO -> Ratio(d, wide, tall, acts)
         Brick.GIRTHS -> { val l = BodyStats.changes(d.body); val sum = l.sumOf { it.diff }
-            Kachel(c, ic, if (l.isEmpty() || !wide) k.label else "Umfang seit ${month(l.minOf { it.since })}", if (l.isEmpty()) "Noch 1 Messung" else "${cm(abs(sum))} cm" + if (wide) (if (sum <= 0) " weniger" else " mehr") else "", if (l.isEmpty()) (if (d.body.isEmpty()) "Miss zweimal, dann siehst du den Unterschied." else "Beim nächsten Messen siehst du den Unterschied.") else if (wide) "" else if (sum <= 0) "weniger" else "mehr", big = if (l.isEmpty()) 25 else 29, subLines = 2, onClick = { if (l.isEmpty()) measure() else acts.tab(2, null) }) {
+            Kachel(c, ic, if (l.isEmpty() || !wide) k.label else "Umfang seit ${month(l.minOf { it.since })}", if (l.isEmpty()) (if (d.body.isEmpty()) "Noch 2 Messungen" else "Noch 1 Messung") else "${cm(abs(sum))} cm" + if (wide) (if (sum <= 0) " weniger" else " mehr") else "", if (l.isEmpty()) (if (d.body.isEmpty()) "Miss zweimal, dann siehst du den Unterschied." else "Beim nächsten Messen siehst du den Unterschied.") else if (wide) "" else if (sum <= 0) "weniger" else "mehr", big = if (l.isEmpty()) 25 else 29, subLines = 2, onClick = { if (l.isEmpty()) measure() else acts.tab(2, null) }) {
                 if (tall && l.isNotEmpty()) { val max = l.maxOf { abs(it.diff) }.coerceAtLeast(.1)
                     Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { l.take(5).forEach { x -> Row(verticalAlignment = Alignment.CenterVertically) {
                         T(if (x.part == BodyPart.THIGH) "Schenkel" else x.part.label, 14, lines = 1, line = 17, modifier = Modifier.width(if (wide) 74.dp else 66.dp))
@@ -279,10 +280,11 @@ internal fun MeasurePage(d: Dash, acts: Acts, first: BodyPart?) {
             T(if (vals.size == 1) "1 Wert speichern?" else "${vals.size} Werte speichern?", 16, weight = FontWeight.Bold, modifier = Modifier.weight(1f)); TileButton("Nein", null, ink.copy(alpha = .08f), ink) { text = ""; acts.back() }; TileButton("Ja", Icons.Rounded.Check, onClick = save)
         }
         val chips = rememberScrollState()
+        LaunchedEffect(key, chips.maxValue) { if (chips.maxValue in 1 until Int.MAX_VALUE) chips.animateScrollTo(chips.maxValue * keys.indexOf(key) / (keys.size - 1)) }
         Row(Modifier.fillMaxWidth().horizontalScroll(chips), horizontalArrangement = Arrangement.spacedBy(7.dp)) { keys.forEach { k -> val on = k == key; val done = k in vals; val fg = if (on) Color.White else ink; val label = if (k == KG) "Gewicht" else BodyPart.valueOf(k).label
             Row(Modifier.height(42.dp).tile(if (on) ink else Color.White, 21, label) { key = k }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) { if (done) Ic(Icons.Rounded.Check, 18, fg, Modifier.padding(end = 3.dp)); T(label, 15.5, fg, FontWeight.Bold, lines = 1) }
         } }
-        Row(Modifier.fillMaxWidth().height(390.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().height(440.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val figure = d.sizes + vals.filterKeys { it != KG }.mapKeys { BodyPart.valueOf(it.key) }
             AvatarFigure(figure, null, Modifier.weight(1.12f).fillMaxHeight(), ring = part, onPart = { key = it.name })
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -294,7 +296,10 @@ internal fun MeasurePage(d: Dash, acts: Acts, first: BodyPart?) {
                 }
                 val before = if (part == null) d.weights.lastOrNull { it.first < d.today } else d.body.lastOrNull { part in it.values && it.date < d.today }?.let { it.date to it.values.getValue(part) }
                 Column(Modifier.fillMaxWidth().tile(Color.White, 20).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    if (before == null) T("Dein erster Wert", 15.5, weight = FontWeight.Bold) else {
+                    if (before == null) T("Dein erster Wert", 15.5, weight = FontWeight.Bold) else if (key !in vals && abs(value - before.second) < .05) {
+                        val days = ChronoUnit.DAYS.between(before.first, d.today)
+                        T("Letzter Wert", 15.5, weight = FontWeight.Bold); T(if (days == 1L) "von gestern" else "vor $days Tagen", 14.5, weight = FontWeight.Medium)
+                    } else {
                         val diff = (value * 10).roundToInt() / 10.0 - before.second; val days = ChronoUnit.DAYS.between(before.first, d.today)
                         T(if (abs(diff) < .05) "Unverändert" else less(diff, unit), 15.5, weight = FontWeight.Bold)
                         T((if (abs(diff) < .05) "seit " else "als vor ") + if (days == 1L) (if (abs(diff) < .05) "gestern" else "1 Tag") else "$days Tagen", 14.5, weight = FontWeight.Medium)
@@ -365,8 +370,8 @@ internal fun ForecastPage(d: Dash, acts: Acts) {
 @Composable
 private fun Fan(d: Dash, end: LocalDate, mark: LocalDate, modifier: Modifier) {
     val ink = Ink; val t = d.trend
-    val ahead = ChronoUnit.DAYS.between(d.today, end)
-    val past = maxOf(42L, ahead); val from = d.today.minusDays(past)
+    val ahead = if (t?.perWeek == null) 0L else ChronoUnit.DAYS.between(d.today, end)
+    val past = maxOf(42L, ahead).let { p -> if (ahead > 0) p else minOf(p, ChronoUnit.DAYS.between(d.weights.first().first, d.today)).coerceAtLeast(7L) }; val from = d.today.minusDays(past)
     val pts = d.weights.filter { !it.first.isBefore(from) }.ifEmpty { d.weights.takeLast(1) }
     val steps = if (t == null) emptyList() else (0L..ahead step maxOf(1L, ahead / 24)).toList().let { if (it.last() == ahead) it else it + ahead }.mapNotNull { n -> BodyStats.weightOn(t, d.today, d.today.plusDays(n))?.let { n to it } }
     val target = d.targetKg.takeIf { it > 0 && d.direction != GoalDirection.HOLD && abs(it - pts.last().second) < 25 }
@@ -388,7 +393,7 @@ private fun Fan(d: Dash, end: LocalDate, mark: LocalDate, modifier: Modifier) {
         }
         drawPath(Path().apply { pts.forEachIndexed { n, (a, k) -> val p = Offset(x(ChronoUnit.DAYS.between(d.today, a)), y(k)); if (n == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }, ink, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         val n = ChronoUnit.DAYS.between(d.today, mark)
-        val k = if (n == 0L) pts.last().second else t?.let { BodyStats.weightOn(it, d.today, mark)?.mid }
-        if (k != null) { drawCircle(ink, 9.dp.toPx(), Offset(x(n), y(k))); drawCircle(Sun, 5.5.dp.toPx(), Offset(x(n), y(k))) }
+        val k = if (n == 0L || ahead == 0L) pts.last().second else t?.let { BodyStats.weightOn(it, d.today, mark)?.mid }
+        if (k != null) { drawCircle(ink, 9.dp.toPx(), Offset(x(minOf(n, ahead)), y(k))); drawCircle(Sun, 5.5.dp.toPx(), Offset(x(minOf(n, ahead)), y(k))) }
     }
 }
