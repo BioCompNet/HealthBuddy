@@ -3,7 +3,7 @@
 
   curl -s https://openfoodfacts-ds.s3.eu-west-3.amazonaws.com/openfoodfacts-products.jsonl.gz | gunzip \
     | python3 scripts/build_products.py extract auszug.tsv        # 14 GB, braucht `pip install orjson`
-  python3 scripts/build_products.py build auszug.tsv ausgabe/     # -> produkte.tsv.gz, produkte.json
+  python3 scripts/build_products.py build auszug.tsv produkte/    # -> produkte.tsv.gz, produkte.json
 
 Quelle: Open Food Facts (openfoodfacts.org), Open Database License (ODbL) 1.0. Der Auszug steht unter derselben
 Lizenz und muss öffentlich ladbar bleiben. BLS-Daten nicht hineinmischen: andere Lizenz.

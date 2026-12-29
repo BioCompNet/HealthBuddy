@@ -18,8 +18,8 @@ import java.net.URL
 /** Was auf GitHub als Produktdatei bereitliegt (produkte.json, geschrieben von scripts/build_products.py). */
 data class ProductsInfo(val date: String, val count: Int, val size: Long, val sha256: String) {
     companion object {
-        /** Eigenes Release, unabhängig von den App-Versionen. */
-        const val BASE = "https://github.com/BioCompNet/HealthBuddy/releases/download/produkte/"
+        /** Ordner „produkte“ im Repo: getrennt von der App, damit deren Updates klein bleiben. */
+        const val BASE = "https://raw.githubusercontent.com/BioCompNet/HealthBuddy/main/produkte/"
 
         fun parse(json: String): ProductsInfo? = runCatching {
             val o = JSONObject(json)
@@ -137,6 +137,8 @@ class ProductStore(private val context: Context, private val scope: CoroutineSco
         c.connectTimeout = 10_000
         c.readTimeout = 20_000
         c.setRequestProperty("User-Agent", "HealthBuddy (Android)")
+        // die Datei ist schon gepackt und wird genau so geprüft
+        c.setRequestProperty("Accept-Encoding", "identity")
         if (c.responseCode != 200) {
             c.disconnect()
             throw IOException("HTTP ${c.responseCode}")

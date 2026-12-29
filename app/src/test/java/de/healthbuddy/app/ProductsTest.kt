@@ -101,6 +101,16 @@ class ProductsTest {
         assertNull(ProductsInfo.parse("""{"date":"2026-12-29","count":5,"size":9,"sha256":"kurz"}""")); assertNull(ProductsInfo.parse("<html>"))
     }
 
+    @Test fun ausgelieferte_datei_ist_in_ordnung() {
+        val file = java.io.File("../produkte/produkte.tsv.gz")
+        val info = ProductsInfo.parse(java.io.File("../produkte/produkte.json").readText())!!
+        assertEquals(info.size, file.length()); assertEquals(info.sha256, de.healthbuddy.app.update.UpdateInfo.sha256(file))
+        val all = Products.read(file.inputStream())
+        assertEquals(info.count, all.size); assertEquals(info.date, all.date)
+        Products.SHOPS.forEach { s -> assertTrue(s, all.search("skyr", 3, s).let { r -> r.size == 3 && r.all { s in it.shops } }) }
+        assertTrue(all.search("nutella", 1).single().kcal in 500.0..580.0)
+    }
+
     @Test fun online_nur_mit_vollstaendigen_werten() {
         val full = """{"code":"04056","product_name":"Skyr","product_name_de":"Skyr Natur","brands":"Milbona, Lidl","product_quantity":"500","nutriments":{"energy-kcal_100g":62,"proteins_100g":11,"carbohydrates_100g":4,"fat_100g":0.2}}"""
         val gap = """{"code":"4057","product_name":"Skyr","nutriments":{"energy-kcal_100g":62}}"""
