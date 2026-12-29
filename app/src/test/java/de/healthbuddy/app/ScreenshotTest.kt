@@ -759,6 +759,22 @@ class ScreenshotTest {
         }
     }
 
+    private fun sportCredit(dark: Boolean, pct: Int) = paparazzi.snapshot {
+        HealthBuddyTheme(dark = dark, dynamic = false) {
+            androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.padding(16.dp)) {
+                    de.healthbuddy.app.ui.SectionCard("Bedarf", Icons.Default.Insights, de.healthbuddy.app.ui.Palette.Food) {
+                        de.healthbuddy.app.ui.SportCreditSetting(pct, 420.0) {}
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    de.healthbuddy.app.ui.TodayWindow(summary, 2000, pct, 150, 10000, false, {}, {}, {}, {}, {})
+                }
+            }
+        }
+    }
+    @Test fun sport_prozent() = sportCredit(false, 37)
+    @Test fun sport_prozent_dunkel() = sportCredit(true, 80)
+
     @Test fun daten_sichern() = sheet {
         val data = HealthData(List(412) { SavedFood(1, 0, "", 0.0, 0) }, List(31) { SavedWorkout(1, 2, 0, 0, "") }, List(40) { SavedWeight(1, 0, 80.0) })
         de.healthbuddy.app.ui.BackupCard("Gesichert ✓ " + BackupText.counts(data, 6, 3) + " Bewahre die Datei gut auf.", {}, {})

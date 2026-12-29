@@ -138,6 +138,7 @@ internal fun tryNews(vm: MainViewModel, context: android.content.Context, target
         NewsTarget.SCAN -> { vm.jumpTo(0); vm.forgetMeal(); startBarcodeScan(context) { vm.scanned(it) } }
         NewsTarget.RECIPES -> { vm.jumpTo(0); vm.recipesOpen = true }
         NewsTarget.COACH -> vm.openDetail("coach")
+        NewsTarget.SPORT_CREDIT -> vm.jumpTo(3, "sport")
         NewsTarget.DESIGN -> vm.jumpTo(3, "design")
         NewsTarget.UPDATE -> vm.jumpTo(3, "update")
         NewsTarget.BACKUP -> vm.jumpTo(3, "backup")

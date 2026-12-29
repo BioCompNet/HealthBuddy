@@ -55,6 +55,9 @@ class BackupTest {
         assertEquals(2, new.list()!!.size)
     }
 
+    @Test fun sport_anteil_bleibt_erhalten() =
+        assertEquals(37, DataBackup.mergePrefs(mapOf("sport_credit" to 50), saved("sport_credit" to 37))["sport_credit"])
+
     @Test fun alte_json_sicherung_bleibt_lesbar() {
         val json = """{"app":"HealthBuddy","version":1,"prefs":{"healthbuddy":{"age":{"t":"i","v":40},"last_photo_id":{"t":"l","v":999},"asked_workout_perms":{"t":"b","v":true}}}}"""
         val (c, photos) = DataBackup.readFile(json.byteInputStream(), tmp.root) {}

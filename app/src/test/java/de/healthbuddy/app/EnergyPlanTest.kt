@@ -25,6 +25,15 @@ class EnergyPlanTest {
     private fun ok(i: PlanInput) = (EnergyCalc.compute(i) as PlanResult.Ok).plan
 
     @Test
+    fun jederProzentsatzZaehlt() {
+        assertEquals(2155.4, de.healthbuddy.app.goal.dayBudget(2000, 420.0, 37), 0.001)
+        assertEquals(2000.0, de.healthbuddy.app.goal.dayBudget(2000, 420.0, 0), 0.001)
+        assertEquals(2420.0, de.healthbuddy.app.goal.dayBudget(2000, 420.0, 100), 0.001)
+        listOf("37" to 37, " 37 % " to 37, "0" to 0, "100" to 100, "101" to null, "-5" to null, "" to null, "abc" to null)
+            .forEach { (t, v) -> assertEquals(t, v, de.healthbuddy.app.goal.parseCreditPct(t)) }
+    }
+
+    @Test
     fun mifflinMatchesHandCalculation() {
         // 10*98 + 6,25*182 - 5*45 + 5 = 1897,5
         assertEquals(1898, ok(base).bmr)
