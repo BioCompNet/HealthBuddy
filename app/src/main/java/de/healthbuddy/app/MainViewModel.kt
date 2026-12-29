@@ -53,6 +53,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val ai = FoodAi(app, prefs)
     val updater = de.healthbuddy.app.update.AppUpdater(app, viewModelScope)
     val news = de.healthbuddy.app.update.NewsStore(app)
+    val market = de.healthbuddy.app.food.ProductStore(app, viewModelScope)
     private val bodyStore = de.healthbuddy.app.body.BodyStore(app)
 
     var body by mutableStateOf(bodyStore.all())

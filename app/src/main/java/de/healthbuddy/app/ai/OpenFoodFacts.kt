@@ -12,7 +12,7 @@ import java.net.URLEncoder
  */
 object OpenFoodFacts {
     const val CITATION = "Open Food Facts (openfoodfacts.org), ODbL"
-    private const val UA = "HealthBuddy/0.3 (Android; private app)"
+    private const val UA = "HealthBuddy/0.3 (Android; https://github.com/BioCompNet/HealthBuddy)"
 
     data class Product(val name: String, val brand: String, val kcal: Double, val protein: Double, val carbs: Double, val fat: Double)
 
@@ -43,6 +43,55 @@ object OpenFoodFacts {
         }.getOrNull()
         if (result != null) cache[key] = result else misses += key
         return result
+    }
+
+    private var lastFind = 0L
+
+    /**
+     * Sucht Produkte zum Aussuchen; null, wenn die Datenbank nicht antwortet. Nur auf ausdrücklichen Tipp
+     * aufrufen: höchstens 10 Suchen je Minute, Suchen beim Tippen ist dort verboten. Blockierend.
+     */
+    @Synchronized
+    fun find(query: String): List<de.healthbuddy.app.food.Product>? {
+        val wait = lastFind + 6_500 - System.currentTimeMillis()
+        if (wait > 0) Thread.sleep(wait.coerceAtMost(6_500))
+        lastFind = System.currentTimeMillis()
+        val url = "https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=20" +
+            "&tagtype_0=countries&tag_contains_0=contains&tag_0=germany" +
+            "&fields=code,product_name,product_name_de,brands,stores,nutriments,serving_quantity,product_quantity,product_quantity_unit&search_terms=" +
+            URLEncoder.encode(query, "UTF-8")
+        return runCatching {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 5000
+            c.readTimeout = 10_000
+            c.setRequestProperty("User-Agent", UA)
+            try {
+                if (c.responseCode != 200) null else parseList(JSONObject(c.inputStream.bufferedReader().readText()))
+            } finally {
+                c.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    /** Nur Produkte mit Namen, Barcode und allen vier Hauptwerten. */
+    internal fun parseList(json: JSONObject): List<de.healthbuddy.app.food.Product> {
+        val arr = json.optJSONArray("products") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val n = o.optJSONObject("nutriments") ?: return@mapNotNull null
+            fun v(k: String) = n.optDouble(k, Double.NaN).takeIf { !it.isNaN() && it >= 0 }
+            fun g(k: String, max: Double) = o.optDouble(k, 0.0).takeIf { it in 2.0..max } ?: 0.0
+            val name = o.optString("product_name_de").ifBlank { o.optString("product_name") }.trim().ifEmpty { return@mapNotNull null }
+            val code = o.optString("code").filter { it.isDigit() }.trimStart('0').ifEmpty { return@mapNotNull null }
+            val where = (o.optString("brands") + "," + o.optString("stores")).lowercase()
+            de.healthbuddy.app.food.Product(
+                code, name, o.optString("brands").substringBefore(',').trim(),
+                de.healthbuddy.app.food.Products.SHOPS.filter { Regex("\\b${it.lowercase()}\\b") in where },
+                v("energy-kcal_100g") ?: v("energy_100g")?.div(4.184) ?: return@mapNotNull null,
+                v("proteins_100g") ?: return@mapNotNull null, v("carbohydrates_100g") ?: return@mapNotNull null, v("fat_100g") ?: return@mapNotNull null,
+                v("sugars_100g") ?: 0.0, g("serving_quantity", 1000.0), g("product_quantity", 5000.0), o.optString("product_quantity_unit") == "ml",
+            )
+        }.distinctBy { it.code }.take(8)
     }
 
     /** Ergebnis eines Barcodes: gefunden (evtl. mit Lücken), unbekannt oder Datenbank nicht erreichbar. */

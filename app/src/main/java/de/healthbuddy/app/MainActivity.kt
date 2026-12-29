@@ -196,6 +196,7 @@ class MainActivity : ComponentActivity() {
         vm.refresh()
         vm.updater.resume()
         vm.updater.checkOnOpen()
+        vm.market.onOpen()
     }
 
     private fun actionFor(intent: Intent?): StartAction? = when (intent?.action) {
