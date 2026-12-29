@@ -249,7 +249,7 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             vm.scrollTo = null
         }
         // Reihenfolge der Karten unten: App-Version und Sicherung
-        val card = when (vm.scrollTo) { "sport" -> 1; "design" -> 3; "ai" -> 6; "update" -> 9; "backup" -> 11; else -> null }
+        val card = when (vm.scrollTo) { "sport" -> 1; "design" -> 3; "ai" -> 6; "costs" -> 8; "update" -> 9; "backup" -> 11; else -> null }
         if (card != null) {
             list.scrollToItem(card)
             vm.scrollTo = null

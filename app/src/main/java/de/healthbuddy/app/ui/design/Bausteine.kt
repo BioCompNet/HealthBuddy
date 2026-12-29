@@ -223,11 +223,11 @@ private fun BsTools(d: Dash, board: Board<TileKind>, picked: Tile<TileKind>?, on
     }
 }
 
-private fun openTile(k: TileKind, d: Dash, acts: Acts) = when (k) {
-    TileKind.KCAL, TileKind.WEEK -> acts.open("week"); TileKind.PROTEIN -> acts.classic("protein"); TileKind.WATER -> acts.waterInfo(); TileKind.SLEEP -> acts.open("sleep")
+internal fun openTile(k: TileKind, d: Dash, acts: Acts) = when (k) {
+    TileKind.KCAL -> acts.todayInfo(); TileKind.WEEK -> acts.open("week"); TileKind.PROTEIN -> acts.classic("protein"); TileKind.WATER -> acts.waterInfo(); TileKind.SLEEP -> acts.open("sleep")
     TileKind.STEPS -> acts.stepsInfo(); TileKind.WEIGHT -> acts.open("weight"); TileKind.SPORT -> acts.open("sport"); TileKind.RECOVERY -> acts.classic("recovery"); TileKind.FASTING -> acts.classic("fasting")
-    TileKind.GOAL -> acts.classic("trend"); TileKind.COACH -> acts.open("coach"); TileKind.COSTS -> acts.tab(3, "ai"); TileKind.PHOTOS -> acts.classic("photos"); TileKind.FRIDGE -> acts.fridge()
-    TileKind.MEALS -> acts.open("day:${d.today}"); TileKind.TRAININGS -> acts.open("trainings"); TileKind.MOOD -> acts.open("mood"); TileKind.CYCLE -> acts.open("cycle")
+    TileKind.GOAL -> acts.classic("trend"); TileKind.COACH -> acts.open("coach"); TileKind.COSTS -> acts.tab(3, "costs"); TileKind.PHOTOS -> acts.classic("photos"); TileKind.FRIDGE -> acts.fridge()
+    TileKind.MEALS -> acts.open(daysOf(Area.FOOD, d.today)); TileKind.TRAININGS -> acts.open("trainings"); TileKind.MOOD -> acts.open("mood"); TileKind.CYCLE -> acts.open("cycle")
 }
 
 private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
@@ -470,7 +470,7 @@ private fun BsWeek(d: Dash, acts: Acts) = Page(Bg, pad = 12, gap = 10, bottom = 
     val v = d.last7.map { d.eatenOn(it) }
     C(Orange) {
         G(Icons.Rounded.Restaurant, if (d.simple) "Tage mit Einträgen" else "kcal pro Tag")
-        Bars(v.map { if (d.simple) (if (it > 0) 1.0 else 0.0) else it }, d.last7.map { it.short }, 134, Color.White.copy(alpha = .56f), Ink, 6, radius = 13, top = if (d.simple) null else v.map { if (it > 0) n1(it / 1000) else "" }, labelSize = 15) { acts.dayInfo(d.last7[it]) }
+        Bars(v.map { if (d.simple) (if (it > 0) 1.0 else 0.0) else it }, d.last7.map { it.short }, 134, Color.White.copy(alpha = .56f), Ink, 6, radius = 13, top = if (d.simple) null else v.map { if (it > 0) n1(it / 1000) else "" }, labelSize = 15) { acts.open(daysOf(Area.FOOD, d.last7[it])) }
         if (!d.simple) d.avgOf { d.eatenOn(it) }?.let { T("Im Schnitt ${n0(it)}, in Tausend angezeigt", 16, modifier = Modifier.padding(top = 2.dp)) }
     }
     RowOf {

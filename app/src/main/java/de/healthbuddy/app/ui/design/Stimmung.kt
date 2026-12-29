@@ -104,7 +104,7 @@ internal fun MindBrick(t: Tile<Brick>, d: Dash, acts: Acts) {
         }, onClick = { acts.open("moodadd") })
         Brick.MOODWEEK -> if (wide) Week(k, c, d, acts, if (tall) 60 else 0) else {
             val m = d.last7.mapNotNull { d.mind.on(it).mood }
-            Kachel(c, ic, k.label, if (m.isEmpty()) "offen" else moodWord(Math.round(m.average()).toInt()) ?: "", if (m.isEmpty()) "noch kein Tag" else if (m.size == 1) "1 Tag" else "im Schnitt, ${m.size} Tage", bars = if (tall) emptyList() else m.map { it.toDouble() }, onClick = { acts.open("moodadd") }) {
+            Kachel(c, ic, k.label, if (m.isEmpty()) "offen" else moodWord(Math.round(m.average()).toInt()) ?: "", if (m.isEmpty()) "noch kein Tag" else if (m.size == 1) "1 Tag" else "im Schnitt, ${m.size} Tage", bars = if (tall) emptyList() else m.map { it.toDouble() }, onClick = { acts.open(if (m.isEmpty()) "moodadd" else daysOf(Area.MOOD, d.today)) }) {
                 if (tall) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { d.last7.takeLast(3).forEach { x -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Dot(d.mind.on(x).mood, 40); T(x.short, 14, lines = 1) } } }
             }
         }

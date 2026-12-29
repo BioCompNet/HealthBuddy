@@ -110,13 +110,13 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
                 }
             }
         }
-        Brick.MEALS -> Kachel(c, ic, k.label, if (tall) "" else if (d.simple) "${d.foods.size}" else n0(d.eaten), if (tall) "" else if (d.simple) "Einträge" else "kcal gegessen", onClick = { acts.open("day:${d.today}") }, sideW = 216, side = if (flat) { {
-            Row(Modifier.fillMaxWidth()) { d.meals.forEach { m -> Column(Modifier.weight(1f).tile(Color.Transparent, 10, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open("day:${d.today}") }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Brick.MEALS -> Kachel(c, ic, k.label, if (tall) "" else if (d.simple) "${d.foods.size}" else n0(d.eaten), if (tall) "" else if (d.simple) "Einträge" else "kcal gegessen", onClick = { acts.open(daysOf(Area.FOOD, d.today)) }, sideW = 216, side = if (flat) { {
+            Row(Modifier.fillMaxWidth()) { d.meals.forEach { m -> Column(Modifier.weight(1f).tile(Color.Transparent, 10, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 MealSign(m, 40); T(m.name, 13, lines = 1, line = 17, modifier = Modifier.padding(top = 3.dp))
             } } }
         } } else null) {
             if (tall) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) { d.meals.forEach { m ->
-                Row(Modifier.fillMaxWidth().height(if (t.h > 2) 60.dp else 37.dp).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open("day:${d.today}") }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(if (t.h > 2) 60.dp else 37.dp).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
                     MealSign(m, if (wide && t.h > 2) 46 else if (wide) 34 else 30)
                     if (wide) Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) { T(m.name, 15.5, weight = FontWeight.Bold, lines = 1, line = 18); T(if (m.foods.isEmpty()) "noch offen" else m.foods.joinToString(", ") { it.name }, if (t.h > 2) 14.5 else 13.5, weight = FontWeight.Medium, lines = if (t.h > 2) 2 else 1, line = if (t.h > 2) 18 else 16) }
                     else T(m.name, 15.5, modifier = Modifier.weight(1f).padding(start = 8.dp), lines = 1)
@@ -348,12 +348,14 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
                 if (tall && q.isNotEmpty()) Column(Modifier.weight(1f).fillMaxWidth().padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) { q.take(if (wide) 3 else 1).forEach { T(it, 14.5, weight = FontWeight.Medium, lines = if (wide) 2 else 5, line = 18) } } else if (tall) Mark(ic)
             }
         }
-        Brick.DAYS -> Kachel(c, if (flat) null else ic, if (flat) "" else k.label, onClick = { acts.open("day:${d.today.minusDays(1)}") }, sub = if (flat || tall) "" else "28 Tage ansehen", value = if (flat || tall) "" else "Vortage", big = 27, end = if (flat) { { SevenDays(d, acts) } } else null) {
-            if (large) Box(Modifier.weight(1f)) { SevenDays(d, acts, true) }
-            else if (tall) Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { d.last7.takeLast(5).reversed().forEach { x -> Row2(dayShort(x, d.today).substringBefore(","), d.eatenOn(x).let { e -> if (e < 1) "–" else if (d.simple) "✓" else n0(e) }, Modifier.tile(Color.Transparent, 8, longDay(x)) { acts.open("day:$x") }.padding(vertical = 3.dp)) } }
+        Brick.DAYS -> { val days = if (at == Area.FOOD || at == Area.SPORT || at == Area.SLEEP) at else Area.ALL // im Bereich Essen die Essenstage, im Überblick der ganze Tag
+            Kachel(c, if (flat) null else ic, if (flat) "" else k.label, onClick = { acts.open(daysOf(days, d.today.minusDays(1))) }, sub = if (flat || tall) "" else "28 Tage ansehen", value = if (flat || tall) "" else "Vortage", big = 27, end = if (flat) { { SevenDays(d, acts, days) } } else null) {
+                if (large) Box(Modifier.weight(1f)) { SevenDays(d, acts, days, true) }
+                else if (tall) Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { d.last7.takeLast(5).reversed().forEach { x -> Row2(dayShort(x, d.today).substringBefore(","), d.eatenOn(x).let { e -> if (e < 1) "–" else if (d.simple) "✓" else n0(e) }, Modifier.tile(Color.Transparent, 8, longDay(x)) { acts.open(daysOf(days, x)) }.padding(vertical = 3.dp)) } }
+            }
         }
         Brick.COSTS -> { val x = d.costs; val usd = { v: Double -> String.format(Locale.GERMANY, "%.2f $", v) }
-            Kachel(c, ic, k.label, x?.let { usd(it.monthUsd) } ?: "–", "diesen Monat", big = big, onClick = { acts.tab(3, "ai") }, side = if (flat && x != null) { { Row2("heute", usd(x.todayUsd)); Row2("Anfragen", "${x.monthRequests}"); Row2("Grenze", usd(x.limitUsd)) } } else null) {
+            Kachel(c, ic, k.label, x?.let { usd(it.monthUsd) } ?: "–", "diesen Monat", big = big, onClick = { acts.tab(3, "costs") }, side = if (flat && x != null) { { Row2("heute", usd(x.todayUsd)); Row2("Anfragen", "${x.monthRequests}"); Row2("Grenze", usd(x.limitUsd)) } } else null) {
                 if (tall && x != null) { Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { Row2("heute", usd(x.todayUsd)); Row2("Anfragen", "${x.monthRequests}"); Row2("Grenze", usd(x.limitUsd)) }; RadGauge(x.monthShare.toFloat()) }
             }
         }
@@ -383,7 +385,7 @@ internal fun Row2(name: String, value: String, modifier: Modifier = Modifier, do
 private fun MealSign(m: Meal, size: Int) = if (m.foods.isEmpty()) Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) { Box(Modifier.size((size * .8f).dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, size * .6f, Color.White) } } else Dish(m.foods.maxBy { it.kcal }.name, size)
 
 @Composable
-private fun MealRow(m: Meal, d: Dash, acts: Acts) = Row(Modifier.fillMaxWidth().height(28.dp).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open("day:${d.today}") }, verticalAlignment = Alignment.CenterVertically) {
+private fun MealRow(m: Meal, d: Dash, acts: Acts) = Row(Modifier.fillMaxWidth().height(28.dp).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
     MealSign(m, 26); T(m.name, 14.5, lines = 1, modifier = Modifier.weight(1f).padding(start = 7.dp)); if (m.foods.isNotEmpty()) T(if (d.simple) "✓" else n0(m.kcal), 14.5, weight = FontWeight.Bold, lines = 1)
 }
 
@@ -455,10 +457,10 @@ internal fun ColumnScope.WeekBars(v: List<Double>, labels: List<String>?, color:
 
 /** Die letzten sieben Tage: Essen als Balken bis zum Tagesziel, darunter der Sport; [full] mit Zahlen und Schlaf. */
 @Composable
-private fun SevenDays(d: Dash, acts: Acts, full: Boolean = false) = Row(Modifier.fillMaxSize().padding(horizontal = if (full) 0.dp else 6.dp, vertical = if (full) 2.dp else 7.dp)) {
+private fun SevenDays(d: Dash, acts: Acts, area: Area, full: Boolean = false) = Row(Modifier.fillMaxSize().padding(horizontal = if (full) 0.dp else 6.dp, vertical = if (full) 2.dp else 7.dp)) {
     d.last7.forEach { day ->
         val e = d.eatenOn(day); val sport = d.sportOn(day).maxByOrNull { it.minutes }
-        Column(Modifier.weight(1f).fillMaxHeight().tile(Color.Transparent, 12, longDay(day)) { acts.open("day:$day") }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.weight(1f).fillMaxHeight().tile(Color.Transparent, 12, longDay(day)) { acts.open(daysOf(area, day)) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
             T(day.short, 14, if (day == d.today) Ink else Dim, if (day == d.today) FontWeight.Bold else FontWeight.SemiBold, lines = 1, line = 17)
             Box(Modifier.size(if (full) 18.dp else 12.dp, if (full) 54.dp else 32.dp).clip(CircleShape).background(Ink.copy(alpha = .1f)), contentAlignment = Alignment.BottomCenter) { if (e > 0) Box(Modifier.fillMaxWidth().fillMaxHeight((e / d.budgetOn(day).coerceAtLeast(1.0)).toFloat().coerceIn(.15f, 1f)).clip(CircleShape).background(Apricot)) }
             if (full && !d.simple) T(if (e < 1) "–" else n0(e), 13, weight = FontWeight.Bold, lines = 1, line = 16)

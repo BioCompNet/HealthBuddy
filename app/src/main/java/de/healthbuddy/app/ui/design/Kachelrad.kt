@@ -224,10 +224,10 @@ private fun KrDay(day: LocalDate, d: Dash, acts: Acts) {
     SkinAdd(RAD_SKIN, "Sport", d, day) { acts.sportOn(day) }
     Pair2 {
         Box(Modifier.weight(1f)) { Kachel(Lavender, Icons.Rounded.Bedtime, "Schlaf", sleep?.let { "${hm(it)} h" } ?: "–", d.night(day)?.let { "${clock(it.start.toLocalTime())} bis ${clock(it.end.toLocalTime())}" } ?: "nichts gemessen", onClick = { acts.open("nights:$day") }) }
-        Box(Modifier.weight(1f)) { Kachel(if (kg != null) Rose else Color.White, Icons.Rounded.MonitorWeight, "Gewicht", kg?.let { "${n1(it)} kg" } ?: "–", if (kg == null) "nicht gewogen" else "an diesem Tag", onClick = { acts.open("body") }) }
+        Box(Modifier.weight(1f)) { Kachel(if (kg != null) Rose else Color.White, Icons.Rounded.MonitorWeight, "Gewicht", kg?.let { "${n1(it)} kg" } ?: "–", if (kg == null) "nicht gewogen" else "an diesem Tag", onClick = { acts.open(if (kg != null) daysOf(Area.BODY, day) else "body") }) }
     }
     Pair2 {
-        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.AutoMirrored.Rounded.DirectionsWalk, "Schritte", if (s > 0) n0(s.toDouble()) else "–", "von ${n0(d.stepGoal.toDouble())}", onClick = acts.stepsInfo) }
+        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.AutoMirrored.Rounded.DirectionsWalk, "Schritte", if (s > 0) n0(s.toDouble()) else "–", "von ${n0(d.stepGoal.toDouble())}", onClick = { tellSteps(d, acts, day) }) }
         Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.CalendarMonth, "Verlauf", "Alle Tage", "auch ältere", big = 25, onClick = { acts.tab(1, null) }) }
     }
     FoodDay(d, acts, day)

@@ -249,7 +249,7 @@ class DesignShotTest {
     }
 
     /** Vortage, alle Trainings und alle Nächte; lange Startseiten zusätzlich in voller Länge. */
-    @Test fun vortage() = AppDesign.entries.drop(1).forEach { design -> pages(design, listOf("day:2026-12-27", "day:2026-12-28", "trainings", "nights").map { it to full }) }
+    @Test fun vortage() = AppDesign.entries.drop(1).forEach { design -> pages(design, listOf("day:2026-12-27", "day:2026-12-28", "day@FOOD:2026-12-28", "trainings", "nights").map { it to full }) }
 
     /** Erster Tag ohne Daten, Modus ohne Zahlen und viele Hinweise dürfen nichts zerlegen. */
     @Test fun randfaelle() = AppDesign.entries.drop(1).forEach { design ->
