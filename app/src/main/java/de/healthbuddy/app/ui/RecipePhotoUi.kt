@@ -131,7 +131,7 @@ private fun RecipeCheck(s: MainViewModel.RecipeShot.Check, vm: MainViewModel, ac
     // Danebentippen soll die gelesenen Zutaten nicht wegwerfen
     val leave: () -> Unit = { if (portions) portions = false else discard = true }
     SheetDialog(leave) {
-        if (portions) RecipePortionsCard(s.draft, onSave = { vm.saveRecipeDraft(s.draft, it) }, onBack = { portions = false }, onClose = { discard = true })
+        if (portions) RecipePortionsCard(s.draft, onSave = { n, f -> vm.saveRecipeDraft(s.draft, n, f) }, onBack = { portions = false }, onClose = { discard = true })
         else RecipeCheckCard(
             s.draft, s.photos, onChange = vm::changeRecipeDraft, find = vm::ingredientByHand,
             onNext = { portions = true }, onPage = actions.recipeCamera, onClose = { discard = true },
@@ -226,7 +226,7 @@ internal fun RecipeCheckCard(
 private fun AskAmount(z: Ingredient, onGrams: (Double) -> Unit, onOther: () -> Unit) {
     val dark = Color(0xFF6B4700)
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFFFF0CF)).padding(10.dp)) {
-        Text("Ohne Menge im Rezept. Wie viel nimmst du?", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = dark)
+        Text(if (z.food.grams <= 0 && z.text.first().isDigit()) "Wie viel wiegt das ungefähr?" else "Ohne Menge im Rezept. Wie viel nimmst du?", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = dark)
         FlowRow(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val c = RecipeScan.choices(z)
             (c.map { (t, g) -> Triple(t, abs(g - z.food.grams) < 0.5) { onGrams(g) } } + Triple("Andere", c.none { abs(it.second - z.food.grams) < 0.5 } && z.food.grams > 0, onOther)).forEach { (t, on, tap) ->
@@ -284,40 +284,73 @@ private fun IngredientDialog(z: Ingredient?, find: suspend (String, Double) -> I
     )
 }
 
-/** Schritt 2: Wie viele Portionen werden daraus? */
+private val AMOUNTS = listOf("½×" to 0.5, "1×" to 1.0, "1½×" to 1.5, "2×" to 2.0, "3×" to 3.0)
+
+/** Schritt 2: Wie viel wurde gemacht, und wie viele Portionen sind daraus geworden? */
 @Composable
-internal fun RecipePortionsCard(draft: RecipeDraft, onSave: (Double) -> Unit, onBack: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RecipePortionsCard(
+    draft: RecipeDraft, onSave: (Double, Double) -> Unit, onBack: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier, startTimes: Double = 1.0, startPortions: Int? = null,
+) {
+    val base = draft.portions
+    fun expected(f: Double) = base?.let { (it * f).roundToInt().coerceIn(1, RecipeScan.MAX_PORTIONS.toInt()) } ?: 0
+    var times by remember { mutableDoubleStateOf(startTimes) }
     // ohne Angabe im Rezept keine Zahl vorgeben, die ungeprüft durchrutscht
-    var n by remember { mutableIntStateOf(draft.portions?.roundToInt() ?: 0) }
-    val r = draft.recipe(n.coerceAtLeast(1).toDouble(), 0)
+    var n by remember { mutableIntStateOf(startPortions ?: expected(startTimes)) }
+    // selbst eingestellte Portionen bleiben, wenn man danach die Menge ändert
+    var chosen by remember { mutableStateOf(startPortions != null) }
+    val made = remember(draft, times) { draft.times(times) }
+    val r = made.recipe(n.coerceAtLeast(1).toDouble(), 0)
     val scheme = MaterialTheme.colorScheme
     SheetSurface(modifier) {
-        SheetHead("🍽️", "Wie viele Portionen?", draft.name, Leaf, LeafLight, onClose)
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pale).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Step("−", "Eine Portion weniger") { n = (n - 1).coerceAtLeast(1) }
+        SheetHead("🍽️", "Menge und Portionen", draft.name, Leaf, LeafLight, onClose)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text("Wie viel hast du gemacht?", fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = scheme.onSurface, modifier = Modifier.padding(bottom = 7.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AMOUNTS.forEach { (t, f) ->
+                    val on = f == times
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(15.dp)).background(if (on) Leaf else Pale)
+                            .clickable(onClickLabel = "$t so viel wie im Rezept") { times = f; if (!chosen) n = expected(f) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(t, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = if (on) Color.White else Ink) }
+                }
+            }
+            val how = when (times) { 0.5 -> "Halbe Menge"; 1.5 -> "Anderthalbfache Menge"; 2.0 -> "Doppelte Menge"; 3.0 -> "Dreifache Menge"; else -> "" }
+            if (times != 1.0) Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, color = scheme.onSurface)) { append("$how: ") }
+                    append(made.items.joinToString(", ") { it.text })
+                },
+                fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = scheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(scheme.surfaceVariant.copy(alpha = 0.55f)).padding(horizontal = 11.dp, vertical = 8.dp),
+            )
+            Text("Wie viele Portionen sind es geworden?", fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = scheme.onSurface, modifier = Modifier.padding(top = 12.dp, bottom = 7.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pale).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Step("−", "Eine Portion weniger") { n = (n - 1).coerceAtLeast(1); chosen = true }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (n == 0) "?" else "$n", fontSize = 42.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    Text(if (n == 0) "?" else "$n", fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                     Text(if (n == 1) "Portion" else "Portionen", fontSize = 13.sp, color = Soft, fontWeight = FontWeight.SemiBold)
                 }
-                Step("+", "Eine Portion mehr") { n = if (n == 0) 1 else (n + 1).coerceAtMost(RecipeScan.MAX_PORTIONS.toInt()) }
+                Step("+", "Eine Portion mehr") { n = if (n == 0) 1 else (n + 1).coerceAtMost(RecipeScan.MAX_PORTIONS.toInt()); chosen = true }
             }
             if (n == 0) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(1, 2, 3, 4, 6).forEach { x -> RecipeSideButton("$x", Modifier.weight(1f)) { n = x } }
+                listOf(1, 2, 3, 4, 6).forEach { x -> RecipeSideButton("$x", Modifier.weight(1f)) { n = x; chosen = true } }
             }
             Hint(
                 when {
-                    draft.portions == null -> "Im Rezept steht keine Zahl. Wie viele Teller werden es bei dir?"
-                    draft.portionsText.isNotBlank() -> "Im Rezept steht „${draft.portionsText}“. Machst du mehr oder weniger daraus, stell es hier um."
-                    else -> "Die Zahl steht im Rezept. Machst du mehr oder weniger daraus, stell es hier um."
+                    base == null -> "Im Rezept steht keine Zahl. Wie viele Portionen werden es bei dir?"
+                    n != expected(times) -> "Laut Rezept wären es ${expected(times)}, bei dir $n."
+                    times != 1.0 -> "$how: aus ${base.roundToInt()} werden $n. Stell es um, wenn es bei dir mehr oder weniger waren."
+                    draft.portionsText.isNotBlank() -> "Im Rezept steht „${draft.portionsText}“."
+                    else -> "Die Zahl steht im Rezept."
                 },
             )
             if (n > 0) {
-                Text("Eine Portion", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+                Text("Eine Portion", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                 Text("${n0(r.kcalPerPortion)} kcal", fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, color = if (scheme.surface.red < 0.5f) LeafLight else Color(0xFF2E7D32), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Nutrients(r)
             }
-            RecipeButton(if (n == 0) "Bitte Portionen wählen" else "In meine Rezepte speichern", Modifier.padding(top = 12.dp), enabled = n > 0) { onSave(n.toDouble()) }
+            RecipeButton(if (n == 0) "Bitte Portionen wählen" else "In meine Rezepte speichern", Modifier.padding(top = 12.dp), enabled = n > 0) { onSave(n.toDouble(), times) }
             val guessed = draft.items.count { !it.known }
             Hint(if (guessed == 0) "Werte aus der Nährwerttabelle und von deinen Lebensmitteln." else if (guessed == 1) "1 Zutat ist geschätzt, der Rest kommt aus der Nährwerttabelle." else "$guessed von ${draft.items.size} Zutaten sind geschätzt.")
             TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Zurück zu den Zutaten") }

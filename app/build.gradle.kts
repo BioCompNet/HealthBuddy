@@ -66,6 +66,8 @@ dependencies {
     // KI auf dem Gerät: Gemini Nano (Prompt API) und Bilderkennung für "ist das Essen?"
     implementation("com.google.mlkit:genai-prompt:1.0.0")
     implementation("com.google.mlkit:image-labeling:17.0.9")
+    // Texterkennung für Rezepte (rund 4 MB, Modell liegt in der App)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     // Barcode-Scanner der Play-Dienste (eigene Kamera-Ansicht, keine Kamera-Berechtigung)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
