@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,38 +101,51 @@ private fun range(o: Outlook, unit: String) = "${n1(o.low)} bis ${n1(o.high)} $u
 
 /** Kacheln zu Figur, Maßen, Statistik und Vorhersage. */
 @Composable
-internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, go: (Area) -> Unit) {
-    val k = t.kind; val c = k.color; val ic = k.icon; val tall = t.h > 1; val wide = t.w == 2
+internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color = t.kind.color, go: (Area) -> Unit) {
+    val k = t.kind; val ic = k.icon; val tall = t.h > 1; val wide = t.w == 2; val large = tall && wide; val flat = wide && !tall; val size = if (large) 42 else if (tall) 38 else 31
     val measure = { acts.open("measure") }
     when (k) {
         Brick.FIGURE -> Figure(t, d, acts)
         Brick.WEIGHT -> {
-            val sub = if (at == Area.BODY) d.kgDiff?.let { less(it, "kg") } else d.remaining?.let { "noch ${kgText(it)} kg" }
-            Kachel(c, ic, k.label, d.kg?.let { "${n1(it)} kg" } ?: "–", sub ?: if (d.kg == null) "eintragen" else if (d.targetKg > 0) "Ziel ${kgText(d.targetKg)} kg" else "zuletzt", bars = if (tall) emptyList() else d.weights.takeLast(7).map { it.second }, zoom = true, big = if (tall) 38 else 31, onClick = { if (at == Area.BODY || at == Area.STATS) acts.weightInfo() else go(Area.BODY) }) {
+            val pace = d.trend?.perWeek?.let { "${signed(it, 2)} kg je Woche" }
+            val since = d.kgDiff?.let { x -> less(x, "kg") + if (large && abs(x) >= .05) d.weights.firstOrNull()?.let { " seit ${month(it.first)}" }.orEmpty() else "" }
+            val sub = if (large) since else if (tall || wide) pace else if (at == Area.BODY) since else d.remaining?.let { "noch ${kgText(it)} kg" }
+            val f = d.trend?.forecast
+            Kachel(c, ic, k.label, d.kg?.let { "${n1(it)} kg" } ?: "–", sub ?: if (d.kg == null) "eintragen" else if (d.targetKg > 0) "Ziel ${kgText(d.targetKg)} kg" else "zuletzt", bars = if (t.w * t.h > 1) emptyList() else d.weights.takeLast(7).map { it.second }, zoom = true, big = size, onClick = { if (at == Area.BODY || at == Area.STATS) acts.weightInfo() else go(Area.BODY) }, sideW = if (large) 140 else 186,
+                side = if (flat && d.weights.size > 1) { { WeightPath(d, Ink, Color.White.copy(alpha = .35f), Ink, Sun, Modifier.fillMaxWidth().weight(1f), 3.dp) } } else if (large && d.targetKg > 0) { { T("Ziel ${kgText(d.targetKg)} kg" + (f?.let { "\num den ${dayMonth(it)}" } ?: d.remaining?.let { "\nnoch ${kgText(it)} kg" }.orEmpty()), 14.5, weight = FontWeight.Bold, lines = 2, line = 18, align = TextAlign.End, modifier = Modifier.fillMaxWidth()) } } else null) {
                 if (tall) WeightPath(d, Ink, Color.White.copy(alpha = .35f), Ink, Sun, Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp), 3.dp)
             }
         }
-        Brick.BELLY -> { val v = d.last(BodyPart.WAIST); val ch = BodyStats.changes(d.body).firstOrNull { it.part == BodyPart.WAIST }
-            Kachel(c, ic, k.label, v?.let { "${cm(it)} cm" } ?: "messen", ch?.let { less(it.diff, "cm") } ?: if (v == null) "noch kein Wert" else "erste Messung", onClick = { acts.open("measure:WAIST") }) {
-                if (tall) Spark(d.body.mapNotNull { it.values[BodyPart.WAIST] }, Ink, Modifier.fillMaxWidth().weight(1f).padding(vertical = 10.dp))
+        Brick.BELLY -> { val l = d.body.mapNotNull { m -> m.values[BodyPart.WAIST]?.let { m.date to it } }
+            val ends: @Composable () -> Unit = { Row(Modifier.fillMaxWidth()) { T("${cm(l.first().second)} im ${month(l.first().first)}", 14, weight = FontWeight.Medium, lines = 1, modifier = Modifier.weight(1f)); T(cm(l.last().second), 14, weight = FontWeight.Bold, lines = 1) } }
+            val v = d.last(BodyPart.WAIST); val ch = BodyStats.changes(d.body).firstOrNull { it.part == BodyPart.WAIST }
+            Kachel(c, ic, k.label, v?.let { "${cm(it)} cm" } ?: "messen", ch?.let { less(it.diff, "cm") } ?: if (v == null) "noch kein Wert" else "erste Messung", big = size, onClick = { acts.open("measure:WAIST") }, sideW = if (large) 150 else 186, side = if (flat && l.size > 1) { { Spark(l.map { it.second }, Ink, Modifier.fillMaxWidth().height(34.dp)); ends() } } else if (large && l.size > 1) { { val x = l[l.size - 2]; T("${signed(l.last().second - x.second)} cm\nseit ${dayMonth(x.first)}", 14.5, weight = FontWeight.Bold, lines = 2, line = 18, align = TextAlign.End, modifier = Modifier.fillMaxWidth()) } } else null) {
+                if (tall && l.size > 1) { Spark(l.map { it.second }, Ink, Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp, bottom = 8.dp)); ends() } else if (tall) T("Beim nächsten Messen siehst du den Verlauf.", 14.5, weight = FontWeight.Medium, lines = 3, modifier = Modifier.padding(top = 6.dp))
             }
         }
-        Brick.FAT -> { val f = d.fat
-            Kachel(c, ic, k.label, f?.let { (if (it.measured) "" else "ca. ") + "${n0(it.pct)} %" } ?: "–", f?.let { if (it.measured) "von deiner Waage" else "geschätzt" } ?: if (d.heightCm < 100) "Größe fehlt" else if (d.sex == Sex.FEMALE) "Hals, Bauch, Hüfte" else "Hals und Bauch", subLines = if (tall) 3 else 1, onClick = {
+        Brick.FAT -> { val f = d.fat; val kilo = f?.let { x -> d.kg?.let { it * x.pct / 100 } }
+            Kachel(c, ic, k.label, f?.let { (if (it.measured) "" else "ca. ") + "${n0(it.pct)} %" } ?: "–", f?.let { if (it.measured) "von deiner Waage" else "geschätzt" } ?: if (d.heightCm < 100) "Größe fehlt" else if (d.sex == Sex.FEMALE) "Hals, Bauch, Hüfte" else "Hals und Bauch", subLines = if (tall) 3 else 1, big = size, sideW = 190, side = if (flat) { { if (kilo == null) T("Miss diese Stellen, dann rechne ich es aus.", 14.5, weight = FontWeight.Medium, lines = 3) else { Row2("Fett", "${n0(kilo)} kg"); Row2("ohne Fett", "${n0(d.kg!! - kilo)} kg"); RadGauge((f!!.pct / 100).toFloat()) } } } else null, onClick = {
                 if (f == null) measure() else acts.explain("💧", "Fettanteil", if (f.measured) "Der letzte Wert deiner Körperfettwaage. Solche Waagen schwanken von Tag zu Tag, der Verlauf zählt mehr als ein einzelner Wert." else "Geschätzt aus Hals, Bauch${if (d.sex == Sex.FEMALE) ", Hüfte" else ""} und Größe, mit der Formel der US Navy (Hodgdon und Beckett 1984). Einzelne Werte können um einige Prozentpunkte danebenliegen. Gut geeignet ist sie, um deinen Verlauf zu sehen.")
-            }) { if (tall) { Box(Modifier.weight(1f)); T(if (f == null) "Miss diese Stellen, dann rechne ich es aus." else "Tippe für die Erklärung", 14.5, weight = FontWeight.Medium, lines = 3) } }
+            }) { if (tall) { Box(Modifier.weight(1f)); if (kilo == null) T(if (f == null) "Miss diese Stellen, dann rechne ich es aus." else "Tippe für die Erklärung", 14.5, weight = FontWeight.Medium, lines = 3) else { if (large) T("Der Verlauf zählt mehr als ein einzelner Wert.", 14.5, weight = FontWeight.Medium, lines = 2, modifier = Modifier.padding(bottom = 6.dp)); Row2("Fett", "${n0(kilo)} kg"); Row2("ohne Fett", "${n0(d.kg!! - kilo)} kg", Modifier.padding(top = 3.dp, bottom = 8.dp)); RadGauge((f!!.pct / 100).toFloat()) } } }
         }
         Brick.MUSCLE -> { val x = d.comp; val s = x?.fatShare
-            Kachel(c, ic, k.label, when { x == null -> "offen"; x.good == true -> if (d.gain) "wachsen" else "gut gehalten"; s == null -> "stabil"; else -> "mehr Kraft" }, when { x == null -> "braucht Fettwaage"; s != null && x.weightChange < 0 -> "${pct(s)} % war Fett"; else -> "${signed(x.leanChange)} kg ohne Fett" }, big = if (x?.good == true && !d.gain) 24 else 27, subLines = if (tall) 2 else 1, onClick = {
+            Kachel(c, ic, k.label, when { x == null -> "offen"; x.good == true -> if (d.gain) "wachsen" else "gut gehalten"; s == null -> "stabil"; else -> "mehr Kraft" }, when { x == null -> "braucht Fettwaage"; s != null && x.weightChange < 0 -> "${pct(s)} % war Fett"; else -> "${signed(x.leanChange)} kg ohne Fett" }, big = if (large) 32 else if (x?.good == true && !d.gain) 24 else 27, subLines = if (tall) 2 else 1, side = if (flat) { { if (x == null) T("Vier Messungen über zwei Wochen reichen.", 14.5, weight = FontWeight.Medium, lines = 3) else { Row2("Fett", "${signed(x.fatChange)} kg"); Row2("ohne Fett", "${signed(x.leanChange)} kg"); Row2("Gewicht", "${signed(x.weightChange)} kg") } } } else null, onClick = {
                 acts.explain("💪", x?.title ?: "Muskeln", x?.advice ?: "Dafür braucht die App den Fettanteil von einer Körperfettwaage, die ihre Werte an Health Connect gibt: mindestens vier Messungen über zwei Wochen.")
-            }) { if (tall) { Box(Modifier.weight(1f)); T(x?.advice ?: "Vier Messungen über zwei Wochen reichen.", 14, weight = FontWeight.Medium, lines = if (wide) 3 else 4, line = 17.5) } }
+            }) { if (tall) { Box(Modifier.weight(1f)); if (large && x != null) { Row2("Fett", "${signed(x.fatChange)} kg"); Row2("ohne Fett", "${signed(x.leanChange)} kg", Modifier.padding(vertical = 3.dp)) }; T(x?.advice ?: "Vier Messungen über zwei Wochen reichen.", 14, weight = FontWeight.Medium, lines = if (wide) 2 else 4, line = 17.5) } }
         }
-        Brick.STATS -> { val sum = BodyStats.changes(d.body).sumOf { it.diff }; val n = BodyStats.changes(d.body).size
-            Kachel(c, ic, k.label, if (n > 0) "${cm(abs(sum))} cm" else d.kgDiff?.takeIf { abs(it) >= .05 }?.let { "${n1(abs(it))} kg" } ?: "ansehen", if (n > 0) (if (sum <= 0) "weniger Umfang" else "mehr Umfang") else d.kgDiff?.takeIf { abs(it) >= .05 }?.let { if (it <= 0) "weniger" else "mehr" } ?: "Vergleiche", big = 29, onClick = { go(Area.STATS) }, end = { Next() })
+        Brick.STATS -> { val l = BodyStats.changes(d.body); val sum = l.sumOf { it.diff }; val n = l.size
+            Kachel(c, ic, k.label, if (n > 0) "${cm(abs(sum))} cm" else d.kgDiff?.takeIf { abs(it) >= .05 }?.let { "${n1(abs(it))} kg" } ?: "ansehen", if (n > 0) (if (sum <= 0) "weniger Umfang" else "mehr Umfang") else d.kgDiff?.takeIf { abs(it) >= .05 }?.let { if (it <= 0) "weniger" else "mehr" } ?: "Vergleiche", big = if (large) 38 else 29, onClick = { go(Area.STATS) }, end = if (t.w * t.h > 1) null else { { Next() } },
+                side = if (flat && n > 0) { { l.take(3).forEach { Row2(it.part.label, "${signed(it.diff)} cm") } } } else null) {
+                if (tall) Column(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+                    l.take(if (large) 3 else 4).forEach { Row2(it.part.label, "${signed(it.diff)} cm") }
+                    if (large) d.kgDiff?.let { Row2("Gewicht", "${signed(it)} kg") }
+                }
+            }
         }
-        Brick.FORECAST -> Goal(d, wide, tall, end = { if (wide) Next() }) { acts.open("forecast") }
+        Brick.FORECAST -> Goal(d, wide, tall, end = { if (flat) Next() }, c = c) { acts.open("forecast") }
         Brick.SIZES -> { val v = d.sizes
-            Kachel(c, ic, k.label, if (tall && wide) "" else if (v.isEmpty()) "messen" else "${v.size} von ${BodyPart.entries.size}", if (tall && wide) "" else d.body.lastOrNull()?.let { "am ${it.date.dayOfMonth}.${it.date.monthValue}." } ?: "mit dem Rad", onClick = if (wide && tall) null else measure) {
+            Kachel(c, ic, k.label, if (tall && wide) "" else if (v.isEmpty()) "messen" else "${v.size} von ${BodyPart.entries.size}", if (tall && wide) "" else d.body.lastOrNull()?.let { "am ${it.date.dayOfMonth}.${it.date.monthValue}." } ?: "mit dem Rad", onClick = if (wide && tall) null else measure, sideW = 200, side = if (flat && v.isNotEmpty()) { { v.entries.toList().take(6).chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { two.forEach { (p, x) -> Row2(if (p == BodyPart.THIGH) "Schenkel" else p.label, cm(x), Modifier.weight(1f)) }; if (two.size == 1) Box(Modifier.weight(1f)) } } } } else null) {
+                if (tall && !wide) Column(Modifier.weight(1f).fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.SpaceEvenly) { v.entries.take(5).forEach { (p, x) -> Row2(p.label, "${cm(x)} cm") } }
                 if (tall && wide) Column(Modifier.fillMaxSize().padding(top = 2.dp), verticalArrangement = Arrangement.SpaceEvenly) { (BodyPart.entries.map { it } + listOf(null)).chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { two.forEach { p ->
                     Row(Modifier.weight(1f).height(34.dp).tile(Color.Transparent, 8, p?.let { "${it.label} messen" } ?: "Alle Messungen") { if (p != null) acts.open("measure:${p.name}") else acts.tab(2, null) }, verticalAlignment = Alignment.CenterVertically) {
                         T(p?.label ?: "Alle Messungen ›", 15, if (p == null) Dim else Ink, lines = 1, modifier = Modifier.weight(1f)); if (p != null) T(v[p]?.let { cm(it) } ?: "+", 16, weight = FontWeight.Bold)
@@ -139,10 +153,12 @@ internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, go: (Area)
                 } } } }
             }
         }
-        Brick.PHOTOS -> Kachel(c, ic, k.label, "${d.photos}", if (d.photos == 1) "Foto" else if (d.photos == 0) "erstes machen" else "Fotos vergleichen", onClick = { acts.classic("photos") }) { if (tall) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomEnd) { Ic(ic, 58, Ink.copy(alpha = .14f)) } }
+        Brick.PHOTOS -> Kachel(c, ic, k.label, "${d.photos}", if (d.photos == 1) "Foto" else if (d.photos == 0) "erstes machen" else "Fotos vergleichen", big = size, onClick = { acts.classic("photos") }, side = if (flat) { { T("Gleiche Haltung, gleiches Licht: so siehst du den Unterschied am besten.", 14, weight = FontWeight.Medium, lines = 4, line = 17.5) } } else null) {
+            if (tall) { Box(Modifier.weight(1f)); T(if (wide) "Gleiche Haltung, gleiches Licht: so siehst du den Unterschied am besten." else "Gleiche Haltung, gleiches Licht.", 14.5, weight = FontWeight.Medium, lines = 3, line = 18, modifier = Modifier.padding(bottom = 7.dp)); TileButton(if (d.photos > 1) "Vergleichen" else "Ansehen") { acts.classic("photos") } }
+        }
         Brick.RATIO -> Ratio(d, wide, tall, acts)
         Brick.GIRTHS -> { val l = BodyStats.changes(d.body); val sum = l.sumOf { it.diff }
-            Kachel(c, ic, if (l.isEmpty() || !wide) k.label else "Umfang seit ${month(l.minOf { it.since })}", if (l.isEmpty()) (if (d.body.isEmpty()) "Noch 2 Messungen" else "Noch 1 Messung") else "${cm(abs(sum))} cm" + if (wide) (if (sum <= 0) " weniger" else " mehr") else "", if (l.isEmpty()) (if (d.body.isEmpty()) "Miss zweimal, dann siehst du den Unterschied." else "Beim nächsten Messen siehst du den Unterschied.") else if (wide) "" else if (sum <= 0) "weniger" else "mehr", big = if (l.isEmpty()) 25 else 29, subLines = 2, onClick = { if (l.isEmpty()) measure() else acts.tab(2, null) }) {
+            Kachel(c, ic, if (l.isEmpty() || !large) k.label else "Umfang seit ${month(l.minOf { it.since })}", if (l.isEmpty()) (if (d.body.isEmpty()) "Noch 2 Messungen" else "Noch 1 Messung") else "${cm(abs(sum))} cm" + if (large) (if (sum <= 0) " weniger" else " mehr") else "", if (l.isEmpty()) (if (d.body.isEmpty()) "Miss zweimal, dann siehst du den Unterschied." else "Beim nächsten Messen siehst du den Unterschied.") else if (large) "" else if (sum <= 0) "weniger" else "mehr", big = if (l.isEmpty()) 25 else 29, subLines = 2, onClick = { if (l.isEmpty()) measure() else acts.tab(2, null) }, sideW = 160, side = if (flat && l.isNotEmpty()) { { l.take(3).forEach { Row2(it.part.label, "${signed(it.diff)} cm") } } } else null) {
                 if (tall && l.isNotEmpty()) { val max = l.maxOf { abs(it.diff) }.coerceAtLeast(.1)
                     Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { l.take(5).forEach { x -> Row(verticalAlignment = Alignment.CenterVertically) {
                         T(if (x.part == BodyPart.THIGH) "Schenkel" else x.part.label, 14, lines = 1, line = 17, modifier = Modifier.width(if (wide) 74.dp else 66.dp))
@@ -153,14 +169,16 @@ internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, go: (Area)
             }
         }
         Brick.LOST -> { val s = d.comp?.takeIf { it.weightChange < 0 }?.fatShare; val x = d.kgDiff
-            Kachel(c, ic, k.label, if (s != null) "${pct(s)} % Fett" else x?.takeIf { it <= -.05 }?.let { "${n1(-it)} kg" } ?: "–", if (s != null) "${n1((-d.comp!!.fatChange).coerceAtLeast(0.0))} von ${n1(-d.comp.weightChange)} kg" else if (x != null && x <= -.05) "seit dem Start" else "kommt noch", big = 28, onClick = { acts.classic("trend") }) { if (tall && s != null) { Box(Modifier.weight(1f)); RadGauge(s.toFloat()) } }
-        }
-        Brick.BUTTER -> { val n = d.kgDiff?.takeIf { it < 0 }?.let { BodyStats.butter(-it) } ?: 0
-            Kachel(c, ic, k.label, if (n > 0) "$n Stück" else "–", if (n > 0) "je 250 g sind weg" else "kommt noch", onClick = { acts.explain("🧈", "So viel Butter", if (n > 0) "Du bist ${n1(-(d.kgDiff ?: 0.0))} kg leichter als am Start. Das wiegt so viel wie $n Stück Butter zu 250 g." else "Sobald du leichter bist als am Start, siehst du hier, wie vielen Stück Butter das entspricht.") }) {
-                if (tall) Column(Modifier.weight(1f), verticalArrangement = Arrangement.Bottom) { (0 until minOf(n, if (wide) 48 else 24)).chunked(if (wide) 16 else 8).forEach { r -> Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { r.forEach { Box(Modifier.size(14.dp, 9.dp).clip(RoundedCornerShape(3.dp)).background(Ink)) } } } }
+            Kachel(c, ic, k.label, if (s != null) "${pct(s)} % Fett" else x?.takeIf { it <= -.05 }?.let { "${n1(-it)} kg" } ?: "–", if (s != null) "${n1((-d.comp!!.fatChange).coerceAtLeast(0.0))} von ${n1(-d.comp.weightChange)} kg" else if (x != null && x <= -.05) "seit dem Start" else "kommt noch", big = if (large) 38 else 28, onClick = { acts.classic("trend") }, side = if (flat && s != null) { { RadGauge(s.toFloat()); Row2("Fett", "${signed(d.comp!!.fatChange)} kg"); Row2("ohne Fett", "${signed(d.comp.leanChange)} kg") } } else null) {
+                if (tall && s != null) { Box(Modifier.weight(1f)); Row2("Fett", "${signed(d.comp!!.fatChange)} kg"); Row2("ohne Fett", "${signed(d.comp.leanChange)} kg", Modifier.padding(top = 3.dp, bottom = 8.dp)); RadGauge(s.toFloat()) } else if (tall) { Box(Modifier.weight(1f)); T("Mit einer Körperfettwaage siehst du hier, wie viel davon Fett war.", 14.5, weight = FontWeight.Medium, lines = 4, line = 18) }
             }
         }
-        Brick.CURVE -> Kachel(c, ic, if (wide) k.label else "Kurve", d.kg?.let { "${n1(it)} kg" } ?: "–", d.trend?.perWeek?.let { "${signed(it, 2)} kg je Woche" } ?: "Tempo braucht mehr Werte", big = 29, onClick = { acts.classic("trend") }) {
+        Brick.BUTTER -> { val n = d.kgDiff?.takeIf { it < 0 }?.let { BodyStats.butter(-it) } ?: 0
+            Kachel(c, ic, k.label, if (n > 0) "$n Stück" else "–", if (n > 0) "je 250 g sind weg" else "kommt noch", onClick = { acts.explain("🧈", "So viel Butter", if (n > 0) "Du bist ${n1(-(d.kgDiff ?: 0.0))} kg leichter als am Start. Das wiegt so viel wie $n Stück Butter zu 250 g." else "Sobald du leichter bist als am Start, siehst du hier, wie vielen Stück Butter das entspricht.") }, side = if (flat && n > 0) { { Sticks(minOf(n, 40), 10) } } else null) {
+                if (tall) Column(Modifier.weight(1f), verticalArrangement = Arrangement.Bottom) { Sticks(minOf(n, if (wide) 64 else 32), if (wide) 16 else 8) }
+            }
+        }
+        Brick.CURVE -> Kachel(c, ic, if (wide) k.label else "Kurve", d.kg?.let { "${n1(it)} kg" } ?: "–", d.trend?.perWeek?.let { "${signed(it, 2)} kg je Woche" } ?: "Tempo braucht mehr Werte", big = if (large) 38 else 29, onClick = { acts.classic("trend") }, side = if (flat && d.weights.size > 1) { { WeightPath(d, Ink, Rose.copy(alpha = .28f), Ink, Sun, Modifier.fillMaxWidth().weight(1f), 3.dp) } } else null) {
             if (tall) WeightPath(d, Ink, Rose.copy(alpha = .28f), Ink, Sun, Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp), 3.5.dp)
         }
         else -> Unit
@@ -170,9 +188,12 @@ private fun pct(share: Double) = n0((share * 100).coerceIn(0.0, 100.0))
 private fun month(d: LocalDate) = d.format(DateTimeFormatter.ofPattern("MMMM", Locale.GERMAN))
 @Composable private fun BoxScope.Next() = Ic(Icons.Rounded.ChevronRight, 27, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 7.dp))
 
+/** Butterstücke in Reihen. */
+@Composable private fun Sticks(n: Int, per: Int) = Column { (0 until n).chunked(per).forEach { r -> Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { r.forEach { Box(Modifier.size(14.dp, 9.dp).clip(RoundedCornerShape(3.dp)).background(Ink)) } } } }
+
 /** Zieldatum immer mit Spanne; ohne klares Tempo steht der Grund da. */
 @Composable
-private fun Goal(d: Dash, wide: Boolean, tall: Boolean = false, end: (@Composable BoxScope.() -> Unit)? = null, onClick: () -> Unit) {
+private fun Goal(d: Dash, wide: Boolean, tall: Boolean = false, end: (@Composable BoxScope.() -> Unit)? = null, c: Color = Sun, onClick: () -> Unit) {
     val t = d.trend; val f = t?.forecast
     val (value, sub) = when {
         d.kg == null -> "Noch offen" to "Wieg dich ein paar Mal, dann rechne ich."
@@ -182,7 +203,7 @@ private fun Goal(d: Dash, wide: Boolean, tall: Boolean = false, end: (@Composabl
         t?.perWeek == null -> "Noch zu früh" to "Es fehlen noch ein paar Tage auf der Waage."
         else -> "Kein Datum" to "Dein Gewicht hält gerade."
     }
-    Kachel(Sun, Icons.Rounded.Timeline, "Vorhersage", value, sub, big = if (wide) 26 else 23, subLines = if (tall) 3 else 1, end = end, onClick = onClick) {
+    Kachel(c, Icons.Rounded.Timeline, "Vorhersage", value, sub, big = if (wide) 26 else 23, subLines = if (tall) 3 else 1, end = end, onClick = onClick) {
         if (tall) WeightPath(d, Ink, Color.White.copy(alpha = .4f), Ink, Color.White, Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp), 3.dp)
     }
 }
@@ -192,7 +213,7 @@ private fun Figure(t: Tile<Brick>, d: Dash, acts: Acts) {
     var then by rememberSaveable { mutableStateOf(false) }
     val now = d.sizes; val before = d.firstSizes; val first = d.body.firstOrNull()?.date
     val two = d.body.size > 1 && before != now
-    Kachel(Color.White, if (t.h == 1) t.kind.icon else null, if (then && first != null) "Am ${first.dayOfMonth}.${first.monthValue}." else t.kind.label, if (t.h == 1) (if (now.isEmpty()) "messen" else "ansehen") else "", big = 25, onClick = { acts.open("measure") }) {
+    Kachel(Color.White, if (t.h == 1) t.kind.icon else null, if (then && first != null) "Am ${first.dayOfMonth}.${first.monthValue}." else t.kind.label, if (t.h == 1) (if (now.isEmpty()) "messen" else "ansehen") else "", big = 25, onClick = { acts.open("measure") }, side = if (t.h == 1 && t.w == 2 && now.isNotEmpty()) { { now.entries.take(3).forEach { (p, x) -> Row2(p.label, "${cm(x)} cm") } } } else null) {
         if (t.h > 1) {
             AvatarFigure(if (then) before else now, null, Modifier.fillMaxWidth().weight(1f).padding(top = 2.dp), onPart = { acts.open("measure:${it.name}") })
             if (two) Box(Modifier.fillMaxWidth().height(34.dp).tile(Area.BODY.tint, 17, "Vergleichen") { then = !then }, contentAlignment = Alignment.Center) { T(if (then) "Heute zeigen" else "Damals zeigen", 14.5, weight = FontWeight.Bold, lines = 1) }
@@ -235,7 +256,7 @@ private fun Ratio(d: Dash, wide: Boolean, tall: Boolean, acts: Acts) {
 
 @Composable
 internal fun StatsPage(d: Dash, acts: Acts) = RadFrame(Area.STATS.tint, "statistik", head = { HeadTitle("Statistiken"); HeadPill(Icons.Rounded.Straighten, "Messen", dark = true) { acts.open("measure") }; HeadButton(Icons.Rounded.Close, "Schließen", acts.back) }, wheel = null) {
-    BrickGrid(Board((Area.STATS.start.tiles + listOf(Tile(Brick.FAT), Tile(Brick.MUSCLE), Tile(Brick.SIZES, 2, 2))).filter { it.kind.fits(d) })) { BodyBrick(it, Area.STATS, d, acts) {} }
+    BrickGrid(Board((Area.STATS.start.tiles + listOf(Tile(Brick.FAT), Tile(Brick.MUSCLE), Tile(Brick.SIZES, 2, 2))).filter { it.kind.fits(d) })) { BodyBrick(it, Area.STATS, d, acts, go = {}) }
 }
 
 // ---------- Messen ----------
