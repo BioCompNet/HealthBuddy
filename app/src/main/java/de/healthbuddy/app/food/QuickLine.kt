@@ -54,6 +54,40 @@ internal object QuickLine {
         return FoodTemplate(AmountEdit.label(name, count, unit), per.kcal * f, per.protein * f, per.carbs * f, per.fat * f, sugarG = per.sugar * f)
     }
 
+    /** Was gerade gesucht wird; [grams] nur, wenn sie eindeutig dabeistehen („skyr 200“). */
+    data class Ask(val name: String, val grams: Double?)
+
+    /** null, wenn zu wenig dasteht oder mehrere Sachen auf einmal; die legt „Dazulegen“ zusammen dazu. */
+    fun ask(line: String): Ask? {
+        val p = split(line).singleOrNull() ?: return null
+        val weighed = p.unit == "g" || p.unit == "gramm" || p.unit == "ml" || (p.unit == null && (p.amount ?: 0.0) > 12)
+        return Ask(p.name, p.amount?.takeIf { weighed && it > 0 }).takeIf { it.name.length >= 2 }
+    }
+
+    /** Selbst Angelegtes und schon Gegessenes, mit der letzten Menge; jedes nur einmal. */
+    fun mine(a: Ask, own: List<OwnFood>, eaten: List<FoodTemplate>, limit: Int = 3): List<FoodTemplate> {
+        val q = a.name.lowercase()
+        val dishes = eaten.distinctBy { it.key }
+        val saved = OwnFoods.search(own, q, limit) { f -> dishes.firstOrNull { it.key == f.key }?.count ?: 0 }
+        val first = saved.map { f -> dishes.firstOrNull { it.key == f.key } ?: portion(f.name, f.per100, a.grams) }
+        val rest = dishes.filter { t -> first.none { it.key == t.key } && (t.key.startsWith(q) || t.key.split(' ', ',', '-').any { it.startsWith(q) } || (q.length >= 4 && q in t.key)) }
+        return (first + rest).take(limit).map { t -> if (a.grams == null) t else scale(t, Part(a.name, a.grams, "g")) }
+    }
+
+    /** Eine Portion mit Menge im Namen: [grams], sonst ein übliches Stück, sonst 100 g. */
+    fun portion(name: String, per: NutritionTable.Per100, grams: Double?): FoodTemplate {
+        val piece = Portions.unitsFor(name).firstOrNull { it.grams > 1.0 }.takeIf { grams == null }
+        val g = grams ?: piece?.grams ?: 100.0
+        val f = g / 100
+        return FoodTemplate(
+            if (piece != null) AmountEdit.label(name, 1.0, piece) else AmountEdit.label(name, g, Portions.gramUnit(name)),
+            per.kcal * f, per.protein * f, per.carbs * f, per.fat * f, sugarG = per.sugar * f,
+        )
+    }
+
+    /** Übliche Menge eines Produkts in Gramm: laut Packung, sonst wie bei ähnlichen Lebensmitteln. */
+    fun usual(p: Product): Double = p.usualG ?: Protein.usualGrams(p.name)
+
     private fun scale(t: FoodTemplate, p: Part): FoodTemplate {
         val a = Amounts(t)
         return if (p.amount != null && a.unit.grams <= 1.0) a.with(p.amount) else t

@@ -132,7 +132,7 @@ class Products private constructor(
 
     companion object {
         /** Händler, nach denen man filtern kann. */
-        val SHOPS = listOf("Lidl", "Aldi", "Rewe")
+        val SHOPS = listOf("Lidl", "Aldi", "Rewe", "Penny", "Netto")
         const val SOURCE = "Open Food Facts"
         private const val MAGIC = "#healthbuddy-produkte\t1\t"
         private val BAR = '|'.code.toByte()

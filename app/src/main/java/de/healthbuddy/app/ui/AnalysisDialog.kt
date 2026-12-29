@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -377,14 +378,14 @@ private fun VariantPicker(item: EditableItem) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.padding(top = 8.dp, end = 6.dp)) {
         Row(
-            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                 .background(if (chosen == null) Color(0xFFFFE9DC) else MaterialTheme.colorScheme.surface)
-                .clickable { open = true }.padding(horizontal = 14.dp),
+                .clickable { open = true }.padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Sorte", fontSize = 11.sp, color = Color(0xFF8A5A3C))
-                Text(chosen?.name ?: "Welche genau? Bitte wählen", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("Sorte", fontSize = 11.sp, lineHeight = 14.sp, color = Color(0xFF8A5A3C))
+                Text(chosen?.name ?: "Welche genau? Bitte wählen", fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
             }
             Text("▾", fontSize = 18.sp, color = Color(0xFF8A5A3C))
         }
@@ -448,15 +449,15 @@ private fun HandPortions(item: EditableItem) {
         (if (liquid) LIQUID_MEASURES else SOLID_MEASURES).forEach { (icon, label, g) ->
             val sel = current == g
             Column(
-                Modifier.width(74.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.widthIn(min = 74.dp).clip(RoundedCornerShape(14.dp))
                     .background(if (sel) Palette.Food else Color(0xFFFFE9DC))
                     .clickable(onClickLabel = label) { item.userGrams(g.toString()) }
-                    .padding(vertical = 6.dp),
+                    .padding(horizontal = 9.dp, vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(icon, fontSize = 20.sp)
-                Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = if (sel) Color.White else Color(0xFF8A5A3C), maxLines = 1)
-                Text("$g $u", fontSize = 10.sp, color = if (sel) Color.White else Color(0xFF8A5A3C))
+                Text(label, fontSize = 10.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = if (sel) Color.White else Color(0xFF8A5A3C), maxLines = 1)
+                Text("$g $u", fontSize = 10.sp, lineHeight = 13.sp, color = if (sel) Color.White else Color(0xFF8A5A3C))
             }
         }
     }
@@ -526,7 +527,7 @@ internal fun AmountToggle(countLabel: String, gramLabel: String, gramMode: Boole
         listOf(false to countLabel, true to gramLabel).forEach { (m, label) ->
             val sel = gramMode == m
             Box(
-                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp))
+                Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(11.dp))
                     .background(if (sel) Palette.Food else Color.Transparent)
                     .clickable(onClickLabel = label) { onMode(m) },
                 contentAlignment = Alignment.Center,
@@ -549,7 +550,7 @@ private fun CountField(item: EditableItem, unit: de.healthbuddy.app.food.Portion
     val step = if (count < 1.0 || unit.grams >= 100) 0.5 else 1.0
     fun set(c: Double) = item.setGramsText((c * unit.grams).roundToInt().toString())
     Row(
-        modifier.padding(top = 8.dp).height(56.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFE9DC)),
+        modifier.padding(top = 8.dp).heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFE9DC)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(enabled = count - step >= 0.5, onClick = { set(count - step) }, modifier = Modifier.width(40.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
@@ -558,9 +559,9 @@ private fun CountField(item: EditableItem, unit: de.healthbuddy.app.food.Portion
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 de.healthbuddy.app.food.Portions.formatCount(count),
-                fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418), maxLines = 1,
+                fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418), maxLines = 1,
             )
-            Text(unit.label(count), fontSize = 11.sp, color = Color(0xFF8A5A3C), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(unit.label(count), fontSize = 11.sp, lineHeight = 14.sp, color = Color(0xFF8A5A3C), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         TextButton(onClick = { set(count + step) }, modifier = Modifier.width(40.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
             Text("+", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -624,12 +625,12 @@ private fun SourceLine(ref: String?, hasVariants: Boolean) {
         de.healthbuddy.app.food.OwnFoods.isOwn(ref) -> Triple("🥫", "Dein Lebensmittel · genau deine Werte", Color(0xFF1F6F6A))
         de.healthbuddy.app.food.Dishes.isDish(ref) -> Triple("🍽️", "Dein Gericht · deine eigenen Werte", Color(0xFF9A4A12))
         ref.startsWith(YESTERDAY_REF) -> Triple("📅", "Wie gestern eingetragen", Color(0xFF2E6FB8))
-        ref.startsWith("Open Food Facts") -> Triple("🏷️", ref.removePrefix("Open Food Facts: ") + " · Packungsangabe", Color(0xFF2E7D4F))
+        ref.startsWith("Open Food Facts") -> Triple("🏷️", ref.removePrefix("Open Food Facts: ") + ", laut Packung", Color(0xFF2E7D4F))
         ref.startsWith(de.healthbuddy.app.ai.Bls.TABLE) -> Triple("✅", ref.removePrefix(de.healthbuddy.app.ai.Bls.TABLE) + " · Werte aus der Tabelle", Color(0xFF2E7D4F))
         else -> Triple("✅", "$ref · Bundeslebensmittelschlüssel", Color(0xFF2E7D4F))
     }
     Row(
-        Modifier.padding(start = 2.dp, end = 8.dp, bottom = 2.dp, top = 2.dp).clip(RoundedCornerShape(10.dp))
+        Modifier.padding(end = 6.dp, top = 8.dp, bottom = 2.dp).clip(RoundedCornerShape(10.dp))
             .background(color.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

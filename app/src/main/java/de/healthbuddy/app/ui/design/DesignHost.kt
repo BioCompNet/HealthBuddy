@@ -132,6 +132,7 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
                 vm.analyzeText(rest.joinToString(", ") { p -> listOfNotNull(p.amount?.let { a -> n1(a).removeSuffix(",0") }, p.unit ?: p.amount?.let { a -> if (a > 12) "g" else null }, p.name).joinToString(" ") }, fromVoice = false)
             }
         },
+        product = vm::pickProduct,
         recipes = { hooks.recipes(d.meal) },
         allDishes = { hooks.dishes(d.meal) },
         fridge = actions.fridgeCamera,
@@ -241,6 +242,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, plan = vm.weekPlan, board = vm.boardText, boards = vm.wheelBoards, heightCm = p.heightCm.toDouble(), sex = p.sex, scale = vm.composition?.points.orEmpty(), comp = vm.composition,
         mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,
         recentSports = SportCatalog.quick(p.recentSports, 4), notices = notices, version = build, updateReady = vm.updater.offer != null, syncing = vm.loading,
+        market = de.healthbuddy.app.ui.Market(vm.market.products, online = { q -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { de.healthbuddy.app.ai.OpenFoodFacts.find(q) } }),
     )
 }
 

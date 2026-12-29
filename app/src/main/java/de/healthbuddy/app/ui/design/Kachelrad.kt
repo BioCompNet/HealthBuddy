@@ -1,5 +1,7 @@
 package de.healthbuddy.app.ui.design
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -275,20 +277,19 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
 @Composable
 private fun KrPick(d: Dash, acts: Acts, planned: PlanItem?, onDone: () -> Unit, onClose: () -> Unit) {
     var way by rememberSaveable { mutableIntStateOf(2) }
-    var typing by rememberSaveable { mutableStateOf(false) }
-    var q by rememberSaveable { mutableStateOf("") }
+    var q by rememberSaveable { mutableStateOf(d.typed ?: "") }
+    val focus = remember { FocusRequester() }; val keys = LocalFocusManager.current
     var swap by rememberSaveable { mutableLongStateOf(0L) }
-    val run = { n: Int -> when (n) { 0 -> typing = true; 1 -> acts.camera(); 2 -> acts.speak(); 3 -> acts.scan(); else -> acts.recipes() } }
-    val pick = { t: FoodTemplate -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); onDone() }
-    val send = { if (q.isNotBlank()) { acts.search(q); q = ""; typing = false; onDone() } }
-    RadFrame(Area.FOOD.tint, "wahl", head = { HeadTitle(if (planned != null) "Doch anders" else HealthConnectManager.mealName(d.meal)); HeadButton(Icons.Rounded.Close, "Schließen", onClose) }, wheel = { bg ->
+    val run = { n: Int -> when (n) { 0 -> { focus.requestFocus(); Unit }; 1 -> acts.camera(); 2 -> acts.speak(); 3 -> acts.scan(); else -> acts.recipes() } }
+    val pick = { t: FoodTemplate -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); q = ""; keys.clearFocus(); onDone() }
+    val send = { if (q.isNotBlank()) { acts.search(q); q = ""; keys.clearFocus(); onDone() } }
+    RadFrame(Area.FOOD.tint, "wahl", head = { HeadTitle(if (planned != null) "Doch anders" else HealthConnectManager.mealName(d.meal)); HeadButton(Icons.Rounded.Close, "Schließen", onClose) }, wheel = if (q.isNotBlank()) null else ({ bg ->
         Wheel(WAYS, way, { way = it }, WAYS[way].icon, WAYS[way].label, { run(way) }, onTap = { way = it; run(it) }, look = RAD_WHEEL, ground = bg)
-    }) {
+    })) {
         val food = planned?.food
-        if (planned == null) EntryDayRow(RAD_SKIN, d, acts)
-        if (typing) Row(Modifier.fillMaxWidth().height(58.dp).tile(Color.White, 26).padding(start = 18.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Line(q, { q = it }, "Lachs 150, Kartoffeln 250", Ink, Dim, 18, Modifier.weight(1f), onDone = send); IconBox(Icons.AutoMirrored.Rounded.Send, "Dazulegen", 44, 22, Ink, Color.White, 23, onClick = send)
-        }
+        if (planned == null && q.isBlank()) EntryDayRow(RAD_SKIN, d, acts)
+        FindField(RAD_SKIN, q, { q = it }, focus, send)
+        if (q.isNotBlank()) { FindHits(RAD_SKIN, q, d, acts, { q = "" }, send, pick); return@RadFrame }
         if (planned != null && food != null) {
             T("Geplant war ${food.name}${if (d.simple) "" else " mit ${n0(food.kcal)} kcal"}. Was gab es stattdessen?", 17, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
             val others = d.plan.items.filter { it.kind == PlanKind.MEAL && it.date > d.today && !it.done && it.food != null }.take(2)
@@ -300,10 +301,10 @@ private fun KrPick(d: Dash, acts: Acts, planned: PlanItem?, onDone: () -> Unit, 
                 others.firstOrNull { it.id == swap }?.let { o -> WideButton("Tauschen und eintragen", 54, 26, Ink, Color.White, icon = Icons.Rounded.SwapHoriz, size = 18, weight = FontWeight.Bold) { val p = d.plan.move(planned.id, o.date); acts.plan(p); p.items.firstOrNull { it.id == o.id }?.let(acts.eatPlanned); acts.back() } }
             }
         }
-        val list = (if (q.isBlank()) d.often else (d.often + d.dishes).distinctBy { it.key }.known(q)).take(12)
+        val list = d.often.take(12)
         if (list.isEmpty()) Pair2 { Kachel(Color.White, Icons.Rounded.Restaurant, "Deine Gerichte", "Noch keine", "Was du einträgst, steht beim nächsten Mal hier.", subLines = 2, big = 25) }
         DishRows(list.take(4), d, pick)
-        if (q.isBlank()) Pair2 {
+        Pair2 {
             val y = d.before.filter { it.mealType == d.meal || (d.meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }
             Box(Modifier.weight(1f)) { if (y.isEmpty()) Kachel(Color.White, Icons.Rounded.Inventory2, "Lebensmittel", "Meine", "gemerkte Produkte", big = 25, onClick = acts.ownFoods) else Kachel(Color.White, Icons.Rounded.Replay, d.likeBefore, if (d.simple) "${y.size} Einträge" else "${n0(y.sumOf { it.kcal })} kcal", y.first().name, big = 27, onClick = acts.likeYesterday) }
             Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Edit, "Von Hand", "pro 100 g", "oder ganze Menge", big = 25, onClick = acts.manualFood) }

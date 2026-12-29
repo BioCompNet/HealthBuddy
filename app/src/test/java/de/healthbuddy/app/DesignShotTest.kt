@@ -197,6 +197,24 @@ class DesignShotTest {
     @Test fun drehrad() = pages(AppDesign.DREHRAD, listOf("", "eat", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun bausteine() = pages(AppDesign.BAUSTEINE, listOf("", "edit", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun kachelrad() = pages(AppDesign.KACHELRAD, listOf("", "eat", "sport", "sleep", "body", "coach", "stats", "edit", "other", "measure", "measure:WAIST", "forecast", "plan", "plansport", "shop", "bed").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
+    /** Vorschläge beim Tippen: Treffer, Händler, eigenes Lebensmittel, nichts gefunden, mehrere Sachen. */
+    @Test fun suche() {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        val shop = full.copy(market = de.healthbuddy.app.ui.Market(ProductSamples.products, online = { emptyList() }))
+        AppDesign.entries.drop(1).forEach { x -> AppTheme.design = x; val n = x.name.lowercase()
+            shot("suche_${n}_skyr") { DesignPage(x, "food", shop.copy(typed = "skyr", often = emptyList(), dishes = emptyList()), Acts()) }
+            shot("suche_${n}_lidl") { DesignPage(x, "food", shop.copy(typed = "skyr lidl"), Acts()) }
+            shot("suche_${n}_eigenes") { DesignPage(x, "food", shop.copy(typed = "skyr", ownFoods = listOf(de.healthbuddy.app.food.OwnFood(1, "Skyr Mango", 78.0, 9.4))), Acts()) }
+        }
+        AppTheme.design = AppDesign.KACHELRAD
+        shot("suche_penny") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "skyr penny"), Acts()) }
+        shot("suche_netto") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "skyr netto"), Acts()) }
+        shot("suche_nichts") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "laugenecke pikant"), Acts()) }
+        shot("suche_mehrere") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "lachs 150 kartoffeln 250"), Acts()) }
+        val p = ProductSamples.products.byCode("4056489000001")!!
+        shot("suche_menge") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.QuickLine.portion(p.title, p.per100, 125.0))))), Acts()) }
+    }
+
     /** Beim Umbauen und die Tage je Bereich. */
     @Test fun tage() = listOf(AppDesign.KACHELRAD, AppDesign.DREHRAD).forEach { x -> pages(x, listOf("FOOD", "SPORT", "SLEEP", "BODY").flatMap { a -> listOf("day@$a:2026-12-27", "day@$a:2026-12-28") }.map { it to full }); AppTheme.design = x; listOf("FOOD", "SPORT", "SLEEP", "BODY").forEach { a -> shot("tage_leer_${x.name.lowercase()}_$a") { DesignPage(x, "day@$a:2026-12-28", dash(false), Acts()) } } }
 
@@ -308,6 +326,21 @@ class DesignBigFontShotTest {
         AppTheme.design = design
         paparazzi.snapshot("gross_${design.name.lowercase()}") { HealthBuddyTheme { DesignPage(design, "", Dash(eaten = 1240.0, protein = 48.0, steps = 8432, sleepMin = 410), Acts()) } }
         AppTheme.design = AppDesign.CLASSIC
+    }
+
+    @Test fun suche() = AppDesign.entries.drop(1).forEach { x ->
+        AppTheme.design = x
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        paparazzi.snapshot("gross_suche_${x.name.lowercase()}") { HealthBuddyTheme { DesignPage(x, "food", DesignSamples().full.copy(typed = "skyr", market = de.healthbuddy.app.ui.Market(ProductSamples.products)), Acts()) } }
+        AppTheme.design = AppDesign.CLASSIC
+    }
+
+    /** Das Fenster nach dem Sagen; hier war „Skyr“ abgeschnitten. */
+    @Test fun fenster_nach_dem_sagen() = listOf(150.0, 75.0).forEach { g ->
+        val item = de.healthbuddy.app.ai.FoodItem("Skyr", g, g * .6, g * .11, ref = "Open Food Facts: Skyr Natural, Milbona (Lidl)")
+        paparazzi.snapshot("gross_fenster_${g.toInt()}") { HealthBuddyTheme(dark = false, dynamic = false) { androidx.compose.foundation.layout.Box(Modifier.padding(top = 24.dp)) {
+            de.healthbuddy.app.ui.AnalysisCard(de.healthbuddy.app.Analysis.Result(de.healthbuddy.app.ai.FoodAnalysis(true, "Skyr", listOf(item, de.healthbuddy.app.ai.FoodItem("Banane", 120.0, 107.0, 1.0)), "Groq"), fromVoice = true, photo = null))
+        } } }
     }
 
     @Test fun kacheln() = listOf("", "sleep", "sport", "day@SLEEP:2026-12-28", "day@FOOD:2026-12-28").forEach { p ->
