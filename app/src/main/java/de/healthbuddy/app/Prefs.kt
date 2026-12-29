@@ -216,10 +216,10 @@ class Prefs(context: Context) {
     var planFloorKcal: Int
         get() = sp.getInt("plan_floor", 1500)
         set(value) = sp.edit().putInt("plan_floor", value).apply()
-    /** Anteil der Sport-kcal der Uhr, der an Trainingstagen gutgeschrieben wird (0, 50, 100). */
+    /** Anteil der Sport-kcal der Uhr, der an Trainingstagen gutgeschrieben wird: 0 bis 100, frei wählbar. */
     var sportCreditPct: Int
-        get() = sp.getInt("sport_credit", 50)
-        set(value) = sp.edit().putInt("sport_credit", value).apply()
+        get() = sp.getInt("sport_credit", 50).coerceIn(0, 100)
+        set(value) = sp.edit().putInt("sport_credit", value.coerceIn(0, 100)).apply()
     /** Letztes Nachjustieren (ISO-Datum) und die Erklärung dazu. */
     var lastAdjustDate: String
         get() = sp.getString("last_adjust", "") ?: ""

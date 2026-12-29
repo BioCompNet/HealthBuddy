@@ -4,6 +4,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.os.Build
@@ -108,6 +110,10 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
     var fIn by remember { mutableStateOf(p.photoPriceIn.show()) }
     var fOut by remember { mutableStateOf(p.photoPriceOut.show()) }
     var credit by remember { mutableStateOf(p.sportCreditPct) }
+    // gilt ohne „Speichern“: kurz nach dem Loslassen oder Tippen, spätestens beim Verlassen der Seite
+    fun applyCredit() { if (credit != p.sportCreditPct) { p.sportCreditPct = credit; vm.settingsChanged() } }
+    androidx.compose.runtime.LaunchedEffect(credit) { kotlinx.coroutines.delay(900); applyCredit() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { applyCredit() } }
     var simple by remember { mutableStateOf(p.simpleMode) }
     var showPrev by remember { mutableStateOf(p.showPreviousOutline) }
     var stepAuto by remember { mutableStateOf(p.stepGoalAuto) }
@@ -243,7 +249,7 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             vm.scrollTo = null
         }
         // Reihenfolge der Karten unten: App-Version und Sicherung
-        val card = when (vm.scrollTo) { "design" -> 3; "ai" -> 6; "update" -> 9; "backup" -> 10; else -> null }
+        val card = when (vm.scrollTo) { "sport" -> 1; "design" -> 3; "ai" -> 6; "update" -> 9; "backup" -> 11; else -> null }
         if (card != null) {
             list.scrollToItem(card)
             vm.scrollTo = null
@@ -273,16 +279,7 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = { vm.planWizardOpen = true }) { Text(if (p.planDone) "Bedarf neu berechnen" else "Fragebogen starten") }
                 Spacer(Modifier.height(10.dp))
-                Text("Sport-Kalorien der Uhr an Trainingstagen", fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(0, 50, 100).forEach { v ->
-                        FilterChip(selected = credit == v, onClick = { credit = v; saved = false }, label = { Text("$v %") })
-                    }
-                }
-                Text(
-                    "Uhren schätzen den Verbrauch oft zu hoch. 50 % ist ein guter Mittelweg, das Nachjustieren gleicht den Rest aus.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                SportCreditSetting(credit, vm.summary.workoutKcal) { credit = it }
             }
         }
 
@@ -594,6 +591,44 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/** Wie viel Prozent der gemessenen Sport-kcal zum Tagesbudget kommen: Regler, Zahl oder Schnellwahl. */
+@Composable
+internal fun SportCreditSetting(pct: Int, todayKcal: Double, onChange: (Int) -> Unit) {
+    var text by remember { mutableStateOf(pct.toString()) }
+    fun set(v: Int) { text = v.toString(); onChange(v) }
+    val wrong = de.healthbuddy.app.goal.parseCreditPct(text) == null
+    Text("Sport-Kalorien, die dazukommen", fontWeight = FontWeight.SemiBold)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Slider(
+            value = pct.toFloat(), onValueChange = { set(kotlin.math.round(it).toInt()) }, valueRange = 0f..100f,
+            modifier = Modifier.weight(1f).semantics { contentDescription = "Anteil der Sport-Kalorien in Prozent" },
+        )
+        Spacer(Modifier.width(12.dp))
+        OutlinedTextField(
+            text, { t -> text = t.filter(Char::isDigit).take(3); de.healthbuddy.app.goal.parseCreditPct(text)?.let(onChange) },
+            suffix = { Text("%") }, singleLine = true, isError = wrong,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+            modifier = Modifier.width(96.dp),
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(0, 25, 50, 75, 100).forEach { v ->
+            FilterChip(selected = pct == v, onClick = { set(v) }, label = { Text("$v") })
+        }
+    }
+    val base = if (todayKcal >= 1) todayKcal else 400.0
+    Text(
+        if (wrong) "Bitte eine Zahl von 0 bis 100. Bis dahin gelten $pct %."
+        else (if (todayKcal >= 1) "Heute" else "Beispiel") + ": %,.0f kcal Sport, davon kommen %,.0f kcal dazu.".format(java.util.Locale.GERMANY, base, base * pct / 100.0),
+        fontWeight = FontWeight.SemiBold, color = if (wrong) warnColor() else MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Text(
+        "Gilt sofort. Uhren schätzen den Verbrauch oft zu hoch. 50 % ist ein guter Mittelweg, das Nachjustieren gleicht den Rest aus.",
+        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp),
+    )
 }
 
 @Composable
