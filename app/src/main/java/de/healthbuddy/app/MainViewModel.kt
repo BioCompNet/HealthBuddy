@@ -1416,8 +1416,107 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val a = ai.analyzeText(text)
         refreshCosts()
         return a.items.filter { it.name.isNotBlank() }.map {
-            de.healthbuddy.app.food.RecipeItem(it.name, it.grams, it.kcal, it.proteinG, it.carbsG, it.fatG)
+            // im Rezept sind Nudeln, Reis und Linsen trocken gemeint
+            val raw = if (de.healthbuddy.app.food.OwnFoods.isOwn(it.ref)) null else de.healthbuddy.app.food.RecipeScan.raw(it, lineOf(text, it.name))
+            de.healthbuddy.app.food.RecipeScan.details(de.healthbuddy.app.food.Ingredient(raw ?: it, it.name)).asRecipeItem()
         }
+    }
+
+    /** Der Teil des Zutaten-Texts, in dem [name] steht („1 Dose Linsen“). */
+    private fun lineOf(text: String, name: String): String =
+        text.split(',', '\n', ';').firstOrNull { it.contains(name.substringBefore(" ("), ignoreCase = true) }.orEmpty()
+
+    // ---- Rezept fotografieren ----
+    sealed interface RecipeShot {
+        data object Idle : RecipeShot
+        /** Gelesene Zutaten prüfen, dann Portionen festlegen. */
+        data class Check(val draft: de.healthbuddy.app.food.RecipeDraft, val photos: List<Bitmap>) : RecipeShot
+        data class Saved(val recipe: de.healthbuddy.app.food.Recipe) : RecipeShot
+        /** [before]: Stand vor der missglückten zweiten Seite, damit nichts verloren geht. */
+        data class Failed(val message: String, val retry: (() -> Unit)?, val before: RecipeShot) : RecipeShot
+    }
+    var recipeShot by mutableStateOf<RecipeShot>(RecipeShot.Idle)
+    /** „Meine Rezepte“ von außen öffnen (Neuerungen). */
+    var recipesOpen by mutableStateOf(false)
+    var recipeReading by mutableStateOf(false)
+        private set
+
+    /** [file] ist die Aufnahme im Cache und wird danach gelöscht; aus der Galerie null. */
+    fun readRecipe(uri: Uri, file: java.io.File? = null) {
+        recipeReading = true
+        viewModelScope.launch {
+            val bmp = try {
+                loadBitmap(uri)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } finally {
+                file?.delete()
+            }
+            if (bmp != null) readRecipe(bmp)
+            else {
+                recipeReading = false
+                recipeShot = RecipeShot.Failed("Das Foto konnte nicht geladen werden.", null, recipeShot)
+            }
+        }
+    }
+
+    private fun readRecipe(bmp: Bitmap, ignoreLimit: Boolean = false) {
+        recipeReading = true
+        viewModelScope.launch {
+            val next = try {
+                val (sys, user) = de.healthbuddy.app.food.RecipeScan.prompt()
+                val r = ai.ask(sys, user, bmp, json = true, kind = "Rezept", ignoreLimit = ignoreLimit, temperature = 0.0)
+                val read = de.healthbuddy.app.food.RecipeScan.parse(r.text)?.let { d ->
+                    d.copy(items = d.items.map { de.healthbuddy.app.food.RecipeScan.preselect(ai.ingredient(it, ownFoods)) })
+                }
+                val old = recipeShot as? RecipeShot.Check
+                when {
+                    read == null -> RecipeShot.Failed("Auf dem Foto habe ich keine Zutaten gefunden. Fotografiere das Rezept möglichst gerade, nah und hell.", null, recipeShot)
+                    old != null -> RecipeShot.Check(old.draft + read, old.photos + bmp)
+                    else -> RecipeShot.Check(read, listOf(bmp))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RecipeShot.Failed(e.message ?: e.toString(), if (e is CostLimitException) ({ readRecipe(bmp, ignoreLimit = true) }) else null, recipeShot)
+            }
+            recipeReading = false
+            recipeShot = next
+            refreshCosts()
+        }
+    }
+
+    fun changeRecipeDraft(d: de.healthbuddy.app.food.RecipeDraft) {
+        (recipeShot as? RecipeShot.Check)?.let { recipeShot = it.copy(draft = d) }
+    }
+
+    /** Eine Zutat von Hand: erst die Tabelle, sonst schätzt die KI. null, wenn nichts herauskam. */
+    suspend fun ingredientByHand(name: String, grams: Double): de.healthbuddy.app.food.Ingredient? {
+        val text = "${Math.round(grams)} ${de.healthbuddy.app.food.Units.short(name)} $name"
+        val plain = de.healthbuddy.app.food.Ingredient(de.healthbuddy.app.ai.FoodItem(name, grams, 0.0), text)
+        ai.ingredient(plain, ownFoods).takeIf { it.known }?.let { return it }
+        val i = calcIngredients(text).takeIf { it.isNotEmpty() } ?: return null
+        val food = de.healthbuddy.app.ai.FoodItem(name, grams, i.sumOf { it.kcal }, i.sumOf { it.proteinG }, i.sumOf { it.carbsG }, i.sumOf { it.fatG })
+        return plain.copy(food = food)
+    }
+
+    fun saveRecipeDraft(d: de.healthbuddy.app.food.RecipeDraft, portions: Double) {
+        val r = d.recipe(portions)
+        saveRecipe(r)
+        recipeShot = RecipeShot.Saved(r)
+    }
+
+    /** Gleich etwas vom gespeicherten Rezept eintragen; liegt schon Essen bereit, kommt es dazu. */
+    fun eatRecipe(r: de.healthbuddy.app.food.Recipe, n: Double, meal: Int, day: java.time.LocalDate) {
+        recipeShot = RecipeShot.Idle
+        val t = r.template(n)
+        if (!basket.isEmpty) { collect(listOf(t), meal); return }
+        val now = java.time.Instant.now()
+        val at = if (day == java.time.LocalDate.now()) now else de.healthbuddy.app.food.EntryDay.usual(day, meal)
+        saveFood(FoodEntry("", t.name, t.kcal, at, meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG))
+        if (detail?.startsWith("d:") != true) endEntry()
     }
 
     // ---- Was esse ich noch? ----

@@ -244,19 +244,21 @@ internal fun MenuDialog(r: MenuResult, gain: Boolean, onPick: (MenuDish) -> Unit
 @Composable
 internal fun RecipesCard(
     recipes: List<Recipe>, onAdd: (Recipe, Double) -> Unit, onEdit: (Recipe) -> Unit, onNew: () -> Unit, onClose: () -> Unit,
-    modifier: Modifier = Modifier, initialOpen: Long? = null,
+    modifier: Modifier = Modifier, initialOpen: Long? = null, onPhoto: () -> Unit = {}, onGallery: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(initialOpen) }
     SheetSurface(modifier) {
-        SheetHead("📖", "Meine Rezepte", "Einmal Zutaten eingeben, dann nur noch Portionen", Color(0xFF43A047), Color(0xFF9CCC65), onClose)
+        SheetHead("📖", "Meine Rezepte", "Einmal aufnehmen, dann nur noch Portionen", Color(0xFF43A047), Color(0xFF9CCC65), onClose)
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            if (recipes.isEmpty()) {
-                Text(
-                    "Noch keine Rezepte. Leg dein Lieblingsgericht einmal an, z. B. „Chili con Carne“ mit allen Zutaten. " +
-                        "Danach reicht „eine Portion Chili“ per Sprache oder ein Tipp hier.",
-                    color = Soft, fontSize = 13.sp,
-                )
+            RecipeButton("📷 Rezept fotografieren", onClick = onPhoto)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RecipeSideButton("🖼️ Aus Galerie", Modifier.weight(1f), onGallery)
+                RecipeSideButton("✍️ Eintippen", Modifier.weight(1f), onNew)
             }
+            Text(
+                "Kochbuch, Zeitschrift oder handgeschrieben. " + if (recipes.isEmpty()) "Danach reicht „eine Portion Chili“ per Sprache oder ein Tipp hier." else "",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            )
             recipes.forEach { r ->
                 val isOpen = open == r.id
                 Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFF1F8EC))) {
@@ -288,16 +290,14 @@ internal fun RecipesCard(
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("＋ Neues Rezept") }
             if (recipes.isNotEmpty()) Text("Antippen: Portion wählen · per Sprache: „eine Portion ${recipes.first().name}“", fontSize = 11.5.sp, color = Soft, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
     }
 }
 
 @Composable
-internal fun RecipesDialog(recipes: List<Recipe>, onAdd: (Recipe, Double) -> Unit, onEdit: (Recipe) -> Unit, onNew: () -> Unit, onClose: () -> Unit) =
-    SheetDialog(onClose) { RecipesCard(recipes, onAdd, onEdit, onNew, onClose) }
+internal fun RecipesDialog(recipes: List<Recipe>, onAdd: (Recipe, Double) -> Unit, onEdit: (Recipe) -> Unit, onNew: () -> Unit, onClose: () -> Unit, onPhoto: () -> Unit, onGallery: () -> Unit) =
+    SheetDialog(onClose) { RecipesCard(recipes, onAdd, onEdit, onNew, onClose, onPhoto = onPhoto, onGallery = onGallery) }
 
 /** Rezept anlegen oder ändern: Name, Portionen, Zutaten als Text, KI rechnet. */
 @Composable
@@ -325,7 +325,7 @@ internal fun RecipeEditorCard(
                 Text("Reicht für", color = Ink, modifier = Modifier.weight(1f))
                 RoundButton("−") { portions = (portions - 1).coerceAtLeast(1.0) }
                 Text("${portions.roundToInt()} Portionen", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 10.dp))
-                RoundButton("+") { portions = (portions + 1).coerceAtMost(20.0) }
+                RoundButton("+") { portions = (portions + 1).coerceAtMost(de.healthbuddy.app.food.RecipeScan.MAX_PORTIONS) }
             }
             OutlinedTextField(
                 text, { text = it }, label = { Text("Zutaten mit Mengen") },

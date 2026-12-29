@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
                         val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
                         if (shotFor == "menu") vm.analyzeMenu(uri)
                         else if (shotFor == "fridge") vm.analyzeFridge(uri, f)
+                        else if (shotFor == "recipe") vm.readRecipe(uri, f)
                         else if (shotFor.startsWith("label:")) vm.readLabel(uri, shotFor.removePrefix("label:"), f)
                         else vm.addProgressPhoto(uri, deleteAfter = f)
                     } else {
@@ -101,6 +102,7 @@ class MainActivity : ComponentActivity() {
                     shotPath = ""
                 }
                 val menuGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.analyzeMenu(uri) }
+                val recipeGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.readRecipe(uri) }
                 val photoGalleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.addProgressPhoto(uri) }
                 fun fullCamera(forWhat: String) = runCatching {
                     val target = vm.progressPhotos.cameraTarget()
@@ -171,6 +173,8 @@ class MainActivity : ComponentActivity() {
                         menuCamera = { fullCamera("menu") },
                         menuGallery = { menuGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         fridgeCamera = { fullCamera("fridge") },
+                        recipeCamera = { fullCamera("recipe") },
+                        recipeGallery = { recipeGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         photoCamera = { fullCamera("progress") },
                         photoGallery = { photoGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     ),

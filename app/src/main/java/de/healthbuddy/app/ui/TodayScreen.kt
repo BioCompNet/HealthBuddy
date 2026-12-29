@@ -344,15 +344,18 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
         )
     }
 
-    if (showRecipes) {
+    // beim Lesen und Prüfen eines Fotos ist die Liste weg, danach kommt sie wieder
+    if ((showRecipes || vm.recipesOpen) && !vm.recipeReading && vm.recipeShot == MainViewModel.RecipeShot.Idle) {
         RecipesDialog(
             vm.recipes,
-            onAdd = { r, n -> vm.collect(listOf(r.template(n)), recipesMeal); showRecipes = false },
+            onAdd = { r, n -> vm.collect(listOf(r.template(n)), recipesMeal); showRecipes = false; vm.recipesOpen = false },
             onEdit = { editRecipe = it },
             onNew = { newRecipe = true },
-            onClose = { showRecipes = false; vm.backToBasket() },
+            onClose = { showRecipes = false; vm.recipesOpen = false; vm.backToBasket() },
+            onPhoto = actions.recipeCamera, onGallery = actions.recipeGallery,
         )
     }
+    RecipePhotoFlow(vm, recipesMeal, actions) { showRecipes = false; vm.recipesOpen = false }
     if (newRecipe || editRecipe != null) {
         RecipeEditorDialog(
             editRecipe, calc = vm::calcIngredients,

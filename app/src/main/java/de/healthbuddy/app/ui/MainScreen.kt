@@ -43,6 +43,9 @@ class ScreenActions(
     val labelCamera: (String) -> Unit = {},
     /** Kühlschrank oder Vorrat fotografieren. */
     val fridgeCamera: () -> Unit = {},
+    /** Rezept fotografieren / aus der Galerie. */
+    val recipeCamera: () -> Unit = {},
+    val recipeGallery: () -> Unit = {},
     /** Fortschrittsfoto aufnehmen / aus der Galerie. */
     val photoCamera: () -> Unit = {},
     val photoGallery: () -> Unit = {},

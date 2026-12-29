@@ -123,6 +123,20 @@ class FoodAi(context: Context, private val prefs: Prefs) {
         return if (brand.ref != null || de.healthbuddy.app.food.Fridge.isProteinProduct(item.name)) brand else Plausibility.fix(Bls.apply(brand))
     }
 
+    /** Zutat eines Rezepts: eigenes Lebensmittel, Marke, dann die Tabelle für rohe Zutaten, sonst KI. */
+    suspend fun ingredient(i: de.healthbuddy.app.food.Ingredient, own: List<de.healthbuddy.app.food.OwnFood>): de.healthbuddy.app.food.Ingredient {
+        ensureBls()
+        val known = OwnFoods.recognize(listOf(i.food), null, own).first()
+        val food = when {
+            i.food.grams <= 0 -> i.food
+            OwnFoods.isOwn(known.ref) -> OwnFoods.values(known, own)
+            else -> brands(listOf(i.food)).first().let { b ->
+                if (b.ref != null) b else de.healthbuddy.app.food.RecipeScan.raw(i.food, i.text) ?: Plausibility.fix(Bls.apply(i.food))
+            }
+        }
+        return de.healthbuddy.app.food.RecipeScan.details(i.copy(food = food))
+    }
+
     /** Markenprodukte bei Open Food Facts nachschlagen (nur mit Netz, sonst bleibt alles). */
     private suspend fun brands(items: List<FoodItem>): List<FoodItem> =
         if (items.none { it.brand != null }) items

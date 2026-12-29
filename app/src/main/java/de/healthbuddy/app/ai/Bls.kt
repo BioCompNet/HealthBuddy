@@ -23,6 +23,7 @@ object Bls {
         val fat: Double,
         val carbs: Double,
         val sugar: Double = 0.0,
+        val fiber: Double = 0.0,
     ) {
         internal val per100 get() = NutritionTable.Per100(kcal, protein, carbs, fat, sugar)
         internal val toks: List<String> by lazy { tokens(name) }
@@ -42,7 +43,7 @@ object Bls {
             val p = l.split('\t')
             if (p.size < 7) return@mapNotNull null
             fun d(i: Int) = p.getOrNull(i)?.toDoubleOrNull() ?: 0.0
-            Food(p[0], p[1], d(3), d(4), d(5), d(6), d(7))
+            Food(p[0], p[1], d(3), d(4), d(5), d(6), d(7), d(8))
         }.toList()
         byName = list.associateBy { it.name.lowercase() }
         foods = list
@@ -285,6 +286,9 @@ object Bls {
         }
         return out.values.sortedByDescending { it.second }.take(limit).map { it.first }
     }
+
+    /** Eintrag mit genau diesem Namen. */
+    fun named(name: String): Food? = byName[name.lowercase()]
 
     /** Sicherer BLS-Treffer für einen Lebensmittelnamen oder null. */
     fun lookup(name: String, search: String? = null): Food? = exact(name, search) ?: scored(name, search)

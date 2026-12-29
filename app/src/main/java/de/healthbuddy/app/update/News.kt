@@ -6,7 +6,7 @@ import de.healthbuddy.app.R
 import java.time.LocalDate
 
 /** Wohin „Ausprobieren“ führt. */
-enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, MOOD, CYCLE }
+enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, RECIPES, MOOD, CYCLE }
 
 /** Eine Neuerung. [id] bleibt für immer gleich, daran merkt sich die App, was schon gezeigt wurde. */
 data class NewsItem(
@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("rezeptfoto", dec(29), "📖", "Rezept fotografieren", "Kochbuch oder Zettel fotografieren: Die App liest die Zutaten, rechnet Kalorien und alle Nährwerte aus und fragt, wie viele Portionen es werden. Danach steht es in „Meine Rezepte“.", NewsTarget.RECIPES),
         NewsItem("essen-tag", dec(29), "🥪", "Essen nach Mahlzeiten", "Die Essen-Seite zeigt deinen Tag nach Frühstück, Mittag, Abend und Snacks, mit allem, was du gegessen hast. Zum Ändern antippen."),
         NewsItem("nachtragen", dec(29), "⏪", "Essen und Sport nachtragen", "Beim Eintragen wählst du oben heute, gestern oder einen Tag aus dem Kalender, für Sagen, Foto, Scan und Suche. Hat die Uhr das Training schon, fragt die App nach."),
         NewsItem("stimmung", dec(29), "🙂", "Wie geht’s dir?", "Einmal am Tag antippen, wie es dir geht. Gefühle, Energie, Stress und eine Notiz nur, wenn du magst. Nach 14 Tagen siehst du, was dir guttut: Schlaf, Sport oder weniger Stress.", NewsTarget.MOOD),

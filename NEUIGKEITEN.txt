@@ -1,7 +1,8 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Neu: Essen nach Mahlzeiten
+Neu: Rezepte fotografieren
+📖 Rezept fotografieren: Zutaten, Nährwerte und Portionen, gespeichert in „Meine Rezepte“
 🥪 Die Essen-Seite zeigt deinen Tag nach Mahlzeiten
 ⏪ Nachtragen: für gestern oder jeden Tag aus dem Kalender
 🙂 „Wie geht’s dir?“: einmal am Tag antippen und sehen, was dir guttut
