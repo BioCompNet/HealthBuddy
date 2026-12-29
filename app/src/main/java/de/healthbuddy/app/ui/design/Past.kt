@@ -320,12 +320,32 @@ private fun Extra(s: Skin, icon: ImageVector, value: String, sub: String, color:
         Column(Modifier.padding(start = 9.dp)) { Big(value, 19, weight = FontWeight.Bold, tight = -0.02); T(sub, 13, s.mute, FontWeight.Medium, lines = 1, line = 16) }
     }
 
+internal val Dash.likeBefore get() = if (forDay == today) "Wie gestern" else "Wie am Tag davor"
+
+/** Tag, für den eingetragen wird: heute, gestern oder einer aus dem Kalender. */
+@Composable
+internal fun EntryDayRow(s: Skin, d: Dash, acts: Acts) {
+    var open by remember { mutableStateOf(false) }
+    val day = d.forDay; val other = day < d.today.minusDays(1)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        @Composable
+        fun chip(text: String, on: Boolean, icon: ImageVector? = null, onClick: () -> Unit) = Row(
+            Modifier.height(44.dp).tile(if (on) s.accent else if (s.dark) s.soft else s.card, 22, text, onClick).padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+        ) { val c = if (on) s.onAccent else s.ink; if (icon != null) Ic(icon, 20, c); T(text, 15.5, c, FontWeight.Bold, lines = 1) }
+        chip("Heute", day == d.today) { acts.chooseDay(d.today) }
+        chip("Gestern", day == d.today.minusDays(1)) { acts.chooseDay(d.today.minusDays(1)) }
+        chip(if (other) dayShort(day, d.today) else "Anderer Tag", other, Icons.Rounded.CalendarMonth) { open = true }
+    }
+    if (open) de.healthbuddy.app.ui.DayDialog(day, d.today, { open = false }) { open = false; acts.chooseDay(it) }
+}
+
 /** Weitere Wege zum Eintragen, die nicht auf den großen Tasten liegen. */
 @Composable
 internal fun MoreWays(s: Skin, d: Dash, acts: Acts) {
-    val before = d.yesterday.filter { it.mealType == d.meal || (d.meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }
+    val before = d.before.filter { it.mealType == d.meal || (d.meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }
     val list = listOfNotNull(
-        if (before.isNotEmpty()) "Wie gestern" to acts.likeYesterday else null,
+        if (before.isNotEmpty()) d.likeBefore to acts.likeYesterday else null,
         "Von Hand" to acts.manualFood, "Meine Lebensmittel" to acts.ownFoods, "Speisekarte" to acts.menuPhoto, "Galerie" to acts.gallery, "Kühlschrank" to acts.fridge,
     )
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -355,6 +375,7 @@ internal fun DayBody(s: Skin, d: Dash, acts: Acts, day: LocalDate) {
             Value(s, "Gewicht", kg?.let { "${n1(it)}" } ?: "–", if (kg == null) "nicht gewogen" else "kg") { acts.open("weight") }
         }
         if (sport.isNotEmpty()) Card(s) { sport.forEach { SportRow(s, d, it, acts, withDay = false) } }
+        SkinAdd(s, "Sport", d, day) { acts.sportOn(day) }
         DayMeals(s, d, acts, day)
     }
 }
@@ -369,8 +390,14 @@ internal fun DayMeals(s: Skin, d: Dash, acts: Acts, day: LocalDate) {
         if (foods == null) Card(s) { T(if (d.eatenOn(day) < 1) "An diesem Tag ist nichts eingetragen." else "Wird geladen …", 15.5, s.mute, FontWeight.Medium) }
         else if (foods.isEmpty() && day != d.today) Card(s) { T("An diesem Tag ist nichts eingetragen.", 15.5, s.mute, FontWeight.Medium) }
         else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SLOTS.forEach { Meal(s, d, acts, day, it, foods) } }
+        if (day != d.today) Box(Modifier.padding(top = 8.dp)) { SkinAdd(s, "Essen", d, day) { acts.eatOn(de.healthbuddy.app.ui.firstMissingMeal(foods.orEmpty()), day) } }
     }
 }
+
+/** „Essen nachtragen“, heute „Sport eintragen“. */
+@Composable
+internal fun SkinAdd(s: Skin, what: String, d: Dash, day: LocalDate, onClick: () -> Unit) =
+    WideButton("$what ${if (day == d.today) "eintragen" else "nachtragen"}", 50, s.radius, s.accent, s.onAccent, Modifier, Icons.Rounded.Add, 17, FontWeight.Bold, onClick)
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Value(s: Skin, label: String, value: String, sub: String, onClick: () -> Unit) =
@@ -390,7 +417,7 @@ private fun Meal(s: Skin, d: Dash, acts: Acts, day: LocalDate, slot: Slot, all: 
                 val prot = if (slot.type == MealType.MEAL_TYPE_SNACK) "${n0(items.sumOf { it.proteinG })} g Eiweiß" else "${n0(items.sumOf { it.proteinG })} von ${n0(Protein.mealTarget(d.proteinGoal))} g Eiweiß"
                 if (!d.simple) T("${n0(items.sumOf { it.kcal })} von ${n0(d.budgetOn(day) * slot.share)} kcal, $prot", 14, s.mute, FontWeight.Medium, lines = 1)
             }
-            if (now) IconBox(Icons.Rounded.Add, "${slot.label} eintragen", 40, 20, if (s.dark) s.soft else s.ink.copy(alpha = .08f), s.ink, 23) { acts.eat(slot.type) }
+            IconBox(Icons.Rounded.Add, "${slot.label} ${if (now) "eintragen" else "nachtragen"}", 40, 20, if (s.dark) s.soft else s.ink.copy(alpha = .08f), s.ink, 23) { if (now) acts.eat(slot.type) else acts.eatOn(slot.type, day) }
         }
         items.forEach { f ->
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (f.ownEntry) Modifier.tile(Color.Transparent, 8, "${f.name} ändern") { acts.editFood(f) } else Modifier), verticalAlignment = Alignment.CenterVertically) {

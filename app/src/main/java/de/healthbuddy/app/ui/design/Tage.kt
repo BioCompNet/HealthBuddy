@@ -180,6 +180,7 @@ internal fun Workouts(d: Dash, acts: Acts, day: LocalDate) {
 @Composable
 private fun SportDay(d: Dash, acts: Acts, day: LocalDate) {
     Workouts(d, acts, day)
+    SkinAdd(skin, "Sport", d, day) { acts.sportOn(day) }
     val s = d.stepsOn(day); val a = if (day == d.today) d.activeKcal else d.totals(day)?.activeKcal ?: 0.0
     Pair2 {
         Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.AutoMirrored.Rounded.DirectionsWalk, "Schritte", if (s > 0) n0(s.toDouble()) else "–", if (s >= d.stepGoal) "Ziel erreicht" else "von ${n0(d.stepGoal.toDouble())}", onClick = acts.stepsInfo) }

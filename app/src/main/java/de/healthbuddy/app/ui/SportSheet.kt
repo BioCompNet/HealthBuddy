@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import de.healthbuddy.app.sport.Stroke
 import de.healthbuddy.app.sport.Sport
 import de.healthbuddy.app.sport.SportCatalog
 import de.healthbuddy.app.sport.SportGroup
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /** Farben je Gruppe, damit die Kacheln bunt, aber geordnet wirken. */
@@ -88,12 +90,13 @@ fun WorkoutDialog(
     initialIntensity: Intensity? = null,
     initialDetail: SportDetail = SportDetail(),
     restKcalPerDay: Double? = null,
+    initialDay: LocalDate = LocalDate.now(),
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         SportSheet(
             onDismiss, onSave, existing, weightKg, recentKeys, strengthDone, strengthGoal, Modifier.padding(horizontal = 14.dp),
             initialSport = initialSport, initialMinutes = initialMinutes, initialIntensity = initialIntensity,
-            initialDetail = initialDetail, restKcalPerDay = restKcalPerDay,
+            initialDetail = initialDetail, restKcalPerDay = restKcalPerDay, initialDay = initialDay,
         )
     }
 }
@@ -116,7 +119,14 @@ internal fun SportSheet(
     initialDetail: SportDetail = SportDetail(),
     restKcalPerDay: Double? = null,
     maxHeight: androidx.compose.ui.unit.Dp = 700.dp,
+    initialDay: LocalDate = LocalDate.now(),
 ) {
+    val today = remember { LocalDate.now() }
+    var day by remember { mutableStateOf(initialDay) }
+    val days = LocalEntryDays.current
+    // Trainings des gewählten Tages, damit nichts doppelt zählt
+    LaunchedEffect(day) { if (day != today) days.need(day) }
+    val there = if (day == today) existing else days.workouts(day)
     var sport by remember { mutableStateOf(initialSport) }
     var query by remember { mutableStateOf("") }
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
@@ -128,6 +138,7 @@ internal fun SportSheet(
                     "Jede Bewegung zählt, auch zehn Minuten. 💪",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                DayPills(day, SPORT_DAY, Modifier.padding(top = 10.dp), today) { day = it }
                 Spacer(Modifier.height(12.dp))
                 // Schnellwahl: große Kacheln, die man ohne Suchen trifft
                 SportCatalog.quick(recentKeys).chunked(2).forEachIndexed { r, row ->
@@ -160,10 +171,10 @@ internal fun SportSheet(
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Schließen") }
             } else {
                 SportDetails(
-                    s, onBack = { sport = null }, onDismiss, onSave, existing, weightKg, strengthDone, strengthGoal, now,
+                    s, onBack = { sport = null }, onDismiss, onSave, there, weightKg, strengthDone, strengthGoal, now,
                     // Vorgaben aus der Spracheingabe nur für die erkannte Sportart
                     initialMinutes.takeIf { s == initialSport }, initialIntensity.takeIf { s == initialSport },
-                    if (s == initialSport) initialDetail else SportDetail(), restKcalPerDay,
+                    if (s == initialSport) initialDetail else SportDetail(), restKcalPerDay, day, today, { day = it },
                 )
             }
         }
@@ -217,12 +228,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     initialIntensity: Intensity? = null,
     initialDetail: SportDetail = SportDetail(),
     restKcalPerDay: Double? = null,
+    day: LocalDate,
+    today: LocalDate,
+    onDay: (LocalDate) -> Unit,
 ) {
+    val past = day != today
     var minutesText by remember { mutableStateOf((initialMinutes ?: 45L).toString()) }
     var intensity by remember { mutableStateOf(initialIntensity ?: Intensity.MEDIUM) }
     var kcalText by remember { mutableStateOf("") }
     var earlier by remember { mutableStateOf(false) }
     var startText by remember { mutableStateOf("") }
+    var pastText by remember { mutableStateOf(USUAL_START) }
     val minutes = minutesText.trim().toLongOrNull()?.takeIf { it in 1..600 }
     var speedText by remember { mutableStateOf(initialDetail.speedKmh?.let(::num) ?: "") }
     var inclineText by remember { mutableStateOf(initialDetail.inclinePct?.let(::num) ?: "") }
@@ -246,7 +262,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     val kcalOwn = if (kcalText.isBlank()) null else parseKcal(kcalText)
     val zone = java.time.ZoneId.systemDefault()
     // Standard: "gerade fertig", also Beginn = jetzt − Dauer; sonst eigene Uhrzeit
-    val startInstant: java.time.Instant? = if (!earlier) {
+    val startInstant: java.time.Instant? = if (past) parseTime(pastText)?.let { day.atTime(it).atZone(zone).toInstant() }
+    else if (!earlier) {
         java.time.Instant.now().minusSeconds((minutes ?: 0) * 60)
     } else parseTime(startText)?.let {
         val t = java.time.LocalDate.now().atTime(it).atZone(zone).toInstant()
@@ -254,10 +271,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     }
     val endInstant = startInstant?.plusSeconds((minutes ?: 0) * 60)
     val endsInFuture = endInstant != null && endInstant.isAfter(java.time.Instant.now().plusSeconds(60))
-    val movedToYesterday = earlier && startInstant != null && startInstant.atZone(zone).toLocalDate().isBefore(java.time.LocalDate.now())
+    val movedToYesterday = !past && earlier && startInstant != null && startInstant.atZone(zone).toLocalDate().isBefore(java.time.LocalDate.now())
     val overlap = if (startInstant != null && endInstant != null) existing.firstOrNull {
         !it.ownEntry && it.start.isBefore(endInstant) && it.end.isAfter(startInstant)
     } else null
+    // Gleiche Zeit, gleiche Sportart oder gleiche Gruppe („Krafttraining“ und „Gym“): nachfragen, ob es dasselbe ist
+    val same = overlap ?: existing.filter { !it.ownEntry }.let { l -> l.firstOrNull { it.exerciseType == s.type } ?: l.firstOrNull { SportCatalog.byType(it.exerciseType)?.group == s.group } }
+    var another by remember(day) { mutableStateOf(false) }
     // Hat die Uhr das Training schon, keine zweiten kcal schreiben (sonst doppelt)
     val kcalToSave = if (overlap != null) null else kcalOwn ?: estimate
     val (a, b) = groupColors(s.group)
@@ -284,6 +304,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
             contentAlignment = Alignment.Center,
         ) { Text("ändern", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
     }
+
+    DayPills(day, a, Modifier.padding(top = 12.dp), today, onDay)
+    if (same != null && !another) SameTraining(same, zone, a, onSame = onDismiss) { another = true }
 
     Label("Wie lange?")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -324,7 +347,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     }
 
     Label("Wann?")
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    if (past) OutlinedTextField(
+        pastText, { pastText = it }, singleLine = true, modifier = Modifier.width(150.dp),
+        label = { Text("Beginn") }, isError = startInstant == null,
+    ) else Row(verticalAlignment = Alignment.CenterVertically) {
         Pill("Gerade fertig", selected = !earlier, color = a) { earlier = false }
         Spacer(Modifier.width(6.dp))
         Pill("Früher", selected = earlier, color = a) {
@@ -383,11 +409,29 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (minutes != null) "${s.emoji}  $minutes min ${s.name} eintragen" else "Eintragen",
+            if (minutes == null) "Eintragen" else if (past) "${s.emoji}  " + forDay(day, "$minutes min eintragen", today) else "${s.emoji}  $minutes min ${s.name} eintragen",
             color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp, textAlign = TextAlign.Center,
         )
     }
     TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Abbrechen") }
+}
+
+/** Übliche Uhrzeit beim Nachtragen; lässt sich ändern. */
+private const val USUAL_START = "18:00"
+private val SPORT_DAY = Color(0xFF8E7BEF)
+
+/** Die Uhr hat an dem Tag schon etwas Passendes: einmal nachfragen, damit es nicht doppelt zählt. */
+@Composable
+private fun SameTraining(w: WorkoutEntry, zone: java.time.ZoneId, color: Color, onSame: () -> Unit, onOther: () -> Unit) = Column(
+    Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.14f)).padding(14.dp),
+) {
+    Text("⌚ Schon aufgezeichnet", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    Text("${w.title}, ${w.start.atZone(zone).format(hm)} Uhr, ${java.time.Duration.between(w.start, w.end).toMinutes()} min", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 2.dp))
+    Text("Ist es dasselbe Training? Dann zählt es schon.", fontSize = 13.sp)
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill("Ja, dasselbe", selected = true, color = color, onClick = onSame)
+        Pill("Nein, ein weiteres", selected = false, color = color, onClick = onOther)
+    }
 }
 
 @Composable

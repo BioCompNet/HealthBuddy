@@ -270,9 +270,10 @@ private fun CkFood(d: Dash, acts: Acts) {
     val submit = { if (query.isNotBlank()) { acts.search(query); sel = items.size; typed = ""; query = "" } }
     Page(Bg, gap = 11, bottom = { if (items.isNotEmpty()) WideButton("Eintragen", 64, 20, Lime, Bg, size = 21, onClick = acts.saveBasket) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T("${HealthConnectManager.mealName(d.meal)}, ${if (d.basket.isEmpty) clock(d.now) else clock(java.time.Instant.ofEpochMilli(d.basket.at))}", 19, Mute, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 8.dp), lines = 1)
+            T("${HealthConnectManager.mealName(d.meal)}, ${if (d.basket.isEmpty) (if (d.forDay == d.today) clock(d.now) else clock(de.healthbuddy.app.food.EntryDay.usualTime(d.meal))) else clock(java.time.Instant.ofEpochMilli(d.basket.at))}", 19, Mute, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 8.dp), lines = 1)
             IconBox(Icons.Rounded.Close, "Schließen", 44, 14, Color.Transparent, Color.White, 28, onClick = acts.back)
         }
+        EntryDayRow(DARK_SKIN, d, acts)
         Row(Modifier.fillMaxWidth().height(60.dp).border(2.dp, Lime, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Ic(Icons.Rounded.Search, 25)
             Line(query, { query = it }, "lachs 150 kartoffeln 250 salat", Color.White, Mute, 18, Modifier.weight(1f).padding(horizontal = 9.dp), onDone = submit)
@@ -315,8 +316,8 @@ private fun CkFood(d: Dash, acts: Acts) {
                 }
             }
             if (!d.simple) C { Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                val after = d.left - d.basket.kcal
-                listOf(Triple("Zusammen", n0(d.basket.kcal), Color.White), Triple(if (after >= 0) "Danach frei" else "Über Plan", n0(kotlin.math.abs(after)), Lime), Triple("Eiweiß heute", "${n0(d.protein + d.basket.proteinG)} g", Orange)).forEach { (t, v, c) ->
+                val after = d.afterLeft
+                listOf(Triple("Zusammen", n0(d.basket.kcal), Color.White), Triple(if (after >= 0) "Danach frei" else "Über Plan", n0(kotlin.math.abs(after)), Lime), Triple(if (d.forDay == d.today) "Eiweiß heute" else "Eiweiß am Tag", "${n0(d.proteinOn(d.forDay) + d.basket.proteinG)} g", Orange)).forEach { (t, v, c) ->
                     Column { T(t, 15, Mute); T(v, 29, c, FontWeight.Bold) }
                 }
             } }

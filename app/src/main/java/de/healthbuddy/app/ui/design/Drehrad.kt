@@ -298,6 +298,7 @@ private fun DrFood(d: Dash, acts: Acts) {
                 T(HealthConnectManager.mealName(d.meal), 23, weight = FontWeight.Bold, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp))
                 IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.Transparent, Ink, 30, onClick = acts.back)
             }
+            if (d.forDay != d.today) EntryDayRow(WHEEL_SKIN, d, acts)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items.forEachIndexed { n, it ->
                     val x = remember(it) { Amounts(it.food) }
@@ -329,6 +330,7 @@ private fun DrPlus(d: Dash, acts: Acts, onDone: () -> Unit, onClose: () -> Unit)
     val send = { if (q.isNotBlank()) { acts.search(q); q = ""; onDone() } }
     Frame(Sand, 11, wheel = { Wheel(WAYS, way, { way = it }, WAYS[way].icon, WAYS[way].label, { run(way) }, onTap = { way = it; run(it) }) }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { T(HealthConnectManager.mealName(d.meal), 23, weight = FontWeight.Bold, modifier = Modifier.weight(1f)); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.Transparent, Ink, 30, onClick = onClose) }
+        EntryDayRow(WHEEL_SKIN, d, acts)
         if (typing) Row(Modifier.fillMaxWidth().height(60.dp).tile(Color.White, 30).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Line(q, { q = it }, "Lachs 150, Kartoffeln 250", Ink, Ink.copy(alpha = .6f), 18, Modifier.weight(1f), onDone = send)
             IconBox(Icons.AutoMirrored.Rounded.Send, "Dazulegen", 44, 22, Ink, Color.White, 24, onClick = send)

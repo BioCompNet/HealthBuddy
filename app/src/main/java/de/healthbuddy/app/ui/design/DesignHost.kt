@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,15 +105,20 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
     val ideas = remember(vm.summary, vm.recipes, vm.favorites, vm.recentFoods) { vm.suggestions() }
     val build = remember { Regex("Build \\d+").find(de.healthbuddy.app.ui.appVersionText(context))?.value ?: "" }
     val d = dashOf(vm, home, ideas, hooks, build)
+    // Essensseite verlassen: das nächste Mal wieder für heute
+    LaunchedEffect(page) { if (!onFoodPage(vm) && vm.quickMeal == null) vm.endEntry() }
     // Sagen, Foto und Scan gehören auf der Essensseite zur offenen Mahlzeit, sonst zu keiner
-    val meal = { vm.pendingMealType = if (onFoodPage(vm)) d.meal else null }
+    val meal = { if (onFoodPage(vm)) vm.pendingMealType = d.meal else vm.forgetMeal() }
     val acts = Acts(
-        open = { p -> if (p == "food") openFoodPage(vm, HealthConnectManager.guessMealType()) else { if (p == "other") vm.designMeal = androidx.health.connect.client.records.MealType.MEAL_TYPE_DINNER; vm.openDetail("d:$p") } },
+        open = { p -> if (p == "food") { vm.endEntry(); openFoodPage(vm, HealthConnectManager.guessMealType()) } else { if (p == "other") vm.designMeal = androidx.health.connect.client.records.MealType.MEAL_TYPE_DINNER; vm.openDetail("d:$p") } },
         back = { if (vm.canGoBack) vm.back() else vm.openTab(0) },
         classic = { vm.openDetail(it) },
         tab = { t, s -> vm.jumpTo(t, s) },
         menu = { menu = true },
         eat = { vm.openQuickAdd(it) },
+        eatOn = { m, day -> vm.openQuickAdd(m, day) },
+        sportOn = { vm.sportDay = it },
+        chooseDay = vm::chooseDay,
         speak = { meal(); actions.speak() },
         camera = { meal(); actions.camera() },
         scan = { meal(); startBarcodeScan(context) { code -> vm.scanned(code) } },
@@ -139,7 +145,7 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
         editFood = hooks.editFood,
         deleteFood = { vm.deleteFood(it) },
         needDay = { vm.needDay(it) },
-        likeYesterday = { vm.collect(vm.yesterdayFoods.filter { it.mealType == d.meal || (d.meal == 4 && it.mealType == 0) }.map { it.asTemplate() }, d.meal) },
+        likeYesterday = { vm.collect(vm.beforeFoods.filter { it.mealType == d.meal || (d.meal == 4 && it.mealType == 0) }.map { it.asTemplate() }, d.meal) },
         manualFood = { hooks.manual(d.meal) },
         ownFoods = { hooks.ownFoods(d.meal) },
         menuPhoto = { vm.menuMeal = d.meal; actions.menuCamera() },
@@ -183,7 +189,7 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
         MenuCard(d.teen, onClose = { menu = false }, onDesign = { menu = false; vm.chooseDesign(it) }, onPick = { menu = false
             when (it) {
                 "history" -> vm.jumpTo(1); "body" -> if (AppTheme.design == AppDesign.KACHELRAD || AppTheme.design == AppDesign.DREHRAD) vm.openDetail("d:body") else vm.jumpTo(2); "settings" -> vm.jumpTo(3); "own" -> hooks.ownFoods(HealthConnectManager.guessMealType()); "recipes" -> hooks.recipes(HealthConnectManager.guessMealType())
-                "ideas" -> vm.suggestOpen = true; "fridge" -> actions.fridgeCamera(); "gallery" -> { vm.pendingMealType = null; actions.gallery() }
+                "ideas" -> vm.suggestOpen = true; "fridge" -> actions.fridgeCamera(); "gallery" -> { vm.forgetMeal(); actions.gallery() }
                 "days" -> vm.openDetail("d:day:${LocalDate.now().minusDays(1)}"); "trainings" -> vm.openDetail("d:trainings"); "nights" -> vm.openDetail("d:nights")
                 "refresh" -> vm.resync(actions.requestHealthPermissions)
                 else -> vm.openDetail(it)
@@ -224,7 +230,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         startKg = p.startWeightKg.toDouble(), targetKg = p.targetWeightKg.toDouble(), trend = vm.trend, readiness = vm.readiness, illness = vm.illness,
         sleep = vm.sleepReport?.takeIf { s.sleepMinutes == null || it.night.date == today }, sport = vm.sportReport, trainings = vm.trainings, pulse = vm.dayPulse, history = vm.history, credit = vm.creditByDay, week = vm.week, streak = home.streak.days, jokers = home.streak.jokersLeft,
         medal = home.milestone?.let { m -> if (m.goalReached) "Ziel erreicht" to "ab jetzt halten" else "noch ${n1(m.remainingKg)} kg" to "bis zur Medaille" }, step = home.step, stepDone = home.stepDone,
-        activeKcal = s.activeBurnedKcal, activeGoal = p.activeGoalKcal, nights = vm.nights, days = vm.dayCache, yesterday = vm.yesterdayFoods, writes = vm.writes,
+        activeKcal = s.activeBurnedKcal, activeGoal = p.activeGoalKcal, nights = vm.nights, days = vm.dayCache, yesterday = vm.yesterdayFoods, entryDay = vm.entryDay, before = vm.beforeFoods, writes = vm.writes,
         strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, enduranceMin = vm.enduranceWeek, enduranceGoal = p.enduranceMinutesGoal,
         often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
         basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),

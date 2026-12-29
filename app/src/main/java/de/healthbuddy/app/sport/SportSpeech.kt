@@ -1,7 +1,7 @@
 package de.healthbuddy.app.sport
 
 /** Was aus einem gesprochenen Satz über Sport herausgelesen wurde. */
-data class SpokenSport(val sport: Sport, val minutes: Long?, val intensity: Intensity?, val detail: SportDetail = SportDetail())
+data class SpokenSport(val sport: Sport, val minutes: Long?, val intensity: Intensity?, val detail: SportDetail = SportDetail(), /** genannter oder offener Tag, null = heute */ val day: java.time.LocalDate? = null)
 
 /**
  * Erkennt Sport in gesprochenen oder getippten Sätzen wie „30 Minuten geschwommen“ oder

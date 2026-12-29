@@ -69,11 +69,10 @@ internal fun parseGrams(t: String): Double? =
 internal fun mealMeansYesterday(time: java.time.LocalTime, now: java.time.LocalTime = java.time.LocalTime.now()): Boolean =
     now.hour < 5 && time.hour >= 18
 
-/** Zeitpunkt aus Heute/Gestern und Uhrzeit (siehe [mealMeansYesterday]). */
-internal fun mealInstant(yesterday: Boolean, time: java.time.LocalTime, today: java.time.LocalDate = java.time.LocalDate.now()): java.time.Instant {
-    val zone = java.time.ZoneId.systemDefault()
-    val day = if (yesterday || (today == java.time.LocalDate.now() && mealMeansYesterday(time))) today.minusDays(1) else today
-    return day.atTime(time).atZone(zone).toInstant()
+/** Zeitpunkt aus Tag und Uhrzeit; bei heute gilt [mealMeansYesterday]. */
+internal fun mealInstant(day: java.time.LocalDate, time: java.time.LocalTime): java.time.Instant {
+    val real = if (day == java.time.LocalDate.now() && mealMeansYesterday(time)) day.minusDays(1) else day
+    return real.atTime(time).atZone(java.time.ZoneId.systemDefault()).toInstant()
 }
 
 /** Liest "7", "7:30" oder "07.30" als Uhrzeit. */
@@ -93,15 +92,13 @@ private val mealChoices = listOf(
     androidx.health.connect.client.records.MealType.MEAL_TYPE_SNACK to "🍎 Snack",
 )
 
-/** Mahlzeit, Heute/Gestern und Uhrzeit (gemeinsam für Hand-Eintrag und KI-Ergebnis). */
+/** Mahlzeit, Tag und Uhrzeit (gemeinsam für Hand-Eintrag und KI-Ergebnis). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun MealTimePicker(
     meal: Int, onMeal: (Int) -> Unit,
-    yesterday: Boolean, onYesterday: (Boolean) -> Unit,
+    day: java.time.LocalDate, onDay: (java.time.LocalDate) -> Unit,
     time: String, onTime: (String) -> Unit,
-    /** Beim Ändern älterer Einträge steht hier deren Datum. */
-    pastLabel: String = "Gestern",
 ) {
     androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
@@ -110,16 +107,13 @@ internal fun MealTimePicker(
     ) {
         mealChoices.forEach { (t, l) -> Pill(l, selected = meal == t, color = Palette.Food) { onMeal(t) } }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-        Pill("Heute", selected = !yesterday, color = Palette.Food) { onYesterday(false) }
-        Spacer(Modifier.width(6.dp))
-        Pill(pastLabel, selected = yesterday, color = Palette.Food) { onYesterday(true) }
-        Spacer(Modifier.width(8.dp))
+    DayPills(day, Palette.Food, Modifier.padding(top = 8.dp), onDay = onDay)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         val t = parseTime(time)
         OutlinedTextField(
             time, onTime, singleLine = true, isError = t == null,
-            label = { Text(if (!yesterday && t != null && mealMeansYesterday(t)) "Uhrzeit (gestern)" else "Uhrzeit") },
-            modifier = Modifier.width(110.dp),
+            label = { Text(if (day == java.time.LocalDate.now() && t != null && mealMeansYesterday(t)) "Uhrzeit (gestern)" else "Uhrzeit") },
+            modifier = Modifier.width(150.dp),
         )
     }
 }
@@ -182,7 +176,7 @@ internal fun FoodSheet(
                 ?: mealType ?: HealthConnectManager.guessMealType(),
         )
     }
-    var yesterday by remember { mutableStateOf(startTime?.toLocalDate()?.isBefore(today) == true) }
+    var day by remember { mutableStateOf(startTime?.toLocalDate() ?: today) }
     var time by remember { mutableStateOf((startTime?.toLocalTime() ?: java.time.LocalTime.now()).format(hm)) }
     var sugar by remember { mutableStateOf(initial?.sugarG?.takeIf { it > 0 }?.let { "%.0f".format(it) } ?: "") }
     var more by remember { mutableStateOf(carbs.isNotEmpty() || fat.isNotEmpty() || sugar.isNotEmpty()) }
@@ -429,11 +423,10 @@ internal fun FoodSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val m = mealChoices.firstOrNull { it.first == meal }?.second ?: "🍽️ Essen"
-                Text("$m · ${if (yesterday) "Gestern" else "Heute"} · $time", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                Text("$m · ${dayText(day, today)} · $time", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
                 Text("Ändern", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
             } else MealTimePicker(
-                meal, { meal = it }, yesterday, { yesterday = it }, time, { time = it },
-                pastLabel = startTime?.toLocalDate()?.takeIf { it.isBefore(today.minusDays(1)) }?.let { "${it.dayOfMonth}.${it.monthValue}." } ?: "Gestern",
+                meal, { meal = it }, day, { day = it }, time, { time = it },
             )
             if (labelOpen && onSaveOwn != null) Row(
                 Modifier.fillMaxWidth().padding(top = 6.dp).clickable { keepFood = !keepFood }, verticalAlignment = Alignment.CenterVertically,
@@ -449,7 +442,7 @@ internal fun FoodSheet(
             }
             }
             val buttonLabel = buildString {
-                append(collect ?: if (isNew) "Eintragen" else "Speichern")
+                append(collect ?: if (isNew) forDay(day, "Eintragen", today) else "Speichern")
                 kcalValue?.let { append(" · ${it.roundToInt()} kcal") }
             }
             androidx.compose.foundation.layout.Box(
@@ -460,11 +453,7 @@ internal fun FoodSheet(
                         else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFC9CDD6), Color(0xFFC9CDD6))),
                     )
                     .clickable(enabled = ok) {
-                        // Bearbeiten: ursprünglicher Tag bleibt, solange Heute/Gestern nicht umgestellt wurde
-                        // (nur bei Einträgen von gestern; bei heutigen gilt dieselbe Regel wie beim Neu-Eintragen)
-                        val keepDay = startTime != null && startTime.toLocalDate() != today && yesterday == (startTime.toLocalDate().isBefore(today))
-                        val at = if (keepDay) startTime!!.toLocalDate().atTime(parsedTime ?: java.time.LocalTime.now()).atZone(zone).toInstant()
-                        else mealInstant(yesterday, parsedTime ?: java.time.LocalTime.now(), today)
+                        val at = mealInstant(day, parsedTime ?: java.time.LocalTime.now())
                         // Portion im Namen merken ("Käse, 2 Scheiben"), damit man es im Tagebuch sieht
                         val finalName = when {
                             byPortion && unit != null -> de.healthbuddy.app.food.AmountEdit.label(name.trim(), count, unit)

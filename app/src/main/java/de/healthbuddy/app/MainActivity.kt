@@ -150,6 +150,12 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.runtime.CompositionLocalProvider(de.healthbuddy.app.ui.LocalAvatarProfile provides avatar) {
                 // erst zuhören, Foto oder geteiltes Bild, dann die Frage nach dem Update
                 de.healthbuddy.app.ui.AskForUpdate(vm, ready = startAction == null)
+                val days = de.healthbuddy.app.ui.EntryDays(
+                    food = vm.loggedDays + vm.history.filter { it.eatenKcal > 0 }.map { it.date },
+                    sport = vm.creditByDay.filter { it.value > 0 }.keys + vm.trainings.map { it.start.toLocalDate() },
+                    workouts = { vm.dayCache[it]?.workouts.orEmpty() }, need = vm::needDay,
+                )
+                androidx.compose.runtime.CompositionLocalProvider(de.healthbuddy.app.ui.LocalEntryDays provides days) {
                 MainScreen(
                     vm = vm,
                     actions = ScreenActions(
@@ -169,6 +175,7 @@ class MainActivity : ComponentActivity() {
                         photoGallery = { photoGalleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     ),
                 )
+                }
                 }
             }
         }

@@ -173,6 +173,13 @@ class DesignShotTest {
     /** Beim Umbauen und die Tage je Bereich. */
     @Test fun tage() = listOf(AppDesign.KACHELRAD, AppDesign.DREHRAD).forEach { x -> pages(x, listOf("FOOD", "SPORT", "SLEEP", "BODY").flatMap { a -> listOf("day@$a:2026-12-27", "day@$a:2026-12-28") }.map { it to full }); AppTheme.design = x; listOf("FOOD", "SPORT", "SLEEP", "BODY").forEach { a -> shot("tage_leer_${x.name.lowercase()}_$a") { DesignPage(x, "day@$a:2026-12-28", dash(false), Acts()) } } }
 
+    /** Essensseite für einen vergangenen Tag, leer und mit Gesammeltem. */
+    @Test fun nachtragen() = AppDesign.entries.drop(1).forEach { x -> AppTheme.design = x
+        val past = full.copy(entryDay = full.today.minusDays(2), before = full.yesterday, meal = 3)
+        shot("nachtragen_${x.name.lowercase()}_leer") { DesignPage(x, "food", past, Acts()) }
+        shot("nachtragen_${x.name.lowercase()}_korb") { DesignPage(x, "food", past.copy(basket = collected), Acts()) }
+    }
+
     @Test fun drehrad_koerper() = pages(AppDesign.DREHRAD, listOf("measure:WAIST", "forecast", "stats").map { it to full })
 
     /** Körper ohne Messungen, mit wenigen, ohne Ziel und für Jugendliche. */

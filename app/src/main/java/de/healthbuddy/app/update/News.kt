@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("nachtragen", dec(29), "⏪", "Essen und Sport nachtragen", "Beim Eintragen wählst du oben heute, gestern oder einen Tag aus dem Kalender, für Sagen, Foto, Scan und Suche. Hat die Uhr das Training schon, fragt die App nach."),
         NewsItem("kachelgroessen", dec(29), "🧩", "Größere Kachel, mehr Info", "Klein zeigt nur das Wichtigste. Hoch, breit oder groß kommen Schlafphasen, Wochenbalken, Mahlzeiten und mehr dazu, im Kachelrad und in den Bausteinen.", NewsTarget.DESIGN),
         NewsItem("kacheln-halten", dec(29), "👆", "Kacheln direkt verschieben", "Halte eine Kachel gedrückt und zieh sie an ihren Platz. Die Größe wählst du danach unten.", NewsTarget.DESIGN),
         NewsItem("tage-am-rad", dec(29), "🗂️", "Rad halten zeigt die Tage", "Halte Essen, Sport, Schlaf oder Körper auf dem Rad gedrückt: Du blätterst durch genau diese Tage, mit zwei Wochen als Übersicht.", NewsTarget.DESIGN),

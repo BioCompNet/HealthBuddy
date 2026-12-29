@@ -522,6 +522,49 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         health.addFood(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, mealType ?: HealthConnectManager.guessMealType(), sugarG = t.sugarG)
     }
 
+    // ---- Für welchen Tag wird eingetragen? ----
+    private var chosenDay by mutableStateOf<java.time.LocalDate?>(null)
+    /** Tag für alles aus den Eintragen-Fenstern; liegt schon etwas im Korb, gilt dessen Tag. */
+    val entryDay: java.time.LocalDate
+        get() = if (!basket.isEmpty) de.healthbuddy.app.food.EntryDay.of(basket.at) else chosenDay ?: java.time.LocalDate.now()
+
+    /** Tag wählen, auch für schon Gesammeltes. Kommende Tage gibt es nicht. */
+    fun chooseDay(day: java.time.LocalDate) {
+        val today = java.time.LocalDate.now()
+        val to = minOf(day, today)
+        val from = entryDay
+        chosenDay = to.takeIf { it != today }
+        if (!basket.isEmpty && to != from) {
+            val at = when {
+                to == today -> java.time.Instant.now()
+                from == today -> de.healthbuddy.app.food.EntryDay.usual(to, basket.meal)
+                else -> de.healthbuddy.app.food.EntryDay.at(to, java.time.Instant.ofEpochMilli(basket.at).atZone(java.time.ZoneId.systemDefault()).toLocalTime())
+            }
+            changeBasket(basket.copy(at = at.toEpochMilli()))
+        }
+        if (to != today) { needDay(to); needDay(to.minusDays(1)) }
+    }
+
+    /** Eintragen verlassen: das nächste Fenster beginnt wieder bei heute. */
+    fun endEntry() { chosenDay = null }
+
+    /** Sagen, Foto oder Scan ohne offene Mahlzeit: gehört zu heute. */
+    fun forgetMeal() { pendingMealType = null; chosenDay = null }
+
+    /** Essen des Tages davor, für „Wie gestern“. */
+    val beforeFoods: List<FoodEntry>
+        get() = entryDay.let { if (it == java.time.LocalDate.now()) yesterdayFoods else dayCache[it.minusDays(1)]?.foods.orEmpty() }
+
+    /** Tag und Mahlzeit, die im gesprochenen Satz vorkamen. */
+    private var saidDay by mutableStateOf<java.time.LocalDate?>(null)
+    private var saidMeal: Int? = null
+    /** Vorauswahl im Fenster „Soll ich das eintragen?“. */
+    val analysisDay: java.time.LocalDate get() = saidDay ?: if (pendingMealType != null) entryDay else java.time.LocalDate.now()
+    val analysisMeal: Int? get() = saidMeal ?: pendingMealType
+
+    /** Sport-Fenster für einen bestimmten Tag. */
+    var sportDay by mutableStateOf<java.time.LocalDate?>(null)
+
     // ---- Mehrere Sachen sammeln, am Ende einmal bestätigen ----
     /** Mahlzeit, für die das Eintragen-Fenster offen ist. */
     var quickMeal by mutableStateOf<Int?>(null)
@@ -531,16 +574,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var basket by mutableStateOf(de.healthbuddy.app.food.Basket.fromJson(prefs.basketJson))
         private set
 
-    fun changeBasket(b: de.healthbuddy.app.food.Basket) {
+    fun changeBasket(next: de.healthbuddy.app.food.Basket) {
+        val today = java.time.LocalDate.now()
+        val day = chosenDay
+        val old = entryDay
+        // Das Erste für einen vergangenen Tag bekommt die übliche Uhrzeit der Mahlzeit
+        val b = if (basket.isEmpty && !next.isEmpty && day != null && de.healthbuddy.app.food.EntryDay.of(next.at) == today)
+            next.copy(at = de.healthbuddy.app.food.EntryDay.usual(day, next.meal).toEpochMilli()) else next
+        if (b.isEmpty && !basket.isEmpty) chosenDay = old.takeIf { it != today }
         basket = b
         prefs.basketJson = if (b.isEmpty) "" else b.toJson()
         if (b.isEmpty && basketOpen) { basketOpen = false; quickMeal = b.meal.takeIf { it != 0 } }
     }
 
     /** Eintragen-Fenster öffnen; liegt noch etwas für eine andere Mahlzeit da, zuerst das zeigen. */
-    fun openQuickAdd(meal: Int) {
-        val day = java.time.Instant.ofEpochMilli(basket.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-        if (!basket.isEmpty && (basket.meal != meal || day != java.time.LocalDate.now())) basketOpen = true else quickMeal = meal
+    fun openQuickAdd(meal: Int, day: java.time.LocalDate = java.time.LocalDate.now()) {
+        if (!basket.isEmpty && (basket.meal != meal || entryDay != day)) basketOpen = true else { chooseDay(day); quickMeal = meal }
     }
 
     /** Etwas dazulegen und zurück ins Eintragen-Fenster, bereit für das Nächste. */
@@ -560,6 +609,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun discardBasket() {
         changeBasket(de.healthbuddy.app.food.Basket())
+        chosenDay = null
         basketOpen = false
     }
 
@@ -615,10 +665,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addWorkout(type: Int, minutes: Long, kcal: Double?, start: java.time.Instant? = null) = write {
         try {
-            if (start != null) health.addWorkout(type, minutes, kcal, start) else health.addWorkout(type, minutes, kcal)
+            if (start != null) health.addWorkout(type, minutes, kcal?.takeUnless { measuredBy(start, minutes) }, start) else health.addWorkout(type, minutes, kcal)
         } finally {
             creditWrites++
         }
+    }
+
+    /** Hat an einem vergangenen Tag schon ein Gerät diese Zeit gemessen? Dann keine zweiten kcal schreiben. */
+    private suspend fun measuredBy(start: java.time.Instant, minutes: Long): Boolean {
+        val day = start.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        if (day == java.time.LocalDate.now()) return false
+        val end = start.plusSeconds(minutes * 60)
+        return loadDay(day)?.workouts.orEmpty().any { !it.ownEntry && it.start.isBefore(end) && it.end.isAfter(start) }
     }
 
     /** Eigener Ruheumsatz (Mifflin-St Jeor) für Sport-kcal; null, wenn das Profil fehlt oder unter 18. */
@@ -779,6 +837,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val toBasket = collecting
         analysis = Analysis.Idle
         pendingMealType = null
+        saidDay = null; saidMeal = null
+        if (!toBasket) chosenDay = null
         // Jedes Lebensmittel als eigener Eintrag, damit es später einzeln bearbeitet werden kann.
         val items = a.items.filter { it.name.isNotBlank() }
         if (toBasket) {
@@ -790,7 +850,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         de.healthbuddy.app.food.FoodTemplate(savedName(it), it.kcal, it.proteinG, it.carbsG, it.fatG, sugarG = it.sugarG), guessed = it.ref == null,
                     )
                 },
-                null,
+                meal,
             )
             return
         }
@@ -846,12 +906,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmReview(f: FoodEntry) =
         storeReview(reviewKeys.filterNot { it.name == f.name && kotlin.math.abs(it.time - f.time.toEpochMilli()) < 2000 })
 
-    fun dismissAnalysis() { analysis = Analysis.Idle; pendingMealType = null }
+    fun dismissAnalysis() {
+        if (!collecting) chosenDay = null
+        analysis = Analysis.Idle; pendingMealType = null; saidDay = null; saidMeal = null
+    }
 
     /** Aus der Spracheingabe erkannter Sport; öffnet den Sport-Dialog vorausgefüllt. */
     var spokenSport by mutableStateOf<de.healthbuddy.app.sport.SpokenSport?>(null)
 
     fun analyzeText(text: String, fromVoice: Boolean, ignoreLimit: Boolean = false) {
+        val said = de.healthbuddy.app.food.EntryDay.said(text)
+        saidDay = said
+        saidMeal = said?.let { de.healthbuddy.app.food.EntryDay.saidMeal(text) }
+        // auf der Essensseite wechselt sie gleich mit; schon Gesammeltes bleibt, wo es ist
+        if (said != null && collecting && basket.isEmpty) chooseDay(said)
         // „Frühstück wie gestern“: ohne KI, zum Bestätigen im gleichen Dialog
         de.healthbuddy.app.food.Yesterday.request(text)?.let { ask ->
             val m = ask.meal ?: pendingMealType ?: HealthConnectManager.guessMealType()
@@ -875,8 +943,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Sport erkennen wir lokal und ohne KI („30 Minuten geschwommen“)
         de.healthbuddy.app.sport.SportSpeech.detect(text)?.let {
-            spokenSport = it
+            spokenSport = it.copy(day = analysisDay)
             pendingMealType = null
+            saidDay = null; saidMeal = null
             return
         }
         analysis = Analysis.Running("Ich schätze „$text“ …", spoken = text)

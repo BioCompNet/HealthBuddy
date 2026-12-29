@@ -135,7 +135,7 @@ internal fun NewsPage(items: List<NewsItem>, fresh: Set<String>, initialOpen: St
 internal fun tryNews(vm: MainViewModel, context: android.content.Context, target: NewsTarget) {
     when (target) {
         NewsTarget.FRIDGE, NewsTarget.SUGGEST -> { vm.jumpTo(0); vm.suggestOpen = true }
-        NewsTarget.SCAN -> { vm.jumpTo(0); vm.pendingMealType = null; startBarcodeScan(context) { vm.scanned(it) } }
+        NewsTarget.SCAN -> { vm.jumpTo(0); vm.forgetMeal(); startBarcodeScan(context) { vm.scanned(it) } }
         NewsTarget.COACH -> vm.openDetail("coach")
         NewsTarget.DESIGN -> vm.jumpTo(3, "design")
         NewsTarget.UPDATE -> vm.jumpTo(3, "update")

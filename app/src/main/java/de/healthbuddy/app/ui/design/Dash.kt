@@ -94,6 +94,9 @@ data class Dash(
     /** Nachgeladene Vortage mit Essen und Sport. */
     val days: Map<LocalDate, DaySummary> = emptyMap(),
     val yesterday: List<FoodEntry> = emptyList(),
+    /** Tag, für den die Essensseite einträgt; null = heute. [before]: Essen des Tages davor. */
+    val entryDay: LocalDate? = null,
+    val before: List<FoodEntry> = yesterday,
     /** Zählt Änderungen, damit offene Vortage neu gelesen werden. */
     val writes: Int = 0,
     val strengthDone: Int = 0,
@@ -159,8 +162,11 @@ data class Dash(
     fun kcal(v: Double) = if (simple) "" else "${n0(v)} kcal"
     fun num(v: Double) = if (simple) "" else n0(v)
     fun gram(v: Double) = if (simple) "" else "${n0(v)} g"
+    val forDay: LocalDate get() = entryDay ?: today
+    /** Rest des Tages, für den eingetragen wird, nach dem Gesammelten. */
+    val afterLeft: Double get() = (if (forDay == today) left else budgetOn(forDay) - eatenOn(forDay)) - basket.kcal
     /** Was nach dem Gesammelten noch frei ist: „danach 420 kcal frei“. */
-    val afterText: String get() = if (simple) "" else (left - basket.kcal).let { l -> if (l >= 0) "danach ${n0(l)} kcal frei" else "danach ${n0(-l)} kcal über Plan" }
+    val afterText: String get() = if (simple) "" else afterLeft.let { l -> if (l >= 0) "danach ${n0(l)} kcal frei" else "danach ${n0(-l)} kcal über Plan" }
 
     val kg get() = weights.lastOrNull()?.second
     val start get() = startKg.takeIf { it > 0 } ?: weights.firstOrNull()?.second
@@ -210,6 +216,11 @@ data class Acts(
     val menu: () -> Unit = {},
     /** Essen für eine Mahlzeit eintragen. */
     val eat: (Int) -> Unit = {},
+    /** Essen und Sport für einen vergangenen Tag nachtragen. */
+    val eatOn: (Int, LocalDate) -> Unit = { _, _ -> },
+    val sportOn: (LocalDate) -> Unit = {},
+    /** Tag der offenen Essensseite ändern. */
+    val chooseDay: (LocalDate) -> Unit = {},
     val speak: () -> Unit = {},
     val camera: () -> Unit = {},
     val scan: () -> Unit = {},
