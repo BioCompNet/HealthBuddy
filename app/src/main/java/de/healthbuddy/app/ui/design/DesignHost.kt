@@ -56,6 +56,7 @@ import de.healthbuddy.app.ui.AppDesign
 import de.healthbuddy.app.ui.AppTheme
 import de.healthbuddy.app.ui.InfoWindow
 import de.healthbuddy.app.ui.ScreenActions
+import de.healthbuddy.app.ui.asTemplate
 import de.healthbuddy.app.ui.SheetDialog
 import de.healthbuddy.app.ui.startBarcodeScan
 import java.time.LocalDate
