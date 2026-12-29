@@ -148,7 +148,7 @@ private fun KrHome(page: String, d: Dash, acts: Acts) {
         NoticeStrip(d, Color.White, Ink, 22)
         if (at == Area.COACH) Answer(d, acts)
         if (shown.tiles.isEmpty()) Box(Modifier.fillMaxWidth().height(cell().dp)) { Kachel(Color.White, Icons.Rounded.DashboardCustomize, "Noch keine Kacheln", sub = if (edit) "Mit dem Plus holst du dir welche vom Rad." else "Tippe hier und hol dir welche vom Rad.", subLines = 2, onClick = { begin(null) }) }
-        TileBoard(shown, edit, chosen, port, cell(), Ink, RAD_STYLE.radius, RAD_WHEEL.height - 20, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { k, to -> save(board.move(k, to)) }, name = { it.label }) { BrickBody(it, at, d, acts) { a -> at = a } }
+        TileBoard(shown, edit, chosen, port, cell(), Ink, RAD_STYLE.radius, RAD_WHEEL.height - 20, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { save(board.like(it)) }, name = { it.label }) { BrickBody(it, at, d, acts) { a -> at = a } }
         if (edit) T(if (picked != null) "Dreh am Rad für die Größe. Je größer die Kachel, desto mehr zeigt sie." else if (rest.isEmpty()) "Tippe eine Kachel an für die Größe, halte sie zum Verschieben." else "Tippe eine Kachel an für die Größe, halte sie zum Verschieben. Mit Plus holst du die Kachel vom Rad dazu.", 15, weight = FontWeight.Medium, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp))
     }
 }

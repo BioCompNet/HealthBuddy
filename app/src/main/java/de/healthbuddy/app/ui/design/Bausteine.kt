@@ -190,7 +190,7 @@ private fun BsHome(d: Dash, acts: Acts, start: Boolean = false) {
         DayStrip(TILE_SKIN, d) { acts.open("day:$it") }
         if (board.tiles.isEmpty()) C(Color.White) { T(if (edit) "Hol dir unten eine Kachel dazu." else "Dein Brett ist leer. Tippe auf Umbauen und hol dir Kacheln.", 17) }
         CompositionLocalProvider(LocalRad provides STYLE) {
-            TileBoard(board, edit, chosen, port, cell(), Ink, STYLE.radius, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { k, to -> acts.board(board.move(k, to).toText()) }, name = { it.label }) { TileBody(it, d, acts) }
+            TileBoard(board, edit, chosen, port, cell(), Ink, STYLE.radius, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { acts.board(it.toText()) }, name = { it.label }) { TileBody(it, d, acts) }
         }
         if (!edit) Extras(TILE_SKIN, d, acts)
     }
@@ -236,7 +236,7 @@ private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
     TileKind.WEIGHT -> (d.kg?.let { "${n1(it)} kg" } ?: "–") to (if (d.targetKg > 0) "Ziel ${kgText(d.targetKg)} kg" else "")
     TileKind.SPORT -> "${n0(d.sportWeek().sum())} min" to "in 7 Tagen"
     TileKind.RECOVERY -> (d.recovery ?: "–") to (d.recoveryHint ?: "braucht Schlafdaten")
-    TileKind.FASTING -> (d.fasting?.clock?.let { "$it h" } ?: "Fasten") to (d.fasting?.let { "von ${it.goalHours} h" } ?: "Timer öffnen")
+    TileKind.FASTING -> (d.fasting?.clock?.let { "$it h" } ?: "Timer") to (d.fasting?.let { "von ${it.goalHours} h" } ?: "ansehen")
     TileKind.GOAL -> (d.trend?.forecast?.let { dayMonth(it) } ?: "offen") to (d.remaining?.let { "noch ${kgText(it)} kg" } ?: "Prognose")
     TileKind.COACH -> "Frag mich" to "kennt deine Werte"
     TileKind.COSTS -> (d.costs?.let { String.format(java.util.Locale.GERMANY, "%.2f $", it.monthUsd) } ?: "–") to "diesen Monat"

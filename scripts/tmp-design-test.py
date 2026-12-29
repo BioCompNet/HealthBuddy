@@ -98,8 +98,8 @@ BODY = [("koerper", "Körper"), ("messen", "Körper", "Messen", "drag", "Gewicht
 F["DREHRAD"] = [(f[0], *[("Gewicht" if x == "Körper" else x) for x in f[1:]]) for f in BODY]
 RAD = [("rad-essen", "rad:Essen", "shot:rad-essen-heute", "< Tag", "shot:rad-essen-gestern", "< Tag", "Sport", "shot:rad-sport", "Schlaf", "shot:rad-schlaf", "Körper", "shot:rad-koerper", "Alles"), ("rad-sport", "rad:Sport", "< Tag"), ("rad-koerper", "rad:Körper"), ("rad-zu", "rad:Sport", "<"), ("kalender-24", "rad:Essen", "24")]
 F["DREHRAD"] = [("essen-dazu", *ADD)] + RAD + [("gewicht", "Gewicht")]
-F["KACHELRAD"] = [("essen-dazu", *ADD), ("halten", "hold:Eiweiß", "board"), ("gross", "hold:Eiweiß", "Groß", "board"), ("hoch", "hold:Eiweiß", "Hoch", "board"), ("breit", "hold:Eiweiß", "Breit", "Fertig", "board"),
-  ("ziehen", "move:Gewicht:Wasser", "board"), ("ziehen-hoch", "move:Schritte:Schlaf", "Fertig", "board"), ("weg", "hold:Wasser", "Weg", "board"), ("neue", "hold:Schritte", "Neue", "shot:neue", "dazuholen", "board"), ("zurueck", "hold:Schritte", "Groß", "Zurück", "board"), ("anfang", "Umbauen", "Anfang", "Fertig", "board"),
+F["KACHELRAD"] = [("essen-dazu", *ADD), ("halten", "hold:Eiweiß", "board"), ("gross", "hold:Eiweiß", "Groß", "board", "Hoch", "board", "Breit", "Fertig", "board"),
+  ("ziehen", "move:Gewicht:Wasser", "board"), ("ziehen-hoch", "move:Schritte:Schlaf", "Fertig", "board"), ("ziehen-runter", "move:Schlaf:Eiweiß", "board"), ("weg", "hold:Wasser", "Weg", "board"), ("neue", "hold:Schritte", "Neue", "shot:neue", "dazuholen", "board"), ("zurueck", "hold:Schritte", "Groß", "Zurück", "board"), ("anfang", "Umbauen", "Anfang", "Fertig", "board"),
   ("scrollen", "up"), ("tippen", "Eiweiß"), ("zurueck-taste", "hold:Eiweiß", "<", "<")] + RAD
 F["BAUSTEINE"] = [("halten", "hold:Eiweiß", "board"), ("gross", "hold:Eiweiß", "Groß", "board"), ("breit", "hold:Eiweiß", "Breit", "Fertig", "board"), ("ziehen", "move:Schlaf:Wasser", "board"), ("weg", "hold:Wasser", "Weg", "board"), ("neue", "Umbauen", "Fasten", "board"), ("zurueck", "hold:Eiweiß", "Klein", "Zurück", "Fertig", "board"), ("scrollen", "up"), ("tippen", "Eiweiß")]
 for f in F[D]: flow(*f)
