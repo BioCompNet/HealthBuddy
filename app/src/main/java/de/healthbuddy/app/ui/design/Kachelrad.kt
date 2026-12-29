@@ -129,7 +129,7 @@ private fun KrHome(page: String, d: Dash, acts: Acts) {
     val rest = Brick.entries.filter { k -> k.fits(d) && board.tiles.none { it.kind == k } }.sortedBy { k -> if (at.start.tiles.any { it.kind == k }) 0 else 1 }
     val picked = shown.tiles.firstOrNull { it.kind == chosen }
     RadFrame(at.tint, at, port = port, head = {
-        HeadTitle(if (edit) "Umbauen" else at.label)
+        if (edit) Column(Modifier.weight(1f).padding(start = 6.dp)) { T("Umbauen", 21, weight = FontWeight.Bold, lines = 1, line = 24); T(if (picked != null) "Größe am Rad drehen" else "Halten und ziehen", 14.5, weight = FontWeight.Medium, lines = 1, line = 18) } else HeadTitle(at.label)
         if (edit) {
             if (board.toText() != old) HeadPill(Icons.Rounded.RestartAlt, "Zurück") { chosen = null; save(Board.parse(old, at.start, Brick.entries, 3)) }
             else if (board != at.start) HeadPill(Icons.Rounded.RestartAlt, "Anfang") { chosen = null; save(null) }
@@ -153,7 +153,7 @@ private fun KrHome(page: String, d: Dash, acts: Acts) {
         if (at == Area.COACH) Answer(d, acts)
         if (at == Area.MOOD && !edit) LowHint(d, acts)
         if (shown.tiles.isEmpty()) Box(Modifier.fillMaxWidth().height(cell().dp)) { Kachel(Color.White, Icons.Rounded.DashboardCustomize, "Noch keine Kacheln", sub = if (edit) "Mit dem Plus holst du dir welche vom Rad." else "Tippe hier und hol dir welche vom Rad.", subLines = 2, onClick = { begin(null) }) }
-        TileBoard(shown, edit, chosen, port, cell(), Ink, RAD_STYLE.radius, RAD_WHEEL.height - 20, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { k, to -> save(board.move(k, to)) }, name = { it.label }) { BrickBody(it, at, d, acts) { a -> pick = a } }
+        TileBoard(shown, edit, chosen, port, cell(), Ink, RAD_STYLE.radius, RAD_WHEEL.height - 20, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { save(board.like(it)) }, name = { it.label }) { BrickBody(it, at, d, acts) { a -> pick = a } }
         if (edit) T(if (picked != null) "Dreh am Rad für die Größe. Je größer die Kachel, desto mehr zeigt sie." else if (rest.isEmpty()) "Tippe eine Kachel an für die Größe, halte sie zum Verschieben." else "Tippe eine Kachel an für die Größe, halte sie zum Verschieben. Mit Plus holst du die Kachel vom Rad dazu.", 15, weight = FontWeight.Medium, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp))
     }
 }

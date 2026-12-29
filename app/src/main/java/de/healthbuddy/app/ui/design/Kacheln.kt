@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.coerceAtLeast
@@ -172,7 +173,8 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             val days = (0L..6L).count { n -> d.plan.dinner(d.today.plusDays(n))?.let { !it.done && it.food != null } == true }
             Kachel(c, ic, k.label, if (list.isEmpty()) "leer" else if (open.isEmpty()) "alles da" else "${open.size} offen", if (list.isEmpty()) "Abende planen" else if (days == 0) "auf der Liste" else if (days == 1) "für 1 Abend" else "für $days Abende", onClick = { acts.open("shop") },
                 side = if (flat && open.isNotEmpty()) { { open.take(3).forEach { Row2(it.name, it.amount) } } } else null) {
-                if (large) Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { open.take(8).chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { two.forEach { Row2(it.name, it.amount, Modifier.weight(1f)) }; if (two.size == 1) Box(Modifier.weight(1f)) } } }
+                if (large && open.isNotEmpty()) Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { open.take(8).chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { two.forEach { Row2(it.name, it.amount, Modifier.weight(1f)) }; if (two.size == 1) Box(Modifier.weight(1f)) } } }
+                else if (tall && list.isEmpty()) T("Plane deine Abende, dann steht hier, was du dafür brauchst.", 14.5, weight = FontWeight.Medium, lines = 5, line = 18, modifier = Modifier.padding(top = 6.dp))
                 else if (tall) Lines(open.take(4).map { it.name to "" })
             }
         }
@@ -182,11 +184,13 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
         Brick.IDEAS -> Kachel(c, ic, k.label, if (tall && d.ideas.isNotEmpty()) "" else if (d.ideas.isEmpty()) "Ideen" else if (d.ideas.size == 1) "1 Idee" else "${d.ideas.size} Ideen", if (tall && d.ideas.isNotEmpty()) "" else if (flat) "passen noch" else d.ideas.firstOrNull()?.template?.name ?: "ansehen", big = 27, onClick = acts.ideas, sideW = 206,
             side = if (flat && d.ideas.isNotEmpty()) { { d.ideas.take(2).forEach { IdeaRow(it.template, d, acts, false) } } } else null) {
             if (tall && d.ideas.isNotEmpty()) Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { d.ideas.take(3).forEach { IdeaRow(it.template, d, acts, wide) } }
+            else if (tall) Mark(ic)
         }
         Brick.WEEK -> { val v = d.last7.map { d.eatenOn(it) }; val ok = d.last7.dropLast(1).mapNotNull { d.kcalOk(it) }; val bar = onTile(c, Apricot); val goal = d.kcalGoal.toDouble()
             Kachel(c, ic, k.label, if (d.simple) "${v.count { it > 0 }} Tage" else d.avgOf { d.eatenOn(it) }?.let { n0(it) } ?: "–", if (d.simple) "mit Einträgen" else "kcal im Schnitt", big = if (large) 38 else 31, bars = if (d.simple || t.w * t.h > 1) emptyList() else v, onClick = { acts.classic("week") }, sideW = if (large) 150 else 190,
                 side = if (large && ok.isNotEmpty()) { { T("${ok.count { it }} von ${ok.size} Tagen\nim Plan", 14.5, weight = FontWeight.Bold, lines = 2, line = 18, align = TextAlign.End, modifier = Modifier.fillMaxWidth()) } } else if (flat && !d.simple) { { WeekBars(v, d.last7.map { it.short }, bar, goal) } } else if (flat && ok.isNotEmpty()) { { T("${ok.count { it }} von ${ok.size} Tagen im Plan", 15, weight = FontWeight.Bold, lines = 2) } } else null) {
-                if (tall && !d.simple) WeekBars(v, d.last7.map { it.short }, bar, if (large) null else goal, if (large) v.map { d.kcalSteps(it) } else null)
+                if (tall && d.simple) WeekBars(d.last7.map { d.eatenOn(it).coerceAtMost(d.budgetOn(it)) }, d.last7.map { it.short }, bar)
+                else if (tall) WeekBars(v, d.last7.map { it.short }, bar, if (large) null else goal, if (large) v.map { d.kcalSteps(it) } else null)
             }
         }
         Brick.RECIPES -> Kachel(c, ic, k.label, if (d.recipes.isEmpty()) "Neues" else "${d.recipes.size}", if (d.recipes.isEmpty()) "Rezept anlegen" else if (d.recipes.size == 1) "eigenes Rezept" else "eigene Rezepte", onClick = acts.recipes,
@@ -200,7 +204,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
         }
         Brick.FASTING -> { val f = d.fasting
             Kachel(c, ic, k.label, f?.let { "${it.clock} h" } ?: "Timer", f?.let { if (it.done) "geschafft" else "von ${it.goalHours} h" } ?: "ansehen", big = big, onClick = { acts.classic("fasting") }, side = if (flat && f != null) { { RadGauge(f.progress); Row2("Phase", f.phase.title); Row2(if (f.done) "Ziel war um" else "Ziel um", clock(f.goalAt)) } } else null) {
-                if (tall && f != null) { if (wide) T(f.phase.text, 15, weight = FontWeight.Medium, lines = 3, line = 19, modifier = Modifier.padding(top = 5.dp)); Filler(); Row2("Phase", f.phase.title); Row2(if (f.done) "Ziel war um" else "Ziel um", clock(f.goalAt), Modifier.padding(top = 3.dp, bottom = 8.dp)); RadGauge(f.progress) }
+                if (tall && f != null) { if (wide) T(f.phase.text, 15, weight = FontWeight.Medium, lines = 3, line = 19, modifier = Modifier.padding(top = 5.dp)); Filler(); Row2("Phase", f.phase.title); Row2(if (f.done) "Ziel war um" else "Ziel um", clock(f.goalAt), Modifier.padding(top = 3.dp, bottom = 8.dp)); RadGauge(f.progress) } else if (tall) Mark(ic)
             }
         }
 
@@ -226,14 +230,14 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
         Brick.STRENGTH -> { val l = d.allSport.filter { it.strength }; val end = d.enduranceMin / d.enduranceGoal.coerceAtLeast(1).toFloat()
             Kachel(c, ic, k.label, "${d.strengthDone} von ${d.strengthGoal}", if (d.strengthDone >= d.strengthGoal) "Ziel erreicht" else "diese Woche", big = big, onClick = { acts.classic("sport") },
                 side = if (flat) { { Column { T("Ausdauer", 14.5, lines = 1); RadGauge(end, modifier = Modifier.padding(vertical = 5.dp)); T("${d.enduranceMin} von ${d.enduranceGoal} min", 14.5, weight = FontWeight.Medium, lines = 1) } } } else null) {
-                if (large) Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.SpaceEvenly) { Column { Row2("Ausdauer", "${d.enduranceMin} von ${d.enduranceGoal} min"); RadGauge(end, modifier = Modifier.padding(top = 5.dp)) }; l.take(2).forEach { w -> SessionRow(w, d, acts, c) } }
+                if (large) Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.SpaceEvenly) { Column { Row2("Ausdauer", "${d.enduranceMin} von ${d.enduranceGoal} min"); RadGauge(end, modifier = Modifier.padding(top = 5.dp)) }; l.take(1).forEach { w -> SessionRow(w, d, acts, c) } }
                 else if (tall) { Filler(); RadGauge(end); T("${d.enduranceMin} von ${d.enduranceGoal} min Ausdauer", 14.5, weight = FontWeight.Medium, lines = 2, line = 18, modifier = Modifier.padding(top = 5.dp)) }
             }
         }
         Brick.TRAININGS -> { val l = d.allSport; val rows = large && l.isNotEmpty()
             Kachel(c, ic, k.label, if (rows) "" else "${l.size}", if (rows) "" else "in 12 Wochen", onClick = { acts.open("trainings") }, sideW = 206, side = if (flat && l.isNotEmpty()) { { l.take(2).forEach { SessionRow(it, d, acts, c, 30, false) } } } else null) {
                 if (rows) Column(Modifier.fillMaxSize().padding(top = if (l.size > 2) 0.dp else 8.dp), verticalArrangement = if (l.size > 2) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp)) { l.take(3).forEach { SessionRow(it, d, acts, c) } }
-                else if (tall) Lines(l.take(4).map { it.type to "${it.minutes} min" })
+                else if (tall && l.isEmpty()) Mark(ic) else if (tall) Lines(l.take(4).map { it.type to "${it.minutes} min" })
             }
         }
         Brick.NEXT -> { val all = (0L..6L).mapNotNull { openSport(d, d.today.plusDays(it)) }; val p = all.firstOrNull()
@@ -249,19 +253,19 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
         Brick.STEPS -> { val v = d.last7.map { d.stepsOn(it).toDouble() }; val goal = d.stepGoal.toDouble(); val known = v.dropLast(1).filter { it > 0 }; val bar = onTile(c, Mint)
             val rest = goal - d.steps; val left = if (rest > 0) "noch ${n0(rest)}" else "geschafft"
             Kachel(c, ic, k.label, n0(d.steps.toDouble()), if (tall) left + (if (large && rest > 0) " bis zum Ziel" else "") else "von ${n0(goal)}", big = big, onClick = acts.stepsInfo, sideW = if (large) 160 else 190,
-                side = if (flat) { { WeekBars(v, d.last7.map { it.short }, bar, goal) } } else if (large && known.isNotEmpty()) { { T("Schnitt ${n0(known.average())}\n${v.count { it >= goal }} von ${v.count { it > 0 }} Tagen im Ziel", 14, weight = FontWeight.Bold, lines = 2, line = 18, align = TextAlign.End, modifier = Modifier.fillMaxWidth()) } } else null) {
+                side = if (flat) { { WeekBars(v, d.last7.map { it.short }, bar, goal) } } else if (large && known.isNotEmpty()) { { T(reached(known.average(), v.count { it >= goal }, v.count { it > 0 }), 14, weight = FontWeight.Bold, lines = 2, line = 18, align = TextAlign.End, modifier = Modifier.fillMaxWidth()) } } else null) {
                 if (tall) WeekBars(v, d.last7.map { it.short }, bar, if (large) null else goal, if (large) v.map { if (it > 0) n1(it / 1000) else "" } else null)
             }
         }
         Brick.ACTIVE -> { val v = d.last7.map { if (it == d.today) d.activeKcal else d.totals(it)?.activeKcal ?: 0.0 }; val goal = d.activeGoal.toDouble(); val bar = onTile(c, Mint); val known = v.dropLast(1).filter { it > 0 }
             Kachel(c, ic, k.label, if (d.simple) (if (d.activeKcal >= d.activeGoal) "geschafft" else "läuft") else "${n0(d.activeKcal)} kcal", if (d.simple) "Bewegung heute" else "von ${n0(goal)}", big = if (large) 38 else 29, onClick = { acts.classic("sport") }, sideW = if (large) 150 else 190,
-                side = if (flat) { { WeekBars(v, d.last7.map { it.short }, bar, goal) } } else if (large && known.isNotEmpty() && !d.simple) { { T("Schnitt ${n0(known.average())}\n${v.count { it >= goal }} von ${v.count { it > 0 }} Tagen im Ziel", 14, weight = FontWeight.Bold, lines = 2, line = 18, align = TextAlign.End, modifier = Modifier.fillMaxWidth()) } } else null) {
+                side = if (flat) { { WeekBars(v, d.last7.map { it.short }, bar, goal) } } else if (large && known.isNotEmpty() && !d.simple) { { T(reached(known.average(), v.count { it >= goal }, v.count { it > 0 }), 14, weight = FontWeight.Bold, lines = 2, line = 18, align = TextAlign.End, modifier = Modifier.fillMaxWidth()) } } else null) {
                 if (tall) WeekBars(v, d.last7.map { it.short }, bar, if (large && !d.simple) null else goal, if (large && !d.simple) v.map { if (it > 0) n0(it) else "" } else null)
             }
         }
         Brick.RECOVERY -> { val r = d.readiness; val f = r?.factors.orEmpty()
             Kachel(c, ic, k.label, d.recovery ?: "–", if (large && r != null) r.advice else d.recoveryHint ?: "braucht Schlaf", big = big, subLines = if (large) 2 else 1, onClick = { acts.classic("recovery") }, sideW = 170, side = if (flat && f.isNotEmpty()) { { f.take(3).forEach { Row2(it.label, it.value.removeSuffix(" bpm")) } } } else null) {
-                if (tall && f.isEmpty()) { if (large) Filler() else T(r?.advice ?: "Nach einer Nacht mit Uhr siehst du hier, wie erholt du bist.", 14.5, weight = FontWeight.Medium, lines = 4, line = 18, modifier = Modifier.padding(top = 6.dp)) }
+                if (tall && f.isEmpty()) { if (large && r != null) Filler() else T(r?.advice ?: "Nach einer Nacht mit Uhr siehst du hier, wie erholt du bist.", 14.5, weight = FontWeight.Medium, lines = 4, line = 18, modifier = Modifier.padding(top = 6.dp)) }
                 else if (tall) Column(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.SpaceEvenly) { f.take(if (large) 4 else 3).forEach { x -> if (large) Row(verticalAlignment = Alignment.CenterVertically) { T(x.label, 14.5, weight = FontWeight.Medium, lines = 1, line = 18, modifier = Modifier.weight(1f)); T(x.value.removeSuffix(" bpm"), 15, weight = FontWeight.Bold, lines = 1, line = 18); T(x.normal?.removeSuffix(" bpm") ?: "lerne noch", 14, weight = FontWeight.Medium, lines = 1, line = 18, align = TextAlign.End, modifier = Modifier.width(98.dp)) } else Row2(x.label.removeSuffix(" gestern"), x.value.removeSuffix(" bpm")) } }
             }
         }
@@ -270,7 +274,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             val times = d.sleep?.night?.let { "${clock(it.start.toLocalTime())} bis ${clock(it.end.toLocalTime())}" }
             val vs = d.sleepVs?.first?.replace("unter deinem Schnitt", if (large) "weniger als sonst" else "weniger")?.replace("über deinem Schnitt", if (large) "mehr als sonst" else "mehr") ?: if (d.sleepMin == null) "noch keine Daten" else "gemessen"
             Kachel(c, ic, if (wide || at == Area.SLEEP) "Letzte Nacht" else k.label, d.sleepMin?.let { "${hm(it.toInt())} h" } ?: "–", if (tall && !wide) times ?: vs else vs, bars = if (t.w * t.h > 1) emptyList() else v, big = big, onClick = { if (at != Area.SLEEP) go(Area.SLEEP) else acts.classic("sleep") }, sideW = if (large) 118 else 186,
-                side = if (flat && n != null) { { PhaseBar(n); Column { Row2("tief ${hm(StageSum.of(n)[0].second)}", "REM ${hm(StageSum.of(n)[1].second)}"); times?.let { T(it, 14.5, weight = FontWeight.Medium, lines = 1, line = 19) } } } }
+                side = if (flat && n != null) { { PhaseBar(n); Column(Modifier.padding(top = 5.dp)) { Row2("tief ${hm(StageSum.of(n)[0].second)}", "REM ${hm(StageSum.of(n)[1].second)}"); times?.let { T(it, 14.5, weight = FontWeight.Medium, lines = 1, line = 19) } } } }
                 else if (flat) { { WeekBars(v, d.last7.map { it.short }, onTile(c, Lavender)) } } else if (large && times != null) { { T(times, 14.5, align = TextAlign.End, lines = 1, modifier = Modifier.fillMaxWidth()) } } else null) {
                 if (tall && n == null) WeekBars(v, d.last7.map { it.short }, onTile(c, Lavender))
                 else if (large) Night(n!!, Modifier.weight(1f))
@@ -304,7 +308,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             Kachel(c, ic, k.label, n?.restingHr?.toString() ?: "–", if (t.w * t.h > 1 && usual != null) usual else n?.hrvMs?.let { "HRV ${n0(it)} ms" } ?: "in der Nacht", big = big, onClick = { acts.classic("sleep") }, sideW = if (large) 176 else 186,
                 side = if (flat) { { Spark(hr, Ink, Modifier.fillMaxWidth().height(30.dp)); n?.hrvMs?.let { Row2("HRV", "${n0(it)} ms") } } }
                 else if (large && n?.hrvMs != null) { { T("HRV", 15, lines = 1, line = 19); Big("${n0(n.hrvMs)} ms", 42, weight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp)); T(d.sleep.hrvBaseline?.let { "sonst ${n0(it)} ms" } ?: "", 14.5, weight = FontWeight.Medium, lines = 1, line = 18) } } else null) {
-                if (large) { Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) { Spark(hr, Ink, Modifier.weight(1f).fillMaxHeight()); Spark(hv, Ink, Modifier.weight(1f).fillMaxHeight()) }; T("die letzten ${maxOf(hr.size, hv.size)} Nächte", 14, weight = FontWeight.Medium, lines = 1) }
+                if (large) { Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) { Spark(hr, Ink, Modifier.weight(1f).fillMaxHeight()); Spark(hv, Ink, Modifier.weight(1f).fillMaxHeight()) }; if (maxOf(hr.size, hv.size) > 1) T("die letzten ${maxOf(hr.size, hv.size)} Nächte", 14, weight = FontWeight.Medium, lines = 1) }
                 else if (tall) { Spark(hr, Ink, Modifier.weight(1f).fillMaxWidth().padding(vertical = 10.dp)); n?.hrvMs?.let { Row2("HRV", "${n0(it)} ms") } }
             }
         }
@@ -313,7 +317,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
                 if (rows) Column(Modifier.fillMaxSize().padding(top = if (l.size > 2) 0.dp else 8.dp), verticalArrangement = if (l.size > 2) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp)) { l.take(4).forEach { n -> Row(Modifier.fillMaxWidth().tile(Color.Transparent, 8, "Nacht ansehen") { acts.open("nights:${n.date}") }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     T(dayShort(n.date, d.today), 15, modifier = Modifier.width(86.dp), lines = 1); RadGauge(n.asleepMin / 600f, if (c == Color.White) Lavender else Ink, Modifier.weight(1f)); T("${hm(n.asleepMin)} h", 15.5, weight = FontWeight.Bold, modifier = Modifier.width(64.dp), align = TextAlign.End, lines = 1)
                 } } }
-                else if (tall) Lines(l.take(4).map { dayShort(it.date, d.today) to hm(it.asleepMin) })
+                else if (tall && l.isEmpty()) Mark(ic) else if (tall) Lines(l.take(4).map { dayShort(it.date, d.today) to hm(it.asleepMin) })
             }
         }
 
@@ -359,6 +363,9 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
 }
 
 // ---------- Teile der Kacheln ----------
+
+/** Tage im Ziel nur, wenn es welche gibt: Eine Null hilft niemandem. */
+private fun reached(average: Double, days: Int, of: Int) = "Schnitt ${n0(average)}" + if (days > 0) "\n$days von $of Tagen im Ziel" else "\nin den letzten Tagen"
 
 @Composable internal fun ColumnScope.Filler() = Box(Modifier.weight(1f))
 @Composable private fun ColumnScope.Mark(icon: ImageVector) = Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomEnd) { Ic(icon, 58, Ink.copy(alpha = .14f)) }
@@ -426,8 +433,8 @@ private fun hypnoOn(c: Color) = listOf(Phase[3], Phase[1], if (c == Color.White)
 @Composable
 internal fun Night(n: SleepNight, modifier: Modifier, c: Color = Lavender) = Column(modifier.fillMaxWidth().padding(top = 9.dp)) {
     Hypno(n.stages, hypnoOn(c), Modifier.fillMaxWidth().weight(1f))
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) { (StageSum.of(n) + ("wach" to n.minutesIn(SleepStage.AWAKE))).forEachIndexed { i, (a, m) -> Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(11.dp).clip(RoundedCornerShape(4.dp)).background(if (i == 2) hypnoOn(c)[2] else Phase[i])); T("$a ${hm(m)}", 14, lines = 1, modifier = Modifier.padding(start = 4.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) { val big = LocalDensity.current.fontScale > 1.15f; (StageSum.of(n) + ("wach" to n.minutesIn(SleepStage.AWAKE))).forEachIndexed { i, (a, m) -> Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(11.dp).clip(RoundedCornerShape(4.dp)).background(if (i == 2) hypnoOn(c)[2] else Phase[i])); T(if (big) a else "$a ${hm(m)}", 14, lines = 1, modifier = Modifier.padding(start = 4.dp))
     } } }
 }
 
@@ -443,7 +450,7 @@ internal fun ColumnScope.WeekBars(v: List<Double>, labels: List<String>?, color:
         } } }
         if (goal != null) Canvas(Modifier.fillMaxSize()) { val y = size.height * (1 - (goal / max).toFloat()) + 1.dp.toPx(); drawLine(ink.copy(alpha = .5f), Offset(0f, y), Offset(size.width, y), 1.8.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))) }
     }
-    if (labels != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) { labels.forEachIndexed { i, x -> T(x, 13, weight = if (i == labels.lastIndex) FontWeight.Bold else FontWeight.Medium, lines = 1, line = 17, align = TextAlign.Center, modifier = Modifier.weight(1f)) } }
+    if (labels != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) { labels.forEachIndexed { i, x -> T(x, if (LocalDensity.current.fontScale > 1.15f) 11.5 else 13, weight = if (i == labels.lastIndex) FontWeight.Bold else FontWeight.Medium, lines = 1, line = 17, align = TextAlign.Center, modifier = Modifier.weight(1f)) } }
 }
 
 /** Die letzten sieben Tage: Essen als Balken bis zum Tagesziel, darunter der Sport; [full] mit Zahlen und Schlaf. */

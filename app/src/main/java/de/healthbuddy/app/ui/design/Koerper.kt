@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -124,7 +125,7 @@ internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             }
         }
         Brick.FAT -> { val f = d.fat; val kilo = f?.let { x -> d.kg?.let { it * x.pct / 100 } }
-            Kachel(c, ic, k.label, f?.let { (if (it.measured) "" else "ca. ") + "${n0(it.pct)} %" } ?: "–", f?.let { if (it.measured) "von deiner Waage" else "geschätzt" } ?: if (d.heightCm < 100) "Größe fehlt" else if (d.sex == Sex.FEMALE) "Hals, Bauch, Hüfte" else "Hals und Bauch", subLines = if (tall) 3 else 1, big = size, sideW = 190, side = if (flat) { { if (kilo == null) T("Miss diese Stellen, dann rechne ich es aus.", 14.5, weight = FontWeight.Medium, lines = 3) else { Row2("Fett", "${n0(kilo)} kg"); Row2("ohne Fett", "${n0(d.kg!! - kilo)} kg"); RadGauge((f!!.pct / 100).toFloat()) } } } else null, onClick = {
+            Kachel(c, ic, k.label, f?.let { (if (it.measured) "" else "ca. ") + "${n0(it.pct)} %" } ?: "–", f?.let { if (it.measured) "von deiner Waage" else "geschätzt" } ?: if (d.heightCm < 100) "Größe fehlt" else if (d.sex == Sex.FEMALE) "Hals, Bauch, Hüfte" else "Hals und Bauch", subLines = if (tall) 3 else 1, big = size, sideW = 190, side = if (flat) { { if (kilo == null) T("Miss diese Stellen, dann rechne ich es aus.", 14.5, weight = FontWeight.Medium, lines = 3) else { Row2("Fett", "${n0(kilo)} kg"); Row2("ohne Fett", "${n0(d.kg!! - kilo)} kg"); RadGauge((f!!.pct / 100).toFloat(), modifier = Modifier.padding(top = 5.dp)) } } } else null, onClick = {
                 if (f == null) measure() else acts.explain("💧", "Fettanteil", if (f.measured) "Der letzte Wert deiner Körperfettwaage. Solche Waagen schwanken von Tag zu Tag, der Verlauf zählt mehr als ein einzelner Wert." else "Geschätzt aus Hals, Bauch${if (d.sex == Sex.FEMALE) ", Hüfte" else ""} und Größe, mit der Formel der US Navy (Hodgdon und Beckett 1984). Einzelne Werte können um einige Prozentpunkte danebenliegen. Gut geeignet ist sie, um deinen Verlauf zu sehen.")
             }) { if (tall) { Box(Modifier.weight(1f)); if (kilo == null) T(if (f == null) "Miss diese Stellen, dann rechne ich es aus." else "Tippe für die Erklärung", 14.5, weight = FontWeight.Medium, lines = 3) else { if (large) T("Der Verlauf zählt mehr als ein einzelner Wert.", 14.5, weight = FontWeight.Medium, lines = 2, modifier = Modifier.padding(bottom = 6.dp)); Row2("Fett", "${n0(kilo)} kg"); Row2("ohne Fett", "${n0(d.kg!! - kilo)} kg", Modifier.padding(top = 3.dp, bottom = 8.dp)); RadGauge((f!!.pct / 100).toFloat()) } } }
         }
@@ -169,7 +170,7 @@ internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             }
         }
         Brick.LOST -> { val s = d.comp?.takeIf { it.weightChange < 0 }?.fatShare; val x = d.kgDiff
-            Kachel(c, ic, k.label, if (s != null) "${pct(s)} % Fett" else x?.takeIf { it <= -.05 }?.let { "${n1(-it)} kg" } ?: "–", if (s != null) "${n1((-d.comp!!.fatChange).coerceAtLeast(0.0))} von ${n1(-d.comp.weightChange)} kg" else if (x != null && x <= -.05) "seit dem Start" else "kommt noch", big = if (large) 38 else 28, onClick = { acts.classic("trend") }, side = if (flat && s != null) { { RadGauge(s.toFloat()); Row2("Fett", "${signed(d.comp!!.fatChange)} kg"); Row2("ohne Fett", "${signed(d.comp.leanChange)} kg") } } else null) {
+            Kachel(c, ic, k.label, if (s != null) "${pct(s)} % Fett" else x?.takeIf { it <= -.05 }?.let { "${n1(-it)} kg" } ?: "–", if (s != null) "${n1((-d.comp!!.fatChange).coerceAtLeast(0.0))} von ${n1(-d.comp.weightChange)} kg" else if (x != null && x <= -.05) "seit dem Start" else "kommt noch", big = if (large) 38 else 28, onClick = { acts.classic("trend") }, side = if (flat && s != null) { { RadGauge(s.toFloat()); Column(Modifier.padding(top = 5.dp)) { Row2("Fett", "${signed(d.comp!!.fatChange)} kg"); Row2("ohne Fett", "${signed(d.comp.leanChange)} kg") } } } else null) {
                 if (tall && s != null) { Box(Modifier.weight(1f)); Row2("Fett", "${signed(d.comp!!.fatChange)} kg"); Row2("ohne Fett", "${signed(d.comp.leanChange)} kg", Modifier.padding(top = 3.dp, bottom = 8.dp)); RadGauge(s.toFloat()) } else if (tall) { Box(Modifier.weight(1f)); T("Mit einer Körperfettwaage siehst du hier, wie viel davon Fett war.", 14.5, weight = FontWeight.Medium, lines = 4, line = 18) }
             }
         }
@@ -230,10 +231,9 @@ private fun Ratio(d: Dash, wide: Boolean, tall: Boolean, acts: Acts) {
     if (v == null || waist == null) { Kachel(Color.White, Icons.Rounded.Straighten, if (wide) "Bauch im Verhältnis zur Größe" else "Bauch zu Größe", if (d.heightCm < 100) "Größe fehlt" else "Bauch messen", if (d.heightCm < 100) "in den Einstellungen" else "dann rechne ich es aus", big = 25, onClick = { if (d.heightCm < 100) acts.tab(3, "target") else acts.open("measure:WAIST") }); return }
     val rest = waist - d.heightCm * BodyStats.HEALTHY
     val hint = if (rest > 0) "noch ${cm(ceil(rest * 2) / 2)} cm bis 0,5" else "im gesunden Bereich"
-    Kachel(Color.White, Icons.Rounded.Straighten, if (wide) "Bauch im Verhältnis zur Größe" else "Bauch zu Größe", ratioText(v), if (wide && tall) "" else hint, onClick = explain, end = if (!wide || !tall) null else { { T(hint, 15.5, weight = FontWeight.Bold, lines = 1, modifier = Modifier.align(Alignment.TopEnd).padding(top = 42.dp, end = 15.dp)) } }) {
-        if (tall) {
-            Box(Modifier.weight(1f)); val ink = Ink; val a = .4; val b = .7
-            val x = { q: Double -> ((q - a) / (b - a)).toFloat().coerceIn(.03f, .97f) }
+    val ink = Ink; val a = .4; val b = .7
+    val x = { q: Double -> ((q - a) / (b - a)).toFloat().coerceIn(.03f, .97f) }
+    val scale: @Composable ColumnScope.() -> Unit = {
             Canvas(Modifier.fillMaxWidth().height(28.dp)) {
                 val y = size.height / 2; val h = 14.dp.toPx(); val m5 = x(.5) * size.width; val m6 = x(.6) * size.width
                 clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, y - h / 2, size.width, y + h / 2, CornerRadius(h / 2))) }) {
@@ -247,6 +247,10 @@ private fun Ratio(d: Dash, wide: Boolean, tall: Boolean, acts: Acts) {
                 T("0,5", 13.5, weight = FontWeight.Bold, modifier = Modifier.offset(x = w * x(.5) - 11.dp), lines = 1)
                 if (wide && first != null && x(first / d.heightCm) - x(.5) > .14f) T("Start", 13.5, weight = FontWeight.Medium, modifier = Modifier.offset(x = (w * x(first / d.heightCm) - 16.dp).coerceAtMost(w - 36.dp)), lines = 1)
             }
+    }
+    Kachel(Color.White, Icons.Rounded.Straighten, if (wide && tall) "Bauch im Verhältnis zur Größe" else "Bauch zu Größe", ratioText(v), if (wide && tall) "" else hint, onClick = explain, sideW = 176, side = if (wide && !tall) scale else null, end = if (!wide || !tall) null else { { T(hint, 15.5, weight = FontWeight.Bold, lines = 1, modifier = Modifier.align(Alignment.TopEnd).padding(top = 42.dp, end = 15.dp)) } }) {
+        if (tall) {
+            Box(Modifier.weight(1f)); scale()
             if (wide) T("Unter 0,5 gilt als gesunder Bereich.", 14.5, weight = FontWeight.Medium, lines = 2, modifier = Modifier.padding(top = 3.dp))
         }
     }

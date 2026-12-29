@@ -211,7 +211,8 @@ internal fun Kachel(
     end: (@Composable BoxScope.() -> Unit)? = null, onClick: (() -> Unit)? = null, back: (@Composable BoxScope.() -> Unit)? = null, sideW: Int = 180, side: (@Composable ColumnScope.() -> Unit)? = null, body: (@Composable ColumnScope.() -> Unit)? = null,
 ) = Box(modifier.fillMaxSize().tile(color, LocalRad.current.radius, label, onClick)) {
     back?.invoke(this)
-    val mini = bars.takeLast(5).takeIf { l -> side == null && l.count { it > 0 } > 1 }
+    val narrow = LocalDensity.current.fontScale > 1.15f
+    val mini = bars.takeLast(5).takeIf { !narrow }.orEmpty().takeIf { l -> side == null && l.count { it > 0 } > 1 }
     val head: @Composable ColumnScope.() -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) { icon?.let { Ic(it, 19, modifier = Modifier.padding(end = 1.dp)) }; T(label, 15, lines = 1, line = 19, modifier = Modifier.padding(start = if (icon != null) 5.dp else 0.dp)) }
         if (value.isNotEmpty()) Big(value, big, weight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp, end = if (mini != null) 46.dp else 0.dp))

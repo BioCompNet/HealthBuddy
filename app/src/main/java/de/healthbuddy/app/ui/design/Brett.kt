@@ -78,12 +78,13 @@ internal fun sizesFor(maxH: Int) = if (maxH > 2) SIZES + TileSize("Höher", 1, 3
  */
 @Composable
 internal fun <K : Enum<K>> TileBoard(
-    board: Board<K>, edit: Boolean, chosen: K?, port: Port, unit: Int, ink: Color, radius: Int, hidden: Int = 0, onHold: (K) -> Unit, onChoose: (K?) -> Unit, onMove: (K, K) -> Unit, name: (K) -> String, tile: @Composable (Tile<K>) -> Unit,
+    board: Board<K>, edit: Boolean, chosen: K?, port: Port, unit: Int, ink: Color, radius: Int, hidden: Int = 0, onHold: (K) -> Unit, onChoose: (K?) -> Unit, onMove: (Board<K>) -> Unit, name: (K) -> String, tile: @Composable (Tile<K>) -> Unit,
 ) {
     val dens = LocalDensity.current; val haptic = LocalHapticFeedback.current
     var held by remember { mutableStateOf<K?>(null) }
     var pos by remember { mutableStateOf(Offset.Zero) }
     var dragged by remember { mutableStateOf(false) }
+    var grip by remember { mutableStateOf<Board<K>?>(null) }
     val top = remember { floatArrayOf(0f) }; val last = remember { longArrayOf(0L) }
     val now by rememberUpdatedState(board); val move by rememberUpdatedState(onMove); val hold by rememberUpdatedState(onHold)
     BoxWithConstraints(Modifier.fillMaxWidth().height((board.rows * (unit + SPACE)).dp).onGloballyPositioned { top[0] = it.positionInRoot().y }) {
@@ -91,13 +92,14 @@ internal fun <K : Enum<K>> TileBoard(
         val stepX = with(dens) { (col + SPACE.dp).toPx() }; val stepY = with(dens) { (unit + SPACE).dp.toPx() }
         val cover = with(dens) { hidden.dp.toPx() }; val pull = with(dens) { 6.dp.toPx() }; val gap = with(dens) { SPACE.dp.toPx() }
         fun size(t: Tile<K>) = Offset(stepX * t.w - gap, stepY * t.h - gap)
-        // Liegt die Mitte über einer anderen Kachel, rückt die gezogene an deren Platz; danach erst die anderen zur Ruhe kommen lassen
+        // Die Mitte der gezogenen Kachel bestimmt ihren Platz, gerechnet immer von der Anordnung beim Greifen aus
         fun settle() {
             val k = held ?: return; val mine = now.tiles.firstOrNull { it.kind == k } ?: return
-            val time = System.currentTimeMillis(); if (time - last[0] < 180) return
-            val c = pos + size(mine) / 2f
-            val x = (c.x / stepX).toInt().coerceIn(0, 1); val y = (c.y / stepY).toInt().coerceAtLeast(0)
-            now.spots().firstOrNull { it.tile.kind != k && x in it.col until it.col + it.tile.w && y in it.row until it.row + it.tile.h }?.let { last[0] = time; move(k, it.tile.kind) }
+            val time = System.currentTimeMillis(); if (time - last[0] < 120) return
+            last[0] = time
+            val c = pos + size(mine) / 2f; val x = (c.x + gap / 2) / stepX; val y = (c.y + gap / 2) / stepY
+            val best = (grip ?: now).place(k, x, y)
+            if (best != now && best.away(k, x, y) < now.away(k, x, y) - .15f) move(best)
         }
         LaunchedEffect(held) {
             while (held != null) {
@@ -106,7 +108,8 @@ internal fun <K : Enum<K>> TileBoard(
                 if (!dragged) continue
                 val y = top[0] + pos.y
                 val by = if (y < port.top) port.scroll.dispatchRawDelta(-pull) else if (y + size(mine).y > port.bottom - cover) port.scroll.dispatchRawDelta(pull) else 0f
-                if (by != 0f) { pos += Offset(0f, by); settle() }
+                if (by != 0f) pos += Offset(0f, by)
+                settle()
             }
         }
         val picked = board.spots().firstOrNull { it.tile.kind == chosen }
@@ -142,14 +145,14 @@ internal fun <K : Enum<K>> TileBoard(
                             }
                             if (other != null) return@awaitEachGesture
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            pos = Offset(here.x.toFloat(), here.y.toFloat()); dragged = false; held = k; hold(k)
+                            pos = Offset(here.x.toFloat(), here.y.toFloat()); dragged = false; grip = now; held = k; hold(k)
                             try {
                                 while (true) {
                                     val e = awaitPointerEvent(PointerEventPass.Initial); val c = e.changes.firstOrNull { it.id == down.id }
                                     val by = c?.positionChange() ?: Offset.Zero
                                     e.changes.forEach { it.consume() }
                                     if (c == null || !c.pressed) break
-                                    if (by != Offset.Zero) { pos += by; dragged = true; settle() }
+                                    if (by != Offset.Zero) { pos += by; dragged = true }
                                 }
                             } finally { held = null }
                         }
@@ -166,12 +169,14 @@ internal fun <K : Enum<K>> TileBoard(
 /** Das Rad mit den Größen einer Kachel: Drehen ändert sie sofort, „Weg“ und „Neue“ brauchen noch einen Tipp. */
 @Composable
 internal fun SizeWheel(t: Tile<*>, maxH: Int, label: String, ground: Color, onSize: (Int, Int) -> Unit, onRemove: () -> Unit, onNew: () -> Unit, onDone: () -> Unit) {
-    val sizes = sizesFor(maxH); val gone = sizes.size
+    // Hoch steht links von Klein: So sind von Klein aus alle vier Größen zu sehen.
+    val all = sizesFor(maxH); val tall = all.first { it.w == 1 && it.h == 2 }; val sizes = all - tall
+    val gone = sizes.size; val fresh = gone + 1; val last = gone + 2
     var extra by remember(t.kind) { mutableIntStateOf(-1) }
-    val colors = listOf(Lavender, Sun, Sky, Mint, Rose)
-    val items = remember(maxH) { sizes.mapIndexed { i, s -> Spoke(s.label, s.icon, colors[i]) } + Spoke("Weg", Icons.Rounded.Delete, Apricot) + Spoke("Neue", Icons.Rounded.Add, Color.White) }
-    val at = if (extra >= 0) extra else sizes.indexOfFirst { it.w == t.w && it.h == t.h }.let { if (it < 0) 3 else it }
-    val pick = { i: Int -> if (i < gone) { extra = -1; onSize(sizes[i].w, sizes[i].h) } else extra = i }
-    Wheel(items, at, pick, if (at == gone) Icons.Rounded.Delete else if (at == gone + 1) Icons.Rounded.Add else Icons.Rounded.Check, if (at == gone) "$label wegnehmen" else if (at == gone + 1) "Neue Kachel holen" else "Fertig",
-        { if (at == gone) onRemove() else if (at == gone + 1) onNew() else onDone() }, onTap = { i -> if (i == gone) onRemove() else if (i == gone + 1) onNew() else pick(i) }, look = RAD_WHEEL, ground = ground)
+    val colors = listOf(Lavender, Sun, Mint, Rose)
+    val items = remember(maxH) { sizes.mapIndexed { i, s -> Spoke(s.label, s.icon, colors[i]) } + Spoke("Weg", Icons.Rounded.Delete, Apricot) + Spoke("Neue", Icons.Rounded.Add, Color.White) + Spoke(tall.label, tall.icon, Sky) }
+    val at = if (extra >= 0) extra else if (t.w == 1 && t.h == 2) last else sizes.indexOfFirst { it.w == t.w && it.h == t.h }.let { if (it < 0) 2 else it }
+    val pick = { i: Int -> if (i == gone || i == fresh) extra = i else { extra = -1; val s = if (i == last) tall else sizes[i]; onSize(s.w, s.h) } }
+    Wheel(items, at, pick, if (at == gone) Icons.Rounded.Delete else if (at == fresh) Icons.Rounded.Add else Icons.Rounded.Check, if (at == gone) "$label wegnehmen" else if (at == fresh) "Neue Kachel holen" else "Fertig",
+        { if (at == gone) onRemove() else if (at == fresh) onNew() else onDone() }, onTap = { i -> if (i == gone) onRemove() else if (i == fresh) onNew() else pick(i) }, look = RAD_WHEEL, ground = ground)
 }
