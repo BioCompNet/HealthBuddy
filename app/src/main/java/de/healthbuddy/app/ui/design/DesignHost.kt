@@ -65,7 +65,7 @@ import java.time.ZoneId
 
 /** Ein Design mit einer seiner Seiten zeichnen. Ohne ViewModel, damit sich alles als Bild prüfen lässt. */
 @Composable
-internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = if (isPastPage(page) && !(page.startsWith("day") && (design == AppDesign.DREHRAD || design == AppDesign.KACHELRAD))) PastPage(design, page, d, acts) else when (design) {
+internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = if (isMindPageIn(design, page)) MindPage(design, page, d, acts) else if (isPastPage(page) && !(page.startsWith("day") && (design == AppDesign.DREHRAD || design == AppDesign.KACHELRAD))) PastPage(design, page, d, acts) else when (design) {
     AppDesign.COCKPIT -> Cockpit(page, d, acts)
     AppDesign.DREHRAD -> Drehrad(page, d, acts)
     AppDesign.BAUSTEINE -> Bausteine(page, d, acts)
@@ -176,15 +176,17 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
             else vm.changeBedReminder(on)
         },
         update = { if (vm.updater.offer != null) vm.window = InfoWindow.Update else vm.jumpTo(3, "update") },
+        mind = de.healthbuddy.app.ui.rememberMindActs(vm),
         share = { text -> runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Einkaufsliste teilen")) } },
     )
     if (places != null) places.SaveableStateProvider("design ${vm.placeId}") { DesignPage(AppTheme.design, page, d, acts) } else DesignPage(AppTheme.design, page, d, acts)
     if (menu) SheetDialog({ menu = false }) {
-        MenuCard(d.teen, onClose = { menu = false }, onDesign = { menu = false; vm.chooseDesign(it) }, onPick = { menu = false
+        MenuCard(d.teen, cycle = d.cycle != null, onClose = { menu = false }, onDesign = { menu = false; vm.chooseDesign(it) }, onPick = { menu = false
             when (it) {
                 "history" -> vm.jumpTo(1); "body" -> if (AppTheme.design == AppDesign.KACHELRAD || AppTheme.design == AppDesign.DREHRAD) vm.openDetail("d:body") else vm.jumpTo(2); "settings" -> vm.jumpTo(3); "own" -> hooks.ownFoods(HealthConnectManager.guessMealType()); "recipes" -> hooks.recipes(HealthConnectManager.guessMealType())
                 "ideas" -> vm.suggestOpen = true; "fridge" -> actions.fridgeCamera(); "gallery" -> { vm.pendingMealType = null; actions.gallery() }
                 "days" -> vm.openDetail("d:day:${LocalDate.now().minusDays(1)}"); "trainings" -> vm.openDetail("d:trainings"); "nights" -> vm.openDetail("d:nights")
+                "mood", "cycle" -> vm.openDetail("d:$it")
                 "refresh" -> vm.resync(actions.requestHealthPermissions)
                 else -> vm.openDetail(it)
             }
@@ -212,6 +214,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         val sleepy = home.hungerHint ?: home.sleepHint?.let { "Mehr Schlaf hilft" to it }
         sleepy?.let { (t, x) -> add(Notice(t) { explain("🌙", t, x) }) }
         home.weightHint?.let { (t, x) -> add(Notice(t) { explain("💧", t, x) }) }
+        if (de.healthbuddy.app.mind.MoodAnalysis.lowForLong(vm.mindLog.days.values, today)) add(Notice("Etwas, das dir guttun kann") { vm.openDetail("d:good") })
         if (s.foods.isNotEmpty() && LocalTime.now().hour >= 16 && (vm.kcalLeft >= 150 || gain)) add(Notice("Was passt heute noch?") { vm.suggestOpen = true })
         if (vm.week != null && today.dayOfWeek.value in listOf(1, 7)) add(Notice("Dein Wochenbericht ist da") { vm.openDetail("week") })
     }
@@ -229,13 +232,14 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
         basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),
         costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, plan = vm.weekPlan, board = vm.boardText, boards = vm.wheelBoards, heightCm = p.heightCm.toDouble(), sex = p.sex, scale = vm.composition?.points.orEmpty(), comp = vm.composition,
+        mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,
         recentSports = SportCatalog.quick(p.recentSports, 4), notices = notices, version = build, updateReady = vm.updater.offer != null, syncing = vm.loading,
     )
 }
 
 /** Menü mit allem, was auf dem Start eines Designs keinen eigenen Platz hat. */
 @Composable
-internal fun MenuCard(teen: Boolean, onClose: () -> Unit, onDesign: (AppDesign) -> Unit, onPick: (String) -> Unit) = Column(
+internal fun MenuCard(teen: Boolean, onClose: () -> Unit, onDesign: (AppDesign) -> Unit, onPick: (String) -> Unit, cycle: Boolean = true) = Column(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState()).padding(16.dp),
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -243,9 +247,9 @@ internal fun MenuCard(teen: Boolean, onClose: () -> Unit, onDesign: (AppDesign) 
         Text("Schließen", Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClose).padding(10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     }
     val entries = listOf(
-        "days" to "📅 Vortage", "trainings" to "🏅 Alle Trainings", "nights" to "🛏️ Alle Nächte", "history" to "📈 Verlauf", "body" to "📏 Körper", "photos" to "📷 Fotos", "trend" to "🎯 Prognose", "protein" to "🥚 Eiweiß", "recovery" to "💚 Erholung", "sleep" to "🌙 Schlaf", "sport" to "🏃 Sport", "week" to "🗓️ Woche",
+        "mood" to "🙂 Stimmung", "cycle" to "🩸 Zyklus", "days" to "📅 Vortage", "trainings" to "🏅 Alle Trainings", "nights" to "🛏️ Alle Nächte", "history" to "📈 Verlauf", "body" to "📏 Körper", "photos" to "📷 Fotos", "trend" to "🎯 Prognose", "protein" to "🥚 Eiweiß", "recovery" to "💚 Erholung", "sleep" to "🌙 Schlaf", "sport" to "🏃 Sport", "week" to "🗓️ Woche",
         "coach" to "💬 Coach", "ideas" to "🍽️ Was esse ich?", "fridge" to "🧊 Kühlschrank", "gallery" to "🖼️ Foto wählen", "recipes" to "🍲 Rezepte", "own" to "📦 Lebensmittel", "fasting" to "⏳ Fasten", "news" to "✨ Neues", "refresh" to "🔄 Neu laden", "settings" to "⚙️ Einstellungen",
-    ).filter { !(teen && it.first == "fasting") }
+    ).filter { !(teen && it.first == "fasting") && (cycle || it.first != "cycle") }
     entries.chunked(2).forEach { two ->
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             two.forEach { (k, t) -> Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(role = Role.Button) { onPick(k) }.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { Text(t, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface) } }

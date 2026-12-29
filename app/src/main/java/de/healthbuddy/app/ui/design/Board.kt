@@ -4,7 +4,7 @@ package de.healthbuddy.app.ui.design
 enum class TileKind(val label: String) {
     KCAL("Noch frei"), PROTEIN("Eiweiß"), WATER("Wasser"), SLEEP("Schlaf"), STEPS("Schritte"), WEIGHT("Gewicht"), SPORT("Sport"), RECOVERY("Erholung"),
     FASTING("Fasten"), GOAL("Ziel"), COACH("Coach"), COSTS("KI-Kosten"), PHOTOS("Fotos"), FRIDGE("Kühlschrank"), WEEK("Woche"),
-    MEALS("Mahlzeiten"), TRAININGS("Trainings"),
+    MEALS("Mahlzeiten"), TRAININGS("Trainings"), MOOD("Stimmung"), CYCLE("Zyklus"),
 }
 
 /** Kachel mit Größe in Rasterfeldern: 1 oder 2 breit, 1 oder 2 hoch (einzelne Kacheln auch 3). */
@@ -45,7 +45,7 @@ data class Board<K : Enum<K>>(val tiles: List<Tile<K>>) {
     fun toText() = if (tiles.isEmpty()) "-" else tiles.joinToString(",") { "${it.kind.name}:${it.w}x${it.h}" }
 
     companion object {
-        val DEFAULT = Board(listOf(Tile(TileKind.KCAL, 2, 2), Tile(TileKind.SLEEP), Tile(TileKind.SPORT), Tile(TileKind.PROTEIN, 1, 2), Tile(TileKind.WATER, 1, 2), Tile(TileKind.WEIGHT), Tile(TileKind.STEPS), Tile(TileKind.TRAININGS, 2, 2), Tile(TileKind.RECOVERY), Tile(TileKind.GOAL), Tile(TileKind.MEALS, 2, 2)))
+        val DEFAULT = Board(listOf(Tile(TileKind.KCAL, 2, 2), Tile(TileKind.SLEEP), Tile(TileKind.SPORT), Tile(TileKind.MOOD), Tile(TileKind.CYCLE), Tile(TileKind.PROTEIN, 1, 2), Tile(TileKind.WATER, 1, 2), Tile(TileKind.WEIGHT), Tile(TileKind.STEPS), Tile(TileKind.TRAININGS, 2, 2), Tile(TileKind.RECOVERY), Tile(TileKind.GOAL), Tile(TileKind.MEALS, 2, 2)))
 
         fun fromText(s: String): Board<TileKind> = parse(s, DEFAULT, TileKind.entries)
 

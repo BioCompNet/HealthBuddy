@@ -6,7 +6,7 @@ import de.healthbuddy.app.R
 import java.time.LocalDate
 
 /** Wohin „Ausprobieren“ führt. */
-enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN }
+enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, MOOD, CYCLE }
 
 /** Eine Neuerung. [id] bleibt für immer gleich, daran merkt sich die App, was schon gezeigt wurde. */
 data class NewsItem(
@@ -23,6 +23,9 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("stimmung", dec(29), "🙂", "Wie geht’s dir?", "Einmal am Tag antippen, wie es dir geht. Gefühle, Energie, Stress und eine Notiz nur, wenn du magst. Nach 14 Tagen siehst du, was dir guttut: Schlaf, Sport oder weniger Stress.", NewsTarget.MOOD),
+        NewsItem("gut-fuer-dich", dec(29), "🌬️", "Gut für dich", "Durchatmen, Muskeln lösen, drei gute Dinge oder Gedanken loswerden: kurze Übungen für schwere Tage, und eine Nummer, wenn du lieber mit einem Menschen redest.", NewsTarget.MOOD),
+        NewsItem("zyklus", dec(29), "🩸", "Zyklus und Periode", "Periode und Beschwerden eintragen, Kalender ansehen, und die nächste Periode als Zeitraum geschätzt. Bei „weiblich“ ist der Bereich da, sonst schaltest du ihn bei „Deine Daten“ ein.", NewsTarget.CYCLE),
         NewsItem("kachelrad", dec(29), "🎡", "Neues Design: Kachelrad", "Unten drehst du am Rad, oben stehen Kacheln. Jeder Bereich hat eigene: verschieben, größer machen, wegnehmen oder neue vom Rad holen. Es ersetzt den Wochenplan.", NewsTarget.DESIGN),
         NewsItem("koerper-rad", dec(29), "📏", "Körper messen mit dem Rad", "Im Kachelrad und im Drehrad wird das Rad zum Maßband für Gewicht und alle sieben Umfänge. Der letzte Wert ist schon eingestellt.", NewsTarget.DESIGN),
         NewsItem("koerper-vorhersage", dec(29), "🔮", "Statistiken und Vorhersagen", "Dreh in die Zukunft: Gewicht, Bauch und Zieltag, immer mit Spanne. Dazu Bauch im Verhältnis zur Größe, Fettanteil und wie viel Umfang schon weg ist.", NewsTarget.DESIGN),

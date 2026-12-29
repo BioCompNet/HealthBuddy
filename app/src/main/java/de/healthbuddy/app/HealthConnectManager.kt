@@ -421,6 +421,29 @@ class HealthConnectManager(private val context: Context) {
         return temp.sortedBy { it.date } to o2.sortedBy { it.date }
     }
 
+    /** Blutungstage aus anderen Apps; leer ohne Recht. */
+    suspend fun readMenstruation(days: Long = 365): Map<LocalDate, de.healthbuddy.app.mind.Flow> {
+        if (CYCLE_PERMISSION !in client.permissionController.getGrantedPermissions()) return emptyMap()
+        val zone = ZoneId.systemDefault()
+        val end = Instant.now()
+        val range = TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end)
+        val out = mutableMapOf<LocalDate, de.healthbuddy.app.mind.Flow>()
+        // Zeiträume ohne Stärke zählen als leicht, einzelne Tage mit Stärke gehen vor
+        readAll(androidx.health.connect.client.records.MenstruationPeriodRecord::class, range).forEach { p ->
+            val last = p.endTime.minusMillis(1).atZone(zone).toLocalDate()
+            generateSequence(p.startTime.atZone(zone).toLocalDate()) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.take(31).forEach { out[it] = de.healthbuddy.app.mind.Flow.LIGHT }
+        }
+        readAll(androidx.health.connect.client.records.MenstruationFlowRecord::class, range).forEach { r ->
+            val day = r.time.atZone(zone).toLocalDate()
+            out[day] = when (r.flow) {
+                androidx.health.connect.client.records.MenstruationFlowRecord.FLOW_MEDIUM -> de.healthbuddy.app.mind.Flow.MEDIUM
+                androidx.health.connect.client.records.MenstruationFlowRecord.FLOW_HEAVY -> de.healthbuddy.app.mind.Flow.HEAVY
+                else -> de.healthbuddy.app.mind.Flow.LIGHT
+            }
+        }
+        return out
+    }
+
     /** Waagen-Messungen mit Körperfett und Magermasse (je Tag zusammengeführt). */
     suspend fun readComposition(days: Long = 120): List<de.healthbuddy.app.analysis.CompPoint> {
         val g = client.permissionController.getGrantedPermissions()
@@ -873,6 +896,8 @@ class HealthConnectManager(private val context: Context) {
     private fun offsetNow(): ZoneOffset = ZoneId.systemDefault().rules.getOffset(Instant.now())
 
     companion object {
+        /** Wird nur gefragt, wenn man es bei „Deine Daten“ einschaltet. */
+        val CYCLE_PERMISSION = HealthPermission.getReadPermission(androidx.health.connect.client.records.MenstruationPeriodRecord::class)
         val PERMISSIONS = setOf(
             HealthPermission.getReadPermission(StepsRecord::class),
             HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),

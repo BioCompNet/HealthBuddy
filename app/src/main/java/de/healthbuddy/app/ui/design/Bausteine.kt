@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -107,14 +108,14 @@ private val Pink = Color(0xFFFFB3D1)
 private val TileKind.color: Color get() = when (this) {
     TileKind.KCAL, TileKind.WEEK -> Orange; TileKind.PROTEIN, TileKind.GOAL -> Yellow; TileKind.WATER -> Color(0xFFCBE6FF); TileKind.SLEEP -> Lilac
     TileKind.STEPS, TileKind.SPORT, TileKind.COACH, TileKind.TRAININGS -> Green; TileKind.MEALS -> Color(0xFFFFD9C9); TileKind.WEIGHT, TileKind.PHOTOS, TileKind.RECOVERY -> Pink; TileKind.FASTING -> Color(0xFFFFD9C9)
-    TileKind.COSTS -> Color(0xFFD9D3EA); TileKind.FRIDGE -> Color(0xFFCBEBDD)
+    TileKind.COSTS -> Color(0xFFD9D3EA); TileKind.FRIDGE -> Color(0xFFCBEBDD); TileKind.MOOD -> Teal; TileKind.CYCLE -> Coral
 }
 private val TileKind.icon: ImageVector get() = when (this) {
     TileKind.KCAL -> Icons.Rounded.Restaurant; TileKind.PROTEIN -> Icons.Rounded.EggAlt; TileKind.WATER -> Icons.Rounded.WaterDrop; TileKind.SLEEP -> Icons.Rounded.Bedtime
     TileKind.STEPS -> Icons.AutoMirrored.Rounded.DirectionsWalk; TileKind.WEIGHT -> Icons.Rounded.MonitorWeight; TileKind.SPORT -> Icons.AutoMirrored.Rounded.DirectionsRun; TileKind.RECOVERY -> Icons.Rounded.Favorite
     TileKind.FASTING -> Icons.Rounded.Timer; TileKind.GOAL -> Icons.Rounded.Flag; TileKind.COACH -> Icons.AutoMirrored.Rounded.Chat; TileKind.COSTS -> Icons.Rounded.Payments
     TileKind.PHOTOS -> Icons.Rounded.PhotoLibrary; TileKind.FRIDGE -> Icons.Rounded.Kitchen; TileKind.WEEK -> Icons.Rounded.CalendarViewWeek
-    TileKind.MEALS -> Icons.Rounded.Restaurant; TileKind.TRAININGS -> Icons.Rounded.FitnessCenter
+    TileKind.MEALS -> Icons.Rounded.Restaurant; TileKind.TRAININGS -> Icons.Rounded.FitnessCenter; TileKind.MOOD -> Icons.Rounded.Mood; TileKind.CYCLE -> Icons.Rounded.WaterDrop
 }
 
 @Composable
@@ -167,7 +168,7 @@ private const val GAP = 10
 
 @Composable
 private fun BsHome(d: Dash, acts: Acts) {
-    val board = remember(d.board) { Board.fromText(d.board) }
+    val board = remember(d.board, d.cycle != null) { Board.fromText(d.board).fitting(d) }
     Page(Bg, pad = 12, gap = 10, bottom = {
         Row(Modifier.fillMaxWidth().height(82.dp).tile(Ink, 32), verticalAlignment = Alignment.CenterVertically) {
             listOf(Triple(Icons.Rounded.Mic, "Sagen", acts.speak), Triple(Icons.Rounded.PhotoCamera, "Foto", acts.camera), Triple(Icons.Rounded.QrCodeScanner, "Scan", acts.scan), Triple(Icons.AutoMirrored.Rounded.Chat, "Coach", { acts.open("coach") })).forEach { (ic, t, a) ->
@@ -193,11 +194,14 @@ private fun BsHome(d: Dash, acts: Acts) {
     }
 }
 
+/** Den Zyklus nur zeigen, wenn der Bereich an ist. */
+private fun Board<TileKind>.fitting(d: Dash) = if (d.cycle == null) remove(TileKind.CYCLE) else this
+
 private fun openTile(k: TileKind, d: Dash, acts: Acts) = when (k) {
     TileKind.KCAL, TileKind.WEEK -> acts.open("week"); TileKind.PROTEIN -> acts.classic("protein"); TileKind.WATER -> acts.waterInfo(); TileKind.SLEEP -> acts.open("sleep")
     TileKind.STEPS -> acts.stepsInfo(); TileKind.WEIGHT -> acts.open("weight"); TileKind.SPORT -> acts.open("sport"); TileKind.RECOVERY -> acts.classic("recovery"); TileKind.FASTING -> acts.classic("fasting")
     TileKind.GOAL -> acts.classic("trend"); TileKind.COACH -> acts.open("coach"); TileKind.COSTS -> acts.tab(3, "ai"); TileKind.PHOTOS -> acts.classic("photos"); TileKind.FRIDGE -> acts.fridge()
-    TileKind.MEALS -> acts.open("day:${d.today}"); TileKind.TRAININGS -> acts.open("trainings")
+    TileKind.MEALS -> acts.open("day:${d.today}"); TileKind.TRAININGS -> acts.open("trainings"); TileKind.MOOD -> acts.open("mood"); TileKind.CYCLE -> acts.open("cycle")
 }
 
 private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
@@ -217,6 +221,8 @@ private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
     TileKind.FRIDGE -> "Was geht?" to "Foto vom Kühlschrank"
     TileKind.MEALS -> (if (d.simple) "${d.foods.size} Einträge" else n0(d.eaten)) to (if (d.simple) "heute" else "kcal gegessen")
     TileKind.TRAININGS -> "${d.allSport.size}" to "in 12 Wochen"
+    TileKind.MOOD -> d.moodToday.ifEmpty { "offen" } to d.moodSub
+    TileKind.CYCLE -> (d.cycle?.dayText ?: "aus") to (d.cycle?.nextText ?: "")
     TileKind.WEEK -> (if (d.simple) "Woche" else d.avgOf { d.eatenOn(it) }?.let { n0(it) } ?: "–") to (if (d.simple) "ansehen" else "kcal im Schnitt")
 }
 
@@ -270,6 +276,8 @@ private fun TileBody(t: Tile<TileKind>, d: Dash, acts: Acts) {
                     TileKind.SLEEP -> Heights(d.last7.map { d.sleepOn(it)?.toDouble() ?: 0.0 }, false)
                     TileKind.WEEK -> Heights(d.last7.map { d.eatenOn(it) }, false)
                     TileKind.STEPS -> Meter((d.steps / d.stepGoal.coerceAtLeast(1).toFloat()))
+                    TileKind.MOOD -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { d.last7.takeLast(if (wide) 7 else 3).forEach { x -> d.mind.on(x).mood.let { m -> if (m != null) Face(m, 38) else Box(Modifier.size(38.dp).clip(CircleShape).background(Ink.copy(alpha = .13f))) } } }
+                    TileKind.CYCLE -> d.cycle?.day?.let { Meter(it / d.cycle.length.toFloat()) }
                     TileKind.FASTING -> d.fasting?.let { Meter(it.progress) }
                     TileKind.COSTS -> d.costs?.let { Meter(it.monthShare.toFloat()) }
                     TileKind.GOAL -> d.achieved?.let { a -> Meter((a / (a + (d.remaining ?: 0.0)).coerceAtLeast(.1)).toFloat()) }
@@ -299,7 +307,7 @@ private fun Heights(v: List<Double>, zoom: Boolean) {
 
 @Composable
 private fun BsEdit(d: Dash, acts: Acts) {
-    val board = remember(d.board) { Board.fromText(d.board) }
+    val board = remember(d.board, d.cycle != null) { Board.fromText(d.board).fitting(d) }
     val now by rememberUpdatedState(board); val save by rememberUpdatedState(acts.board)
     val unit = 70
     var held by remember { mutableStateOf<TileKind?>(null) }
@@ -348,7 +356,7 @@ private fun BsEdit(d: Dash, acts: Acts) {
                 } }
             }
         }
-        val rest = TileKind.entries.filter { k -> board.tiles.none { it.kind == k } && !(d.teen && k == TileKind.FASTING) }
+        val rest = TileKind.entries.filter { k -> board.tiles.none { it.kind == k } && !(d.teen && k == TileKind.FASTING) && !(d.cycle == null && k == TileKind.CYCLE) }
         if (rest.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp)).background(Color.White).heightIn(max = 330.dp).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             T("Noch mehr Kacheln", 20, weight = FontWeight.Bold)
             rest.chunked(2).forEach { two -> RowOf {

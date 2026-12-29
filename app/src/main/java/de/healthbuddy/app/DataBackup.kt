@@ -193,6 +193,7 @@ object DataBackup {
                 val b = Hydration.parse(file)
                 Hydration.format((a.keys + b.keys).associateWith { maxOf(a[it] ?: 0, b[it] ?: 0) }, LocalDate.now())
             }
+            "mind_log" -> de.healthbuddy.app.mind.MindLog.merge(de.healthbuddy.app.mind.MindLog.fromJson(here), de.healthbuddy.app.mind.MindLog.fromJson(file)).toJson()
             "measurements_backup" -> here
             else -> file
         }

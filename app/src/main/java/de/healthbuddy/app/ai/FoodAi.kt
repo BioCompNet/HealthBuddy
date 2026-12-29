@@ -81,7 +81,10 @@ class FoodAi(context: Context, private val prefs: Prefs) {
      * Freie Anfrage (Coach, Speisekarte, Ideen) an die eingestellte KI, mit Rückfall wie beim Essen.
      * Fotos gehen bevorzugt an Gemini Cloud (liest Schrift viel besser), sonst an Nano.
      */
-    suspend fun ask(system: String, user: String, image: Bitmap? = null, json: Boolean = false, kind: String = "Coach", ignoreLimit: Boolean = false, temperature: Double = 0.5): AiReply {
+    suspend fun ask(system: String, user: String, image: Bitmap? = null, json: Boolean = false, kind: String = "Coach", ignoreLimit: Boolean = false, temperature: Double = 0.5,
+        /** Fassung für KIs im Internet, ohne Privates, das auf dem Handy bleiben soll. */
+        cloudUser: String = user,
+    ): AiReply {
         val prompt = system + "\n\n" + user
         if (image != null) {
             val cloudFirst = prefs.aiProvider != AiProvider.NANO && cloud.isConfigured
@@ -93,10 +96,10 @@ class FoodAi(context: Context, private val prefs: Prefs) {
         }
         if (useGroq) {
             try {
-                return AiReply(groq.chat(system, user, json, kind), "Groq")
+                return AiReply(groq.chat(system, cloudUser, json, kind), "Groq")
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
         }
-        suspend fun viaCloud(): AiReply { val (t, c) = cloud.generate(prompt, null, json, kind, ignoreLimit); return AiReply(t, "Gemini Cloud", c) }
+        suspend fun viaCloud(): AiReply { val (t, c) = cloud.generate(system + "\n\n" + cloudUser, null, json, kind, ignoreLimit); return AiReply(t, "Gemini Cloud", c) }
         return when (prefs.aiProvider) {
             AiProvider.CLOUD -> viaCloud()
             AiProvider.NANO -> AiReply(nano.generate(prompt), GeminiNanoAnalyzer.SOURCE)
