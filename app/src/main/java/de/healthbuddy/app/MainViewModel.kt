@@ -1158,7 +1158,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Geteilter oder ausgewählter Screenshot mit Zutatenliste: gehört zu den Rezepten, nicht auf den Teller. */
     private suspend fun isRecipe(uri: Uri): Boolean = try {
-        withContext(Dispatchers.IO) { de.healthbuddy.app.ai.Bls.load(getApplication()) }
+        withContext(Dispatchers.IO) { de.healthbuddy.app.ai.Bls.load(getApplication<Application>()) }
         val d = de.healthbuddy.app.food.RecipeText.parse(de.healthbuddy.app.ai.TextReader.read(loadBitmap(uri, 2560)))
         d != null && d.items.count { it.hasAmount } >= de.healthbuddy.app.food.RecipeText.SURE
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { false }
