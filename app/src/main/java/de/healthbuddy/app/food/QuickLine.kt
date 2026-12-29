@@ -111,17 +111,20 @@ internal class Amounts(val food: FoodTemplate) {
         else -> PortionUnit(said.unitWord!!, said.unitWord, 100.0)
     }
     val grams: Boolean get() = unit.grams <= 1.0
+    /** false: „1 Schale“, das Gewicht ist nur angenommen. */
+    val sure: Boolean = grams || known != null
     /** „150 g“, „2 Stück“, „1 Portion“ */
     val text: String get() = if (grams) "${Math.round(count)} ${Units.short(base)}" else "${Portions.formatCount(count)} ${unit.label(count)}"
     /** Übliche Mengen zum Antippen. */
     val quick: List<Double> get() = if (grams) listOf(100.0, 125.0, 150.0, 200.0) else listOf(0.5, 1.0, 2.0, 3.0)
     val step: Double get() = if (grams) 10.0 else 0.5
 
-    fun with(n: Double): FoodTemplate {
-        if (n <= 0 || count <= 0) return food
-        val f = n / count
+    fun with(n: Double): FoodTemplate = if (n <= 0 || count <= 0) food else scaled(n / count, n, unit)
+
+    /** [f]-mal so viel, im Namen steht [n] [u]. */
+    fun scaled(f: Double, n: Double, u: PortionUnit): FoodTemplate {
         return food.copy(
-            name = AmountEdit.label(base, n, unit), kcal = food.kcal * f, proteinG = food.proteinG * f, carbsG = food.carbsG * f, fatG = food.fatG * f, sugarG = food.sugarG * f,
+            name = AmountEdit.label(base, n, u), kcal = food.kcal * f, proteinG = food.proteinG * f, carbsG = food.carbsG * f, fatG = food.fatG * f, sugarG = food.sugarG * f,
         )
     }
 }

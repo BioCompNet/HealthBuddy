@@ -300,7 +300,7 @@ private fun DrFood(d: Dash, acts: Acts) {
     if (show) DrPlus(d, acts, onDone = { adding = false; sel = items.size }, onClose = { if (items.isEmpty()) acts.back() else adding = false })
     else {
         val i = sel.coerceIn(0, items.size - 1)
-        val a = remember(items[i]) { Amounts(items[i].food) }
+        val a = remember(items[i]) { Amounts(items[i].food) }; val m = rememberMeasures(d, i, a)
         Frame(Sand, wheel = {
             Dial(a.count, a.step, i, { n -> acts.basket(d.basket.replace(i, a.with(n))) }, acts.saveBasket)
         }) {
@@ -322,9 +322,10 @@ private fun DrFood(d: Dash, acts: Acts) {
                     val (v, u) = a.text.substringBefore(' ') to a.text.substringAfter(' ')
                     Big(v, 108, modifier = Modifier.weight(1f, fill = false), tight = -0.05); T(u, if (u.length > 3) 26 else 42, weight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp))
                 }
-                T(listOf(d.kcal(items[i].food.kcal), if (d.simple) "" else "${n0(items[i].food.proteinG)} g Eiweiß").filter { it.isNotEmpty() }.joinToString(", "), 20)
+                T(listOf(m.hint, d.kcal(items[i].food.kcal), if (d.simple) "" else "${n0(items[i].food.proteinG)} g Eiweiß").filter { it.isNotEmpty() }.joinToString(", "), 19, align = TextAlign.Center)
                 T("entfernen", 16, Ink.copy(alpha = .75f), modifier = Modifier.tile(Color.Transparent, 12, "${a.base} entfernen") { acts.basket(d.basket.removeAt(i)) }.padding(horizontal = 14.dp, vertical = 8.dp))
             }
+            MeasureRow(WHEEL_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
             if (!d.simple) T("Zusammen ${n0(d.basket.kcal)}, ${d.afterText}", 17, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().tile(Color.White, 24).padding(vertical = 12.dp, horizontal = 10.dp))
         }
     }

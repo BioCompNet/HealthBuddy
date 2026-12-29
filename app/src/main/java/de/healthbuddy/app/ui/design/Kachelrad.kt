@@ -251,7 +251,7 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
     val planned = if (instead) d.plan.dinner(d.today)?.takeIf { !it.done } else null
     BackHandler(enabled = adding && items.isNotEmpty()) { adding = false }
     if (adding || items.isEmpty()) { KrPick(d, acts, planned, { adding = false; sel = items.size }) { if (items.isEmpty()) acts.back() else adding = false }; return }
-    val i = sel.coerceIn(0, items.size - 1); val a = remember(items[i]) { Amounts(items[i].food) }
+    val i = sel.coerceIn(0, items.size - 1); val a = remember(items[i]) { Amounts(items[i].food) }; val m = rememberMeasures(d, i, a)
     val save = { if (planned != null) acts.plan(d.plan.remove(planned.id)); acts.saveBasket() }
     RadFrame(Area.FOOD.tint, "menge", below = FOOD_DIAL.height, head = {
         Big(HealthConnectManager.mealName(d.basket.meal), 29, weight = FontWeight.Bold, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails), tight = -0.02)
@@ -268,8 +268,9 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
         Column(Modifier.fillMaxWidth().tile(Color.White, 26).padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { T(a.base, 20, weight = FontWeight.Bold, lines = 2, modifier = Modifier.weight(1f)); IconBox(Icons.Rounded.Close, "${a.base} entfernen", 40, 20, Ink.copy(alpha = .07f), Ink, 21) { acts.basket(d.basket.removeAt(i)) } }
             Row(verticalAlignment = Alignment.Bottom) { val u = a.text.substringAfter(' '); Big(a.text.substringBefore(' '), 74, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false), tight = -0.05); T(u, if (u.length > 3) 24 else 32, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp)) }
-            if (!d.simple) T("${n0(items[i].food.kcal)} kcal, ${n0(items[i].food.proteinG)} g Eiweiß", 17, weight = FontWeight.Medium)
+            listOf(m.hint, if (d.simple) "" else "${n0(items[i].food.kcal)} kcal, ${n0(items[i].food.proteinG)} g Eiweiß").filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { T(it.joinToString(", "), 17, weight = FontWeight.Medium, align = TextAlign.Center) }
         }
+        MeasureRow(RAD_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
         if (!d.simple) T("Zusammen ${n0(d.basket.kcal)}, ${d.afterText}", 16.5, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().tile(Color.White, 22).padding(vertical = 12.dp, horizontal = 10.dp))
     }
 }
