@@ -127,7 +127,7 @@ internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, go: (Area)
             }) { if (tall) { Box(Modifier.weight(1f)); T(x?.advice ?: "Vier Messungen über zwei Wochen reichen.", 14, weight = FontWeight.Medium, lines = if (wide) 3 else 4, line = 17.5) } }
         }
         Brick.STATS -> { val sum = BodyStats.changes(d.body).sumOf { it.diff }; val n = BodyStats.changes(d.body).size
-            Kachel(c, ic, k.label, if (n > 0) "${cm(abs(sum))} cm" else d.kgDiff?.let { "${n1(abs(it))} kg" } ?: "ansehen", if (n > 0) (if (sum <= 0) "weniger Umfang" else "mehr Umfang") else d.kgDiff?.let { if (it <= 0) "weniger" else "mehr" } ?: "Vergleiche", big = 29, onClick = { go(Area.STATS) }, end = { Next() })
+            Kachel(c, ic, k.label, if (n > 0) "${cm(abs(sum))} cm" else d.kgDiff?.takeIf { abs(it) >= .05 }?.let { "${n1(abs(it))} kg" } ?: "ansehen", if (n > 0) (if (sum <= 0) "weniger Umfang" else "mehr Umfang") else d.kgDiff?.takeIf { abs(it) >= .05 }?.let { if (it <= 0) "weniger" else "mehr" } ?: "Vergleiche", big = 29, onClick = { go(Area.STATS) }, end = { Next() })
         }
         Brick.FORECAST -> Goal(d, wide, tall, end = { if (wide) Next() }) { acts.open("forecast") }
         Brick.SIZES -> { val v = d.sizes
@@ -153,7 +153,7 @@ internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, go: (Area)
             }
         }
         Brick.LOST -> { val s = d.comp?.takeIf { it.weightChange < 0 }?.fatShare; val x = d.kgDiff
-            Kachel(c, ic, k.label, if (s != null) "${pct(s)} % Fett" else x?.takeIf { it < 0 }?.let { "${n1(-it)} kg" } ?: "–", if (s != null) "${n1((-d.comp!!.fatChange).coerceAtLeast(0.0))} von ${n1(-d.comp.weightChange)} kg" else if (x != null && x < 0) "seit dem Start" else "kommt noch", big = 28, onClick = { acts.classic("trend") }) { if (tall && s != null) { Box(Modifier.weight(1f)); RadGauge(s.toFloat()) } }
+            Kachel(c, ic, k.label, if (s != null) "${pct(s)} % Fett" else x?.takeIf { it <= -.05 }?.let { "${n1(-it)} kg" } ?: "–", if (s != null) "${n1((-d.comp!!.fatChange).coerceAtLeast(0.0))} von ${n1(-d.comp.weightChange)} kg" else if (x != null && x <= -.05) "seit dem Start" else "kommt noch", big = 28, onClick = { acts.classic("trend") }) { if (tall && s != null) { Box(Modifier.weight(1f)); RadGauge(s.toFloat()) } }
         }
         Brick.BUTTER -> { val n = d.kgDiff?.takeIf { it < 0 }?.let { BodyStats.butter(-it) } ?: 0
             Kachel(c, ic, k.label, if (n > 0) "$n Stück" else "–", if (n > 0) "je 250 g sind weg" else "kommt noch", onClick = { acts.explain("🧈", "So viel Butter", if (n > 0) "Du bist ${n1(-(d.kgDiff ?: 0.0))} kg leichter als am Start. Das wiegt so viel wie $n Stück Butter zu 250 g." else "Sobald du leichter bist als am Start, siehst du hier, wie vielen Stück Butter das entspricht.") }) {
@@ -176,7 +176,7 @@ private fun Goal(d: Dash, wide: Boolean, tall: Boolean = false, end: (@Composabl
     val t = d.trend; val f = t?.forecast
     val (value, sub) = when {
         d.kg == null -> "Noch offen" to "Wieg dich ein paar Mal, dann rechne ich."
-        d.direction == GoalDirection.HOLD || d.targetKg <= 0 -> "Kein Zielgewicht" to "Der Verlauf steht trotzdem hier."
+        d.direction == GoalDirection.HOLD || d.targetKg <= 0 -> "Kein Zielgewicht" to "Ohne Ziel zeige ich nur den Verlauf."
         t?.reached == true -> "Ziel erreicht" to "${kgText(d.targetKg)} kg"
         f != null -> (if (wide) "${kgText(d.targetKg)} kg um den ${dayMonth(f)}" else dayMonth(f)) to (if (t.earliest != null && t.latest != null) (if (wide) "zwischen ${dayMonth(t.earliest)} und ${dayMonth(t.latest)}" else "${t.earliest.dayOfMonth}.${t.earliest.monthValue}. bis ${t.latest.dayOfMonth}.${t.latest.monthValue}.") else "bei deinem Tempo")
         t?.perWeek == null -> "Noch zu früh" to "Es fehlen noch ein paar Tage auf der Waage."

@@ -76,9 +76,9 @@ F = {D: [("essen-dazu", *ADD), ("start-voll", "up"), ("start-unten", "up", "up")
 BODY = [("koerper", "Körper"), ("messen", "Körper", "Messen", "drag", "Gewicht übernehmen", "Hals übernehmen", "Brust übernehmen", "speichern"), ("koerper-danach", "Körper"),
   ("tippen", "Körper", "Bauch", "Tippen", "@", "=98", "Übernehmen", "Speichern"), ("koerper-bauch", "Körper", "up"), ("nicht-speichern", "Körper", "Bauch", "drag", "<", "Nein"),
   ("statistik", "Körper", "up", "Statistiken"), ("vorhersage", "Körper", "up", "Vorhersage", "drag"), ("so-rechne-ich", "Körper", "up", "Vorhersage", "So rechne ich")]
-F["DREHRAD"] = [ADD and ("essen-dazu", *ADD)] + BODY if D == "DREHRAD" else []
-if D == "KACHELRAD": F[D] = [("vorher", "Essen"), ("essen-dazu", *ADD)] + BODY + F[D][3:] + [("umbauen", "Umbauen"), ("weg", "Umbauen", "Wasser entfernen", "Schlaf"), ("verschieben", "Umbauen", "ziehen"), ("dazu", "Umbauen", "drag", "dazuholen", "Fertig"),
-  ("danach", "Überblick"), ("essen", "Essen", "up"), ("einkauf", "Essen", "Einkauf"), ("plan", "Essen", "lanen"), ("sport", "Sport", "up"), ("schlaf", "Schlaf", "up"), ("coach", "Coach", "up"), ("bett", "Schlaf", "up", "Ins Bett")]
+F["DREHRAD"] = [(f[0], *[("Gewicht" if x == "Körper" else x) for x in f[1:]]) for f in BODY]
+F["KACHELRAD"] = [("essen-dazu", *ADD), ("heute", "Menü", "Vortage", "heute", "up"), ("aendern", "Menü", "Vortage", "heute", "up", "Lachs"), ("loeschen", "Menü", "Vortage", "heute", "up", "Lachs, 150 g löschen|Lachs löschen"),
+  ("woche-planen", "Essen", "Einkauf", "Woche planen"), ("woche-vorschlag", "Essen", "Einkauf", "Woche planen", "vorschlagen"), ("essen-geplant", "Essen"), ("bett", "drag", "Ins Bett"), ("bett-an", "drag", "Erinnerung"), ("coach-frage", "Coach", "up", "@", "=mehr%sprotein")]
 for f in F[D]: flow(*f)
 print('::notice::Bretter: ' + ' '.join(re.findall(r'name="wheel_boards">([^<]*)', sh(f'run-as {P} cat shared_prefs/healthbuddy.xml'))))
 # Wechsel zurück zum bisherigen Design

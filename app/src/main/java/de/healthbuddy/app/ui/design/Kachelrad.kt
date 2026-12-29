@@ -274,7 +274,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, go: (Area)
         }
         Brick.TRAININGS -> { val l = d.allSport
             Kachel(c, ic, k.label, if (large && l.isNotEmpty()) "" else "${l.size}", if (large && l.isNotEmpty()) "" else "in 12 Wochen", onClick = { acts.open("trainings") }) {
-                if (large && l.isNotEmpty()) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) { l.take(3).forEach { w ->
+                if (large && l.isNotEmpty()) Column(Modifier.fillMaxSize().padding(top = if (l.size > 2) 0.dp else 8.dp), verticalArrangement = if (l.size > 2) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp)) { l.take(3).forEach { w ->
                     Row(Modifier.fillMaxWidth().tile(Color.Transparent, 10, "${w.type} ansehen") { acts.session(w) }, verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(38.dp).tile(Mint, 14), contentAlignment = Alignment.Center) { Ic(workoutIcon(w.type), 23) }
                         Column(Modifier.weight(1f).padding(start = 11.dp)) { T(w.type, 16, weight = FontWeight.Bold, lines = 1, line = 19); T(w.facts(), 13.5, Dim, FontWeight.Medium, lines = 1, line = 17) }
@@ -314,7 +314,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, go: (Area)
         Brick.PULSE -> { val n = d.sleep?.night; Kachel(c, ic, k.label, n?.restingHr?.toString() ?: "–", n?.hrvMs?.let { "HRV ${n0(it)} ms" } ?: "in der Nacht", onClick = { acts.classic("sleep") }) { if (tall) Mark(ic) } }
         Brick.NIGHTS -> { val l = d.nights.filter { it.date != d.today }.sortedByDescending { it.date }
             Kachel(c, ic, k.label, if (large && l.isNotEmpty()) "" else "${d.nights.size}", if (large && l.isNotEmpty()) "" else "Nächte gemessen", onClick = { acts.open("nights") }) {
-                if (large && l.isNotEmpty()) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) { l.take(4).forEach { n -> Row(Modifier.fillMaxWidth().tile(Color.Transparent, 8, "Nacht ansehen") { acts.open("nights:${n.date}") }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (large && l.isNotEmpty()) Column(Modifier.fillMaxSize().padding(top = if (l.size > 2) 0.dp else 8.dp), verticalArrangement = if (l.size > 2) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp)) { l.take(4).forEach { n -> Row(Modifier.fillMaxWidth().tile(Color.Transparent, 8, "Nacht ansehen") { acts.open("nights:${n.date}") }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     T(dayShort(n.date, d.today), 15, modifier = Modifier.width(86.dp), lines = 1); RadGauge(n.asleepMin / 600f, Lavender, Modifier.weight(1f)); T("${hm(n.asleepMin)} h", 15.5, weight = FontWeight.Bold, modifier = Modifier.width(64.dp), align = TextAlign.End, lines = 1)
                 } } }
                 else if (tall) Lines(l.take(3).map { dayShort(it.date, d.today) to hm(it.asleepMin) })
