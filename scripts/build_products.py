@@ -151,8 +151,12 @@ def build(src, out):
             continue
         rank = math.log2(1 + scans) + (2 if shops else 0) + (3 if german else 0)
         liquid = r['product_quantity_unit'] == 'ml' or r['per'] == '100ml' or (r['product_quantity_unit'] != 'g' and bool(DRINK.search(r['categories'])))
-        item = (rank, r['code'].lstrip('0'), nice(name), shown, shops, v, amount(r['serving_quantity'], r['serving_quantity_unit'], 2, 1000),
-                amount(r['product_quantity'], r['product_quantity_unit'], 5, 5000), liquid)
+        serving = amount(r['serving_quantity'], r['serving_quantity_unit'], 2, 1000)
+        pack = amount(r['product_quantity'], r['product_quantity_unit'], 5, 5000)
+        # „100 g“ ist fast immer nur die Bezugsmenge der Tabelle, keine Portion
+        if serving == 100 or (pack and serving > pack):
+            serving = 0
+        item = (rank, r['code'].lstrip('0'), nice(name), shown, shops, v, serving, pack, liquid)
         key = (fold(name), fold(shown), round(v[0] / 15))
         if key not in items or items[key][0] < rank:
             items[key] = item

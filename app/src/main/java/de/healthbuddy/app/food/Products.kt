@@ -77,27 +77,28 @@ class Products private constructor(
     fun search(query: String, limit: Int = 4, shop: String? = null): List<Product> {
         val words = words(query).distinct()
         if (words.sumOf { it.length } < 2) return emptyList()
-        val pats = words.map { " $it".toByteArray(Charsets.ISO_8859_1) to (if (it.length >= 4) it.toByteArray(Charsets.ISO_8859_1) else null) }
-        val shopPat = shop?.let { " ${fold(it)}\n".toByteArray(Charsets.ISO_8859_1) }
+        val pats = words.map { it.toByteArray(Charsets.ISO_8859_1) }
+        val shopPat = shop?.let { "${fold(it)}\n".toByteArray(Charsets.ISO_8859_1) }
         val best = java.util.PriorityQueue<LongArray>(limit + 1, compareBy { it[0] })
         for (i in 0 until size) {
             val from = indexAt[i]; val to = indexAt[i + 1]
-            if (shopPat != null && !contains(shopPat, from, to)) continue
-            val mid = indexOf(BAR, from, to)
+            if (shopPat != null && indexOf(shopPat, from, to, true) < 0) continue
             var score = 0
-            for ((start, inner) in pats) {
-                val at = indexOf(start, from, to)
+            var mid = -1
+            for (w in pats) {
+                val at = indexOf(w, from, to, true)
+                if (at < 0 && (w.size < 4 || indexOf(w, from, to, false) < 0)) { score = -1; break }
+                if (mid < 0) { mid = from; while (index[mid] != BAR) mid++ }
                 score += when {
-                    at in 0..from -> 60               // Name beginnt so
+                    at == from + 1 -> 60              // Name beginnt so
                     at in 0 until mid -> 40           // Wort im Namen
                     at >= 0 -> 35                     // Marke oder Händler
-                    inner != null && indexOf(inner, from, to) >= 0 -> 15
-                    else -> { score = -1; break }
+                    else -> 15
                 }
                 // ganzes Wort getippt: „ja“ meint die Marke, nicht „Jasminreis“
-                val end = at + start.size
+                val end = at + w.size
                 if (at >= 0 && (end >= to || !isWord(index[end]))) score += 25
-                else if (start.size <= 3) { score = -1; break }
+                else if (w.size <= 2) { score = -1; break }
             }
             if (score < 0) continue
             score = score / pats.size * 4
@@ -117,25 +118,25 @@ class Products private constructor(
         return true
     }
 
-    private fun indexOf(p: ByteArray, from: Int, to: Int): Int {
+    /** Stelle von [p] in einem Suchtext oder -1; mit [wordStart] nur am Anfang eines Worts. */
+    private fun indexOf(p: ByteArray, from: Int, to: Int, wordStart: Boolean): Int {
         val first = p[0]
-        var i = from
+        var i = from + 1  // davor steht immer ein Leerzeichen
         val last = to - p.size
         while (i <= last) {
-            if (index[i] == first && startsWith(index, i, p)) return i
+            if (index[i] == first && (!wordStart || index[i - 1] == SPACE) && startsWith(index, i, p)) return i
             i++
         }
         return -1
     }
-
-    private fun contains(p: ByteArray, from: Int, to: Int) = indexOf(p, from, to) >= 0
 
     companion object {
         /** Händler, nach denen man filtern kann. */
         val SHOPS = listOf("Lidl", "Aldi", "Rewe")
         const val SOURCE = "Open Food Facts"
         private const val MAGIC = "#healthbuddy-produkte\t1\t"
-        private val BAR = "|".toByteArray()
+        private val BAR = '|'.code.toByte()
+        private const val SPACE = ' '.code.toByte()
 
         private fun isWord(b: Byte) = b in 'a'.code.toByte()..'z'.code.toByte() || b in '0'.code.toByte()..'9'.code.toByte()
 
