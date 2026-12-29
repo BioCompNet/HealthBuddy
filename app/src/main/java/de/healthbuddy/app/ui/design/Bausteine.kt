@@ -221,7 +221,7 @@ private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
 }
 
 @Composable
-private fun TileBody(t: Tile, d: Dash, acts: Acts) {
+private fun TileBody(t: Tile<TileKind>, d: Dash, acts: Acts) {
     val (value, sub) = head(t.kind, d)
     val tall = t.h == 2; val wide = t.w == 2
     Box(Modifier.fillMaxSize().tile(t.kind.color, 30, t.kind.label) { openTile(t.kind, d, acts) }) {

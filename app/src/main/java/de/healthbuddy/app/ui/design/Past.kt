@@ -92,11 +92,11 @@ private val TILES = Skin(
     Outfit, false, Color(0xFFECE8F6), Color.White, Color(0xFFECE8F6), Color(0xFF15131F), Color(0xFF625D75), Color(0xFF15131F), Color.White,
     Color(0xFFFF7A4D), Color(0xFFFFD23F), Color(0xFFB9A4FF), Color(0xFF7BE0A8), Color(0xFFFFB3D1), Color(0xFFCBE6FF), 28, 12,
 )
-private val PLAN = Skin(
-    Figtree, false, Color(0xFFC9D9FF), Color.White, Color(0xFFEAF0FF), Color(0xFF13204D), Color(0xFF56618A), Color(0xFF1D3FBB), Color.White,
-    Color(0xFF1D3FBB), Color(0xFFFFD23F), Color(0xFFDCE6FF), Color(0xFFFFD23F), Color(0xFFDCE6FF), Color(0xFFDCE6FF), 24, 12,
+private val RAD = Skin(
+    Outfit, false, Color(0xFFFFF4CF), Color.White, Color(0xFFFFFBEC), Color(0xFF1A1530), Color(0xFF5D5775), Color(0xFF1A1530), Color.White,
+    Color(0xFFFF7A4D), Color(0xFFFFD23F), Color(0xFFB9A4FF), Color(0xFF6FDDA0), Color(0xFFFF9CC6), Color(0xFFCBE6FF), 26, 14,
 )
-internal fun skinOf(d: AppDesign) = when (d) { AppDesign.COCKPIT -> DARK; AppDesign.BAUSTEINE -> TILES; AppDesign.WOCHENPLAN -> PLAN; else -> WHEEL }
+internal fun skinOf(d: AppDesign) = when (d) { AppDesign.COCKPIT -> DARK; AppDesign.BAUSTEINE -> TILES; AppDesign.KACHELRAD -> RAD; else -> WHEEL }
 
 /** Seiten, die in allen Designs gleich aufgebaut sind; true, wenn [page] eine davon ist. */
 internal fun isPastPage(page: String) = page == "trainings" || page.startsWith("nights") || page.startsWith("day")
@@ -236,7 +236,7 @@ internal fun RecentNights(s: Skin, d: Dash, acts: Acts, count: Int = 3) {
 @Composable
 private fun NightRow(s: Skin, d: Dash, n: SleepNight, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().height(44.dp).tile(Color.Transparent, 10, "Nacht ansehen", onClick), verticalAlignment = Alignment.CenterVertically) {
     T(dayShort(n.date, d.today), 15.5, modifier = Modifier.width(98.dp), lines = 1)
-    Box(Modifier.weight(1f).height(13.dp).clip(CircleShape).background(s.ink.copy(alpha = .1f))) { Box(Modifier.fillMaxWidth((n.asleepMin / 600f).coerceIn(.02f, 1f)).height(13.dp).clip(CircleShape).background(if (s.dark) s.sleep else if (s === PLAN) s.accent else s.sleep)) }
+    Box(Modifier.weight(1f).height(13.dp).clip(CircleShape).background(s.ink.copy(alpha = .1f))) { Box(Modifier.fillMaxWidth((n.asleepMin / 600f).coerceIn(.02f, 1f)).height(13.dp).clip(CircleShape).background(s.sleep)) }
     T("${hm(n.asleepMin)} h", 16, weight = FontWeight.Bold, modifier = Modifier.width(66.dp), align = TextAlign.End, lines = 1)
 }
 
@@ -341,8 +341,7 @@ private val SLOTS = listOf(Slot(MealType.MEAL_TYPE_BREAKFAST, "Frühstück", .25
 /** Ein Tag im Einzelnen: Werte, Sport, Nacht und jede Mahlzeit zum Ändern und Löschen. */
 @Composable
 internal fun DayBody(s: Skin, d: Dash, acts: Acts, day: LocalDate) {
-    LaunchedEffect(day, d.writes) { if (day != d.today) acts.needDay(day) }
-    val eaten = d.eatenOn(day); val sport = d.sportOn(day); val foods = d.foodsOn(day); val sleep = d.sleepOn(day); val kg = d.kgOn(day)
+    val eaten = d.eatenOn(day); val sport = d.sportOn(day); val sleep = d.sleepOn(day); val kg = d.kgOn(day)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         RowOf(8) {
             val ok = d.kcalOk(day)
@@ -356,12 +355,20 @@ internal fun DayBody(s: Skin, d: Dash, acts: Acts, day: LocalDate) {
             Value(s, "Gewicht", kg?.let { "${n1(it)}" } ?: "–", if (kg == null) "nicht gewogen" else "kg") { acts.open("weight") }
         }
         if (sport.isNotEmpty()) Card(s) { sport.forEach { SportRow(s, d, it, acts, withDay = false) } }
-        Column {
-            Title(s, "Mahlzeiten")
-            if (foods == null) Card(s) { T(if (eaten < 1) "An diesem Tag ist nichts eingetragen." else "Wird geladen …", 15.5, s.mute, FontWeight.Medium) }
-            else if (foods.isEmpty() && day != d.today) Card(s) { T("An diesem Tag ist nichts eingetragen.", 15.5, s.mute, FontWeight.Medium) }
-            else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SLOTS.forEach { Meal(s, d, acts, day, it, foods) } }
-        }
+        DayMeals(s, d, acts, day)
+    }
+}
+
+/** Die Mahlzeiten eines Tages, jede zum Ändern und Löschen. Lädt den Tag bei Bedarf nach. */
+@Composable
+internal fun DayMeals(s: Skin, d: Dash, acts: Acts, day: LocalDate) {
+    LaunchedEffect(day, d.writes) { if (day != d.today) acts.needDay(day) }
+    val foods = d.foodsOn(day)
+    Column {
+        Title(s, "Mahlzeiten")
+        if (foods == null) Card(s) { T(if (d.eatenOn(day) < 1) "An diesem Tag ist nichts eingetragen." else "Wird geladen …", 15.5, s.mute, FontWeight.Medium) }
+        else if (foods.isEmpty() && day != d.today) Card(s) { T("An diesem Tag ist nichts eingetragen.", 15.5, s.mute, FontWeight.Medium) }
+        else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SLOTS.forEach { Meal(s, d, acts, day, it, foods) } }
     }
 }
 
@@ -472,7 +479,7 @@ private fun NightsPage(s: Skin, d: Dash, acts: Acts, start: LocalDate?) {
                 if (on) Column(Modifier.padding(top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     T("${clock(n.start.toLocalTime())} bis ${clock(n.end.toLocalTime())}", 15.5, s.mute)
                     if (n.hasStages) {
-                        val cols = listOf(s.food.let { if (it == Color(0xFF1D3FBB)) Color(0xFFFFD23F) else it }, Color(0xFF5B86D9), s.ink.copy(alpha = .28f), if (s.dark) s.sleep else Color(0xFF5B3FD6))
+                        val cols = listOf(s.food, Color(0xFF5B86D9), s.ink.copy(alpha = .28f), if (s.dark) s.sleep else Color(0xFF5B3FD6))
                         Hypno(n.stages, cols, Modifier.fillMaxWidth().height(92.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { StageSum.of(n).forEachIndexed { i, (t, m) -> Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(cols[listOf(3, 1, 2)[i]])); T("$t ${hm(m)}", 15, modifier = Modifier.padding(start = 6.dp)) } } }
                     }

@@ -2,16 +2,11 @@ package de.healthbuddy.app.ui.design
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -23,7 +18,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,14 +29,14 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Restaurant
@@ -50,51 +44,26 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.HealthConnectManager
+import de.healthbuddy.app.body.BodyPart
 import de.healthbuddy.app.food.Amounts
 import de.healthbuddy.app.food.BasketItem
 import de.healthbuddy.app.food.FoodTemplate
-import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.floor
-import kotlin.math.hypot
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 private val Ink = Color(0xFF173B35)
 private val Red = Color(0xFFF4502F)
@@ -103,8 +72,6 @@ private val Blue = Color(0xFFA9C7F5)
 private val Pink = Color(0xFFF7A8C4)
 private val Green = Color(0xFF2F7D6B)
 private val Sand = Color(0xFFFCE9D2)
-
-internal class Spoke(val label: String, val icon: ImageVector, val color: Color, val tint: Color = Sand, val value: String = "")
 
 private const val ALL = 0
 private const val EAT = 1
@@ -116,25 +83,31 @@ private const val SLEEP = 5
 /** Themen des Rads, jedes mit seinem Wert von heute: so steht das Wichtigste schon auf dem Rad. */
 private fun topics(d: Dash) = listOf(
     Spoke("Überblick", Icons.Rounded.Dashboard, Color(0xFFFFF7EA)),
-    Spoke("Essen", Icons.Rounded.Restaurant, Red, value = if (d.simple) "" else n0(d.eaten)),
+    Spoke("Essen", Icons.Rounded.Restaurant, Red, value = if (d.simple) "" else n0(d.eaten), white = true),
     Spoke("Sport", Icons.Rounded.FitnessCenter, Yellow, Color(0xFFFFEDB8), d.minutesOn(d.today).let { if (it > 0) "$it min" else "" }),
-    Spoke("Gewicht", Icons.Rounded.MonitorWeight, Pink, Color(0xFFFDE1EB), d.kg?.let { n1(it) } ?: ""),
-    Spoke("Coach", Icons.AutoMirrored.Rounded.Chat, Green, Color(0xFFD2EBE0)),
+    Spoke("Körper", Icons.Rounded.AccessibilityNew, Pink, Color(0xFFFDE1EB), d.kg?.let { n1(it) } ?: ""),
+    Spoke("Coach", Icons.AutoMirrored.Rounded.Chat, Green, Color(0xFFD2EBE0), white = true),
     Spoke("Schlaf", Icons.Rounded.Bedtime, Blue, Color(0xFFDDE9FC), d.sleepMin?.let { hm(it.toInt()) } ?: ""),
 )
 private val WAYS = listOf(
-    Spoke("Tippen", Icons.Rounded.Keyboard, Blue), Spoke("Foto", Icons.Rounded.PhotoCamera, Yellow), Spoke("Sagen", Icons.Rounded.Mic, Red),
-    Spoke("Scan", Icons.Rounded.QrCodeScanner, Pink), Spoke("Rezept", Icons.AutoMirrored.Rounded.MenuBook, Green),
+    Spoke("Tippen", Icons.Rounded.Keyboard, Blue), Spoke("Foto", Icons.Rounded.PhotoCamera, Yellow), Spoke("Sagen", Icons.Rounded.Mic, Red, white = true),
+    Spoke("Scan", Icons.Rounded.QrCodeScanner, Pink), Spoke("Rezept", Icons.AutoMirrored.Rounded.MenuBook, Green, white = true),
 )
 
 @Composable
 internal fun Drehrad(page: String, d: Dash, acts: Acts) = DesignText(Bricolage, Ink) {
     when {
         page == "food" -> DrFood(d, acts)
+        page == "forecast" -> CompositionLocalProvider(LocalRad provides STYLE) { ForecastPage(d, acts) }
+        page == "stats" -> CompositionLocalProvider(LocalRad provides STYLE) { StatsPage(d, acts) }
+        page.startsWith("measure") -> CompositionLocalProvider(LocalRad provides STYLE) { MeasurePage(d, acts, BodyPart.entries.firstOrNull { it.name == page.substringAfter(':', "") }) }
         page == "week" || page.startsWith("day") -> DrDays(d, acts, dateIn(page) ?: d.today)
         else -> DrHome(page, d, acts)
     }
 }
+
+/** „Körper“ kommt vom Kachelrad, hier in den Farben des Drehrads. */
+private val STYLE = RadStyle(Bricolage, Ink, BIG_WHEEL, Sand)
 
 /** Oben der Inhalt, unten fest das Rad. */
 @Composable
@@ -143,100 +116,6 @@ private fun Frame(tint: Color, gap: Int = 14, wheel: @Composable () -> Unit, con
     Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().imePadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(gap.dp), content = content)
         wheel()
-    }
-}
-
-/**
- * Das Rad. Drehen wählt aus, ein Tipp auf ein Feld ebenso ([onTap] überschreibt das), die Mitte ist die große Taste.
- * Die Felder laufen im Kreis, egal wie viele es sind.
- */
-@Composable
-private fun Wheel(items: List<Spoke>, sel: Int, onSel: (Int) -> Unit, hub: ImageVector, hubLabel: String, onHub: () -> Unit, onTap: ((Int) -> Unit)? = null, onLong: () -> Unit = {}, loop: Boolean = true) {
-    val step = 38f
-    val rot = remember(items.size) { Animatable(sel.toFloat()) }
-    val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
-    val select by rememberUpdatedState(onSel); val tap by rememberUpdatedState(onTap); val long by rememberUpdatedState(onLong); val press by rememberUpdatedState(onHub)
-    // ohne [loop] hat das Rad einen Anfang und ein Ende (Tage: nach heute kommt nichts mehr)
-    fun mod(k: Int) = if (loop) ((k % items.size) + items.size) % items.size else k.coerceIn(0, items.size - 1)
-    fun there(k: Int) = loop || k in items.indices
-    LaunchedEffect(sel, items.size) {
-        // kürzester Weg um das Rad
-        val n = items.size; val at = rot.value
-        var diff = if (loop) (sel - at) % n else sel - at
-        if (!loop) Unit else if (diff > n / 2f) diff -= n else if (diff < -n / 2f) diff += n
-        if (abs(diff) > 0.001f) rot.animateTo(at + diff)
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(312.dp).clipToBounds()) {
-        val cx = maxWidth / 2; val cy = 284.dp
-        Canvas(
-            Modifier.fillMaxSize()
-                .pointerInput(items.size) {
-                    val c = Offset(cx.toPx(), cy.toPx())
-                    detectTapGestures(
-                        onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); long() },
-                        onTap = { p ->
-                            val v = p - c
-                            val r = hypot(v.x, v.y)
-                            if (r < 84.dp.toPx()) press()
-                            else if (r < 290.dp.toPx()) {
-                                val k = (rot.value + (Math.toDegrees(atan2(v.y, v.x).toDouble()) + 90).toFloat() / step).roundToInt()
-                                if (!there(k)) Unit else if (tap != null) tap!!(mod(k)) else select(mod(k))
-                            }
-                        },
-                    )
-                }
-                .pointerInput(items.size) {
-                    val c = Offset(cx.toPx(), cy.toPx())
-                    val end = { val k = rot.value.roundToInt(); scope.launch { rot.animateTo(k.toFloat()) }; select(mod(k)) }
-                    detectDragGestures(onDragEnd = { end() }, onDragCancel = { end() }) { ch, by ->
-                        val a = ch.position - by - c; val b = ch.position - c
-                        val turn = Math.toDegrees((atan2(b.y, b.x) - atan2(a.y, a.x)).toDouble()).toFloat()
-                        ch.consume()
-                        if (abs(turn) < 90) {
-                            val before = rot.value.roundToInt()
-                            scope.launch { (rot.value - turn / step).let { rot.snapTo(if (loop) it else it.coerceIn(0f, items.size - 1f)) } }
-                            if (rot.value.roundToInt() != before) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    }
-                },
-        ) {
-            val c = Offset(cx.toPx(), cy.toPx())
-            val from = floor(rot.value).toInt() - 2
-            for (k in from..from + 5) {
-                if (!there(k)) continue
-                val off = k - rot.value
-                val mid = -90f + off * step
-                val big = (1 - abs(off)).coerceIn(0f, 1f) * 20.dp.toPx()
-                val r1 = 262.dp.toPx() + big; val r0 = 112.dp.toPx()
-                drawPath(Path().apply {
-                    arcTo(Rect(c, r1), mid - step / 2 + .8f, step - 1.6f, true)
-                    arcTo(Rect(c, r0), mid + step / 2 - .8f, -(step - 1.6f), false)
-                    close()
-                }, items[mod(k)].color)
-            }
-            drawCircle(Ink, 80.dp.toPx(), c)
-        }
-        val from = floor(rot.value).toInt() - 2
-        for (k in from..from + 5) {
-            val off = k - rot.value
-            if (abs(off) > 2.3f || !there(k)) continue
-            val m = Math.toRadians((-90 + off * step).toDouble())
-            val len = if (abs(off) < 1.5f) 196 else 163
-            val s = items[mod(k)]
-            val on = abs(off) < 0.5f
-            val fg = if (s.color == Red || s.color == Green) Color.White else Ink
-            Column(
-                Modifier.offset(cx + (len * cos(m)).dp - 60.dp, cy + (len * sin(m)).dp - (if (s.value.isEmpty()) 34 else 42).dp).width(120.dp).rotate(off * step * .8f)
-                    .semantics(mergeDescendants = true) { role = Role.Tab; selected = on; onClick(s.label) { (onTap ?: onSel)(mod(k)); true } },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Ic(s.icon, if (s.value.isEmpty()) (if (on) 40 else 32) else if (on) 34 else 27, fg)
-                T(s.label, if (on) 18 else 15.5, fg, FontWeight.Bold, lines = 1)
-                if (s.value.isNotEmpty()) T(s.value, if (on) 16 else 14, fg, lines = 1, line = if (on) 18 else 16)
-            }
-        }
-        Box(Modifier.offset(cx - 30.dp, cy - 58.dp).size(60.dp).semantics { role = Role.Button; contentDescription = hubLabel; onClick(hubLabel) { onHub(); true } }, contentAlignment = Alignment.Center) { Ic(hub, 44, Color.White) }
     }
 }
 
@@ -270,20 +149,20 @@ private fun Facts(vararg x: KV) = RowOf(14) { x.forEach { k ->
 
 @Composable
 private fun DrHome(page: String, d: Dash, acts: Acts) {
-    val start = when (page) { "coach" -> COACH; "sleep" -> SLEEP; "sport" -> SPORT; "weight" -> WEIGHT; "eat" -> EAT; else -> ALL }
+    val start = when (page) { "coach" -> COACH; "sleep" -> SLEEP; "sport" -> SPORT; "weight", "body" -> WEIGHT; "eat" -> EAT; else -> ALL }
     var topic by rememberSaveable { mutableIntStateOf(start) }
     BackHandler(enabled = topic != start) { topic = start }
     val items = topics(d)
     val days = { acts.open("day:${d.today}") }
     // Beim Coach und beim Schlaf bleibt die Mitte das Plus fürs Essen
-    val plus = { when (topic) { SPORT -> acts.addSport(null, null); WEIGHT -> acts.weightInfo(); else -> acts.eat(HealthConnectManager.guessMealType()) } }
+    val plus = { when (topic) { SPORT -> acts.addSport(null, null); WEIGHT -> acts.open("measure"); else -> acts.eat(HealthConnectManager.guessMealType()) } }
     Frame(items[topic].tint, wheel = {
-        Wheel(items, topic, { topic = it }, Icons.Rounded.Add, when (topic) { SPORT -> "Training eintragen"; WEIGHT -> "Gewicht eintragen"; else -> "Essen eintragen" }, plus, onLong = days)
+        Wheel(items, topic, { topic = it }, if (topic == WEIGHT) Icons.Rounded.Straighten else Icons.Rounded.Add, when (topic) { SPORT -> "Training eintragen"; WEIGHT -> "Messen"; else -> "Essen eintragen" }, plus, onLong = days)
     }) {
         NoticeStrip(d, Color.White.copy(alpha = .75f), Ink, 22)
         when (topic) {
             ALL -> DrAll(d, acts) { p -> when (p) { "sleep" -> { topic = SLEEP }; "sport" -> { topic = SPORT }; "weight" -> { topic = WEIGHT }; else -> acts.open(p) } }
-            COACH -> DrCoach(d, acts); SLEEP -> DrSleep(d, acts); SPORT -> DrSport(d, acts); WEIGHT -> DrWeight(d, acts); else -> DrEat(d, acts)
+            COACH -> DrCoach(d, acts); SLEEP -> DrSleep(d, acts); SPORT -> DrSport(d, acts); WEIGHT -> DrBody(d, acts); else -> DrEat(d, acts)
         }
     }
 }
@@ -314,7 +193,7 @@ private fun DrDays(d: Dash, acts: Acts, start: java.time.LocalDate) {
     val day = list[at.coerceIn(list.indices)]
     val items = remember(d) { list.mapIndexed { i, t ->
         val sport = d.sportOn(t).maxByOrNull { it.minutes }
-        Spoke("${t.short} ${t.dayOfMonth}.", sport?.let { workoutIcon(it.type) } ?: if (t == d.today) Icons.Rounded.Today else if (d.eatenOn(t) > 0) Icons.Rounded.Restaurant else Icons.Rounded.Remove, listOf(Yellow, Blue, Pink, Red)[i % 4], value = if (d.simple || d.eatenOn(t) < 1) "" else n0(d.eatenOn(t)))
+        Spoke("${t.short} ${t.dayOfMonth}.", sport?.let { workoutIcon(it.type) } ?: if (t == d.today) Icons.Rounded.Today else if (d.eatenOn(t) > 0) Icons.Rounded.Restaurant else Icons.Rounded.Remove, listOf(Yellow, Blue, Pink, Red)[i % 4], value = if (d.simple || d.eatenOn(t) < 1) "" else n0(d.eatenOn(t)), white = i % 4 == 3)
     } }
     Frame(Sand, wheel = { Wheel(items, at, { at = it }, Icons.AutoMirrored.Rounded.KeyboardReturn, "Zurück", acts.back, loop = false) }) {
         Top(dayTitle(day, d.today), acts)
@@ -380,13 +259,16 @@ private fun DrSport(d: Dash, acts: Acts) {
 }
 
 @Composable
-private fun DrWeight(d: Dash, acts: Acts) {
+private fun DrBody(d: Dash, acts: Acts) {
     val last = d.weights.lastOrNull()
     Top(last?.let { if (it.first == d.today) "Heute gewogen" else "Gewogen am ${dayMonth(it.first)}" } ?: "Gewicht", acts)
     Giant(last?.let { n1(it.second) } ?: "–", "kg", d.achieved?.let { "${n1(it)} kg ${if (d.gain) "mehr" else "leichter"} als am Start" } ?: "", onClick = acts.weightInfo)
     WeightPath(d, Ink, Pink.copy(alpha = .33f), Ink, Red, Modifier.fillMaxWidth().height(if (d.weights.size < 2) 1.dp else 172.dp), 5.dp)
     Facts(KV(if (d.targetKg > 0) "${kgText(d.targetKg)} kg" else "–", d.trend?.forecast?.let { "um den ${dayMonth(it)}" } ?: "Ziel") { acts.classic("trend") }, KV(paceText(d.trend?.perWeek), "kg je Woche") { acts.classic("trend") })
-    T("Umfang und Fotos ansehen", 17, modifier = Modifier.tile(Color.White.copy(alpha = .7f), 24, "Körper und Fotos") { acts.tab(2, null) }.padding(horizontal = 18.dp, vertical = 12.dp))
+    CompositionLocalProvider(LocalRad provides STYLE) {
+        val tiles = listOf(Tile(Brick.FIGURE, 1, 3), Tile(Brick.BELLY), Tile(Brick.FAT), Tile(Brick.STATS), Tile(Brick.FORECAST, 2, 1), Tile(Brick.SIZES, 2, 2), Tile(Brick.MUSCLE), Tile(Brick.PHOTOS))
+        BrickGrid(Board(tiles.filter { it.kind.fits(d) })) { BodyBrick(it, Area.BODY, d, acts) { acts.open("stats") } }
+    }
 }
 
 @Composable
@@ -483,54 +365,5 @@ private fun DrPlus(d: Dash, acts: Acts, onDone: () -> Unit, onClose: () -> Unit)
                 Box(Modifier.size(42.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 26, Color.White) }
             }
         }
-    }
-}
-
-/** Mengenregler: eine Rastung ist [step], alle fünf Rasten steht eine Zahl. */
-@Composable
-private fun Dial(value: Double, step: Double, key: Int, onChange: (Double) -> Unit, onOk: () -> Unit) {
-    val deg = 3.4f
-    var ticks by remember(key, step) { mutableFloatStateOf((value / step).toFloat()) }
-    LaunchedEffect(value) { if (abs(value / step - ticks) > 0.6) ticks = (value / step).toFloat() }
-    val change by rememberUpdatedState(onChange); val ok by rememberUpdatedState(onOk)
-    val haptic = LocalHapticFeedback.current
-    BoxWithConstraints(Modifier.fillMaxWidth().height(332.dp).clipToBounds()) {
-        val cx = maxWidth / 2; val cy = 304.dp
-        Canvas(
-            Modifier.fillMaxSize()
-                .pointerInput(Unit) { val c = Offset(cx.toPx(), cy.toPx()); detectTapGestures { p -> if (hypot(p.x - c.x, p.y - c.y) < 84.dp.toPx()) ok() } }
-                .pointerInput(key, step) {
-                    val c = Offset(cx.toPx(), cy.toPx())
-                    detectDragGestures(onDragEnd = { ticks = ticks.roundToInt().toFloat() }) { ch, by ->
-                        val a = ch.position - by - c; val b = ch.position - c
-                        val turn = Math.toDegrees((atan2(b.y, b.x) - atan2(a.y, a.x)).toDouble()).toFloat()
-                        ch.consume()
-                        if (abs(turn) < 90) {
-                            val before = ticks.roundToInt()
-                            ticks = (ticks - turn / deg).coerceIn(1f, 400f)
-                            if (ticks.roundToInt() != before) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); change(ticks.roundToInt() * step) }
-                        }
-                    }
-                },
-        ) {
-            val c = Offset(cx.toPx(), cy.toPx())
-            drawCircle(Red, 282.dp.toPx(), c)
-            val mid = ticks.roundToInt()
-            for (n in mid - 30..mid + 30) {
-                if (n < 0) continue
-                val t = Math.toRadians((-90 + (n - ticks) * deg).toDouble())
-                val v = Offset(cos(t).toFloat(), sin(t).toFloat()); val five = n % 5 == 0
-                drawLine(Color.White, c + v * 268.dp.toPx(), c + v * (if (five) 228 else 246).dp.toPx(), (if (five) 5 else 3).dp.toPx(), StrokeCap.Round)
-            }
-            drawPath(Path().apply { moveTo(c.x, c.y - 240.dp.toPx()); lineTo(c.x - 16.dp.toPx(), c.y - 298.dp.toPx()); lineTo(c.x + 16.dp.toPx(), c.y - 298.dp.toPx()); close() }, Ink)
-            drawCircle(Ink, 80.dp.toPx(), c)
-        }
-        val mid = ticks.roundToInt()
-        for (n in mid - 14..mid + 14) {
-            if (n < 0 || n % 5 != 0) continue
-            val a = (n - ticks) * deg; val m = Math.toRadians((-90 + a).toDouble())
-            T(n1(n * step).removeSuffix(",0"), if (abs(n - ticks) < 2) 24 else 19, Color.White, FontWeight.ExtraBold, Modifier.offset(cx + (202 * cos(m)).dp - 35.dp, cy + (202 * sin(m)).dp - 14.dp).width(70.dp).rotate(a), TextAlign.Center)
-        }
-        Box(Modifier.offset(cx - 30.dp, cy - 58.dp).size(60.dp).semantics { role = Role.Button; contentDescription = "Eintragen"; onClick("Eintragen") { onOk(); true } }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Check, 44, Color.White) }
     }
 }

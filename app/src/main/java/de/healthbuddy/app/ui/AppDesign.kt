@@ -13,14 +13,15 @@ enum class AppDesign(val label: String, val hint: String, val dark: Boolean?, va
     COCKPIT("Cockpit", "Dunkel, alle Werte auf einen Blick", true, listOf(Color(0xFF0B0E10), Color(0xFFC6FF3D), Color(0xFF36D6FF), Color(0xFFFF8A3D))),
     DREHRAD("Drehrad", "Alles mit einem Daumen", false, listOf(Color(0xFFFCE9D2), Color(0xFFF4502F), Color(0xFFFFC83D), Color(0xFFA9C7F5))),
     BAUSTEINE("Bausteine", "Kacheln, die du selbst anordnest", false, listOf(Color(0xFFECE8F6), Color(0xFFFF7A4D), Color(0xFFFFD23F), Color(0xFFB9A4FF))),
-    WOCHENPLAN("Wochenplan", "Planen und abhaken, mit Einkaufsliste", false, listOf(Color(0xFFC9D9FF), Color(0xFF1D3FBB), Color(0xFFFFD23F), Color(0xFFFFFFFF)));
+    KACHELRAD("Kachelrad", "Rad unten, eigene Kacheln je Bereich", false, listOf(Color(0xFFFFD23F), Color(0xFFFF7A4D), Color(0xFF6FDDA0), Color(0xFFFF9CC6)));
 
     /** Farben der gemeinsamen Fenster und der bisherigen Seiten, passend zum Design. */
     val scheme: ColorScheme? get() = SCHEMES[this]
-    val colors: AppColors get() = when (this) { COCKPIT -> NightColors; WOCHENPLAN -> OceanColors; else -> ClassicColors }
+    val colors: AppColors get() = when (this) { COCKPIT -> NightColors; else -> ClassicColors }
 
     companion object {
-        fun of(name: String): AppDesign = entries.firstOrNull { it.name == name } ?: CLASSIC
+        /** Das Kachelrad hat den Wochenplan abgelöst: Wer ihn gewählt hatte, landet dort. */
+        fun of(name: String): AppDesign = entries.firstOrNull { it.name == name } ?: if (name == "WOCHENPLAN") KACHELRAD else CLASSIC
 
         private fun light(primary: Long, soft: Long, bg: Long, ink: Long, muted: Long) = lightColorScheme(
             primary = Color(primary), onPrimary = Color.White, primaryContainer = Color(soft), onPrimaryContainer = Color(ink),
@@ -39,7 +40,7 @@ enum class AppDesign(val label: String, val hint: String, val dark: Boolean?, va
             ),
             DREHRAD to light(0xFFC93A1D, 0xFFF6DDC0, 0xFFFFF7EC, 0xFF173B35, 0xFF4C6A64),
             BAUSTEINE to light(0xFF5B3FD0, 0xFFE2DBF6, 0xFFF7F5FC, 0xFF15131F, 0xFF5B5670),
-            WOCHENPLAN to light(0xFF1D3FBB, 0xFFDCE6FF, 0xFFF3F7FF, 0xFF13204D, 0xFF56618A),
+            KACHELRAD to light(0xFF5B3FD0, 0xFFEAE4FF, 0xFFFBF9FF, 0xFF1A1530, 0xFF5D5775),
         )
     }
 }

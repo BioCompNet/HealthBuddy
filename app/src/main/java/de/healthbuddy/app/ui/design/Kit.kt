@@ -69,6 +69,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -84,7 +85,6 @@ import java.time.temporal.ChronoUnit
 
 internal val Bricolage = FontFamily(Font(R.font.bricolage_600, FontWeight.SemiBold), Font(R.font.bricolage_700, FontWeight.Bold), Font(R.font.bricolage_800, FontWeight.ExtraBold))
 internal val Outfit = FontFamily(Font(R.font.outfit_500, FontWeight.Medium), Font(R.font.outfit_600, FontWeight.SemiBold), Font(R.font.outfit_700, FontWeight.Bold))
-internal val Figtree = FontFamily(Font(R.font.figtree_500, FontWeight.Medium), Font(R.font.figtree_700, FontWeight.Bold), Font(R.font.figtree_800, FontWeight.ExtraBold))
 
 /** Schrift und Grundfarbe eines Designs. */
 @Composable
@@ -147,13 +147,13 @@ internal fun WideButton(text: String, height: Int, radius: Int, bg: Color, fg: C
 
 /** Eingabezeile ohne Material-Rahmen, damit jedes Design seine eigene Form behält. */
 @Composable
-internal fun Line(value: String, onChange: (String) -> Unit, hint: String, color: Color, hintColor: Color, size: Int = 17, modifier: Modifier = Modifier, action: ImeAction = ImeAction.Send, onDone: () -> Unit) =
+internal fun Line(value: String, onChange: (String) -> Unit, hint: String, color: Color, hintColor: Color, size: Int = 17, modifier: Modifier = Modifier, action: ImeAction = ImeAction.Send, number: Boolean = false, onDone: () -> Unit) =
     Box(modifier) {
         if (value.isEmpty()) T(hint, size, hintColor, FontWeight.Medium, lines = 1)
         BasicTextField(
             value, onChange, Modifier.fillMaxWidth(), singleLine = true, cursorBrush = SolidColor(color),
             textStyle = LocalTextStyle.current.copy(color = color, fontSize = size.sp, fontWeight = FontWeight.SemiBold),
-            keyboardOptions = KeyboardOptions(imeAction = action), keyboardActions = KeyboardActions { onDone() },
+            keyboardOptions = KeyboardOptions(imeAction = action, keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text), keyboardActions = KeyboardActions { onDone() },
         )
     }
 

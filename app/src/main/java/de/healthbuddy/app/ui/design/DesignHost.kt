@@ -65,11 +65,11 @@ import java.time.ZoneId
 
 /** Ein Design mit einer seiner Seiten zeichnen. Ohne ViewModel, damit sich alles als Bild prüfen lässt. */
 @Composable
-internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = if (isPastPage(page) && !(design == AppDesign.DREHRAD && page.startsWith("day"))) PastPage(design, page, d, acts) else when (design) {
+internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = if (isPastPage(page) && !(page.startsWith("day") && (design == AppDesign.DREHRAD || design == AppDesign.KACHELRAD))) PastPage(design, page, d, acts) else when (design) {
     AppDesign.COCKPIT -> Cockpit(page, d, acts)
     AppDesign.DREHRAD -> Drehrad(page, d, acts)
     AppDesign.BAUSTEINE -> Bausteine(page, d, acts)
-    AppDesign.WOCHENPLAN -> Wochenplan(page, d, acts)
+    AppDesign.KACHELRAD -> Kachelrad(page, d, acts)
     AppDesign.CLASSIC -> Unit
 }
 
@@ -168,6 +168,9 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
         plan = { vm.changePlan(it) },
         eatPlanned = { vm.eatPlanned(it) },
         board = { vm.changeBoard(it) },
+        boards = { vm.changeWheelBoards(it) },
+        measure = { vm.measureToday(it) },
+        explain = { e, t, x -> vm.window = InfoWindow.Explain(e, t, x) },
         bedReminder = { on ->
             if (on && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
             else vm.changeBedReminder(on)
@@ -179,7 +182,7 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
     if (menu) SheetDialog({ menu = false }) {
         MenuCard(d.teen, onClose = { menu = false }, onDesign = { menu = false; vm.chooseDesign(it) }, onPick = { menu = false
             when (it) {
-                "history" -> vm.jumpTo(1); "body" -> vm.jumpTo(2); "settings" -> vm.jumpTo(3); "own" -> hooks.ownFoods(HealthConnectManager.guessMealType()); "recipes" -> hooks.recipes(HealthConnectManager.guessMealType())
+                "history" -> vm.jumpTo(1); "body" -> if (AppTheme.design == AppDesign.KACHELRAD || AppTheme.design == AppDesign.DREHRAD) vm.openDetail("d:body") else vm.jumpTo(2); "settings" -> vm.jumpTo(3); "own" -> hooks.ownFoods(HealthConnectManager.guessMealType()); "recipes" -> hooks.recipes(HealthConnectManager.guessMealType())
                 "ideas" -> vm.suggestOpen = true; "fridge" -> actions.fridgeCamera(); "gallery" -> { vm.pendingMealType = null; actions.gallery() }
                 "days" -> vm.openDetail("d:day:${LocalDate.now().minusDays(1)}"); "trainings" -> vm.openDetail("d:trainings"); "nights" -> vm.openDetail("d:nights")
                 "refresh" -> vm.resync(actions.requestHealthPermissions)
@@ -225,7 +228,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, enduranceMin = vm.enduranceWeek, enduranceGoal = p.enduranceMinutesGoal,
         often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
         basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),
-        costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, plan = vm.weekPlan, board = vm.boardText,
+        costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, plan = vm.weekPlan, board = vm.boardText, boards = vm.wheelBoards, heightCm = p.heightCm.toDouble(), sex = p.sex, scale = vm.composition?.points.orEmpty(), comp = vm.composition,
         recentSports = SportCatalog.quick(p.recentSports, 4), notices = notices, version = build, updateReady = vm.updater.offer != null, syncing = vm.loading,
     )
 }

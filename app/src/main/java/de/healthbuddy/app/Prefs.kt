@@ -269,6 +269,10 @@ class Prefs(context: Context) {
     var boardText: String
         get() = sp.getString("board", "") ?: ""
         set(value) = sp.edit().putString("board", value).apply()
+    /** Kacheln je Bereich im Design „Kachelrad“ (ui/design/Boards). */
+    var wheelBoards: String
+        get() = sp.getString("wheel_boards", "") ?: ""
+        set(value) = sp.edit().putString("wheel_boards", value).apply()
     /** Wochenplan mit Essen, Sport, Schlafzeiten und Einkaufsliste (plan/WeekPlan). */
     var weekPlanJson: String
         get() = sp.getString("week_plan", "") ?: ""

@@ -92,6 +92,8 @@ fun AvatarFigure(
     shadow: Boolean = true,
     /** Kleine Schildchen direkt am Körper, z. B. "Bauch −10". */
     tags: List<Pair<BodyPart, String>> = emptyList(),
+    /** Maßband um diese Stelle. */
+    ring: BodyPart? = null,
     /** Antippen einer Körperstelle. */
     onPart: ((BodyPart) -> Unit)? = null,
 ) {
@@ -148,6 +150,15 @@ fun AvatarFigure(
                     image.asAndroidBitmap(), AvatarWarp.MESH_W, AvatarWarp.MESH_H, mesh, 0, null, 0, paint,
                 )
             }
+        }
+        ring?.let { part ->
+            val (sx, sy) = AvatarWarp.anchor(part, edgesNow)
+            val half = AvatarWarp.ringHalf(part) * AvatarWarp.rowScale(sy, scalesNow) * k
+            val px = dx + AvatarWarp.warpX(sx, sy, scalesNow) * k; val py = dy + sy * k
+            drawArc(
+                Color(0xFFC2185B), 12f, 156f, false, Offset(px - half, py - half * 0.32f), androidx.compose.ui.geometry.Size(half * 2, half * 0.5f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(4.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
         }
         tags.forEach { (part, text) ->
             val (sx, sy) = AvatarWarp.anchor(part, edgesNow)
@@ -376,6 +387,11 @@ internal object AvatarWarp {
     }
 
     fun warpX(x: Float, y: Float, s: Scales) = CX + (x - CX) * rowScale(y, s)
+
+    /** Halbe Breite der Stelle in der Vorlage, für das Maßband. */
+    fun ringHalf(p: BodyPart) = when (p) {
+        BodyPart.NECK -> 36f; BodyPart.CHEST -> 90f; BodyPart.UPPER_ARM -> 27f; BodyPart.WAIST -> 94f; BodyPart.HIPS -> 90f; BodyPart.THIGH -> 44f; BodyPart.CALF -> 31f
+    }
 
     /** Gitterpunkte für drawBitmapMesh, in Pixeln der Vorlage. */
     fun mesh(s: Scales): FloatArray {

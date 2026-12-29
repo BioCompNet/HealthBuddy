@@ -1,7 +1,7 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Neue Designs: jetzt mit Überblick und Vortagen
-👀 Schlaf, Sport, Eiweiß und Gewicht auf einen Blick auf jedem neuen Start
-📅 Vortage antippen: Essen, Sport und Schlaf ansehen und ändern
-🏅 Alle Trainings der letzten 12 Wochen und alle Nächte
+Neu: Kachelrad und Körper
+🎡 Neues Design „Kachelrad“: unten drehen, oben eigene Kacheln je Bereich
+📏 Das Rad als Maßband: Gewicht und alle Umfänge eintragen
+🔮 Statistiken und Vorhersagen, immer mit Spanne

@@ -23,11 +23,14 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("kachelrad", dec(29), "🎡", "Neues Design: Kachelrad", "Unten drehst du am Rad, oben stehen Kacheln. Jeder Bereich hat eigene: verschieben, größer machen, wegnehmen oder neue vom Rad holen. Es ersetzt den Wochenplan.", NewsTarget.DESIGN),
+        NewsItem("koerper-rad", dec(29), "📏", "Körper messen mit dem Rad", "Im Kachelrad und im Drehrad wird das Rad zum Maßband für Gewicht und alle sieben Umfänge. Der letzte Wert ist schon eingestellt.", NewsTarget.DESIGN),
+        NewsItem("koerper-vorhersage", dec(29), "🔮", "Statistiken und Vorhersagen", "Dreh in die Zukunft: Gewicht, Bauch und Zieltag, immer mit Spanne. Dazu Bauch im Verhältnis zur Größe, Fettanteil und wie viel Umfang schon weg ist.", NewsTarget.DESIGN),
         NewsItem("ueberblick", dec(29), "👀", "Überblick auf einen Blick", "In den neuen Designs siehst du Schlaf, Sport, Eiweiß, Gewicht und mehr sofort auf dem Start. Das Drehrad hat dafür ein eigenes Feld und zeigt die Werte schon auf dem Rad.", NewsTarget.DESIGN),
         NewsItem("vortage", dec(29), "📅", "Vortage ansehen und ändern", "Tippe in einem neuen Design auf einen Tag: Du siehst Essen, Sport, Schlaf, Schritte und Gewicht und kannst Mahlzeiten ändern oder löschen.", NewsTarget.DESIGN),
         NewsItem("alle-trainings", dec(29), "🏅", "Alle Trainings und Nächte", "Die letzten 12 Wochen Sport nach Wochen sortiert, mit Filter nach Sportart. Bei den Nächten klappst du jede einzeln auf.", NewsTarget.DESIGN),
-        NewsItem("designs", dec(29), "🎨", "Vier neue Designs", "Cockpit, Drehrad, Bausteine und Wochenplan: Wechsle in den Einstellungen, sooft du willst. Deine Daten bleiben gleich, und das bisherige Design ist weiter da.", NewsTarget.DESIGN),
-        NewsItem("wochenplan", dec(29), "🗓️", "Woche planen", "Im Design „Wochenplan“ planst du Abendessen und Sport, tauschst Tage durch Ziehen und bekommst die Einkaufsliste dazu.", NewsTarget.DESIGN),
+        NewsItem("designs", dec(29), "🎨", "Vier neue Designs", "Cockpit, Drehrad, Bausteine und Kachelrad: Wechsle in den Einstellungen, sooft du willst. Deine Daten bleiben gleich, und das bisherige Design ist weiter da.", NewsTarget.DESIGN),
+        NewsItem("wochenplan", dec(29), "🗓️", "Woche planen", "Im Design „Kachelrad“ planst du Abendessen und Sport, tauschst Tage durch Ziehen und bekommst die Einkaufsliste dazu.", NewsTarget.DESIGN),
         NewsItem("ans-bett", dec(29), "🌙", "Erinnerung ans Bett", "Auf den Schlafseiten der neuen Designs kannst du dich eine halbe Stunde vor deiner Schlafenszeit erinnern lassen.", NewsTarget.DESIGN),
         NewsItem("update-fragen", dec(29), "📲", "Die App fragt nach Updates", "Beim Öffnen sieht die App selbst nach, ob es eine neue Version gibt, und fragt dich dann einmal.", NewsTarget.UPDATE),
 
