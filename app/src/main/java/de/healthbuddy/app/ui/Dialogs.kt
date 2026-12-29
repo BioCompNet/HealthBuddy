@@ -134,12 +134,14 @@ fun FoodDialog(
     ownFoods: List<de.healthbuddy.app.food.OwnFood> = emptyList(),
     onSaveOwn: ((de.healthbuddy.app.food.OwnFood) -> Unit)? = null,
     collect: String? = null,
+    /** Supermarkt-Produkte in der Suche. */
+    market: Market? = null,
 ) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        FoodSheet(initial, mealType, onDismiss, onSave, initialName, Modifier.padding(horizontal = 14.dp), templates = templates, onAskAi = onAskAi, ownFoods = ownFoods, onSaveOwn = onSaveOwn, collect = collect)
+        FoodSheet(initial, mealType, onDismiss, onSave, initialName, Modifier.padding(horizontal = 14.dp), templates = templates, onAskAi = onAskAi, ownFoods = ownFoods, onSaveOwn = onSaveOwn, collect = collect, market = market)
     }
 }
 
@@ -161,6 +163,8 @@ internal fun FoodSheet(
     initialLabel: LabelValues? = null,
     /** Knopftext beim Sammeln („Dazulegen“); Mahlzeit und Uhrzeit kommen dann erst auf der Prüfseite. */
     collect: String? = null,
+    market: Market? = null,
+    initialProduct: de.healthbuddy.app.food.Product? = null,
 ) {
     val zone = java.time.ZoneId.systemDefault()
     val startTime = initial?.time?.atZone(zone)
@@ -196,7 +200,9 @@ internal fun FoodSheet(
         de.healthbuddy.app.food.AmountEdit.forEntry(n, k, p, c, f, de.healthbuddy.app.ai.NutritionTable.lookup(de.healthbuddy.app.food.AmountEdit.split(n).base), s)
     var amount by remember { mutableStateOf(initial?.let { amountOf(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, it.sugarG) }) }
     // Aus der Vorschlagsliste gewählt (BLS-Eintrag mit Nährwerten)
-    var picked by remember { mutableStateOf<Pair<String, de.healthbuddy.app.ai.NutritionTable.Per100>?>(null) }
+    var picked by remember { mutableStateOf(initialProduct?.let { it.title to it.per100 }) }
+    // Aus dem Supermarkt gewählt, oder ein gemerktes Lebensmittel, dessen Packung wir kennen
+    var pickedProduct by remember { mutableStateOf(initialProduct) }
     // Vorschläge nur, solange man selbst tippt
     var typing by remember { mutableStateOf(searchPreview) }
     // Smarte Portion: bekannte Lebensmittel in Scheiben, Stück, Bechern … statt Gramm
@@ -218,9 +224,14 @@ internal fun FoodSheet(
     val labelOpen = byPortion && (editLabel || knownPer == null)
     val per = amount?.per ?: if (!byPortion) null else if (labelOpen) label.parsed() else knownPer
     val showPortion = amount != null || labelOpen || per != null
-    val units = remember(name, amount, labelOpen, showPortion) {
+    val savedProduct by androidx.compose.runtime.produceState<de.healthbuddy.app.food.Product?>(null, saved?.code, market?.products) {
+        value = saved?.code?.takeIf { it.isNotBlank() }?.let { c -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { market?.products?.byCode(c) } }
+    }
+    val product = (pickedProduct?.takeIf { it.title == name } ?: savedProduct).takeIf { !labelOpen }
+    val units = remember(name, amount, labelOpen, showPortion, product) {
         val gram = de.healthbuddy.app.food.Portions.gramUnit(name)
-        amount?.units ?: if (showPortion) de.healthbuddy.app.food.Portions.unitsFor(name)
+        // selbst festgelegtes Stückgewicht geht vor der Packungsangabe
+        amount?.units ?: if (product != null && de.healthbuddy.app.food.Portions.customPiece(name) == null) product.units() else if (showPortion) de.healthbuddy.app.food.Portions.unitsFor(name)
             .ifEmpty { listOf(gram, de.healthbuddy.app.food.AmountEdit.PIECE) }
             .let { l -> if (l.any { it.grams <= 1.0 }) l else l + gram } else emptyList()
     }
@@ -309,14 +320,24 @@ internal fun FoodSheet(
                         .filter { t -> t.name.lowercase().split(' ', ',', '-').any { it.startsWith(q.lowercase()) } || t.name.lowercase().startsWith(q.lowercase()) }.take(3)
                 }
                 val found by androidx.compose.runtime.produceState(
-                    if (searchPreview) de.healthbuddy.app.ai.Bls.suggest(q, 5) else emptyList(), q, blsReady, mine.size + own.size,
+                    if (searchPreview) de.healthbuddy.app.ai.Bls.suggest(q, if (market?.products != null) (4 - mine.size - own.size).coerceIn(2, 4) else 5) else emptyList(), q, blsReady, mine.size + own.size,
                 ) {
                     kotlinx.coroutines.delay(120)
+                    // mit Supermarkt-Produkten darunter reichen weniger allgemeine Treffer
+                    val room = if (market?.products != null) 4 else 6
                     value = if (q.length < 2 || !blsReady) emptyList()
-                        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { de.healthbuddy.app.ai.Bls.suggest(q, (6 - mine.size - own.size).coerceIn(2, 6)) }
+                        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { de.healthbuddy.app.ai.Bls.suggest(q, (room - mine.size - own.size).coerceIn(2, 6)) }
                 }
                 FoodSuggestions(
                     q, own, found, onAskAi, mine,
+                    market = if (market == null) null else { {
+                        MarketSection(q, market, ownFoods, mine.size + own.size + found.size, preview = searchPreview) { p ->
+                            pickedProduct = p
+                            picked = p.title to p.per100
+                            name = p.title
+                            per100Mode = true; editLabel = false; chosenGrams = null; typing = false
+                        }
+                    } },
                     onMine = { f ->
                         picked = null
                         name = f.name
@@ -346,7 +367,7 @@ internal fun FoodSheet(
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         val mine = saved != null && knownPer == saved.per100
                         Text(
-                            "${knownPer.kcal.roundToInt()} kcal je 100 $g100 · " + if (mine) "mein Lebensmittel" else "aus der Tabelle",
+                            "${knownPer.kcal.roundToInt()} kcal je 100 $g100 · " + if (mine) "mein Lebensmittel" else if (product != null) de.healthbuddy.app.food.Products.SOURCE else "aus der Tabelle",
                             fontSize = 12.5.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                         )
                         TextButton(onClick = { label = LabelValues.of(knownPer); editLabel = true; typing = false }) { Text("Werte ändern", fontSize = 13.sp) }
@@ -461,6 +482,8 @@ internal fun FoodSheet(
                             else -> de.healthbuddy.app.food.AmountEdit.label(de.healthbuddy.app.food.AmountEdit.split(name).base, count, unit)
                         }
                         if (labelOpen && keepFood && per != null) onSaveOwn?.invoke(ownFood(name, per, saved?.id))
+                        // Produkt aus dem Supermarkt merken: beim nächsten Tippen steht es ganz oben
+                        else if (byPortion && saved == null) pickedProduct?.takeIf { it.title == name }?.let { onSaveOwn?.invoke(it.toOwn(System.currentTimeMillis())) }
                         onSave(
                             de.healthbuddy.app.FoodEntry(
                                 id = if (isNew) "" else initial!!.id,
@@ -501,8 +524,10 @@ private fun FoodSuggestions(
     onMine: (de.healthbuddy.app.food.OwnFood) -> Unit,
     onTemplate: (de.healthbuddy.app.food.FoodTemplate) -> Unit,
     onFood: (de.healthbuddy.app.ai.Bls.Food) -> Unit,
+    /** Abschnitt mit Supermarkt-Produkten, immer unter den allgemeinen Treffern. */
+    market: (@Composable () -> Unit)? = null,
 ) {
-    if (query.length < 2 || (mine.isEmpty() && own.isEmpty() && found.isEmpty() && onAskAi == null)) return
+    if (query.length < 2 || (market == null && mine.isEmpty() && own.isEmpty() && found.isEmpty() && onAskAi == null)) return
     Column(
         Modifier.fillMaxWidth().padding(top = 6.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
             .background(Color(0xFFFFF6F0)).padding(vertical = 4.dp),
@@ -543,6 +568,7 @@ private fun FoodSuggestions(
             val u = de.healthbuddy.app.food.Units.short(f.name)
             row(emoji, f.name, "${f.kcal.roundToInt()} kcal je 100 $u · BLS", f.kcal * g / 100, f.protein * g / 100, " je ${g.roundToInt()} $u") { onFood(f) }
         }
+        market?.invoke()
         if (onAskAi != null) {
             row("✨", "„$query“ von der KI ausrechnen", "Gerichte, Marken, mehrere Sachen auf einmal") { onAskAi(query) }
         }

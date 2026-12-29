@@ -562,6 +562,13 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
         }
 
         item {
+            val m = vm.market
+            ProductsCard(m.state, m.products?.size ?: 0, m.products?.date, m.sizeMb, m::refresh) {
+                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://world.openfoodfacts.org/terms-of-use"))) }
+            }
+        }
+
+        item {
             BackupCard(
                 note = vm.backupNote,
                 onExport = { exportLauncher.launch("HealthBuddy-Sicherung-${java.time.LocalDate.now()}.zip") },

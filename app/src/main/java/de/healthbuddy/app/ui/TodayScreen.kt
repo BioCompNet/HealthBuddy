@@ -421,6 +421,15 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
                 vm.analyzeText(text, fromVoice = false)
             },
             collect = "Dazulegen",
+            market = Market(
+                vm.market.products,
+                online = { q -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { de.healthbuddy.app.ai.OpenFoodFacts.find(q) } },
+                onScan = {
+                    vm.pendingMealType = manualMeal ?: vm.basket.meal.takeIf { !vm.basket.isEmpty }
+                    manual = Manual.None; manualName = ""; manualCode = ""
+                    startBarcodeScan(context) { code -> vm.scanned(code) }
+                },
+            ),
         )
         Manual.Workout -> WorkoutDialog(
             onDismiss = { manual = Manual.None },

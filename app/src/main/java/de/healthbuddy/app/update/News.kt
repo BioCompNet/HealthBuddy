@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("supermarkt", dec(29), "🛒", "Supermarkt-Produkte beim Tippen", "Tippe „skyr“ oder „lidl skyr“: Unter den allgemeinen Lebensmitteln stehen jetzt auch Marken und Produkte von Lidl, Aldi und Rewe, mit den Werten der Packung. Die Produkte liegen auf dem Handy. Was fehlt, suchst du im Internet oder scannst es."),
         NewsItem("rezeptfoto", dec(29), "📖", "Rezept fotografieren", "Kochbuch oder Zettel fotografieren: Die App liest die Zutaten, rechnet Kalorien und alle Nährwerte aus und fragt, wie viele Portionen es werden. Danach steht es in „Meine Rezepte“.", NewsTarget.RECIPES, R.drawable.news_rezeptfoto),
         NewsItem("essen-tag", dec(29), "🥪", "Essen nach Mahlzeiten", "Die Essen-Seite zeigt deinen Tag nach Frühstück, Mittag, Abend und Snacks, mit allem, was du gegessen hast. Zum Ändern antippen."),
         NewsItem("nachtragen", dec(29), "⏪", "Essen und Sport nachtragen", "Beim Eintragen wählst du oben heute, gestern oder einen Tag aus dem Kalender, für Sagen, Foto, Scan und Suche. Hat die Uhr das Training schon, fragt die App nach."),

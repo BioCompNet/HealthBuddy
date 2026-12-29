@@ -1507,6 +1507,24 @@ class ScreenshotTest {
         de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_DINNER, {}, {}, "Milbona Gouda jung", templates = goudaEaten, ownFoods = goudas, collect = "Dazulegen")
     }
 
+    // ---- Supermarkt-Produkte beim Tippen ----
+    private val shopMarket by lazy { de.healthbuddy.app.ui.Market(ProductSamples.products, online = { emptyList() }, onScan = {}) }
+    private fun marketSearch(q: String, own: List<de.healthbuddy.app.food.OwnFood> = emptyList()) = sheet {
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, q, onAskAi = {}, searchPreview = true, ownFoods = own, collect = "Dazulegen", market = shopMarket)
+    }
+    @Test fun markt_1_skyr() = marketSearch("skyr", listOf(de.healthbuddy.app.food.OwnFood(1, "Skyr Mango", 78.0, 9.4, sugarG = 9.1)))
+    @Test fun markt_2_lidl() = marketSearch("lidl skyr")
+    @Test fun markt_3_menge() = sheet {
+        val p = ProductSamples.products.byCode("4056489000001")!!
+        de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, p.title, collect = "Dazulegen", market = shopMarket, initialProduct = p)
+    }
+    @Test fun markt_4_nichts() = marketSearch("laugenecke pikant")
+    @Test fun markt_5_einstellungen() = windows {
+        de.healthbuddy.app.ui.ProductsCard(de.healthbuddy.app.food.ProductStore.State.Ready, 160_000, "2026-12-29", 5.2, {}, {})
+        de.healthbuddy.app.ui.ProductsCard(de.healthbuddy.app.food.ProductStore.State.Loading(0.4f), 0, null, 0.0, {}, {})
+    }
+
     // ---- „Was ist neu?“ ----
     private val news = de.healthbuddy.app.update.Changelog.items
     private val skipped = news.filter { it.id in setOf("kuehlschrank", "scan", "umzug") }
