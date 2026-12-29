@@ -40,12 +40,7 @@ import de.healthbuddy.app.mind.MindLog
 import de.healthbuddy.app.mind.MindSettings
 import de.healthbuddy.app.mind.Symptom
 import de.healthbuddy.app.mind.WellCheck
-import de.healthbuddy.app.ui.design.Area
-import de.healthbuddy.app.ui.design.Board
-import de.healthbuddy.app.ui.design.Boards
-import de.healthbuddy.app.ui.design.Brick
 import de.healthbuddy.app.ui.design.MindActs
-import de.healthbuddy.app.ui.design.Tile
 import de.healthbuddy.app.ai.CostSummary
 import de.healthbuddy.app.analysis.CompositionReport
 import de.healthbuddy.app.analysis.DayValue
