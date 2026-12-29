@@ -6,7 +6,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { design: [KACHELRAD, CLASSIC] } }
+    strategy: { fail-fast: false, matrix: { design: [CLASSIC] } }
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v5

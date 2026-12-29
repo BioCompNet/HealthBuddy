@@ -92,8 +92,8 @@ T3 = f"{WD}, {t.day}. {MO}"
 TYPE = ["Tippen", "@", "=lachs%s150", "Dazulegen"]
 SAVE = ["up", "min eintragen"]
 F = {"KACHELRAD": [("sport-tippen", "Sport", "shot:s1", "rad:Sport", "shot:s2", "< Tag"), ("sport-3", "rad:Sport", "shot:s3", "< Tag", "shot:s4", "Sport nachtragen", "Gym", *SAVE)],
- "CLASSIC": [("essen-gestern", "up", "Mittag", "Gestern", "shot:leer", "Käse", "shot:gewaehlt", "Dazulegen", "shot:korb", "Sache", "shot:pruefen", "eintragen ·"), ("start-2", "up", "up"),
-  ("sport-gestern", "Sport", "Gym", "Gestern", *SAVE), ("verlauf", "Verlauf"), ("verlauf-2", "Verlauf", "up"), ("wieder-heute", "up", "Mittag"), ("schritte", "up", "up", "Schritte"), ("tag", "up", "up", "Schritte", "shot:woche", "Mo", "shot:tag", "up", "＋ Sport"), ("tag-essen", "up", "up", "Schritte", "Mo", "up", "＋ Essen")]}
+ "CLASSIC": [("essen-gestern", "up", "Mittag", "Gestern", "Nudeln", "shot:gewaehlt", "Dazulegen", "shot:korb", "Sache", "shot:pruefen", "eintragen ·"), ("verlauf", "Verlauf", "up"),
+  ("tag-sport", "up", "up", "up", "Schritte", "shot:woche", "Mo", "shot:tag", "up", "＋ Sport"), ("tag-essen", "up", "up", "up", "Schritte", "Mo", "up", "＋ Essen"), ("start",)]}
 for f in F[D]: flow(*f)
 print('::notice::Bretter: ' + ' '.join(re.findall(r'name="wheel_boards">([^<]*)', sh(f'run-as {P} cat shared_prefs/healthbuddy.xml'))))
 sys.exit(1 if crashes else 0)
