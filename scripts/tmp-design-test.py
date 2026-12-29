@@ -68,10 +68,10 @@ start(); time.sleep(3); shot("start"); crash(["start"])
 ADD = {"COCKPIT": ["Essen eintragen", "@", "=lachs%s150", "Dazulegen", "Eintragen"], "DREHRAD": ["Essen eintragen", "Tippen", "@", "=lachs%s150", "Dazulegen", "Eintragen"],
   "BAUSTEINE": ["Frühstück|Mittag|Abend|Snack", "Suchen", "@", "=lachs%s150", "Dazulegen", "Eintragen"], "WOCHENPLAN": ["Essen eintragen", "Tippen", "@", "=lachs%s150", "Dazulegen", "Eintragen"]}[D]
 FOOD = ADD[:1]
-F = {D: [("essen-dazu", *ADD), ("start-voll", "up"), ("start-unten", "up", "up"), ("vortage", "Menü", "Vortage"), ("heute", "Menü", "Vortage", "Heute", "up"), ("aendern", "Menü", "Vortage", "Heute", "Lachs"),
-  ("trainings", "Menü", "Alle Trainings"), ("training-dazu", "Menü", "Alle Trainings", "Training eintragen", "Gym", "Eintragen"), ("trainings-voll", "Menü", "Alle Trainings"), ("session", "Menü", "Alle Trainings", "min"),
-  ("naechte", "Menü", "Alle Nächte"), ("von-hand", *FOOD, "Von Hand"), ("lebensmittel", *FOOD, "Meine Lebensmittel"), ("serie", "up", "up", "Serie"), ("ideen", "up", "up", "Was kann ich"), ("schritt", "up", "up", "Geschafft"),
-  ("tag-zurueck", "Menü", "Vortage", "< Tag"), ("loeschen", "Menü", "Vortage", "Heute", "Lachs löschen"), ("rad", "drag", "drag"), ("wochentag", "Mo | 28")]}
+T = ["Di 29."] if D == "DREHRAD" else ["Heute"]
+F = {D: [("training-dazu", "Menü", "Alle Trainings", "Training eintragen", "Gym eintragen"), ("trainings-voll", "Menü", "Alle Trainings"), ("session", "Menü", "Alle Trainings", "45 min"), ("start-mit-sport", "up"),
+  ("heute", "Menü", "Vortage", *T), ("mahlzeit-dazu", "Menü", "Vortage", *T, "Snacks eintragen"), ("gestern-dazu", "Menü", "Vortage", "Essen")]}
+if D == "BAUSTEINE": F[D] += [("karte", "Noch frei"), ("unten", "up", "up", "up", "up")]
 for f in F[D]: flow(*f)
 # Wechsel zurück zum bisherigen Design
 prefs(D); start(); r = nodes(); print("::notice::Knöpfe am Start: " + "; ".join(k for k, _ in clicks(r))[:600])
