@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.runtime.Composable
@@ -108,7 +109,7 @@ internal fun MindBrick(t: Tile<Brick>, d: Dash, acts: Acts) {
             }
         }
         Brick.ENERGY, Brick.STRESS -> { val e = k == Brick.ENERGY; val v = if (e) n.energy else n.stress; val before = if (e) y.energy else y.stress
-            Kachel(c, ic, k.label, if (e) v?.let { "$it von 5" } ?: "–" else stressWord(v) ?: "–", if (e || v == null) trendWord(v, before) else "$v von 5", onClick = { acts.open("moodadd") }) {
+            Kachel(c, ic, k.label, if (e) v?.let { "$it von 5" } ?: "–" else stressWord(v) ?: "–", if (e || v == null) trendWord(v, before) else "$v von 5", onClick = { acts.open("moodadd") }, side = if (wide && !tall) { { Level(d.last7.map { x -> d.mind.on(x).let { if (e) it.energy else it.stress } }, d.last7.map { it.short }, if (e) Gold else Purple, Modifier.height(66.dp)) } } else null) {
                 if (tall) Level(d.last7.map { x -> d.mind.on(x).let { if (e) it.energy else it.stress } }, d.last7.map { it.short }, if (e) Gold else Purple, Modifier.weight(1f))
             }
         }
@@ -146,6 +147,21 @@ private fun Level(v: List<Int?>, labels: List<String>, color: Color, modifier: M
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) { Box(Modifier.fillMaxWidth().fillMaxHeight(((x ?: 0) / 5f).coerceAtLeast(.05f)).clip(CircleShape).background(if (x == null) LocalMind.current.soft() else color)) }
         T(labels[i].take(1), 12.5, lines = 1, line = 16)
     } }
+}
+
+// ---------- Ein Tag ----------
+
+@Composable
+internal fun MoodDay(d: Dash, acts: Acts, day: LocalDate) {
+    val n = d.mind.on(day); val open = { acts.open("moodadd:$day") }
+    Pair2 { Kachel(LocalRad.current.paint(Area.MOOD), Icons.Rounded.Mood, "Stimmung", moodWord(n.mood) ?: "–", if (n.mood == null) "nichts eingetragen" else n.feelings.joinToString(", ") { it.label }.ifEmpty { "ohne Gefühle dazu" }, onClick = open, end = { if (n.mood != null) Face(n.mood, 58, Modifier.align(Alignment.CenterEnd).padding(16.dp)) }) }
+    Pair2 {
+        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Bolt, "Energie", n.energy?.let { "$it von 5" } ?: "–", onClick = open) }
+        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Psychology, "Stress", stressWord(n.stress) ?: "–", n.stress?.let { "$it von 5" } ?: "", onClick = open) }
+    }
+    listOf("Notiz" to n.note, "Gute Dinge" to n.good.filter { it.isNotBlank() }.joinToString(", ")).filter { it.second.isNotBlank() }.forEach { (t, x) ->
+        MindCard(null, t, onClick = open) { T(x, 16, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp)) }
+    }
 }
 
 // ---------- Eintragen ----------

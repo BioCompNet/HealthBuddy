@@ -55,6 +55,7 @@ import de.healthbuddy.app.mind.Symptom
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val FLOW_COLORS = listOf(Color.White, Color(0xFFFFD0D6), Color(0xFFFFA8B2), Coral, Color(0xFFE0485C))
@@ -104,7 +105,7 @@ internal fun CycleBrick(t: Tile<Brick>, c: Color, d: Dash, acts: Acts) {
     val r = d.cycle ?: return
     when (k) {
         Brick.CYCLE -> when {
-            tall && wide -> Box(Modifier.fillMaxSize().tile(c, 26, k.label) { if (r.day == null || r.bleeding) acts.open("cycleadd") else if (r.lateDays > 0) explainLate(acts) else acts.open("cyclecal") }) {
+            tall && wide -> Box(Modifier.fillMaxSize().tile(c, LocalRad.current.radius, k.label) { if (r.day == null || r.bleeding) acts.open("cycleadd") else if (r.lateDays > 0) explainLate(acts) else acts.open("cyclecal") }) {
                 Row(Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Ring(r, 172)
                     Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -114,7 +115,7 @@ internal fun CycleBrick(t: Tile<Brick>, c: Color, d: Dash, acts: Acts) {
                     }
                 }
             }
-            tall -> Box(Modifier.fillMaxSize().tile(c, 26, k.label) { acts.open("cycleadd") }, contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Ring(r, 138); T(r.nextText, 15, lines = 1, modifier = Modifier.padding(top = 6.dp)) } }
+            tall -> Box(Modifier.fillMaxSize().tile(c, LocalRad.current.radius, k.label) { acts.open("cycleadd") }, contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Ring(r, 138); T(r.nextText, 15, lines = 1, modifier = Modifier.padding(top = 6.dp)) } }
             else -> Kachel(c, ic, k.label, r.dayText, if (wide && r.next != null && !r.bleeding && r.lateDays == 0) "nächste Periode ${span(r.next)}" else r.nextText, onClick = { acts.open("cycleadd") })
         }
         Brick.CYCWEIGHT -> Kachel(c, ic, k.label, if (r.waterDays) "± 0,5 kg" else "wie sonst", if (r.waterDays) "oft nur Wasser" else "in der Periode oft mehr", big = if (r.waterDays) 31 else 24, onClick = { explainWeight(acts) }) { if (tall) { Box(Modifier.weight(1f)); T("Vergleiche dein Gewicht mit demselben Zyklustag im Monat davor.", 14.5, weight = FontWeight.Medium, lines = 4) } }
@@ -267,4 +268,19 @@ internal fun DataPage(d: Dash, acts: Acts) = MindFrame("Deine Daten", if (d.cycl
         }
     }
     MindCard(Icons.Rounded.Edit, "Sicherung") { T("Erstellst du in den Einstellungen eine Sicherung, sind Stimmung, Zyklus und Notizen dabei. Gib die Datei also nur dir selbst.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(top = 5.dp)) }
+}
+
+// ---------- Ein Tag ----------
+
+/** Zyklustag an einem Datum; ohne Periode davor null. */
+internal fun CycleReport.dayOn(x: LocalDate): Int? = if (pause != null) null else periods.lastOrNull { it.start <= x }?.let { ChronoUnit.DAYS.between(it.start, x).toInt() + 1 }
+
+@Composable
+internal fun CycleDay(d: Dash, acts: Acts, day: LocalDate) {
+    val r = d.cycle ?: return; val n = d.mind.on(day); val flow = r.flow[day]; val open = { acts.open("cycleadd:$day") }
+    Pair2 {
+        Box(Modifier.weight(1f)) { Kachel(LocalRad.current.paint(Area.CYCLE), Icons.Rounded.WaterDrop, "Zyklus", r.dayOn(day)?.let { "Tag $it" } ?: "–", if (r.pause != null) r.pause.label else if (r.periodOn(day)) "Periode" else "", onClick = open) }
+        Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.WaterDrop, "Blutung", flow?.short ?: "–", if (flow == null) "nichts eingetragen" else "", big = 27, onClick = open) }
+    }
+    Pair2 { Kachel(Color.White, Icons.Rounded.Healing, "Beschwerden", if (n.symptoms.isEmpty()) "–" else n.symptoms.joinToString(", ") { it.label }, n.pain?.let { "Schmerzen $it von 5" } ?: if (n.symptoms.isEmpty()) "nichts eingetragen" else "", big = 21, onClick = open) }
 }

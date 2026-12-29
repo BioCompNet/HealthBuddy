@@ -116,9 +116,9 @@ internal fun Ic(icon: ImageVector, size: Number = 26, color: Color = LocalTextSt
 
 /** Grundgerüst jeder Seite: oben scrollbar, unten eine feste Leiste. Achtet auf Statusleiste, Navigationsleiste und Tastatur. */
 @Composable
-internal fun Page(bg: Color, modifier: Modifier = Modifier, pad: Int = 14, gap: Int = 12, bottom: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
+internal fun Page(bg: Color, modifier: Modifier = Modifier, pad: Int = 14, gap: Int = 12, bottom: (@Composable () -> Unit)? = null, port: Port = rememberPort(), content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = pad.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(gap.dp), content = content)
+        Column(Modifier.weight(1f).port(port).verticalScroll(port.scroll).padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(gap.dp), content = content)
         if (bottom != null) Box(Modifier.padding(bottom = 10.dp)) { bottom() }
     }
 

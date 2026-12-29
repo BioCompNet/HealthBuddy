@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
@@ -41,8 +40,6 @@ import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -106,13 +103,14 @@ internal fun Drehrad(page: String, d: Dash, acts: Acts) = DesignText(Bricolage, 
         page == "forecast" -> CompositionLocalProvider(LocalRad provides STYLE) { ForecastPage(d, acts) }
         page == "stats" -> CompositionLocalProvider(LocalRad provides STYLE) { StatsPage(d, acts) }
         page.startsWith("measure") -> CompositionLocalProvider(LocalRad provides STYLE) { MeasurePage(d, acts, BodyPart.entries.firstOrNull { it.name == page.substringAfter(':', "") }) }
-        page == "week" || page.startsWith("day") -> DrDays(d, acts, dateIn(page) ?: d.today)
+        page == "week" || page.startsWith("day") -> CompositionLocalProvider(LocalRad provides STYLE) { AreaDays(d, acts, areaIn(page), dateIn(page) ?: d.today) { DayBody(WHEEL_SKIN, d, acts, it) } }
         else -> DrHome(page, d, acts)
     }
 }
 
 /** „Körper“ kommt vom Kachelrad, hier in den Farben des Drehrads. */
-private val STYLE = RadStyle(Bricolage, Ink, BIG_WHEEL, Sand)
+private val STYLE = RadStyle(Bricolage, Ink, BIG_WHEEL, Sand, paint = { when (it) { Area.FOOD -> Color(0xFFFF8A66); Area.SPORT -> Yellow; Area.SLEEP, Area.COACH -> Blue; Area.BODY -> Pink; Area.ALL -> Color(0xFF9FD3C1); else -> it.color } })
+private val AREAS = listOf(Area.ALL, Area.FOOD, Area.SPORT, Area.BODY, Area.COACH, Area.SLEEP, Area.MOOD, Area.CYCLE)
 
 /** Oben der Inhalt, unten fest das Rad. */
 @Composable
@@ -159,11 +157,10 @@ private fun DrHome(page: String, d: Dash, acts: Acts) {
     BackHandler(enabled = topic != start) { topic = start }
     val items = topics(d)
     if (topic > items.lastIndex) topic = MOOD
-    val days = { acts.open("day:${d.today}") }
     // Beim Coach und beim Schlaf bleibt die Mitte das Plus fürs Essen
     val plus = { when (topic) { SPORT -> acts.addSport(null, null); WEIGHT -> acts.open("measure"); MOOD -> acts.open("moodadd"); CYCLE -> acts.open("cycleadd"); else -> acts.eat(HealthConnectManager.guessMealType()) } }
     Frame(items[topic].tint, wheel = {
-        Wheel(items, topic, { topic = it }, if (topic == WEIGHT) Icons.Rounded.Straighten else Icons.Rounded.Add, when (topic) { SPORT -> "Training eintragen"; WEIGHT -> "Messen"; MOOD -> "Stimmung eintragen"; CYCLE -> "Zyklus eintragen"; else -> "Essen eintragen" }, plus, onLong = days)
+        Wheel(items, topic, { topic = it }, if (topic == WEIGHT) Icons.Rounded.Straighten else Icons.Rounded.Add, when (topic) { SPORT -> "Training eintragen"; WEIGHT -> "Messen"; MOOD -> "Stimmung eintragen"; CYCLE -> "Zyklus eintragen"; else -> "Essen eintragen" }, plus, onLong = { acts.open(daysOf(AREAS[it], d.today)) })
     }) {
         NoticeStrip(d, Color.White.copy(alpha = .75f), Ink, 22)
         when (topic) {
@@ -196,22 +193,6 @@ private fun DrAll(d: Dash, acts: Acts, go: (String) -> Unit) {
     DayStrip(WHEEL_SKIN, d) { acts.open("day:$it") }
     RecentSport(WHEEL_SKIN, d, acts)
     Extras(WHEEL_SKIN, d, acts)
-}
-
-/** Durch die letzten vier Wochen drehen. */
-@Composable
-private fun DrDays(d: Dash, acts: Acts, start: java.time.LocalDate) {
-    val list = d.pastDays
-    var at by rememberSaveable { mutableIntStateOf(list.indexOf(start).coerceAtLeast(0)) }
-    val day = list[at.coerceIn(list.indices)]
-    val items = remember(d) { list.mapIndexed { i, t ->
-        val sport = d.sportOn(t).maxByOrNull { it.minutes }
-        Spoke("${t.short} ${t.dayOfMonth}.", sport?.let { workoutIcon(it.type) } ?: if (t == d.today) Icons.Rounded.Today else if (d.eatenOn(t) > 0) Icons.Rounded.Restaurant else Icons.Rounded.Remove, listOf(Yellow, Blue, Pink, Red)[i % 4], value = if (d.simple || d.eatenOn(t) < 1) "" else n0(d.eatenOn(t)), white = i % 4 == 3)
-    } }
-    Frame(Sand, wheel = { Wheel(items, at, { at = it }, Icons.AutoMirrored.Rounded.KeyboardReturn, "Zurück", acts.back, loop = false) }) {
-        Top(dayTitle(day, d.today), acts)
-        DayBody(WHEEL_SKIN, d, acts, day)
-    }
 }
 
 @Composable

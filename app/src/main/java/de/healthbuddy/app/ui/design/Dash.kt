@@ -204,7 +204,7 @@ data class Dash(
 }
 
 /** Alles, was die Designs auslösen können. */
-class Acts(
+data class Acts(
     /** Seite des Designs: "food", "weight", "sleep", "sport", "coach", "week", "edit", "plan", "other", "trainings", "nights:Datum", "day:Datum". */
     val open: (String) -> Unit = {},
     val back: () -> Unit = {},

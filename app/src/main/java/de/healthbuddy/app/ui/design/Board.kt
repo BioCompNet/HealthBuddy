@@ -36,6 +36,7 @@ data class Board<K : Enum<K>>(val tiles: List<Tile<K>>) {
     fun add(k: K) = if (tiles.any { it.kind == k }) this else Board(tiles + Tile(k))
     fun put(t: Tile<K>) = if (tiles.any { it.kind == t.kind }) this else Board(tiles + t)
     fun resize(k: K, maxH: Int = 2) = Board(tiles.map { if (it.kind == k) it.next(maxH) else it })
+    fun size(k: K, w: Int, h: Int) = Board(tiles.map { if (it.kind == k) it.copy(w = w, h = h) else it })
     /** [k] an die Stelle von [target] setzen. */
     fun move(k: K, target: K): Board<K> {
         val from = tiles.indexOfFirst { it.kind == k }; val to = tiles.indexOfFirst { it.kind == target }

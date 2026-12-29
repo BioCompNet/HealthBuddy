@@ -1,5 +1,29 @@
 package de.healthbuddy.app
 
+import de.healthbuddy.app.ui.design.fits
+import de.healthbuddy.app.ui.design.cell
+import de.healthbuddy.app.ui.design.TileKind
+import de.healthbuddy.app.ui.design.Tile
+import de.healthbuddy.app.ui.design.RAD_STYLE
+import de.healthbuddy.app.ui.design.Outfit
+import de.healthbuddy.app.ui.design.LocalRad
+import de.healthbuddy.app.ui.design.DesignText
+import de.healthbuddy.app.ui.design.BrickBody
+import de.healthbuddy.app.ui.design.Brick
+import de.healthbuddy.app.ui.design.Boards
+import de.healthbuddy.app.ui.design.Board
+import de.healthbuddy.app.ui.design.Area
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.MealType
@@ -114,7 +138,9 @@ internal class DesignSamples {
             workouts = listOf(WorkoutEntry("w", "Laufband", ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL, at(6, 30), at(7, 5), false, kcal = 480.0)),
             steps = 8432, sleepMin = 410, waterMl = 1250, weights = kg.sortedBy { it.first }, startKg = 96.0, targetKg = 82.0,
             trend = TrendReport(TrendAnalysis.curve(kg, today), 86.8, -0.45, 2670, 28, 2172, 2500, 82.0, LocalDate.of(2027, 3, 10), LocalDate.of(2027, 2, 24), LocalDate.of(2027, 4, 1), false, false),
-            readiness = Readiness(today, 61, Light.YELLOW, "Mittel", "Heute locker.", emptyList()),
+            readiness = Readiness(today, 61, Light.YELLOW, "Mittel", "Die Nacht war kurz. Heute locker, morgen Kraft.", listOf(
+                de.healthbuddy.app.analysis.ReadinessFactor("〰️", "HRV", "42 ms", "44–52 ms", "", 40), de.healthbuddy.app.analysis.ReadinessFactor("💓", "Ruhepuls", "58 bpm", "Ø 57 bpm", "", 70),
+                de.healthbuddy.app.analysis.ReadinessFactor("😴", "Schlaf", "6:50 h", "Ziel 8 h", "", 60), de.healthbuddy.app.analysis.ReadinessFactor("🏋️", "Training gestern", "430 kcal", "Ø 280 kcal", "", 60))),
             sleep = SleepAnalysis.analyze(nights(), 40, emptySet()), sport = SportAnalysis.analyze(workouts(), (0L..6L).map { DayValue(today.minusDays(it), 58.0) }, emptyList(), 40, today), trainings = workouts(),
             pulse = (0..72).map { it * 15 to if (it in 26..28) 148 else if (it < 25) 56 + it % 5 else 74 + (it * 7) % 9 },
             history = kcal.mapIndexed { i, k -> DayTotals(today.minusDays(6L - i), k.toDouble(), 400.0, 8000, prot[i].toDouble()) }, credit = mapOf(today.minusDays(6) to 200.0, today.minusDays(5) to 100.0),
@@ -176,6 +202,9 @@ class DesignShotTest {
     @Test fun drehrad() = pages(AppDesign.DREHRAD, listOf("", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun bausteine() = pages(AppDesign.BAUSTEINE, listOf("", "edit", "weight", "sleep", "sport", "coach", "week").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     @Test fun kachelrad() = pages(AppDesign.KACHELRAD, listOf("", "eat", "sport", "sleep", "body", "coach", "stats", "edit", "other", "measure", "measure:WAIST", "forecast", "plan", "plansport", "shop", "bed").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
+    /** Beim Umbauen und die Tage je Bereich. */
+    @Test fun tage() = listOf(AppDesign.KACHELRAD, AppDesign.DREHRAD).forEach { x -> pages(x, listOf("FOOD", "SPORT", "SLEEP", "BODY").flatMap { a -> listOf("day@$a:2026-12-27", "day@$a:2026-12-28") }.map { it to full }); AppTheme.design = x; listOf("FOOD", "SPORT", "SLEEP", "BODY").forEach { a -> shot("tage_leer_${x.name.lowercase()}_$a") { DesignPage(x, "day@$a:2026-12-28", dash(false), Acts()) } } }
+
     @Test fun drehrad_koerper() = pages(AppDesign.DREHRAD, listOf("measure:WAIST", "forecast", "stats").map { it to full })
 
     private val mindPages = listOf("moodadd", "moodwhy", "good", "breathe", "muscles", "three", "worry", "check", "cycleadd:2026-12-11", "cyclecal", "mindata")
@@ -229,6 +258,26 @@ class DesignShotTest {
     }
 }
 
+/** Jede Kachel in allen Größen: klein und hoch nebeneinander, darunter breit und groß. */
+class TileShotTest {
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1133, screenHeight = 3300), maxPercentDifference = 100.0)
+
+    private fun all(name: String, d: Dash, kinds: List<Brick> = Brick.entries.filter { it.fits(d) }) = kinds.chunked(2).forEachIndexed { i, two -> paparazzi.snapshot("kachel_${name}_$i") { HealthBuddyTheme { DesignText(Outfit, RAD_STYLE.ink) { CompositionLocalProvider(LocalRad provides RAD_STYLE) {
+        Column(Modifier.fillMaxSize().background(Area.ALL.tint).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { two.forEach { k -> listOf(listOf(Tile(k), Tile(k, 1, 2)), listOf(Tile(k, 2, 1)), listOf(Tile(k, 2, 2))).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { t -> Box(Modifier.weight(1f).height((cell() * t.h + 10 * (t.h - 1)).dp)) { BrickBody(t, Area.ALL, d, Acts()) {} } } }
+        } } }
+    } } } } }
+
+    @Test fun voll() = all("voll", DesignSamples().full)
+    @Test fun leer() = all("leer", DesignSamples().dash(false))
+    @Test fun ohne_zahlen() = all("ohnezahlen", DesignSamples().full.copy(simple = true), listOf(Brick.FREE, Brick.MEALS, Brick.PROTEIN, Brick.WEEK, Brick.ACTIVE, Brick.SPORT, Brick.IDEAS, Brick.DAYS))
+    @Test fun bausteine() { AppTheme.design = AppDesign.BAUSTEINE
+        listOf(1 to 2, 2 to 1, 2 to 2).forEach { (w, h) -> TileKind.entries.chunked(if (w * h == 4) 5 else 10).forEachIndexed { i, l -> paparazzi.snapshot("bausteine_${w}x${h}_$i") { HealthBuddyTheme { DesignPage(AppDesign.BAUSTEINE, "", DesignSamples().full.copy(board = Board(l.map { Tile(it, w, h) }).toText()), Acts()) } } } }
+        AppTheme.design = AppDesign.CLASSIC
+    }
+}
+
 /** Startseiten in voller Länge, damit auch zu sehen ist, was erst beim Schieben kommt. */
 class DesignLongShotTest {
     @get:Rule
@@ -255,6 +304,13 @@ class DesignBigFontShotTest {
     @Test fun start() = AppDesign.entries.drop(1).forEach { design ->
         AppTheme.design = design
         paparazzi.snapshot("gross_${design.name.lowercase()}") { HealthBuddyTheme { DesignPage(design, "", Dash(eaten = 1240.0, protein = 48.0, steps = 8432, sleepMin = 410), Acts()) } }
+        AppTheme.design = AppDesign.CLASSIC
+    }
+
+    @Test fun kacheln() = listOf("", "sleep", "sport", "day@SLEEP:2026-12-28", "day@FOOD:2026-12-28").forEach { p ->
+        AppTheme.design = AppDesign.KACHELRAD
+        val big = Boards().with(Area.ALL, Board(listOf(Brick.SLEEP, Brick.PROTEIN, Brick.STEPS, Brick.WATER).map { Tile(it, 2, 1) } + Tile(Brick.RECOVERY, 1, 2) + Tile(Brick.WEIGHT, 1, 2))).toText()
+        paparazzi.snapshot("gross_kacheln_${p.ifEmpty { "start" }.replace(":", "_")}") { HealthBuddyTheme { DesignPage(AppDesign.KACHELRAD, p, DesignSamples().full.copy(boards = big), Acts()) } }
         AppTheme.design = AppDesign.CLASSIC
     }
 }

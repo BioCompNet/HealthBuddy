@@ -231,4 +231,20 @@ class DesignTest {
         assertNull(de.healthbuddy.app.ui.design.dateIn("nights"))
         assertNull(de.healthbuddy.app.ui.design.dateIn("day:kaputt"))
     }
+
+    @Test fun groesse_setzen_laesst_den_rest_liegen() {
+        val b = Board.DEFAULT.size(TileKind.SLEEP, 2, 2)
+        assertEquals(2 to 2, b.tiles.first { it.kind == TileKind.SLEEP }.let { it.w to it.h })
+        assertEquals(Board.DEFAULT.tiles.map { it.kind }, b.tiles.map { it.kind })
+    }
+
+    @Test fun rad_halten_oeffnet_die_tage_des_bereichs() {
+        val p = de.healthbuddy.app.ui.design.daysOf(Area.SLEEP, mon)
+        assertEquals(Area.SLEEP, de.healthbuddy.app.ui.design.areaIn(p)); assertEquals(mon, de.healthbuddy.app.ui.design.dateIn(p))
+        assertEquals("day:$mon", de.healthbuddy.app.ui.design.daysOf(Area.COACH, mon))
+        assertEquals(Area.ALL, de.healthbuddy.app.ui.design.areaIn("day:$mon"))
+        // Koerper: nur Tage mit Werten, jeder einmal
+        val d = de.healthbuddy.app.ui.design.Dash(today = mon, weights = listOf(mon.minusDays(9) to 80.0, mon.minusDays(2) to 79.5), body = listOf(waist(-2, 90.0), waist(-5, 91.0)))
+        assertEquals(listOf(mon.minusDays(9), mon.minusDays(5), mon.minusDays(2)), de.healthbuddy.app.ui.design.DAY_VIEWS.first { it.area == Area.BODY }.days(d))
+    }
 }

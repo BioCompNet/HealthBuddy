@@ -1,12 +1,11 @@
 package de.healthbuddy.app.ui.design
 
-import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,18 +14,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
@@ -43,6 +35,7 @@ import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DashboardCustomize
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.EggAlt
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Favorite
@@ -54,7 +47,6 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Mood
-import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -66,34 +58,31 @@ import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import de.healthbuddy.app.HealthConnectManager
 import de.healthbuddy.app.food.Amounts
 import de.healthbuddy.app.food.BasketItem
 import de.healthbuddy.app.food.FoodTemplate
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val Bg = Color(0xFFECE8F6)
 private val Ink = Color(0xFF15131F)
@@ -122,7 +111,7 @@ private val TileKind.icon: ImageVector get() = when (this) {
 internal fun Bausteine(page: String, d: Dash, acts: Acts) = DesignText(Outfit, Ink) {
     when (page) {
         "food" -> BsFood(d, acts)
-        "edit" -> BsEdit(d, acts)
+        "edit" -> BsHome(d, acts, true)
         "weight" -> BsWeight(d, acts)
         "sleep" -> BsSleep(d, acts)
         "sport" -> BsSport(d, acts)
@@ -163,39 +152,76 @@ private fun Hero(value: String, unit: String, right: String) = Row(verticalAlign
 // ---------- Brett ----------
 
 private val TILE_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.BAUSTEINE)
-private const val UNIT = 97
-private const val GAP = 10
+
+/** Farben und Ecken der Bausteine für die Kacheln, die sie sich mit dem Kachelrad teilen. */
+private val STYLE = RadStyle(Outfit, Ink, RAD_WHEEL, null, radius = 30, planner = false)
 
 @Composable
-private fun BsHome(d: Dash, acts: Acts) {
-    val board = remember(d.board, d.cycle != null) { Board.fromText(d.board).fitting(d) }
-    Page(Bg, pad = 12, gap = 10, bottom = {
-        Row(Modifier.fillMaxWidth().height(82.dp).tile(Ink, 32), verticalAlignment = Alignment.CenterVertically) {
+private fun BsHome(d: Dash, acts: Acts, start: Boolean = false) {
+    val board = remember(d.board) { Board.fromText(d.board) }
+    var edit by rememberSaveable { mutableStateOf(start) }
+    var chosen by rememberSaveable { mutableStateOf<TileKind?>(null) }
+    var before by rememberSaveable { mutableStateOf(if (start) board.toText() else "") }
+    val old = before.ifEmpty { board.toText() }
+    val begin = { k: TileKind? -> if (!edit || before.isEmpty()) before = board.toText(); edit = true; chosen = k }
+    val done = { edit = false; chosen = null; before = ""; if (start) acts.back() }
+    BackHandler(enabled = edit) { if (chosen != null) chosen = null else done() }
+    val port = rememberPort(); val scope = rememberCoroutineScope()
+    // Der Zyklus bleibt auf dem Brett gemerkt, auch wenn der Bereich gerade aus ist
+    val shown = if (d.cycle == null) board.remove(TileKind.CYCLE) else board
+    val picked = shown.tiles.firstOrNull { it.kind == chosen }
+    Page(Bg, pad = 12, gap = 10, port = port, bottom = {
+        if (edit) BsTools(d, board, picked, onSize = { w, h -> acts.board(board.size(picked!!.kind, w, h).toText()) }, onRemove = { acts.board(board.remove(picked!!.kind).toText()); chosen = null }, onNew = { chosen = null }, onReset = { chosen = null; acts.board("") }) { k -> acts.board(board.add(k).toText()); chosen = k; scope.launch { delay(120); port.scroll.animateScrollTo(port.scroll.maxValue) } }
+        else Row(Modifier.fillMaxWidth().height(82.dp).tile(Ink, 32), verticalAlignment = Alignment.CenterVertically) {
             listOf(Triple(Icons.Rounded.Mic, "Sagen", acts.speak), Triple(Icons.Rounded.PhotoCamera, "Foto", acts.camera), Triple(Icons.Rounded.QrCodeScanner, "Scan", acts.scan), Triple(Icons.AutoMirrored.Rounded.Chat, "Coach", { acts.open("coach") })).forEach { (ic, t, a) ->
                 Column(Modifier.weight(1f).fillMaxHeight().tile(Color.Transparent, 30, t, a), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(ic, 29, Color.White); T(t, 14.5, Color.White, lines = 1) }
             }
         }
     }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconBox(Icons.Rounded.Menu, "Menü", 46, 23, Color.White, Ink, onClick = acts.menu)
-            T("Dein Brett", 28, weight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 12.dp), lines = 1)
-            Row(Modifier.height(46.dp).tile(Color.White, 23, "Umbauen") { acts.open("edit") }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.DashboardCustomize, 22); T("Umbauen", 16.5, modifier = Modifier.padding(start = 6.dp)) }
+            if (edit) {
+                T("Umbauen", 28, weight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 6.dp), lines = 1)
+                if (board.toText() != old) Box(Modifier.padding(end = 8.dp).height(46.dp).tile(Color.White, 23, "Zurück") { chosen = null; acts.board(old) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { T("Zurück", 16.5) }
+                Box(Modifier.height(46.dp).tile(Ink, 23, "Fertig", done).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) { T("Fertig", 17, Color.White) }
+            } else {
+                IconBox(Icons.Rounded.Menu, "Menü", 46, 23, Color.White, Ink, onClick = acts.menu)
+                T("Dein Brett", 28, weight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 12.dp), lines = 1)
+                Row(Modifier.height(46.dp).tile(Color.White, 23, "Umbauen") { begin(null) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.DashboardCustomize, 22); T("Umbauen", 16.5, modifier = Modifier.padding(start = 6.dp)) }
+            }
         }
         NoticeStrip(d, Color.White, Ink, 22)
         DayStrip(TILE_SKIN, d) { acts.open("day:$it") }
-        if (board.tiles.isEmpty()) C(Color.White) { T("Dein Brett ist leer. Tippe auf Umbauen und hol dir Kacheln.", 17) }
-        BoxWithConstraints(Modifier.fillMaxWidth().height((board.rows * (UNIT + GAP)).dp)) {
-            val col = (maxWidth - GAP.dp) / 2
-            board.spots().forEach { s ->
-                Box(Modifier.offset((col + GAP.dp) * s.col, ((UNIT + GAP) * s.row).dp).size(if (s.tile.w == 2) maxWidth else col, (UNIT * s.tile.h + GAP * (s.tile.h - 1)).dp)) { TileBody(s.tile, d, acts) }
-            }
+        if (shown.tiles.isEmpty()) C(Color.White) { T(if (edit) "Hol dir unten eine Kachel dazu." else "Dein Brett ist leer. Tippe auf Umbauen und hol dir Kacheln.", 17) }
+        CompositionLocalProvider(LocalRad provides STYLE) {
+            TileBoard(shown, edit, chosen, port, cell(), Ink, STYLE.radius, onHold = { begin(it) }, onChoose = { chosen = it }, onMove = { k, to -> acts.board(board.move(k, to).toText()) }, name = { it.label }) { TileBody(it, d, acts) }
         }
-        Extras(TILE_SKIN, d, acts)
+        if (!edit) Extras(TILE_SKIN, d, acts)
     }
 }
 
-/** Den Zyklus nur zeigen, wenn der Bereich an ist. */
-private fun Board<TileKind>.fitting(d: Dash) = if (d.cycle == null) remove(TileKind.CYCLE) else this
+/** Unten beim Umbauen: Größen der gewählten Kachel oder neue Kacheln. */
+@Composable
+private fun BsTools(d: Dash, board: Board<TileKind>, picked: Tile<TileKind>?, onSize: (Int, Int) -> Unit, onRemove: () -> Unit, onNew: () -> Unit, onReset: () -> Unit, onAdd: (TileKind) -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    if (picked != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T(picked.kind.label, 19, weight = FontWeight.Bold, lines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            T("Neue Kachel", 15.5, modifier = Modifier.tile(Bg, 18, "Neue Kachel holen", onNew).padding(horizontal = 14.dp, vertical = 9.dp), lines = 1)
+        }
+        RowOf(7) {
+            SIZES.forEach { s -> val on = s.w == picked.w && s.h == picked.h
+                Column(Modifier.weight(1f).height(70.dp).tile(if (on) Ink else Bg, 22, "${picked.kind.label}: ${s.label}") { onSize(s.w, s.h) }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(s.icon, 27, if (on) Color.White else Ink); T(s.label, 14.5, if (on) Color.White else Ink, lines = 1) }
+            }
+            Column(Modifier.weight(1f).height(70.dp).tile(Orange, 22, "${picked.kind.label} wegnehmen", onRemove), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(Icons.Rounded.Delete, 27); T("Weg", 14.5, lines = 1) }
+        }
+    } else {
+        val rest = TileKind.entries.filter { k -> board.tiles.none { it.kind == k } && !(d.teen && k == TileKind.FASTING) && !(d.cycle == null && k == TileKind.CYCLE) }
+        T("Tippe eine Kachel an für die Größe, halte sie zum Verschieben.", 15, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
+        if (rest.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            rest.forEach { k -> Row(Modifier.height(56.dp).tile(k.color, 22, "${k.label} dazuholen") { onAdd(k) }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) { Ic(k.icon, 24); T(k.label, 16.5, modifier = Modifier.padding(horizontal = 8.dp), lines = 1); Ic(Icons.Rounded.AddCircle, 24) } }
+        }
+        if (board != Board.DEFAULT) T("Grundstellung", 15.5, modifier = Modifier.tile(Bg, 18, "Grundstellung", onReset).padding(horizontal = 16.dp, vertical = 10.dp))
+    }
+}
 
 private fun openTile(k: TileKind, d: Dash, acts: Acts) = when (k) {
     TileKind.KCAL, TileKind.WEEK -> acts.open("week"); TileKind.PROTEIN -> acts.classic("protein"); TileKind.WATER -> acts.waterInfo(); TileKind.SLEEP -> acts.open("sleep")
@@ -226,145 +252,33 @@ private fun head(k: TileKind, d: Dash): Pair<String, String> = when (k) {
     TileKind.WEEK -> (if (d.simple) "Woche" else d.avgOf { d.eatenOn(it) }?.let { n0(it) } ?: "–") to (if (d.simple) "ansehen" else "kcal im Schnitt")
 }
 
+/** Klein zeigt nur das Wichtigste; größer sind es dieselben Inhalte wie im Kachelrad. */
+private val TileKind.brick: Brick get() = when (this) {
+    TileKind.KCAL -> Brick.FREE; TileKind.PROTEIN -> Brick.PROTEIN; TileKind.WATER -> Brick.WATER; TileKind.SLEEP -> Brick.SLEEP; TileKind.STEPS -> Brick.STEPS; TileKind.WEIGHT -> Brick.WEIGHT; TileKind.SPORT -> Brick.SPORTWEEK
+    TileKind.RECOVERY -> Brick.RECOVERY; TileKind.FASTING -> Brick.FASTING; TileKind.GOAL -> Brick.FORECAST; TileKind.COACH -> Brick.DAY; TileKind.COSTS -> Brick.COSTS; TileKind.PHOTOS -> Brick.PHOTOS; TileKind.FRIDGE -> Brick.FRIDGE
+    TileKind.WEEK -> Brick.WEEK; TileKind.MEALS -> Brick.MEALS; TileKind.TRAININGS -> Brick.TRAININGS; TileKind.MOOD -> Brick.MOOD; TileKind.CYCLE -> Brick.CYCLE
+}
+
 @Composable
 private fun TileBody(t: Tile<TileKind>, d: Dash, acts: Acts) {
-    val (value, sub) = head(t.kind, d)
-    val tall = t.h == 2; val wide = t.w == 2
-    Box(Modifier.fillMaxSize().tile(t.kind.color, 30, t.kind.label) { openTile(t.kind, d, acts) }) {
-        // Große Kacheln mit Zeilen statt einer Zahl
-        if (tall && wide && t.kind == TileKind.TRAININGS && d.allSport.isNotEmpty()) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                G(t.kind.icon, "Letzte Trainings"); Box(Modifier.weight(1f))
-                d.allSport.take(3).forEach { w -> Row(Modifier.fillMaxWidth().height(46.dp).tile(Color.Transparent, 10, w.type) { acts.session(w) }, verticalAlignment = Alignment.CenterVertically) {
-                    Ic(workoutIcon(w.type), 27); Column(Modifier.weight(1f).padding(start = 11.dp)) { T(w.type, 16.5, weight = FontWeight.Bold, lines = 1); T(w.facts(), 14, weight = FontWeight.Medium, lines = 1) }; T(dayShort(w.start.toLocalDate(), d.today), 14.5, lines = 1)
-                } }
-            }
-            return@Box
-        }
-        if (tall && wide && t.kind == TileKind.MEALS) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
-                Row { Box(Modifier.weight(1f)) { G(t.kind.icon, "Mahlzeiten") }; T(d.kcal(d.eaten), 16, lines = 1) }; Box(Modifier.weight(1f))
-                listOf(1, 2, 3, 4).chunked(2).forEach { two -> Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { two.forEach { m ->
-                    val l = d.foods.filter { it.mealType == m || (m == 4 && it.mealType == 0) }
-                    Column(Modifier.weight(1f).height(64.dp).tile(Color.White.copy(alpha = .7f), 20, if (l.isEmpty()) "${mealShort(m)} eintragen" else mealShort(m)) { if (l.isEmpty()) acts.eat(m) else acts.open("day:${d.today}") }.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        T(mealShort(m), 14, weight = FontWeight.Medium, lines = 1); T(if (l.isEmpty()) "+" else if (d.simple) "✓" else "${n0(l.sumOf { it.kcal })} kcal", 18, weight = FontWeight.Bold, lines = 1)
-                    }
-                } } }
-            }
-            return@Box
-        }
-        if (t.kind == TileKind.WATER) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight((d.waterMl / d.waterGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).background(Water))
+    val k = t.kind
+    if (t.w * t.h > 1) {
+        // Seiten, die hier anders heißen als im Kachelrad
+        val own = remember(acts) { acts.copy(
+            open = { p -> if (p == "forecast") acts.classic("trend") else acts.open(p) },
+            classic = { p -> when (p) { "coach", "sport", "sleep", "week" -> acts.open(p); else -> acts.classic(p) } },
+        ) }
+        BrickBody(Tile(k.brick, t.w, t.h), Area.ALL, d, own, k.color) { a -> acts.open(when (a) { Area.SLEEP -> "sleep"; Area.SPORT -> "sport"; else -> "weight" }) }
+        return
+    }
+    val value = head(k, d).first
+    Box(Modifier.fillMaxSize().tile(k.color, 30, k.label) { openTile(k, d, acts) }) {
+        if (k == TileKind.WATER) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight((d.waterMl / d.waterGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).background(Water))
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            G(t.kind.icon, if (t.kind == TileKind.KCAL && !d.simple) d.leftWord.removePrefix("kcal ").replaceFirstChar { it.uppercase() }.let { if (it == "Frei") "Noch frei" else it } else if (t.kind == TileKind.KCAL) "Dein Tag" else if (t.kind == TileKind.SPORT && !tall && !wide) "Sport, 7 Tage" else t.kind.label)
-            Big(value, if (t.kind == TileKind.KCAL && wide && tall) 72 else 33, weight = FontWeight.Bold, tight = -0.05)
-            if (sub.isNotEmpty() && t.kind != TileKind.KCAL && (tall || wide)) T(sub, 15, weight = FontWeight.Medium, lines = 1)
-            if (tall) {
-                Box(Modifier.weight(1f))
-                when (t.kind) {
-                    TileKind.KCAL -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (wide) d.foods.sortedBy { it.time }.takeLast(3).forEach { f -> Box(Modifier.size(54.dp).tile(Color.White, 18, f.name) { acts.editFood(f) }, contentAlignment = Alignment.Center) { Dish(f.name, 44) } }
-                        val meal = HealthConnectManager.guessMealType(d.now.hour)
-                        Row(Modifier.weight(1f).height(54.dp).tile(Ink, 22, "Essen eintragen") { acts.eat(meal) }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.Add, 26, Color.White); T(mealShort(meal), 18, Color.White, modifier = Modifier.padding(start = 6.dp), lines = 1) }
-                    }
-                    TileKind.PROTEIN -> Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        val full = (d.proteinShare * 15).roundToInt()
-                        repeat(3) { r -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(5) { c -> Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(9.dp)).background(if (r * 5 + c < full) Ink else Ink.copy(alpha = .13f))) } } }
-                    }
-                    TileKind.WATER -> Row(verticalAlignment = Alignment.CenterVertically) { T("+ 0,25 l", 16, modifier = Modifier.weight(1f)); IconBox(Icons.Rounded.Add, "250 ml Wasser dazu", 44, 22, Ink, Color.White) { acts.water(250) } }
-                    TileKind.WEIGHT -> Heights(d.weights.takeLast(8).map { it.second }, true)
-                    TileKind.SPORT -> Heights(d.sportWeek(), false)
-                    TileKind.SLEEP -> Heights(d.last7.map { d.sleepOn(it)?.toDouble() ?: 0.0 }, false)
-                    TileKind.WEEK -> Heights(d.last7.map { d.eatenOn(it) }, false)
-                    TileKind.STEPS -> Meter((d.steps / d.stepGoal.coerceAtLeast(1).toFloat()))
-                    TileKind.MOOD -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { d.last7.takeLast(if (wide) 7 else 3).forEach { x -> d.mind.on(x).mood.let { m -> if (m != null) Face(m, 38) else Box(Modifier.size(38.dp).clip(CircleShape).background(Ink.copy(alpha = .13f))) } } }
-                    TileKind.CYCLE -> d.cycle?.day?.let { Meter(it / d.cycle.length.toFloat()) }
-                    TileKind.FASTING -> d.fasting?.let { Meter(it.progress) }
-                    TileKind.COSTS -> d.costs?.let { Meter(it.monthShare.toFloat()) }
-                    TileKind.GOAL -> d.achieved?.let { a -> Meter((a / (a + (d.remaining ?: 0.0)).coerceAtLeast(.1)).toFloat()) }
-                    else -> Box(Modifier.align(Alignment.End)) { Ic(t.kind.icon, 64, Ink.copy(alpha = .16f)) }
-                }
-            }
+            G(k.icon, if (k == TileKind.KCAL && !d.simple) d.leftWord.removePrefix("kcal ").replaceFirstChar { it.uppercase() }.let { if (it == "Frei") "Noch frei" else it } else if (k == TileKind.KCAL) "Dein Tag" else if (k == TileKind.SPORT) "Sport, 7 Tage" else k.label)
+            Big(value, 33, weight = FontWeight.Bold, tight = -0.05)
         }
-        if (t.kind == TileKind.KCAL && !tall) Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { IconBox(Icons.Rounded.Add, "Essen eintragen", 46, 23, Ink, Color.White) { acts.eat(HealthConnectManager.guessMealType(d.now.hour)) } }
-        if (t.kind == TileKind.WATER && !tall) Box(Modifier.align(Alignment.BottomEnd).padding(10.dp)) { IconBox(Icons.Rounded.Add, "250 ml Wasser dazu", 40, 20, Ink, Color.White) { acts.water(250) } }
-    }
-}
-
-@Composable
-private fun Meter(share: Float) = Box(Modifier.fillMaxWidth().height(16.dp).clip(CircleShape).background(Ink.copy(alpha = .13f))) { Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0f, 1f)).clip(CircleShape).background(Ink)) }
-
-/** Kleine Balken ohne Beschriftung; [zoom]: vom kleinsten zum größten Wert (Gewicht), sonst ab null. */
-@Composable
-private fun Heights(v: List<Double>, zoom: Boolean) {
-    if (v.size < 2) return
-    val lo = if (zoom) v.min() else 0.0; val span = (v.max() - lo).coerceAtLeast(0.1)
-    Row(Modifier.fillMaxWidth().height(70.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-        v.forEachIndexed { i, x -> Box(Modifier.weight(1f).height((16 + 54 * (x - lo) / span).dp).clip(CircleShape).background(if (i == v.lastIndex) Ink else Ink.copy(alpha = .27f))) }
-    }
-}
-
-// ---------- Umbauen ----------
-
-@Composable
-private fun BsEdit(d: Dash, acts: Acts) {
-    val board = remember(d.board, d.cycle != null) { Board.fromText(d.board).fitting(d) }
-    val now by rememberUpdatedState(board); val save by rememberUpdatedState(acts.board)
-    val unit = 70
-    var held by remember { mutableStateOf<TileKind?>(null) }
-    var pos by remember { mutableStateOf(Offset.Zero) }
-    var active by remember { mutableStateOf<TileKind?>(null) }
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { T("Umbauen", 29, weight = FontWeight.Bold); T("Ziehen zum Verschieben, antippen für die Größe", 14.5, weight = FontWeight.Medium, lines = 2) }
-            Box(Modifier.height(46.dp).tile(Ink, 23, "Fertig", acts.back).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) { T("Fertig", 17, Color.White) }
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp)) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height((board.rows * (unit + GAP) + 10).dp)) {
-                val dens = LocalDensity.current
-                val col = (maxWidth - GAP.dp) / 2
-                val stepX = with(dens) { (col + GAP.dp).toPx() }; val stepY = with(dens) { (unit + GAP).dp.toPx() }
-                val spots = board.spots()
-                spots.forEach { s -> key(s.tile.kind) {
-                    val k = s.tile.kind
-                    val home = IntOffset((stepX * s.col).roundToInt(), (stepY * s.row).roundToInt())
-                    val rest by animateIntOffsetAsState(home, label = "Platz")
-                    val on = held == k
-                    val w = if (s.tile.w == 2) maxWidth else col; val h = (unit * s.tile.h + GAP * (s.tile.h - 1)).dp
-                    val size = with(dens) { Offset(w.toPx(), h.toPx()) }
-                    val here by rememberUpdatedState(home); val dim by rememberUpdatedState(size)
-                    Box(
-                        Modifier.zIndex(if (on) 2f else 0f).offset { if (on) IntOffset(pos.x.roundToInt(), pos.y.roundToInt()) else rest }.size(w, h).rotate(if (on) 3f else if (s.row % 2 == 0) -.6f else .8f)
-                            .pointerInput(k) {
-                                detectDragGestures(
-                                    onDragStart = { held = k; active = k; pos = Offset(here.x.toFloat(), here.y.toFloat()) },
-                                    onDragEnd = { held = null }, onDragCancel = { held = null },
-                                ) { ch, by ->
-                                    ch.consume(); pos += by
-                                    // liegt die Mitte über einer anderen Kachel, rückt die gezogene an deren Platz
-                                    val c = pos + dim / 2f
-                                    val x = (c.x / stepX).toInt().coerceIn(0, 1); val y = (c.y / stepY).toInt().coerceAtLeast(0)
-                                    now.spots().firstOrNull { it.tile.kind != k && x in it.col until it.col + it.tile.w && y in it.row until it.row + it.tile.h }?.let { save(now.move(k, it.tile.kind).toText()) }
-                                }
-                            },
-                    ) {
-                        Column(Modifier.fillMaxSize().tile(k.color, 28, "${k.label} auswählen") { active = if (active == k) null else k }.then(if (on || active == k) Modifier.border(4.dp, Ink, RoundedCornerShape(28.dp)) else Modifier).padding(horizontal = 15.dp, vertical = 9.dp)) {
-                            G(k.icon, k.label); Big(head(k, d).first, 27, weight = FontWeight.Bold)
-                        }
-                        IconBox(Icons.Rounded.Remove, "${k.label} entfernen", 34, 17, Ink, Color.White, 21, Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp)) { save(now.remove(k).toText()) }
-                        if (active == k) Box(Modifier.align(Alignment.BottomEnd).offset(8.dp, 8.dp).size(46.dp).tile(Orange, 23, "Größe ändern") { save(now.resize(k).toText()) }.border(4.dp, Ink, CircleShape), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.OpenInFull, 21, label = "Größe ändern") }
-                    }
-                } }
-            }
-        }
-        val rest = TileKind.entries.filter { k -> board.tiles.none { it.kind == k } && !(d.teen && k == TileKind.FASTING) && !(d.cycle == null && k == TileKind.CYCLE) }
-        if (rest.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp)).background(Color.White).heightIn(max = 330.dp).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            T("Noch mehr Kacheln", 20, weight = FontWeight.Bold)
-            rest.chunked(2).forEach { two -> RowOf {
-                two.forEach { k -> Row(Modifier.weight(1f).height(62.dp).tile(k.color, 24, "${k.label} dazuholen") { save(now.add(k).toText()); active = k }.padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) { Ic(k.icon, 26); T(k.label, 16.5, modifier = Modifier.weight(1f).padding(start = 8.dp), lines = 1); Ic(Icons.Rounded.AddCircle, 26) } }
-                if (two.size == 1) Box(Modifier.weight(1f))
-            } }
-            T("Grundstellung", 15.5, modifier = Modifier.tile(Bg, 18, "Grundstellung") { save("") }.padding(horizontal = 16.dp, vertical = 10.dp))
-        }
+        if (k == TileKind.WATER) Box(Modifier.align(Alignment.BottomEnd).padding(10.dp)) { IconBox(Icons.Rounded.Add, "250 ml Wasser dazu", 40, 20, Ink, Color.White) { acts.water(250) } }
     }
 }
 
