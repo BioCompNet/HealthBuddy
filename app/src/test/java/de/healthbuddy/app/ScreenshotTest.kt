@@ -1539,6 +1539,37 @@ class ScreenshotTest {
     @Test fun bild_prognose() = newsImage { de.healthbuddy.app.ui.TrendContent(demoTrend(), false, {}) }
     @Test fun bild_sicherung() = newsImage { de.healthbuddy.app.ui.BackupCard(null, {}, {}) }
     @Test fun bild_rezepte() = newsImage { de.healthbuddy.app.ui.RecipesCard(demoRecipes, { _, _ -> }, {}, {}, {}, initialOpen = 1) }
+    // ---- Rezept vom Foto ----
+    private fun recipePhoto(): android.graphics.Bitmap {
+        val b = android.graphics.Bitmap.createBitmap(900, 620, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        c.drawColor(0xFFC09A70.toInt())
+        c.rotate(-2f, 450f, 310f)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xFFFFFDF3.toInt(); c.drawRect(110f, 30f, 790f, 700f, p)
+        p.color = 0xFFC9D8EA.toInt(); (0..8).forEach { c.drawRect(110f, 105f + it * 64, 790f, 107f + it * 64, p) }
+        p.color = 0xFF26346B.toInt(); p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.ITALIC)
+        listOf("Linsensuppe", "für 4 Personen", "300 g Linsen", "400 g Kartoffeln", "3 Karotten, 1 Zwiebel", "4 Wiener Würstchen", "Öl zum Anbraten").forEachIndexed { i, t ->
+            p.textSize = if (i == 0) 56f else 44f; c.drawText(t, 150f, 95f + i * 64, p)
+        }
+        return b
+    }
+    private fun recipeDraft(sure: Boolean = true) = RecipeSamples.draft().let { d -> if (sure) d else d.copy(items = d.items.mapIndexed { i, z -> if (i == 2) z.copy(sure = false) else z }) }
+    private fun recipeCheck(sure: Boolean = true): @Composable () -> Unit = {
+        de.healthbuddy.app.ui.RecipeCheckCard(recipeDraft(sure), listOf(recipePhoto()), {}, { _, _ -> null }, {}, {}, {})
+    }
+    @Test fun rezeptfoto_1_liste() = sheet { de.healthbuddy.app.ui.RecipesCard(demoRecipes, { _, _ -> }, {}, {}, {}) }
+    @Test fun rezeptfoto_1_leer() = sheet { de.healthbuddy.app.ui.RecipesCard(emptyList(), { _, _ -> }, {}, {}, {}) }
+    @Test fun rezeptfoto_2_pruefen() = sheet(recipeCheck())
+    @Test fun rezeptfoto_2_unsicher() = sheet(recipeCheck(sure = false))
+    @Test fun rezeptfoto_2_dunkel() = windows(dark = true) { recipeCheck()() }
+    @Test fun rezeptfoto_3_portionen() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft(), {}, {}, {}) }
+    @Test fun rezeptfoto_3_ohne_zahl() = sheet { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft().copy(portions = null, portionsText = ""), {}, {}, {}) }
+    @Test fun rezeptfoto_3_dunkel() = windows(dark = true) { de.healthbuddy.app.ui.RecipePortionsCard(recipeDraft(), {}, {}, {}) }
+    @Test fun rezeptfoto_4_gespeichert() = sheet { de.healthbuddy.app.ui.RecipeSavedCard(recipeDraft().recipe(4.0, 1), 3, LocalDate.now(), false, { _, _, _ -> }, {}) }
+    @Test fun rezeptfoto_4_dunkel() = windows(dark = true) { de.healthbuddy.app.ui.RecipeSavedCard(recipeDraft().recipe(4.0, 1), 3, LocalDate.now(), true, { _, _, _ -> }, {}) }
+    @Test fun bild_rezeptfoto() = newsImage { recipeCheck()() }
+
     @Test fun bild_fasten() = newsImage {
         val fast = de.healthbuddy.app.analysis.FastingState(Instant.now().minus(Duration.ofMinutes(13 * 60 + 20)), Duration.ofMinutes(13 * 60 + 20), 16)
         de.healthbuddy.app.ui.FastingContent(fast, true, 16, false, {}, {}, {})

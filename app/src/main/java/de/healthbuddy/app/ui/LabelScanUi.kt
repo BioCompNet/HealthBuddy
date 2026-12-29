@@ -179,7 +179,7 @@ private fun crop(b: Bitmap, box: List<Float>?): Bitmap {
 
 /** Ganzes Foto, mit zwei Fingern vergrößern. */
 @Composable
-private fun PhotoZoom(photo: Bitmap, onClose: () -> Unit) {
+internal fun PhotoZoom(photo: Bitmap, label: String = "Foto der Nährwerttabelle", onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         var scale by remember { mutableFloatStateOf(1f) }
         var move by remember { mutableStateOf(Offset.Zero) }
@@ -193,7 +193,7 @@ private fun PhotoZoom(photo: Bitmap, onClose: () -> Unit) {
                 },
         ) {
             Image(
-                photo.asImageBitmap(), "Foto der Nährwerttabelle",
+                photo.asImageBitmap(), label,
                 Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = move.x; translationY = move.y },
                 contentScale = ContentScale.Fit,
             )

@@ -11,6 +11,9 @@ data class RecipeItem(
     val proteinG: Double = 0.0,
     val carbsG: Double = 0.0,
     val fatG: Double = 0.0,
+    /** null = nicht bekannt (ältere und eingetippte Rezepte). */
+    val sugarG: Double? = null,
+    val fiberG: Double? = null,
 )
 
 /** Eigenes Rezept: einmal alle Zutaten, danach „eine Portion Chili“ mit exakten Werten. */
@@ -25,6 +28,10 @@ data class Recipe(
     val proteinG get() = items.sumOf { it.proteinG }
     val carbsG get() = items.sumOf { it.carbsG }
     val fatG get() = items.sumOf { it.fatG }
+    /** Nur, wenn es für jede Zutat bekannt ist, sonst wäre die Summe zu klein. */
+    val sugarG: Double? get() = sumAll { it.sugarG }
+    val fiberG: Double? get() = sumAll { it.fiberG }
+    private fun sumAll(v: (RecipeItem) -> Double?): Double? = items.map(v).takeIf { l -> l.isNotEmpty() && l.all { it != null } }?.sumOf { it ?: 0.0 }
     private val p get() = portions.coerceAtLeast(0.5)
     val kcalPerPortion get() = kcal / p
     val proteinPerPortion get() = proteinG / p
@@ -32,6 +39,7 @@ data class Recipe(
     /** Eintrag für [n] Portionen, z. B. „Chili con Carne (1½ Portionen)“. */
     fun template(n: Double): FoodTemplate = FoodTemplate(
         "$name (${Recipes.portionText(n)})", kcal / p * n, proteinG / p * n, carbsG / p * n, fatG / p * n,
+        sugarG = (sugarG ?: 0.0) / p * n,
     )
 }
 
@@ -40,7 +48,8 @@ object Recipes {
         list.map { r ->
             JSONObject().put("id", r.id).put("name", r.name).put("portions", r.portions).put("emoji", r.emoji).put(
                 "items",
-                JSONArray(r.items.map { JSONObject().put("n", it.name).put("g", it.grams).put("k", it.kcal).put("p", it.proteinG).put("c", it.carbsG).put("f", it.fatG) }),
+                JSONArray(r.items.map { JSONObject().put("n", it.name).put("g", it.grams).put("k", it.kcal).put("p", it.proteinG).put("c", it.carbsG).put("f", it.fatG)
+                    .apply { it.sugarG?.let { v -> put("s", v) }; it.fiberG?.let { v -> put("b", v) } } }),
             )
         },
     ).toString()
@@ -54,7 +63,8 @@ object Recipes {
                 o.optLong("id"), o.optString("name"), o.optDouble("portions", 1.0),
                 (0 until items.length()).mapNotNull { j ->
                     val it = items.optJSONObject(j) ?: return@mapNotNull null
-                    RecipeItem(it.optString("n"), it.optDouble("g", 0.0), it.optDouble("k", 0.0), it.optDouble("p", 0.0), it.optDouble("c", 0.0), it.optDouble("f", 0.0))
+                    RecipeItem(it.optString("n"), it.optDouble("g", 0.0), it.optDouble("k", 0.0), it.optDouble("p", 0.0), it.optDouble("c", 0.0), it.optDouble("f", 0.0),
+                        if (it.has("s")) it.optDouble("s", 0.0) else null, if (it.has("b")) it.optDouble("b", 0.0) else null)
                 },
                 o.optString("emoji", "🍲"),
             ).takeIf { it.name.isNotBlank() }
