@@ -203,7 +203,7 @@ private fun RowScope.Tile(title: String, value: String, sub: String, color: Colo
             T(sub, 14.5, color, lines = 1)
         }
         // bei großer Schrift braucht der Text den Platz
-        if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f) Spark(spark, color, Modifier.align(Alignment.BottomEnd).padding(bottom = 20.dp).size(50.dp, 30.dp))
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.25f) Spark(spark, color, Modifier.align(Alignment.BottomEnd).padding(bottom = 20.dp).size(50.dp, 30.dp))
     }
 
 @Composable
