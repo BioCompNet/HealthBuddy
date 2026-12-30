@@ -34,9 +34,9 @@ import kotlinx.coroutines.withContext
 
 /** Aus einem Fenster kam etwas dazu: [go] zeigt dessen Menge, oder mit true die Auswahl für das Nächste. */
 @Composable
-internal fun OnFoodStep(d: Dash, go: (Boolean) -> Unit) {
+internal fun OnFoodStep(d: Dash, /** Seite, die dafür nach oben rollt: „Von Hand“ steht ganz unten, die Menge oben. */ port: Port? = null, go: (Boolean) -> Unit) {
     var seen by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(d.foodStep) { if (d.foodStep != seen) { seen = d.foodStep; if (!d.basket.isEmpty) go(d.foodMore) } }
+    LaunchedEffect(d.foodStep) { if (d.foodStep != seen) { seen = d.foodStep; if (!d.basket.isEmpty) { go(d.foodMore); port?.scroll?.scrollTo(0) } } }
 }
 
 /** Maße für das gewählte Lebensmittel; leer, wenn sein Gewicht nicht bekannt ist. */

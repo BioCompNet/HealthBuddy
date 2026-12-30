@@ -272,7 +272,8 @@ private fun CkFood(d: Dash, acts: Acts) {
     val i = sel.coerceIn(0, (items.size - 1).coerceAtLeast(0))
     // „Noch etwas dazu“: Auswahl statt Zahlenfeld, bis etwas gewählt ist
     var more by rememberSaveable { mutableStateOf(false) }
-    OnFoodStep(d) { sel = items.lastIndex; typed = ""; more = it }
+    val port = rememberPort()
+    OnFoodStep(d, port) { sel = items.lastIndex; typed = ""; more = it }
     BackHandler(enabled = more && items.isNotEmpty()) { more = false }
     val amount = remember(items, i) { items.getOrNull(i)?.let { Amounts(it.food) } }
     fun set(n: Double) { amount?.let { acts.basket(d.basket.replace(i, it.with(n))) } }
@@ -282,7 +283,7 @@ private fun CkFood(d: Dash, acts: Acts) {
     }
     fun pick(t: FoodTemplate) { acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); sel = items.size; typed = ""; more = false; query = ""; keys.clearFocus() }
     val submit = { if (query.isNotBlank()) { acts.search(query); sel = items.size; typed = ""; more = false; query = ""; keys.clearFocus() } }
-    Page(Bg, gap = 11, bottom = { if (items.isNotEmpty() && query.isBlank()) WideButton("Eintragen", 64, 20, Lime, Bg, size = 21, onClick = acts.saveBasket) }) {
+    Page(Bg, gap = 11, port = port, bottom = { if (items.isNotEmpty() && query.isBlank()) WideButton("Eintragen", 64, 20, Lime, Bg, size = 21, onClick = acts.saveBasket) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("${HealthConnectManager.mealName(d.meal)}, ${if (d.basket.isEmpty) (if (d.forDay == d.today) clock(d.now) else clock(de.healthbuddy.app.food.EntryDay.usualTime(d.meal))) else clock(java.time.Instant.ofEpochMilli(d.basket.at))}", 19, Mute, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 8.dp), lines = 1)
             IconBox(Icons.Rounded.Close, "Schließen", 44, 14, Color.Transparent, Color.White, 28, onClick = acts.back)
