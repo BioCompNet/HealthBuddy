@@ -322,7 +322,7 @@ private fun DishRows(list: List<FoodTemplate>, d: Dash, pick: (FoodTemplate) -> 
         two.forEach { t -> val on = t.key in d.basket.keys
             Box(Modifier.weight(1f).fillMaxHeight().tile(if (on) Sun else Color.White, 26, "${t.name} dazulegen") { pick(t) }) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Dish(t.name, 66); T(t.name.replace(Regex(" (g|ml)$"), "\u00A0$1"), 16.5, weight = FontWeight.Bold, lines = 3, line = 19, align = TextAlign.Center, modifier = Modifier.padding(top = 5.dp)); if (!d.simple) T(d.kcal(t.kcal), 14.5, Dim, FontWeight.Medium, lines = 1)
+                    Dish(t.name, 66); T(t.name.replace(Regex(" (g|ml)$"), "\u00A0$1"), 16.5, weight = FontWeight.Bold, lines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 3 else 2, line = 19, align = TextAlign.Center, modifier = Modifier.padding(top = 5.dp)); if (!d.simple) T(d.kcal(t.kcal), 14.5, Dim, FontWeight.Medium, lines = 1)
                 }
                 Box(Modifier.align(Alignment.TopEnd).padding(9.dp).size(32.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(if (on) Icons.Rounded.Check else Icons.Rounded.Add, 21, Color.White) }
             }

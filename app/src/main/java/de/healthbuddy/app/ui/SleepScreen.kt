@@ -136,6 +136,7 @@ private fun SleepCard(title: String, subtitle: String? = null, content: @Composa
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SleepHeader(r: SleepReport, onBack: () -> Unit) {
     val openWindow = LocalOpenWindow.current
@@ -165,7 +166,7 @@ private fun SleepHeader(r: SleepReport, onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             ScoreRing(r.score, r.verdict.word)
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeaderChip("😴", SleepAnalysis.fmtH(n.asleepMin.toDouble()), "geschlafen") { openWindow(nightWindow(n)) }
                 HeaderChip("🛏️", "${n.start.format(HM)} – ${n.end.format(HM)}", "im Bett") { openWindow(nightWindow(n)) }
                 HeaderChip("🎯", "${r.durationGoal.low.toInt()}–${r.durationGoal.high.toInt()} h", "Ziel") {
@@ -218,10 +219,11 @@ private val STAGE_ROWS = listOf(SleepStage.AWAKE, SleepStage.REM, SleepStage.LIG
 @Composable
 private fun HypnogramCard(r: SleepReport) {
     val n = r.night
+    val names = (52 * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)).dp
     SleepCard("Dein Schlafverlauf", "Schlafzyklen von etwa 90 Minuten: Tiefschlaf vor allem früh, REM gegen Morgen") {
         Row {
-            Column(Modifier.height(150.dp).width(52.dp), verticalArrangement = Arrangement.SpaceAround) {
-                STAGE_ROWS.forEach { Text(it.label, fontSize = sp(12f), color = SleepColors.of(it), fontWeight = FontWeight.SemiBold) }
+            Column(Modifier.height(150.dp).width(names), verticalArrangement = Arrangement.SpaceAround) {
+                STAGE_ROWS.forEach { FitText(it.label, fontSize = sp(12f), color = SleepColors.of(it), fontWeight = FontWeight.SemiBold) }
             }
             Canvas(Modifier.fillMaxWidth().height(150.dp)) {
                 val total = n.inBedMin.coerceAtLeast(1).toFloat()
@@ -242,7 +244,7 @@ private fun HypnogramCard(r: SleepReport) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 52.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(start = names, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             val step = (n.inBedMin / 4).toLong()
             for (i in 0..4) Text(n.start.plusMinutes(step * i).format(HM), fontSize = sp(11f), color = SleepColors.Soft)
         }

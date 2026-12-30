@@ -161,6 +161,7 @@ fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}, illness: de.healthbud
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FactorCard(f: ReadinessFactor, onClick: () -> Unit) {
     val col = f.score?.let { RecoveryColors.ofScore(it) } ?: Color(0xFFB0BAC1)
@@ -173,9 +174,9 @@ private fun FactorCard(f: ReadinessFactor, onClick: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(f.label, fontSize = 13.sp, color = RecoveryColors.Soft, fontWeight = FontWeight.SemiBold)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(f.value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = RecoveryColors.Ink)
-                    f.normal?.let { Text("  normal: $it", fontSize = 12.sp, color = RecoveryColors.Soft, modifier = Modifier.padding(bottom = 3.dp)) }
+                androidx.compose.foundation.layout.FlowRow {
+                    Text(f.value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = RecoveryColors.Ink, modifier = Modifier.padding(end = 8.dp))
+                    f.normal?.let { Text("normal: $it", fontSize = 12.sp, color = RecoveryColors.Soft, modifier = Modifier.align(Alignment.Bottom).padding(bottom = 3.dp)) }
                 }
             }
             f.score?.let { Text("$it", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = col) }

@@ -302,10 +302,10 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     OutlinedTextField(proteinGoal, { proteinGoal = it; saved = false }, label = { FitText("Eiweiß g", fontSize = 13.sp) }, placeholder = { Text("auto") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                     OutlinedTextField(strengthGoal, { strengthGoal = it; saved = false }, label = { FitText("Kraft-Tage", fontSize = 13.sp) }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                    OutlinedTextField(endurance, { endurance = it; saved = false }, label = { FitText("Ausdauer min", fontSize = 13.sp) }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(endurance, { endurance = it; saved = false }, label = { FitText("Ausdauer", fontSize = 13.sp) }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
                 Text(
-                    "Eiweiß gilt pro Tag, Kraft-Tage und Ausdauer pro Woche. " + if (p.direction == de.healthbuddy.app.goal.GoalDirection.GAIN) "Eiweiß leer lassen = Wert aus dem Fragebogen. Krafttraining sorgt dafür, dass du Muskeln statt Fett aufbaust."
+                    "Eiweiß gilt pro Tag, Kraft-Tage und Ausdauer (Minuten) pro Woche. " + if (p.direction == de.healthbuddy.app.goal.GoalDirection.GAIN) "Eiweiß leer lassen = Wert aus dem Fragebogen. Krafttraining sorgt dafür, dass du Muskeln statt Fett aufbaust."
                     else "Eiweiß leer lassen = Wert aus dem Fragebogen. Viel Eiweiß und Krafttraining schützen im Defizit die Muskeln.",
                     style = MaterialTheme.typography.bodySmall,
                 )

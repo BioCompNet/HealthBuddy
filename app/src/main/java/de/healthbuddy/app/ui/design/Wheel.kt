@@ -172,13 +172,15 @@ internal fun Wheel(
             val s = items[mod(k)]
             val on = abs(off) < 0.5f
             val fg = if (s.white) Color.White else look.ink
+            // das Tortenstück wächst nicht mit der Schrift
+            val fit = (1.2f / androidx.compose.ui.platform.LocalDensity.current.fontScale).coerceAtMost(1f)
             Column(
                 Modifier.offset(cx + (len * cos(m)).dp - 60.dp, cy + (len * sin(m)).dp - (if (s.value.isEmpty()) 34 else 42).dp).width(120.dp).rotate(off * step * .8f)
                     .semantics(mergeDescendants = true) { role = Role.Tab; selected = on; onClick(s.label) { (onTap ?: onSel)(mod(k)); true }; if (onLong != null) onLongClick("${s.label}: Tage ansehen") { onLong(mod(k)); true } },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Ic(s.icon, if (s.value.isEmpty()) (if (on) 40 else 32) else if (on) 34 else 27, fg)
-                T(s.label, if (on) 18 else 15.5, fg, FontWeight.Bold, lines = 1)
+                T(s.label, (if (on) 18f else 15.5f) * fit, fg, FontWeight.Bold, lines = 1)
                 if (s.value.isNotEmpty()) T(s.value, if (on) 16 else 14, fg, lines = 1, line = if (on) 18 else 16)
             }
         }
