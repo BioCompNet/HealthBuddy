@@ -216,6 +216,8 @@ class DesignShotTest {
         fun chips(g: Double) = shop.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.QuickLine.portion(lays.title, lays.per100, g)))), picked = listOf(lays))
         AppDesign.entries.drop(1).forEach { x -> AppTheme.design = x; val n = x.name.lowercase()
             shot("mass_${n}_chips") { DesignPage(x, "food", chips(25.0), Acts()) }
+            val skyr = de.healthbuddy.app.food.QuickLine.portion("Skyr Vanille", de.healthbuddy.app.ai.NutritionTable.Per100(78.0, 9.4, 9.6, 0.2, 9.1), 150.0)
+            shot("einmal_${n}") { DesignPage(x, "food", shop.copy(basket = Basket(1, 0, listOf(BasketItem(skyr))), meal = 1), Acts()) }
             shot("mass_${n}_ei") { DesignPage(x, "food", shop.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.FoodTemplate("Ei, 2 Eier", 186.0, 15.0))))), Acts()) }
         }
         AppTheme.design = AppDesign.KACHELRAD

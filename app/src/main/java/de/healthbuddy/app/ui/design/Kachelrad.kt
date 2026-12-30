@@ -248,6 +248,7 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val items = d.basket.items
+    OnFoodStep(d) { more -> sel = items.lastIndex; adding = more }
     val planned = if (instead) d.plan.dinner(d.today)?.takeIf { !it.done } else null
     BackHandler(enabled = adding && items.isNotEmpty()) { adding = false }
     if (adding || items.isEmpty()) { KrPick(d, acts, planned, { adding = false; sel = items.size }) { if (items.isEmpty()) acts.back() else adding = false }; return }

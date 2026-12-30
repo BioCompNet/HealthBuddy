@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("menge-einmal", dec(31), "🎯", "Menge nur noch einmal wählen", "Von Hand gibst du nur noch die Werte ein, die Menge stellst du danach am Rad, mit Plus und Minus oder als Zahl ein. Bekannte Lebensmittel und Gerichte führen direkt dorthin. „Gesamte Menge“ wird gleich eingetragen."),
         NewsItem("grosse-schrift", dec(30), "🔠", "Große Schrift ohne abgeschnittene Texte", "Bei großer Systemschrift werden Texte jetzt passend kleiner oder brechen um, statt mit „…“ zu enden. Das gilt für Kacheln, Listen, Knöpfe, Einstellungen und das Widget."),
         NewsItem("werte-stimmen", dec(30), "🛠️", "Genauere Werte", "Anderthalb Portionen vom Rezept zählen genau einmal. Zwei Trainings, die sich nur kurz überschneiden, bleiben beide stehen. Die Schlaf-Kachel zeigt die geschlafene Zeit ohne Wachzeiten, wie die Schlafseite."),
         NewsItem("fotos-kamera", dec(30), "📸", "Fotos direkt auf der Fotoseite", "Unter „Fotos“ kannst du jetzt gleich eins machen oder aus der Galerie wählen, auch wenn noch keins da ist."),

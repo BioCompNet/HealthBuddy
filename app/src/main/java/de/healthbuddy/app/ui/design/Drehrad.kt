@@ -296,6 +296,7 @@ private fun DrFood(d: Dash, acts: Acts) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val items = d.basket.items
+    OnFoodStep(d) { more -> sel = items.lastIndex; adding = more }
     val show = adding || items.isEmpty()
     BackHandler(enabled = adding && items.isNotEmpty()) { adding = false }
     if (show) DrPlus(d, acts, onDone = { adding = false; sel = items.size }, onClose = { if (items.isEmpty()) acts.back() else adding = false })

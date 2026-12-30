@@ -270,6 +270,7 @@ private fun CkFood(d: Dash, acts: Acts) {
     var typed by rememberSaveable { mutableStateOf("") }
     val items = d.basket.items
     val i = sel.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    OnFoodStep(d) { sel = items.lastIndex; typed = "" }
     val amount = remember(items, i) { items.getOrNull(i)?.let { Amounts(it.food) } }
     fun set(n: Double) { amount?.let { acts.basket(d.basket.replace(i, it.with(n))) } }
     fun key(k: String) {

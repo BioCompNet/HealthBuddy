@@ -979,6 +979,24 @@ class ScreenshotTest {
         )
     }
 
+    // ---- Designs: Menge erst auf der Essensseite ----
+    private val later = de.healthbuddy.app.ui.AmountLater(true, { _, _ -> }, {}, {})
+    private fun einmal(name: String, font: Float = 1f, label: de.healthbuddy.app.ui.LabelValues? = null, search: Boolean = false, initial: de.healthbuddy.app.FoodEntry? = null) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 2070, fontScale = font))
+        sheet {
+            if (search) de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+            de.healthbuddy.app.ui.FoodSheet(initial, MealType.MEAL_TYPE_BREAKFAST, {}, {}, initialName = name, ownFoods = if (search) myFoods else emptyList(), onSaveOwn = {}, onAskAi = {}, searchPreview = search, initialLabel = label, collect = "Dazulegen", later = later, per100 = initial == null)
+        }
+    }
+    private val skyrLabel = de.healthbuddy.app.ui.LabelValues("78", "9,4", "0,2", "9,6", "9,1")
+    private val pizza = de.healthbuddy.app.FoodEntry("", "Pizza beim Italiener", 850.0, java.time.Instant.now(), MealType.MEAL_TYPE_BREAKFAST, true, 32.0)
+    @Test fun einmal_1_werte() = einmal("Skyr Vanille", label = skyrLabel)
+    @Test fun einmal_2_bekannt() = einmal("Sky", search = true)
+    @Test fun einmal_3_gesamt() = einmal("", initial = pizza)
+    @Test fun einmal_4_werte_gross() = einmal("Skyr Vanille", 1.3f, skyrLabel)
+    @Test fun einmal_5_gesamt_gross() = einmal("", 1.3f, initial = pizza)
+    @Test fun einmal_6_werte_riesig() = einmal("Skyr Vanille", 1.5f, skyrLabel)
+
     @Test fun pro100_leer() = sheet { de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, onSaveOwn = {}) }
 
     @Test fun pro100_suche() = sheet {

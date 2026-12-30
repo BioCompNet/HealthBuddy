@@ -293,6 +293,7 @@ private fun BsFood(d: Dash, acts: Acts) {
     val focus = remember { FocusRequester() }; val keys = LocalFocusManager.current
     var sel by rememberSaveable { mutableIntStateOf(-1) }
     val items = d.basket.items
+    OnFoodStep(d) { sel = items.lastIndex }
     val send = { if (q.isNotBlank()) { acts.search(q); q = ""; keys.clearFocus() } }
     Page(Bg, pad = 12, gap = 10, bottom = { if (items.isNotEmpty() && q.isBlank()) Main("Eintragen", onClick = acts.saveBasket) }) {
         if (q.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) { T(HealthConnectManager.mealName(d.meal), 25, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp).weight(1f), lines = 1); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.White, Ink, 24, onClick = acts.back) }

@@ -109,6 +109,9 @@ data class Dash(
     val ownFoods: List<OwnFood> = emptyList(),
     val recipes: List<Recipe> = emptyList(),
     val basket: Basket = Basket(),
+    /** Zählt hoch, wenn ein Fenster etwas dazugelegt hat ([OnFoodStep]). */
+    val foodStep: Int = 0,
+    val foodMore: Boolean = false,
     /** Mahlzeit der offenen Essensseite. */
     val meal: Int = 0,
     val ideas: List<Suggestion> = emptyList(),
