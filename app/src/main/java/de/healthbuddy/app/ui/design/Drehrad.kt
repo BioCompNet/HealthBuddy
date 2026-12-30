@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -354,9 +355,9 @@ private fun DrPlus(d: Dash, acts: Acts, onDone: () -> Unit, onClose: () -> Unit)
             if (list.isNotEmpty()) T("alle ›", 17, modifier = Modifier.tile(Color.Transparent, 10, "Alle Gerichte", acts.allDishes).padding(8.dp))
         }
         list.take(8).forEach { t ->
-            Row(Modifier.fillMaxWidth().height(68.dp).tile(Color.White, 26, "${t.name} dazulegen") { pick(t) }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).tile(Color.White, 26, "${t.name} dazulegen") { pick(t) }.padding(horizontal = 14.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Dish(t.name, 46)
-                Column(Modifier.weight(1f).padding(horizontal = 13.dp)) { T(t.name, 19, weight = FontWeight.Bold, lines = 1); if (!d.simple) T(d.kcal(t.kcal), 15.5, lines = 1) }
+                Column(Modifier.weight(1f).padding(horizontal = 13.dp)) { T(t.name, 19, weight = FontWeight.Bold, lines = 2); if (!d.simple) T(d.kcal(t.kcal), 15.5, lines = 1) }
                 Box(Modifier.size(42.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 26, Color.White) }
             }
         }

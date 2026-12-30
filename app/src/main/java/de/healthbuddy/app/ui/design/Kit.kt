@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -260,7 +261,8 @@ internal fun Bars(
 ) {
     val max = maxOf(values.maxOf { it ?: 0.0 }, goal ?: 0.0, 1e-6)
     val under = 18.tall()
-    Box(modifier.fillMaxWidth()) {
+    // Platz bis zur Ziellinie freihalten, sonst liegt sie in der Überschrift darüber
+    Box(modifier.fillMaxWidth().heightIn(min = if (goal != null) under + (8 + goal / max * height).dp else 0.dp), contentAlignment = Alignment.BottomStart) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.Bottom) {
             values.forEachIndexed { i, v ->
                 Column(

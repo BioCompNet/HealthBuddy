@@ -202,7 +202,8 @@ private fun RowScope.Tile(title: String, value: String, sub: String, color: Colo
             Big(value, 28, weight = FontWeight.Bold)
             T(sub, 14.5, color, lines = 1)
         }
-        Spark(spark, color, Modifier.align(Alignment.BottomEnd).padding(bottom = 20.dp).size(50.dp, 30.dp))
+        // bei großer Schrift braucht der Text den Platz
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f) Spark(spark, color, Modifier.align(Alignment.BottomEnd).padding(bottom = 20.dp).size(50.dp, 30.dp))
     }
 
 @Composable
@@ -298,7 +299,7 @@ private fun CkFood(d: Dash, acts: Acts) {
                     if (n > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Off))
                     Row(Modifier.fillMaxWidth().tile(Color.Transparent, 8, "${t.name} dazulegen") { pick(t) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Dish(t.name, 38, fallback = Mute)
-                        T(t.name, 17, modifier = Modifier.weight(1f).padding(horizontal = 11.dp), lines = 1)
+                        T(t.name, 17, modifier = Modifier.weight(1f).padding(horizontal = 11.dp), lines = 2)
                         T(d.num(t.kcal), 16, Mute); Ic(Icons.Rounded.Add, 24, Lime, Modifier.padding(start = 8.dp))
                     }
                 } }
@@ -319,7 +320,7 @@ private fun CkFood(d: Dash, acts: Acts) {
                 items.forEachIndexed { n, it ->
                     val a = remember(it) { Amounts(it.food) }
                     Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).tile(if (n == i) Color(0xFF1D2A10) else Color.Transparent, 10, "Menge ändern") { sel = n; typed = "" }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        T(a.base, 17.5, modifier = Modifier.weight(1f), lines = 1)
+                        T(a.base, 17.5, modifier = Modifier.weight(1f), lines = 2)
                         T(a.text, 17, if (n == i) Lime else Color.White, modifier = Modifier.width(88.dp), align = TextAlign.End, lines = 1)
                         if (!d.simple) { T(n0(it.food.kcal), 17, modifier = Modifier.width(52.dp), align = TextAlign.End); T(d.gram(it.food.proteinG), 17, Orange, modifier = Modifier.width(56.dp), align = TextAlign.End) }
                     }
@@ -389,7 +390,7 @@ private fun CkSleep(d: Dash, acts: Acts) {
         Head(d.sleepMin?.let { hm(it.toInt()) } ?: "–", "h", d.sleepVs?.first?.replace("unter ", "unter\n")?.replace("über ", "über\n") ?: "noch kein Vergleich", if (d.sleepVs?.second == false) Orange else Lime)
         if (night != null && night.hasStages) {
             C(label = "Schlafanalyse", onClick = { acts.classic("sleep") }) { Row {
-                Column(Modifier.width(48.dp).height(116.dp), verticalArrangement = Arrangement.SpaceAround) { listOf("wach", "REM", "leicht", "tief").forEach { T(it, 13.5, Mute) } }
+                Column(Modifier.width(48.tall()).height(116.dp).padding(end = 4.dp), verticalArrangement = Arrangement.SpaceAround) { listOf("wach", "REM", "leicht", "tief").forEach { T(it, 13.5, Mute, lines = 1) } }
                 Hypno(night.stages, STAGES, Modifier.weight(1f).height(116.dp))
             } }
             RowOf { StageSum.of(night).forEachIndexed { n, (t, m) ->

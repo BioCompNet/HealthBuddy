@@ -393,7 +393,7 @@ private fun take(t: FoodTemplate, d: Dash, acts: Acts) { val m = HealthConnectMa
 
 @Composable
 private fun DishOffer(t: FoodTemplate, sub: String, c: Color, d: Dash, acts: Acts) = Row(Modifier.fillMaxWidth().height(62.tall()).tile(if (c == Color.White) Area.FOOD.tint else Color.White.copy(alpha = .6f), 20, "${t.name} dazulegen") { take(t, d, acts) }.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-    Dish(t.name, 46); Column(Modifier.weight(1f).padding(start = 9.dp, end = 6.dp)) { T(t.name, 15.5, weight = FontWeight.Bold, lines = 1, line = 19); T(sub, 14, weight = FontWeight.Medium, lines = 1, line = 17) }
+    Dish(t.name, 46); Column(Modifier.weight(1f).padding(start = 9.dp, end = 6.dp)) { T(t.name, 15.5, weight = FontWeight.Bold, lines = 2, line = 18); T(sub, 14, weight = FontWeight.Medium, lines = 1, line = 17) }
     Box(Modifier.size(38.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 23, Color.White) }
 }
 

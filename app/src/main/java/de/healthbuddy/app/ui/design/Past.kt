@@ -275,7 +275,7 @@ internal fun GlanceGrid(s: Skin, list: List<Glance>, cols: Int = 2) = Column(ver
                 Column(Modifier.weight(1f).padding(start = if (cols < 3) 9.dp else 2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         T(g.label, 13.5, s.mute, lines = 1, line = 16, modifier = Modifier.weight(1f))
-                        if (g.bars.any { it > 0 }) Mini(s, g.bars, g.zoom)
+                        if (g.bars.any { it > 0 } && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) Mini(s, g.bars, g.zoom)
                     }
                     Big(g.value, 21, weight = FontWeight.Bold, tight = -0.03)
                     T(g.sub, 13, s.mute, FontWeight.Medium, lines = 1, line = 16)
