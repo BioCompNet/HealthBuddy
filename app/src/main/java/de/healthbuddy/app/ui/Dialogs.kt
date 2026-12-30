@@ -381,7 +381,9 @@ internal fun FoodSheet(
             }
             val g100 = de.healthbuddy.app.food.Units.short(name)
             if (isNew && amount == null) {
-                if (byPortion && !labelOpen && knownPer != null) {
+                val known = byPortion && !labelOpen && knownPer != null
+                // in den Designs bleibt „Gesamte Menge“ auch bei Bekanntem wählbar („Pizza beim Italiener“)
+                if (known && knownPer != null) {
                     // Bekanntes Lebensmittel: nur noch die Menge; die Werte je 100 g lassen sich ändern
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         val mine = saved != null && knownPer == saved.per100
@@ -391,7 +393,8 @@ internal fun FoodSheet(
                         )
                         TextButton(onClick = { label = LabelValues.of(knownPer); editLabel = true; typing = false }) { Text("Werte ändern", fontSize = 13.sp) }
                     }
-                } else {
+                }
+                if (!known || later != null) {
                     ModeSwitch(
                         "Pro 100 $g100", "Gesamte Menge", first = per100Mode,
                         onFirst = { per100Mode = true },

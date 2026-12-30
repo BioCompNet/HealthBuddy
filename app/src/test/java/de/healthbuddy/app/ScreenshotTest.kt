@@ -995,6 +995,7 @@ class ScreenshotTest {
     @Test fun einmal_3_gesamt() = einmal("", initial = pizza)
     @Test fun einmal_4_werte_gross() = einmal("Skyr Vanille", 1.3f, skyrLabel)
     @Test fun einmal_5_gesamt_gross() = einmal("", 1.3f, initial = pizza)
+    @Test fun einmal_7_tabelle() = einmal("Pizza beim Italiener")
     @Test fun einmal_6_werte_riesig() = einmal("Skyr Vanille", 1.5f, skyrLabel)
 
     @Test fun pro100_leer() = sheet { de.healthbuddy.app.ui.FoodSheet(null, MealType.MEAL_TYPE_BREAKFAST, {}, {}, onSaveOwn = {}) }
