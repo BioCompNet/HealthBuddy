@@ -270,15 +270,18 @@ private fun CkFood(d: Dash, acts: Acts) {
     var typed by rememberSaveable { mutableStateOf("") }
     val items = d.basket.items
     val i = sel.coerceIn(0, (items.size - 1).coerceAtLeast(0))
-    OnFoodStep(d) { sel = items.lastIndex; typed = "" }
+    // „Noch etwas dazu“: Auswahl statt Zahlenfeld, bis etwas gewählt ist
+    var more by rememberSaveable { mutableStateOf(false) }
+    OnFoodStep(d) { sel = items.lastIndex; typed = ""; more = it }
+    BackHandler(enabled = more && items.isNotEmpty()) { more = false }
     val amount = remember(items, i) { items.getOrNull(i)?.let { Amounts(it.food) } }
     fun set(n: Double) { amount?.let { acts.basket(d.basket.replace(i, it.with(n))) } }
     fun key(k: String) {
         typed = when (k) { "" -> typed.dropLast(1); "," -> if ("," in typed || typed.isEmpty()) typed else "$typed,"; else -> (typed + k).take(5) }
         typed.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { set(it) }
     }
-    fun pick(t: FoodTemplate) { acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); sel = items.size; typed = ""; query = ""; keys.clearFocus() }
-    val submit = { if (query.isNotBlank()) { acts.search(query); sel = items.size; typed = ""; query = ""; keys.clearFocus() } }
+    fun pick(t: FoodTemplate) { acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); sel = items.size; typed = ""; more = false; query = ""; keys.clearFocus() }
+    val submit = { if (query.isNotBlank()) { acts.search(query); sel = items.size; typed = ""; more = false; query = ""; keys.clearFocus() } }
     Page(Bg, gap = 11, bottom = { if (items.isNotEmpty() && query.isBlank()) WideButton("Eintragen", 64, 20, Lime, Bg, size = 21, onClick = acts.saveBasket) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("${HealthConnectManager.mealName(d.meal)}, ${if (d.basket.isEmpty) (if (d.forDay == d.today) clock(d.now) else clock(de.healthbuddy.app.food.EntryDay.usualTime(d.meal))) else clock(java.time.Instant.ofEpochMilli(d.basket.at))}", 19, Mute, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 8.dp), lines = 1)
@@ -293,7 +296,7 @@ private fun CkFood(d: Dash, acts: Acts) {
         }
         if (query.isNotBlank()) { FindHits(DARK_SKIN, query, d, acts, { query = "" }, submit, ::pick); return@Page }
         val hits = d.often.filter { it.key !in d.basket.keys }
-        if (items.isEmpty()) {
+        if (items.isEmpty() || more) {
             hits.take(7).takeIf { it.isNotEmpty() }?.let { list ->
                 T("Oft bei dir", 15, Mute)
                 C { list.forEachIndexed { n, t ->
@@ -320,7 +323,7 @@ private fun CkFood(d: Dash, acts: Acts) {
                 }
                 items.forEachIndexed { n, it ->
                     val a = remember(it) { Amounts(it.food) }
-                    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).tile(if (n == i) Color(0xFF1D2A10) else Color.Transparent, 10, "Menge ändern") { sel = n; typed = "" }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).tile(if (n == i) Color(0xFF1D2A10) else Color.Transparent, 10, "Menge ändern") { sel = n; typed = ""; more = false }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         T(a.base, 17.5, modifier = Modifier.weight(1f), lines = 2)
                         T(a.text, 17, if (n == i) Lime else Color.White, modifier = Modifier.width(88.dp), align = TextAlign.End, lines = 1)
                         if (!d.simple) { T(n0(it.food.kcal), 17, modifier = Modifier.width(52.dp), align = TextAlign.End); T(d.gram(it.food.proteinG), 17, Orange, modifier = Modifier.width(56.dp), align = TextAlign.End) }
@@ -333,7 +336,7 @@ private fun CkFood(d: Dash, acts: Acts) {
                     Column { T(t, 15, Mute); T(v, 29, c, FontWeight.Bold) }
                 }
             } }
-            if (amount != null) {
+            if (amount != null && !more) {
                 MeasureRow(DARK_SKIN, rememberMeasures(d, i, amount)) { typed = ""; acts.basket(d.basket.replace(i, it)) }
                 RowOf(9) {
                     amount.quick.forEach { q -> Box(Modifier.weight(1f).heightIn(min = 42.dp).tile(Btn, 14, "Menge $q") { typed = ""; set(q) }, contentAlignment = Alignment.Center) { T(n1(q).removeSuffix(",0"), 17) } }
