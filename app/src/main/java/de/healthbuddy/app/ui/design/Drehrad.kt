@@ -302,10 +302,12 @@ private fun DrFood(d: Dash, acts: Acts) {
     else {
         val i = sel.coerceIn(0, items.size - 1)
         val a = remember(items[i]) { Amounts(items[i].food) }; val m = rememberMeasures(d, i, a)
+        // bei großer Schrift kleiner, damit die Maße (Scheibe, Portion) über dem Rad Platz haben
+        val big = LocalDensity.current.fontScale > 1.2f
         Frame(Sand, wheel = {
             Column {
                 // fest über dem Rad: beim Scrollen verschwand die Summe halb dahinter
-                if (!d.simple) T("Zusammen ${n0(d.basket.kcal)}, ${d.afterText}", 17, weight = FontWeight.Bold, align = TextAlign.Center, lines = 2, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp).fillMaxWidth().tile(Color.White, 24).padding(vertical = 11.dp, horizontal = 10.dp))
+                if (!d.simple) T("Zusammen ${n0(d.basket.kcal)}, ${d.afterText}", 17, weight = FontWeight.Bold, align = TextAlign.Center, lines = 1, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp).fillMaxWidth().tile(Color.White, 24).padding(vertical = 11.dp, horizontal = 10.dp))
                 Dial(a.count, a.step, i, { n -> acts.basket(d.basket.replace(i, a.with(n))) }, acts.saveBasket)
             }
         }) {
@@ -325,10 +327,10 @@ private fun DrFood(d: Dash, acts: Acts) {
                 T(a.base, 23, weight = FontWeight.Bold, lines = 2, align = TextAlign.Center)
                 Row(verticalAlignment = Alignment.Bottom) {
                     val (v, u) = a.text.substringBefore(' ') to a.text.substringAfter(' ')
-                    Big(v, 108, modifier = Modifier.weight(1f, fill = false), tight = -0.05); T(u, if (u.length > 3) 26 else 42, weight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp))
+                    Big(v, if (big) 70 else 108, modifier = Modifier.weight(1f, fill = false), tight = -0.05); T(u, if (u.length > 3) 26 else if (big) 30 else 42, weight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp, bottom = if (big) 8.dp else 14.dp))
                 }
                 T(listOf(m.hint, d.kcal(items[i].food.kcal), if (d.simple) "" else "${n0(items[i].food.proteinG)} g Eiweiß").filter { it.isNotEmpty() }.joinToString(", "), 19, align = TextAlign.Center)
-                T("entfernen", 16, Ink.copy(alpha = .75f), modifier = Modifier.tile(Color.Transparent, 12, "${a.base} entfernen") { acts.basket(d.basket.removeAt(i)) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                T("entfernen", 16, Ink.copy(alpha = .75f), modifier = Modifier.tile(Color.Transparent, 12, "${a.base} entfernen") { acts.basket(d.basket.removeAt(i)) }.padding(horizontal = 14.dp, vertical = if (big) 3.dp else 8.dp))
             }
             MeasureRow(WHEEL_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
         }
