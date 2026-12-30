@@ -794,7 +794,7 @@ internal fun MealsCard(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
                     ) {
                         Text(slot.icon, fontSize = 13.sp)
-                        Text(
+                        FitText(
                             if (kcal > 0) " ${kcal.roundToInt()}" else " +", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             color = if (kcal > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -891,9 +891,9 @@ internal fun MealsCard(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onManual, modifier = Modifier.weight(1f)) { Text("✍️ Von Hand", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-            TextButton(onClick = onGallery, modifier = Modifier.weight(1f)) { Text("🖼️ Galerie", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-            TextButton(onClick = onWeight, modifier = Modifier.weight(1f)) { Text("⚖️ Gewicht", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            TextButton(onClick = onManual, modifier = Modifier.weight(1f)) { FitText("✍️ Von Hand", maxLines = 1) }
+            TextButton(onClick = onGallery, modifier = Modifier.weight(1f)) { FitText("🖼️ Galerie", maxLines = 1) }
+            TextButton(onClick = onWeight, modifier = Modifier.weight(1f)) { FitText("⚖️ Gewicht", maxLines = 1) }
         }
     }
 }
@@ -912,10 +912,10 @@ internal fun YesterdayCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Gestern", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(
+            FitText(
                 String.format(Locale.GERMANY, "  · %d Einträge · %,.0f kcal", foods.size, foods.sumOf { it.kcal }),
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                maxLines = 1,
             )
             Text(if (open) "Zuklappen" else "Anzeigen", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         }
@@ -979,7 +979,7 @@ private fun AdjustOfferCard(reason: String, newKcal: Int, oldKcal: Int, onAccept
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onKeep, modifier = Modifier.weight(1f)) { Text("Behalten") }
-            Button(onClick = onAccept, modifier = Modifier.weight(1f)) { Text("Übernehmen", maxLines = 1) }
+            Button(onClick = onAccept, modifier = Modifier.weight(1f)) { FitText("Übernehmen", maxLines = 1) }
         }
     }
 }

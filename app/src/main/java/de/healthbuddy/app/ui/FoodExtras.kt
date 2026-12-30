@@ -106,8 +106,8 @@ internal fun AddRow(emoji: String, title: String, sub: String, badge: String? = 
         Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 20.sp) }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
-            Text(sub, fontSize = 11.5.sp, color = Soft, maxLines = 2)
+            FitText(title, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, fontSize = 14.sp)
+            FitText(sub, fontSize = 11.5.sp, color = Soft, maxLines = 2)
         }
         badge?.let {
             Text(it, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = badgeColor,
@@ -219,7 +219,7 @@ internal fun MenuCard(r: MenuResult, gain: Boolean, onPick: (MenuDish) -> Unit, 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
                         Spacer(Modifier.width(8.dp))
-                        Text(d.name, fontWeight = FontWeight.Bold, color = Ink, fontSize = 14.5.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        FitText(d.name, fontWeight = FontWeight.Bold, color = Ink, fontSize = 14.5.sp, modifier = Modifier.weight(1f), maxLines = 2)
                         Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
                     }
                     Text("≈ ${k(d.kcal)} · ${p(d.proteinG)}", fontSize = 12.sp, color = Soft, modifier = Modifier.padding(start = 18.dp, top = 2.dp))

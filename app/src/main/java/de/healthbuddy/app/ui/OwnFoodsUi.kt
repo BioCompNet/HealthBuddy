@@ -101,7 +101,7 @@ internal fun LabelFields(
     )
     @Composable
     fun field(label: String, text: String, error: Boolean, unit: String, m: Modifier, f: LabelScan.Field?, set: (String) -> Unit) = OutlinedTextField(
-        text, set, label = { Text(label, maxLines = 1, fontSize = 12.sp) }, isError = error, suffix = { Text(unit, fontSize = 12.sp) },
+        text, set, label = { FitText(label, maxLines = 1, fontSize = 12.sp) }, isError = error, suffix = { Text(unit, fontSize = 12.sp) },
         keyboardOptions = numberKeyboard, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = m,
         colors = if (f != null && f == mark) marked else OutlinedTextFieldDefaults.colors(),
     )
@@ -150,13 +150,13 @@ internal fun OwnFoodsCard(
                     Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { Text(emojiOf(f.name), fontSize = 20.sp) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(f.name, fontWeight = FontWeight.Bold, color = Ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        FitText(f.name, fontWeight = FontWeight.Bold, color = Ink, fontSize = 14.sp, maxLines = 1)
                         Text("${f.kcal.roundToInt()} kcal je 100 ${Units.short(f.name)}", fontSize = 11.5.sp, color = Soft)
                         val more = listOfNotNull(
                             f.proteinG.takeIf { it > 0 }?.let { "${shortNumber(it)} g Eiweiß" },
                             f.sugarG.takeIf { it > 0 }?.let { "${shortNumber(it)} g Zucker" },
                         )
-                        if (more.isNotEmpty()) Text(more.joinToString(" · "), fontSize = 11.5.sp, color = Soft, maxLines = 1)
+                        if (more.isNotEmpty()) FitText(more.joinToString(" · "), fontSize = 11.5.sp, color = Soft, maxLines = 1)
                     }
                     TextButton(onClick = { onEdit(f) }) { Text("Ändern", fontSize = 12.sp) }
                 }

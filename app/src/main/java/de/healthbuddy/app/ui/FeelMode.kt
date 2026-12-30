@@ -285,10 +285,10 @@ fun FeelMealList(meals: List<FeelMeal>, modifier: Modifier = Modifier, direction
                     // „Snack · vormittags“: Uhrzeit klein dahinter, damit nichts umbricht
                     val parts = m.label.split(" · ")
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(parts[0], fontWeight = if (snack) FontWeight.Medium else FontWeight.SemiBold, fontSize = if (snack) 13.5.sp else 15.sp, color = Ink, maxLines = 1)
-                        if (parts.size > 1) Text(" " + parts[1], fontSize = 12.sp, color = Muted, maxLines = 1)
+                        FitText(parts[0], fontWeight = if (snack) FontWeight.Medium else FontWeight.SemiBold, fontSize = if (snack) 13.5.sp else 15.sp, color = Ink, maxLines = 1)
+                        if (parts.size > 1) FitText(" " + parts[1], fontSize = 12.sp, color = Muted, maxLines = 1)
                     }
-                    Text(
+                    FitText(
                         if (m.foods.isNotEmpty()) m.foods.joinToString(", ") else if (m.optional) "Kann, muss nicht" else "Noch nichts eingetragen",
                         fontSize = 12.sp, color = Muted, maxLines = 1,
                     )

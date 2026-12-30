@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -107,6 +108,7 @@ private fun pickReference(list: List<BodyMeasurement>, mode: CompareWith): BodyM
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun BodyContent(
     measurements: List<BodyMeasurement>,
@@ -151,8 +153,8 @@ internal fun BodyContent(
                     )
                     BodyAvatar(current = current.values, previous = reference?.values, direction = direction, showPrevious = showPrevious, onPart = onPart)
                     if (measurements.size >= 2) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Vergleich:", style = MaterialTheme.typography.bodySmall)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Vergleich:", style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterVertically))
                             CompareWith.entries.forEach { c ->
                                 FilterChip(selected = c == compare, onClick = { onCompare(c) }, label = { Text(c.label) })
                             }

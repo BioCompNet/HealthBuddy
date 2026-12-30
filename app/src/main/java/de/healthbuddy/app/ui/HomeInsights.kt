@@ -56,8 +56,8 @@ private fun InsightTile(i: Insight, modifier: Modifier) {
         Column {
             Text(i.emoji, fontSize = 20.sp)
             Spacer(Modifier.height(2.dp))
-            Text(i.value, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = i.alert ?: Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(i.label, fontSize = 11.sp, color = Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(i.value, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = i.alert ?: Ink, maxLines = 1)
+            FitText(i.label, fontSize = 11.sp, color = Soft, maxLines = 1)
         }
         if (i.onPlus != null) Box(
             Modifier.align(Alignment.TopEnd).size(30.dp).clip(CircleShape).background(Color(0xFF2D9CDB)).clickable(onClick = i.onPlus),

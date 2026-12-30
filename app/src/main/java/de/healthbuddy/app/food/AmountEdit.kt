@@ -17,8 +17,15 @@ internal object AmountEdit {
 
     private val SUFFIX = Regex("^(.*?),\\s*(\\d+(?:[.,]\\d+)?|½)\\s*(\\p{L}.*)$")
 
+    /** „Linsensuppe (1½ Portionen)“, so heißt ein Eintrag aus einem eigenen Rezept. */
+    private val RECIPE = Regex("^(.+?)\\s*\\((\\d+)?(½)?\\s*(Portion|Portionen)\\)$")
+
     fun split(name: String): Split {
         val n = name.trim()
+        RECIPE.find(n)?.let { m ->
+            val num = (m.groupValues[2].toDoubleOrNull() ?: 0.0) + if (m.groupValues[3].isEmpty()) 0.0 else 0.5
+            if (num > 0) return Split(m.groupValues[1].trim(), num, m.groupValues[4])
+        }
         val m = SUFFIX.find(n) ?: return Split(n, null, null)
         val num = m.groupValues[2].let { if (it == "½") 0.5 else it.replace(',', '.').toDoubleOrNull() }
         return Split(m.groupValues[1].trim(), num, m.groupValues[3].trim())

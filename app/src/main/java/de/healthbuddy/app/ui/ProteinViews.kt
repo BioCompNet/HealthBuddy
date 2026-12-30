@@ -62,7 +62,7 @@ internal fun ProteinPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LevelDots(level, fg)
-        Text(text ?: level.label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
+        FitText(text ?: level.label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
     }
 }
 
@@ -163,7 +163,7 @@ private fun ProteinRow(icon: String, name: String, sub: String?, kcal: Double, p
             .padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(icon, fontSize = 15.sp, modifier = Modifier.width(26.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, fontSize = 13.sp, lineHeight = 17.sp, color = PageInk, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            FitText(name, fontSize = 13.sp, lineHeight = 17.sp, color = PageInk, maxLines = 2)
             if (sub != null) Text(sub, fontSize = 11.sp, color = PageSoft)
         }
         ProteinPill(kcal, proteinG, Modifier.padding(start = 8.dp), dark = false)
@@ -183,7 +183,7 @@ private fun LegendRow(level: ProteinLevel, text: String) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LevelDots(level, fg)
-            Text(level.label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
+            FitText(level.label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
         }
         Text(text, fontSize = 12.sp, lineHeight = 16.sp, color = PageSoft, modifier = Modifier.padding(start = 10.dp))
     }

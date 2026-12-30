@@ -23,6 +23,9 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("grosse-schrift", dec(30), "🔠", "Große Schrift ohne abgeschnittene Texte", "Bei großer Systemschrift werden Texte jetzt passend kleiner oder brechen um, statt mit „…“ zu enden. Das gilt für Kacheln, Listen, Knöpfe, Einstellungen und das Widget."),
+        NewsItem("werte-stimmen", dec(30), "🛠️", "Genauere Werte", "Anderthalb Portionen vom Rezept zählen genau einmal. Zwei Trainings, die sich nur kurz überschneiden, bleiben beide stehen. Die Schlaf-Kachel zeigt die geschlafene Zeit ohne Wachzeiten, wie die Schlafseite."),
+        NewsItem("fotos-kamera", dec(30), "📸", "Fotos direkt auf der Fotoseite", "Unter „Fotos“ kannst du jetzt gleich eins machen oder aus der Galerie wählen, auch wenn noch keins da ist."),
         NewsItem("mengen-masse", dec(29), "🤏", "Handvoll statt Gramm", "Beim Einstellen der Menge stehen jetzt passende Maße zum Antippen: Handvoll, Scheibe, Portion oder die ganze Packung. Noch einmal tippen macht zwei daraus. Ganz genau geht es weiter mit dem Rad."),
         NewsItem("suche-sofort", dec(29), "🔎", "Vorschläge schon beim Tippen", "Das Suchfeld steht jetzt immer oben auf der Essen-Seite. Beim Tippen erscheinen deine Lebensmittel, allgemeine und die von Lidl, Aldi, Rewe, Penny und Netto. Antippen, Menge einstellen, fertig."),
         NewsItem("rezept-screenshot", dec(29), "🧇", "Rezepte vom Screenshot, auch doppelt", "Die App liest Rezepte jetzt auch von Webseiten: Screenshot auswählen oder mit HealthBuddy teilen. Danach sagst du, ob du die halbe, doppelte oder dreifache Menge gemacht hast und wie viele Portionen es wurden.", NewsTarget.RECIPES),

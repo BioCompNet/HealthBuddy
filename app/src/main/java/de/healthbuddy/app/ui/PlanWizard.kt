@@ -286,7 +286,7 @@ internal fun PlanWizardContent(
         }
 
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -405,7 +405,7 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
                     .clickable { onSelect(i) }.padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(o, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (i == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                FitText(o, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (i == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }

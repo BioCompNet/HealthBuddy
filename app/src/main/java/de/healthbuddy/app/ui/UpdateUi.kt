@@ -66,7 +66,7 @@ internal fun UpdateStrip(info: UpdateInfo, onOpen: () -> Unit) {
         Text("✨", fontSize = 18.sp)
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Text("Neue Version da", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-            if (info.title.isNotBlank()) Text(info.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (info.title.isNotBlank()) FitText(info.title, color = Color.White, fontSize = 12.sp, maxLines = 1)
         }
         Text(
             "Ansehen", color = Color(0xFF1F6F5A), fontWeight = FontWeight.Bold, fontSize = 13.sp,

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,7 +71,7 @@ internal fun WeekContent(r: WeekReport, gain: Boolean, onBack: () -> Unit = {}, 
     Column(Modifier.fillMaxWidth().background(Color(0xFFF7F5FB))) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
-                .background(Brush.verticalGradient(listOf(WeekTop, WeekBottom))).padding(bottom = 22.dp),
+                .background(Brush.verticalGradient(listOf(WeekTop, WeekBottom))).statusBarsPadding().padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -182,7 +182,7 @@ internal fun CycleEntry(d: Dash, acts: Acts, first: LocalDate) = DraftPage(d, ac
             MindCard(Icons.Rounded.Bolt, "Schmerzen", modifier = Modifier.weight(1f)) { Steps5(n.pain, blood, "Schmerzen") { change(n.copy(pain = it)) } }
             // Ein Tipp schaltet die Stimmung weiter; ausführlich geht es im Bereich Stimmung
             MindCard(Icons.Rounded.Mood, "Stimmung", modifier = Modifier.weight(1f), onClick = { change(n.copy(mood = (n.mood ?: 2) % 5 + 1)) }) {
-                Row(Modifier.padding(top = 4.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) { if (n.mood != null) Face(n.mood, 42) else Box(Modifier.size(42.dp).clip(CircleShape).background(look.soft()), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 24) }; T(n.mood?.let { MOODS[it - 1] } ?: "antippen", 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(start = 9.dp)) }
+                Row(Modifier.padding(top = 4.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { if (n.mood != null) Face(n.mood, 42) else Box(Modifier.size(42.dp).clip(CircleShape).background(look.soft()), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 24) }; T(n.mood?.let { MOODS[it - 1] } ?: "antippen", 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(start = 9.dp)) }
             }
         }
         MindCard(Icons.Rounded.Add, "Mehr") {

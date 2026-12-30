@@ -1,22 +1,7 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Neu: Mengen wie Handvoll, Portion oder Packung einfach antippen
-🤏 Handvoll statt Gramm: passende Maße antippen, noch einmal tippen macht zwei daraus
-🔎 Suchfeld oben beim Essen: Vorschläge erscheinen, während du tippst, in allen Designs
-🧇 Rezepte vom Screenshot: Bild auswählen oder teilen, dann halbe, doppelte oder dreifache Menge und Portionen angeben
-🏃 Sport-Kalorien: jeder Anteil von 0 bis 100 %, per Regler oder als Zahl
-🛒 Supermarkt-Produkte in der Suche: Lidl, Aldi, Rewe und Marken, auch ohne Internet
-🎤 Coach per Stimme fragen: Mikrofon antippen und lossprechen
-📖 Rezept fotografieren: Zutaten, Nährwerte und Portionen, gespeichert in „Meine Rezepte“
-🥪 Die Essen-Seite zeigt deinen Tag nach Mahlzeiten
-⏪ Nachtragen: für gestern oder jeden Tag aus dem Kalender
-🙂 „Wie geht’s dir?“: einmal am Tag antippen und sehen, was dir guttut
-🌬️ Kurze Übungen für schwere Tage
-🩸 Zyklus und Periode mit Kalender, die nächste als Zeitraum geschätzt
-🧩 Größere Kachel, mehr Info: in vier Größen, im Kachelrad und in den Bausteinen
-👆 Kachel gedrückt halten und direkt verschieben
-🗂️ Rad gedrückt halten: durch die Tage genau dieses Bereichs blättern
-🎡 Neues Design „Kachelrad“: unten drehen, oben eigene Kacheln je Bereich
-📏 Das Rad als Maßband: Gewicht und alle Umfänge eintragen
-🔮 Statistiken und Vorhersagen, immer mit Spanne
+Verbessert: genauere Werte und lesbare Texte bei großer Schrift
+🔠 Große Schrift: Texte passen sich an, statt mit „…“ zu enden
+🛠️ Genauere Werte bei Rezept-Portionen, Trainings und der Schlaf-Kachel
+📸 Fotos direkt auf der Fotoseite machen oder auswählen

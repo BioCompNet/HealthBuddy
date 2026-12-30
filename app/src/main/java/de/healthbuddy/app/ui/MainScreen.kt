@@ -103,7 +103,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     vm.detail?.takeIf { !designed }?.let { which ->
         Box(Modifier.fillMaxSize()) {
             androidx.compose.runtime.CompositionLocalProvider(LocalOpenWindow provides openWindow) {
-                places.SaveableStateProvider("seite ${vm.placeId}") { DetailPage(vm, which, actions.requestHealthPermissions) }
+                places.SaveableStateProvider("seite ${vm.placeId}") { DetailPage(vm, which, actions.requestHealthPermissions, actions.photoCamera, actions.photoGallery) }
             }
             androidx.compose.material3.SnackbarHost(snackbar, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
         }
@@ -139,7 +139,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
                         selected = vm.tab == i,
                         onClick = { vm.openTab(i) },
                         icon = { Icon(t.icon, contentDescription = null) },
-                        label = { Text(t.label) },
+                        label = { FitText(t.label) },
                     )
                 }
             }

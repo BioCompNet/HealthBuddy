@@ -194,7 +194,7 @@ private fun QuickSportTile(s: Sport, modifier: Modifier, onClick: () -> Unit) {
             Text(s.emoji, fontSize = 21.sp)
         }
         Spacer(Modifier.width(8.dp))
-        Text(s.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(s.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, maxLines = 1)
     }
 }
 
@@ -277,6 +277,18 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     // Gleiche Zeit, gleiche Sportart oder gleiche Gruppe („Krafttraining“ und „Gym“): nachfragen, ob es dasselbe ist
     val same = overlap ?: SameWorkout.alike(existing, s)
     var another by remember(day) { mutableStateOf(false) }
+    // „Nein, ein weiteres“ zur selben Zeit: gleich danach (oder davor) einplanen, dann zählen beide
+    var moved by remember(day) { mutableStateOf<String?>(null) }
+    fun addAnother() {
+        another = true
+        val o = overlap ?: return
+        val begin = day.atStartOfDay(zone).toInstant()
+        val until = if (past) day.plusDays(1).atStartOfDay(zone).toInstant() else java.time.Instant.now()
+        val at = SameWorkout.free(existing, startInstant ?: return, minutes ?: return, begin, until) ?: return
+        val text = at.atZone(zone).format(hm)
+        if (past) pastText = text else { startText = text; earlier = true }
+        moved = "Beginn auf $text Uhr gesetzt, ${if (at.isBefore(o.start)) "direkt vor" else "gleich nach"} „${o.title}“. So zählen beide."
+    }
     // Hat die Uhr das Training schon, keine zweiten kcal schreiben (sonst doppelt)
     val kcalToSave = if (overlap != null) null else kcalOwn ?: estimate
     val (a, b) = groupColors(s.group)
@@ -305,7 +317,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     }
 
     DayPills(day, a, Modifier.padding(top = 12.dp), today, onDay)
-    if (same != null && !another) SameTraining(same, zone, a, onSame = onDismiss) { another = true }
+    if (same != null && (overlap != null || !another)) SameTraining(same, zone, a, onSame = onDismiss) { addAnother() }
 
     Label("Wie lange?")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -364,6 +376,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
             )
         }
     }
+
+    moved?.takeIf { overlap == null }?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp)) }
 
     // Ergebnis: Kalorien als freundliche, ehrliche Schätzung
     Row(

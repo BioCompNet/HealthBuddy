@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -301,8 +302,14 @@ private fun DrFood(d: Dash, acts: Acts) {
     else {
         val i = sel.coerceIn(0, items.size - 1)
         val a = remember(items[i]) { Amounts(items[i].food) }; val m = rememberMeasures(d, i, a)
+        // bei großer Schrift kleiner, damit die Maße (Scheibe, Portion) über dem Rad Platz haben
+        val big = LocalDensity.current.fontScale > 1.2f
         Frame(Sand, wheel = {
-            Dial(a.count, a.step, i, { n -> acts.basket(d.basket.replace(i, a.with(n))) }, acts.saveBasket)
+            Column {
+                // fest über dem Rad: beim Scrollen verschwand die Summe halb dahinter
+                if (!d.simple) T("Zusammen ${n0(d.basket.kcal)}, ${d.afterText}", 17, weight = FontWeight.Bold, align = TextAlign.Center, lines = 1, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp).fillMaxWidth().tile(Color.White, 24).padding(vertical = 11.dp, horizontal = 10.dp))
+                Dial(a.count, a.step, i, { n -> acts.basket(d.basket.replace(i, a.with(n))) }, acts.saveBasket)
+            }
         }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 T(HealthConnectManager.mealName(d.meal), 23, weight = FontWeight.Bold, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp))
@@ -320,13 +327,12 @@ private fun DrFood(d: Dash, acts: Acts) {
                 T(a.base, 23, weight = FontWeight.Bold, lines = 2, align = TextAlign.Center)
                 Row(verticalAlignment = Alignment.Bottom) {
                     val (v, u) = a.text.substringBefore(' ') to a.text.substringAfter(' ')
-                    Big(v, 108, modifier = Modifier.weight(1f, fill = false), tight = -0.05); T(u, if (u.length > 3) 26 else 42, weight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp))
+                    Big(v, if (big) 70 else 108, modifier = Modifier.weight(1f, fill = false), tight = -0.05); T(u, if (u.length > 3) 26 else if (big) 30 else 42, weight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp, bottom = if (big) 8.dp else 14.dp))
                 }
                 T(listOf(m.hint, d.kcal(items[i].food.kcal), if (d.simple) "" else "${n0(items[i].food.proteinG)} g Eiweiß").filter { it.isNotEmpty() }.joinToString(", "), 19, align = TextAlign.Center)
-                T("entfernen", 16, Ink.copy(alpha = .75f), modifier = Modifier.tile(Color.Transparent, 12, "${a.base} entfernen") { acts.basket(d.basket.removeAt(i)) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                T("entfernen", 16, Ink.copy(alpha = .75f), modifier = Modifier.tile(Color.Transparent, 12, "${a.base} entfernen") { acts.basket(d.basket.removeAt(i)) }.padding(horizontal = 14.dp, vertical = if (big) 3.dp else 8.dp))
             }
             MeasureRow(WHEEL_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
-            if (!d.simple) T("Zusammen ${n0(d.basket.kcal)}, ${d.afterText}", 17, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().tile(Color.White, 24).padding(vertical = 12.dp, horizontal = 10.dp))
         }
     }
 }
@@ -351,9 +357,9 @@ private fun DrPlus(d: Dash, acts: Acts, onDone: () -> Unit, onClose: () -> Unit)
             if (list.isNotEmpty()) T("alle ›", 17, modifier = Modifier.tile(Color.Transparent, 10, "Alle Gerichte", acts.allDishes).padding(8.dp))
         }
         list.take(8).forEach { t ->
-            Row(Modifier.fillMaxWidth().height(68.dp).tile(Color.White, 26, "${t.name} dazulegen") { pick(t) }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).tile(Color.White, 26, "${t.name} dazulegen") { pick(t) }.padding(horizontal = 14.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Dish(t.name, 46)
-                Column(Modifier.weight(1f).padding(horizontal = 13.dp)) { T(t.name, 19, weight = FontWeight.Bold, lines = 1); if (!d.simple) T(d.kcal(t.kcal), 15.5, lines = 1) }
+                Column(Modifier.weight(1f).padding(horizontal = 13.dp)) { T(t.name, 19, weight = FontWeight.Bold, lines = 2); if (!d.simple) T(d.kcal(t.kcal), 15.5, lines = 1) }
                 Box(Modifier.size(42.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 26, Color.White) }
             }
         }

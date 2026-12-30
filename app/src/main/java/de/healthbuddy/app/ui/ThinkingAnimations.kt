@@ -264,7 +264,7 @@ private fun CauldronThinking(spoken: String, t: Float, modifier: Modifier) {
     val n = CANDIDATES.size
     Column(modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (spoken.isNotBlank()) {
-            Text(
+            FitText(
                 "„$spoken“", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF2E2850).copy(alpha = 0.6f),
                 maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )

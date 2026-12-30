@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -82,7 +83,7 @@ internal fun RecoveryHomeCard(r: Readiness, onClick: () -> Unit) {
                 ) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(f.score?.let { RecoveryColors.ofScore(it) } ?: Color(0xFFC5CCD1)))
                     Spacer(Modifier.width(4.dp))
-                    Text("${f.emoji} ${f.value}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = RecoveryColors.Ink, maxLines = 1)
+                    FitText("${f.emoji} ${f.value}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = RecoveryColors.Ink, maxLines = 1)
                 }
             }
         }
@@ -114,7 +115,7 @@ fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}, illness: de.healthbud
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
                 .background(Brush.verticalGradient(listOf(c, c.copy(alpha = 0.75f))))
-                .padding(bottom = 22.dp),
+                .statusBarsPadding().padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -160,6 +161,7 @@ fun RecoveryContent(r: Readiness, onBack: () -> Unit = {}, illness: de.healthbud
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FactorCard(f: ReadinessFactor, onClick: () -> Unit) {
     val col = f.score?.let { RecoveryColors.ofScore(it) } ?: Color(0xFFB0BAC1)
@@ -172,9 +174,9 @@ private fun FactorCard(f: ReadinessFactor, onClick: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(f.label, fontSize = 13.sp, color = RecoveryColors.Soft, fontWeight = FontWeight.SemiBold)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(f.value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = RecoveryColors.Ink)
-                    f.normal?.let { Text("  normal: $it", fontSize = 12.sp, color = RecoveryColors.Soft, modifier = Modifier.padding(bottom = 3.dp)) }
+                androidx.compose.foundation.layout.FlowRow {
+                    Text(f.value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = RecoveryColors.Ink, modifier = Modifier.padding(end = 8.dp))
+                    f.normal?.let { Text("normal: $it", fontSize = 12.sp, color = RecoveryColors.Soft, modifier = Modifier.align(Alignment.Bottom).padding(bottom = 3.dp)) }
                 }
             }
             f.score?.let { Text("$it", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = col) }
@@ -293,8 +295,7 @@ private fun IllnessHomeCard(w: de.healthbuddy.app.analysis.IllnessWarning, onOpe
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(w.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF2E2850), lineHeight = 18.sp)
-            Text("${w.signals.size} Werte auffällig: " + w.signals.joinToString(" ") { it.emoji }, fontSize = 12.sp, color = accent, maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            FitText("${w.signals.size} Werte auffällig: " + w.signals.joinToString(" ") { it.emoji }, fontSize = 12.sp, color = accent, maxLines = 1)
             Text("Heute schonen, viel trinken, früh schlafen.", fontSize = 12.sp, color = Color(0xFF4A4468))
         }
         Text("›", fontSize = 26.sp, color = accent, modifier = Modifier.padding(start = 6.dp))

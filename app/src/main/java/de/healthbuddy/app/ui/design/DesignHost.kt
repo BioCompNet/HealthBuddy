@@ -229,7 +229,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
     return Dash(
         today = today, now = LocalTime.now(), direction = p.direction, simple = p.simpleMode, teen = teen,
         budget = dayBudget(p.dailyKcalGoal, s.workoutKcal, p.sportCreditPct), kcalGoal = p.dailyKcalGoal, eaten = s.eatenKcal, protein = s.proteinG, proteinGoal = p.effectiveProteinG,
-        foods = s.foods, workouts = s.workouts, steps = s.steps, stepGoal = vm.effectiveStepGoal, sleepMin = s.sleepMinutes?.takeIf { it > 0 }, sleepGoalH = p.sleepGoalHours,
+        foods = s.foods, workouts = s.workouts, steps = s.steps, stepGoal = vm.effectiveStepGoal, sleepMin = (vm.nights.lastOrNull { it.date == today }?.asleepMin?.toLong() ?: s.sleepMinutes)?.takeIf { it > 0 }, sleepGoalH = p.sleepGoalHours,
         waterMl = vm.waterOwnMl + vm.waterOtherMl, waterGoal = Hydration.goalMl(p.sex, p.age, s.workouts.sumOf { it.minutes }),
         weights = vm.weights.groupBy { it.time.atZone(ZoneId.systemDefault()).toLocalDate() }.map { (day, l) -> day to l.last().kg }.sortedBy { it.first },
         startKg = p.startWeightKg.toDouble(), targetKg = p.targetWeightKg.toDouble(), trend = vm.trend, readiness = vm.readiness, illness = vm.illness,
@@ -262,7 +262,7 @@ internal fun MenuCard(teen: Boolean, onClose: () -> Unit, onDesign: (AppDesign) 
     ).filter { !(teen && it.first == "fasting") && (cycle || it.first != "cycle") }
     entries.chunked(2).forEach { two ->
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            two.forEach { (k, t) -> Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(role = Role.Button) { onPick(k) }.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { Text(t, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface) } }
+            two.forEach { (k, t) -> Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(role = Role.Button) { onPick(k) }.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { de.healthbuddy.app.ui.FitText(t, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface) } }
             if (two.size == 1) Box(Modifier.weight(1f))
         }
     }

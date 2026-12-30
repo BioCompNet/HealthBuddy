@@ -266,9 +266,9 @@ private fun ValueRow(label: String, value: String, bold: Boolean = false, onClic
             .padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        FitText(
             label, Modifier.weight(1f), fontSize = if (bold) 17.sp else 15.sp, fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.Normal,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            maxLines = 2,
         )
         Text(value, Modifier.padding(start = 10.dp), fontSize = if (bold) 17.sp else 15.sp, fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.Bold)
     }
@@ -405,7 +405,7 @@ internal fun WaterWindow(ownMl: Int, otherMl: Int, goalMl: Int, onClose: () -> U
     WindowFrame("💧 Trinken", onClose) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             RoundButton("−", "Ein Glas weniger", blue, ownMl > 0) { onAdd(-Hydration.GLASS_ML) }
-            Text(de("%.2f l", ml / 1000.0), Modifier.width(150.dp), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 1)
+            FitText(de("%.2f l", ml / 1000.0), Modifier.width(150.dp), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 1)
             RoundButton("+", "Ein Glas mehr", blue) { onAdd(Hydration.GLASS_ML) }
         }
         Hint(de("von %.1f l · ein Tipp ist ein Glas (%d ml)", goalMl / 1000.0, Hydration.GLASS_ML), Modifier.fillMaxWidth().padding(vertical = 6.dp), TextAlign.Center)
@@ -445,7 +445,7 @@ internal fun StepsWindow(days: List<Pair<LocalDate, Long>>, goal: Int, onClose: 
                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Tag ansehen") { onDay(d) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(de("%.1f", n / 1000.0), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    FitText(de("%.1f", n / 1000.0), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     Box(Modifier.height(110.dp).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         Box(
                             Modifier.fillMaxWidth().height((110f * n / max).coerceAtLeast(4f).dp).clip(RoundedCornerShape(7.dp))
