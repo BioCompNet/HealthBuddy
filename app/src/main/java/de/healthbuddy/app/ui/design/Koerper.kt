@@ -148,7 +148,7 @@ internal fun BodyBrick(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             Kachel(c, ic, k.label, if (tall && wide) "" else if (v.isEmpty()) "messen" else "${v.size} von ${BodyPart.entries.size}", if (tall && wide) "" else d.body.lastOrNull()?.let { "am ${it.date.dayOfMonth}.${it.date.monthValue}." } ?: "mit dem Rad", onClick = if (wide && tall) null else measure, sideW = 200, side = if (flat && v.isNotEmpty()) { { v.entries.toList().take(6).chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { two.forEach { (p, x) -> Row2(if (p == BodyPart.THIGH) "Schenkel" else p.label, cm(x), Modifier.weight(1f)) }; if (two.size == 1) Box(Modifier.weight(1f)) } } } } else null) {
                 if (tall && !wide) Column(Modifier.weight(1f).fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.SpaceEvenly) { v.entries.take(5).forEach { (p, x) -> Row2(p.label, "${cm(x)} cm") } }
                 if (tall && wide) Column(Modifier.fillMaxSize().padding(top = 2.dp), verticalArrangement = Arrangement.SpaceEvenly) { (BodyPart.entries.map { it } + listOf(null)).chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { two.forEach { p ->
-                    Row(Modifier.weight(1f).height(34.dp).tile(Color.Transparent, 8, p?.let { "${it.label} messen" } ?: "Alle Messungen") { if (p != null) acts.open("measure:${p.name}") else acts.tab(2, null) }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).height(34.tall()).tile(Color.Transparent, 8, p?.let { "${it.label} messen" } ?: "Alle Messungen") { if (p != null) acts.open("measure:${p.name}") else acts.tab(2, null) }, verticalAlignment = Alignment.CenterVertically) {
                         T(p?.label ?: "Alle Messungen ›", 15, if (p == null) Dim else Ink, lines = 1, modifier = Modifier.weight(1f)); if (p != null) T(v[p]?.let { cm(it) } ?: "+", 16, weight = FontWeight.Bold)
                     }
                 } } } }
@@ -217,8 +217,8 @@ private fun Figure(t: Tile<Brick>, d: Dash, acts: Acts) {
     Kachel(Color.White, if (t.h == 1) t.kind.icon else null, if (then && first != null) "Am ${first.dayOfMonth}.${first.monthValue}." else t.kind.label, if (t.h == 1) (if (now.isEmpty()) "messen" else "ansehen") else "", big = 25, onClick = { acts.open("measure") }, side = if (t.h == 1 && t.w == 2 && now.isNotEmpty()) { { now.entries.take(3).forEach { (p, x) -> Row2(p.label, "${cm(x)} cm") } } } else null) {
         if (t.h > 1) {
             AvatarFigure(if (then) before else now, null, Modifier.fillMaxWidth().weight(1f).padding(top = 2.dp), onPart = { acts.open("measure:${it.name}") })
-            if (two) Box(Modifier.fillMaxWidth().height(34.dp).tile(Area.BODY.tint, 17, "Vergleichen") { then = !then }, contentAlignment = Alignment.Center) { T(if (then) "Heute zeigen" else "Damals zeigen", 14.5, weight = FontWeight.Bold, lines = 1) }
-            else if (now.isEmpty()) Box(Modifier.fillMaxWidth().height(34.dp).tile(Area.BODY.tint, 17, "Messen") { acts.open("measure") }, contentAlignment = Alignment.Center) { T("Jetzt messen", 14.5, weight = FontWeight.Bold, lines = 1) }
+            if (two) Box(Modifier.fillMaxWidth().height(34.tall()).tile(Area.BODY.tint, 17, "Vergleichen") { then = !then }, contentAlignment = Alignment.Center) { T(if (then) "Heute zeigen" else "Damals zeigen", 14.5, weight = FontWeight.Bold, lines = 1) }
+            else if (now.isEmpty()) Box(Modifier.fillMaxWidth().height(34.tall()).tile(Area.BODY.tint, 17, "Messen") { acts.open("measure") }, contentAlignment = Alignment.Center) { T("Jetzt messen", 14.5, weight = FontWeight.Bold, lines = 1) }
         }
     }
 }
@@ -242,10 +242,11 @@ private fun Ratio(d: Dash, wide: Boolean, tall: Boolean, acts: Acts) {
                 if (first != null && abs(first - waist) >= .5) drawCircle(ink.copy(alpha = .4f), 5.dp.toPx(), Offset(x(first / d.heightCm) * size.width, y))
                 val p = Offset(x(v) * size.width, y); drawCircle(ink, 13.dp.toPx(), p); drawCircle(Color.White, 7.dp.toPx(), p)
             }
-            BoxWithConstraints(Modifier.fillMaxWidth().height(20.dp)) {
+            val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+            BoxWithConstraints(Modifier.fillMaxWidth().height(20.tall())) {
                 val w = maxWidth
                 T("0,5", 13.5, weight = FontWeight.Bold, modifier = Modifier.offset(x = w * x(.5) - 11.dp), lines = 1)
-                if (wide && first != null && x(first / d.heightCm) - x(.5) > .14f) T("Start", 13.5, weight = FontWeight.Medium, modifier = Modifier.offset(x = (w * x(first / d.heightCm) - 16.dp).coerceAtMost(w - 36.dp)), lines = 1)
+                if (wide && first != null && x(first / d.heightCm) - x(.5) > .14f * fs) T("Start", 13.5, weight = FontWeight.Medium, modifier = Modifier.offset(x = (w * x(first / d.heightCm) - 16.dp).coerceAtMost(w - 36.dp * fs)), lines = 1)
             }
     }
     Kachel(Color.White, Icons.Rounded.Straighten, if (wide && tall) "Bauch im Verhältnis zur Größe" else "Bauch zu Größe", ratioText(v), if (wide && tall) "" else hint, onClick = explain, sideW = 176, side = if (wide && !tall) scale else null, end = if (!wide || !tall) null else { { T(hint, 15.5, weight = FontWeight.Bold, lines = 1, modifier = Modifier.align(Alignment.TopEnd).padding(top = 42.dp, end = 15.dp)) } }) {
@@ -307,7 +308,7 @@ internal fun MeasurePage(d: Dash, acts: Acts, first: BodyPart?) {
         val chips = rememberScrollState()
         LaunchedEffect(key, chips.maxValue) { if (chips.maxValue in 1 until Int.MAX_VALUE) chips.animateScrollTo(chips.maxValue * keys.indexOf(key) / (keys.size - 1)) }
         Row(Modifier.fillMaxWidth().horizontalScroll(chips), horizontalArrangement = Arrangement.spacedBy(7.dp)) { keys.forEach { k -> val on = k == key; val done = k in vals; val fg = if (on) Color.White else ink; val label = if (k == KG) "Gewicht" else BodyPart.valueOf(k).label
-            Row(Modifier.height(42.dp).tile(if (on) ink else Color.White, 21, label) { key = k }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) { if (done) Ic(Icons.Rounded.Check, 18, fg, Modifier.padding(end = 3.dp)); T(label, 15.5, fg, FontWeight.Bold, lines = 1) }
+            Row(Modifier.height(42.tall()).tile(if (on) ink else Color.White, 21, label) { key = k }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) { if (done) Ic(Icons.Rounded.Check, 18, fg, Modifier.padding(end = 3.dp)); T(label, 15.5, fg, FontWeight.Bold, lines = 1) }
         } }
         Row(Modifier.fillMaxWidth().height(440.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val figure = d.sizes + vals.filterKeys { it != KG }.mapKeys { BodyPart.valueOf(it.key) }

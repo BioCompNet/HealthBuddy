@@ -296,7 +296,7 @@ private fun AnalysisBody(result: Analysis.Result, state: AnalysisState) {
                     OutlinedTextField(it.name, { v -> it.name = v }, label = { Text("Was") }, singleLine = true, modifier = Modifier.weight(1f))
                     IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Entfernen") }
                 }
-                val dish = de.healthbuddy.app.food.Dishes.isDish(it.ref)
+                val dish = de.healthbuddy.app.food.Dishes.isDish(it.ref) || it.ref == de.healthbuddy.app.food.Recipes.REF
                 val ownFood = de.healthbuddy.app.food.OwnFoods.isOwn(it.ref) || dish
                 // Gericht ohne bekanntes Gewicht: die Portion steht im Namen, zu ändern sind nur die kcal
                 val portionOnly = dish && it.original.grams <= 0
@@ -385,7 +385,7 @@ private fun VariantPicker(item: EditableItem) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Sorte", fontSize = 11.sp, lineHeight = 14.sp, color = Color(0xFF8A5A3C))
-                Text(chosen?.name ?: "Welche genau? Bitte wählen", fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                FitText(chosen?.name ?: "Welche genau? Bitte wählen", fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
             }
             Text("▾", fontSize = 18.sp, color = Color(0xFF8A5A3C))
         }
@@ -456,7 +456,7 @@ private fun HandPortions(item: EditableItem) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(icon, fontSize = 20.sp)
-                Text(label, fontSize = 10.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = if (sel) Color.White else Color(0xFF8A5A3C), maxLines = 1)
+                FitText(label, fontSize = 10.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = if (sel) Color.White else Color(0xFF8A5A3C), maxLines = 1)
                 Text("$g $u", fontSize = 10.sp, lineHeight = 13.sp, color = if (sel) Color.White else Color(0xFF8A5A3C))
             }
         }
@@ -532,10 +532,9 @@ internal fun AmountToggle(countLabel: String, gramLabel: String, gramMode: Boole
                     .clickable(onClickLabel = label) { onMode(m) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                FitText(
                     label, fontSize = 12.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
                     color = if (sel) Color.White else Color(0xFF8A5A3C), maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         }
@@ -557,11 +556,11 @@ private fun CountField(item: EditableItem, unit: de.healthbuddy.app.food.Portion
             Text("−", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
+            FitText(
                 de.healthbuddy.app.food.Portions.formatCount(count),
                 fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418), maxLines = 1,
             )
-            Text(unit.label(count), fontSize = 11.sp, lineHeight = 14.sp, color = Color(0xFF8A5A3C), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            FitText(unit.label(count), fontSize = 11.sp, lineHeight = 14.sp, color = Color(0xFF8A5A3C), maxLines = 1)
         }
         TextButton(onClick = { set(count + step) }, modifier = Modifier.width(40.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
             Text("+", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -624,6 +623,7 @@ private fun SourceLine(ref: String?, hasVariants: Boolean) {
         ref.startsWith(de.healthbuddy.app.food.Learned.REF) -> Triple("🧠", "So wie du es zuletzt korrigiert hast", Color(0xFF6A4BC4))
         de.healthbuddy.app.food.OwnFoods.isOwn(ref) -> Triple("🥫", "Dein Lebensmittel · genau deine Werte", Color(0xFF1F6F6A))
         de.healthbuddy.app.food.Dishes.isDish(ref) -> Triple("🍽️", "Dein Gericht · deine eigenen Werte", Color(0xFF9A4A12))
+        ref == de.healthbuddy.app.food.Recipes.REF -> Triple("🍲", "Dein Rezept · genau deine Werte", Color(0xFF9A4A12))
         ref.startsWith(YESTERDAY_REF) -> Triple("📅", "Wie gestern eingetragen", Color(0xFF2E6FB8))
         ref.startsWith("Open Food Facts") -> Triple("🏷️", ref.removePrefix("Open Food Facts: ") + ", laut Packung", Color(0xFF2E7D4F))
         ref.startsWith(de.healthbuddy.app.ai.Bls.TABLE) -> Triple("✅", ref.removePrefix(de.healthbuddy.app.ai.Bls.TABLE) + " · Werte aus der Tabelle", Color(0xFF2E7D4F))
@@ -636,6 +636,6 @@ private fun SourceLine(ref: String?, hasVariants: Boolean) {
     ) {
         Text(icon, fontSize = 12.sp)
         Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 11.5.sp, lineHeight = 14.sp, color = color, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        FitText(text, fontSize = 11.5.sp, lineHeight = 14.sp, color = color, maxLines = 2)
     }
 }

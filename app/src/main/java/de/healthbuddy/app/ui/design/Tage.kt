@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -131,7 +132,7 @@ internal fun AreaDays(d: Dash, acts: Acts, start: Area, first: LocalDate, all: @
         // Der gewählte Bereich soll in der Reihe zu sehen sein
         val row = rememberScrollState(); LaunchedEffect(area, row.maxValue) { if (row.maxValue in 1 until Int.MAX_VALUE) row.animateScrollTo(row.maxValue * chips.indexOfFirst { it.first == area }.coerceAtLeast(0) / chips.lastIndex) }
         Row(Modifier.fillMaxWidth().horizontalScroll(row), horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips.forEach { (a, t) -> val on = a == area
-            Box(Modifier.height(42.dp).tile(if (on) rad.ink else Color.White, 21, t) { area = a }.padding(horizontal = 13.dp), contentAlignment = Alignment.Center) { T(t, 15.5, if (on) Color.White else rad.ink, FontWeight.Bold, lines = 1) }
+            Box(Modifier.heightIn(min = 42.dp).tile(if (on) rad.ink else Color.White, 21, t) { area = a }.padding(horizontal = 13.dp), contentAlignment = Alignment.Center) { T(t, 15.5, if (on) Color.White else rad.ink, FontWeight.Bold, lines = 1) }
         } }
         if (v == null) all(day)
         else if (none) Pair2 { Kachel(Color.White, area.icon, area.label, "Noch nichts da", v.empty, big = 25, subLines = 2, onClick = if (area == Area.BODY) { { acts.open("measure") } } else null) }
@@ -152,7 +153,7 @@ private fun Strip(v: DayView, d: Dash, days: List<LocalDate>, at: Int, onDay: (L
         Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Row(Modifier.fillMaxWidth()) { part.forEachIndexed { i, day -> val on = day == days[at]; val x = vals[i]
                 Column(Modifier.weight(1f).tile(Color.Transparent, 8, longDay(day)) { onDay(day) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 2.5.dp), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 2.5.dp), contentAlignment = Alignment.BottomCenter) {
                         Box(Modifier.fillMaxWidth().height(if (x == null) 3.dp else ((if (v.zoom) 12 else 4) + (if (v.zoom) 44 else 52) * ((x - lo) / span)).dp).clip(RoundedCornerShape(6.dp)).background(if (x == null) rad.ink.copy(alpha = .14f) else if (on) rad.ink else rad.paint(v.area)))
                     }
                     Box(Modifier.padding(top = 4.dp).size(23.dp).clip(CircleShape).background(if (on) rad.ink else Color.Transparent), contentAlignment = Alignment.Center) { T("${day.dayOfMonth}", 13, if (on) Color.White else rad.ink.copy(alpha = .75f), if (on) FontWeight.Bold else FontWeight.SemiBold, lines = 1, line = 16, align = TextAlign.Center) }

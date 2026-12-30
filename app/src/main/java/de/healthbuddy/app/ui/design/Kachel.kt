@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -169,7 +170,7 @@ internal val RAD_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.KACHELRAD)
 internal const val CELL = 97
 internal const val SPACE = 10
 /** Bei großer Systemschrift werden auch die Kacheln höher. */
-@Composable internal fun cell(): Int = (CELL * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)).toInt()
+@Composable internal fun cell(): Int = (CELL * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).toInt()
 
 /** Oben die Leiste, in der Mitte die Kacheln, unten das Rad; die Kacheln laufen unter das Rad. Beim Tippen macht das Rad der Tastatur Platz. */
 @Composable
@@ -183,7 +184,7 @@ internal fun RadFrame(tint: Color, place: Any, head: @Composable RowScope.() -> 
     // Die schmale Gestenleiste darf auf dem Rad liegen, die Leiste mit drei Tasten nicht
     val bar = with(dens) { WindowInsets.navigationBars.getBottom(this).toDp() }.let { if (it > 30.dp) it else 0.dp }
     Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().imePadding().padding(bottom = if (typing) 0.dp else bar)) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 8.dp).height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = head)
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 8.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = head)
         Box(Modifier.weight(1f).fillMaxWidth().port(port)) {
             key(place) {
                 Column(Modifier.fillMaxSize().verticalScroll(port.scroll).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (typing || wheel == null) 14.dp else (below + 4).dp), verticalArrangement = Arrangement.spacedBy(SPACE.dp), content = content)
@@ -198,7 +199,7 @@ internal fun RadFrame(tint: Color, place: Any, head: @Composable RowScope.() -> 
 @Composable
 internal fun HeadPill(icon: ImageVector?, text: String, dark: Boolean = false, onClick: () -> Unit) {
     val ink = LocalRad.current.ink; val fg = if (dark) Color.White else ink
-    Row(Modifier.height(46.dp).tile(if (dark) ink else Color.White, 23, text, onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { icon?.let { Ic(it, 21, fg, Modifier.padding(end = 2.dp)) }; T(text, 16.5, fg, FontWeight.Bold, Modifier.padding(start = 4.dp), lines = 1) }
+    Row(Modifier.height(46.tall()).tile(if (dark) ink else Color.White, 23, text, onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { icon?.let { Ic(it, 21, fg, Modifier.padding(end = 2.dp)) }; T(text, 16.5, fg, FontWeight.Bold, Modifier.padding(start = 4.dp), lines = 1) }
 }
 
 /**
@@ -242,7 +243,7 @@ private fun MiniBars(v: List<Double>, zoom: Boolean) {
 /** Dunkle oder farbige Taste in einer Kachel. */
 @Composable
 internal fun TileButton(text: String, icon: ImageVector? = null, color: Color = LocalRad.current.ink, fg: Color = Color.White, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    Row(modifier.height(44.dp).tile(color, 22, text, onClick).padding(horizontal = 15.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(44.tall()).tile(color, 22, text, onClick).padding(horizontal = 15.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         icon?.let { Ic(it, 21, fg, Modifier.padding(end = 6.dp)) }; T(text, 16, fg, FontWeight.Bold, lines = 1)
     }
 

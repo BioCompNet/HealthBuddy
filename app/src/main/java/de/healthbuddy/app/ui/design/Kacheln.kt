@@ -116,7 +116,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             } } }
         } } else null) {
             if (tall) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) { d.meals.forEach { m ->
-                Row(Modifier.fillMaxWidth().height(if (t.h > 2) 60.dp else 37.dp).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height((if (t.h > 2) 60 else 37).tall()).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
                     MealSign(m, if (wide && t.h > 2) 46 else if (wide) 34 else 30)
                     if (wide) Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) { T(m.name, 15.5, weight = FontWeight.Bold, lines = 1, line = 18); T(if (m.foods.isEmpty()) "noch offen" else m.foods.joinToString(", ") { it.name }, if (t.h > 2) 14.5 else 13.5, weight = FontWeight.Medium, lines = if (t.h > 2) 2 else 1, line = if (t.h > 2) 18 else 16) }
                     else T(m.name, 15.5, modifier = Modifier.weight(1f).padding(start = 8.dp), lines = 1)
@@ -129,7 +129,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             val each = Protein.mealTarget(d.proteinGoal)
             Kachel(c, ic, k.label, if (d.simple) (if (d.proteinShare >= .95f) "genug" else "noch offen") else "${n0(d.protein)} g", if (d.simple) "für heute" else if (tall) (if (d.proteinLeft >= 1) "noch ${n0(d.proteinLeft)} g${if (wide) " bis ${d.proteinGoal} g" else ""}" else "geschafft") else "von ${d.proteinGoal} g",
                 big = if (d.simple) 27 else big, bars = if (d.simple || t.w * t.h > 1) emptyList() else d.last7.map { d.proteinOn(it) }, onClick = { acts.classic("protein") }, sideW = if (large) 188 else 196,
-                side = if (large) { { d.meals.forEach { m -> Row(Modifier.height(23.dp), verticalAlignment = Alignment.CenterVertically) {
+                side = if (large) { { d.meals.forEach { m -> Row(Modifier.height(23.tall()), verticalAlignment = Alignment.CenterVertically) {
                     T(m.name, 14.5, lines = 1, modifier = Modifier.width(56.dp)); RadGauge((m.protein / each).toFloat(), if (c == Color.White) Apricot else Ink, Modifier.weight(1f)); if (!d.simple) T("${n0(m.protein)} g", 14.5, weight = FontWeight.Bold, lines = 1, align = TextAlign.End, modifier = Modifier.width(42.dp))
                 } } } } else if (flat) { { if (d.simple) RadGauge(d.proteinShare, if (c == Color.White) Apricot else Ink) else WeekBars(d.last7.map { d.proteinOn(it) }, d.last7.map { it.short }, onTile(c, Apricot), d.proteinGoal.toDouble()) } } else null,
             ) {
@@ -385,20 +385,20 @@ internal fun Row2(name: String, value: String, modifier: Modifier = Modifier, do
 private fun MealSign(m: Meal, size: Int) = if (m.foods.isEmpty()) Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) { Box(Modifier.size((size * .8f).dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, size * .6f, Color.White) } } else Dish(m.foods.maxBy { it.kcal }.name, size)
 
 @Composable
-private fun MealRow(m: Meal, d: Dash, acts: Acts) = Row(Modifier.fillMaxWidth().height(28.dp).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
+private fun MealRow(m: Meal, d: Dash, acts: Acts) = Row(Modifier.fillMaxWidth().height(28.tall()).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
     MealSign(m, 26); T(m.name, 14.5, lines = 1, modifier = Modifier.weight(1f).padding(start = 7.dp)); if (m.foods.isNotEmpty()) T(if (d.simple) "✓" else n0(m.kcal), 14.5, weight = FontWeight.Bold, lines = 1)
 }
 
 private fun take(t: FoodTemplate, d: Dash, acts: Acts) { val m = HealthConnectManager.guessMealType(d.now.hour); acts.basket(d.basket.add(listOf(BasketItem(t)), m)); acts.eat(m) }
 
 @Composable
-private fun DishOffer(t: FoodTemplate, sub: String, c: Color, d: Dash, acts: Acts) = Row(Modifier.fillMaxWidth().height(62.dp).tile(if (c == Color.White) Area.FOOD.tint else Color.White.copy(alpha = .6f), 20, "${t.name} dazulegen") { take(t, d, acts) }.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun DishOffer(t: FoodTemplate, sub: String, c: Color, d: Dash, acts: Acts) = Row(Modifier.fillMaxWidth().height(62.tall()).tile(if (c == Color.White) Area.FOOD.tint else Color.White.copy(alpha = .6f), 20, "${t.name} dazulegen") { take(t, d, acts) }.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
     Dish(t.name, 46); Column(Modifier.weight(1f).padding(start = 9.dp, end = 6.dp)) { T(t.name, 15.5, weight = FontWeight.Bold, lines = 1, line = 19); T(sub, 14, weight = FontWeight.Medium, lines = 1, line = 17) }
     Box(Modifier.size(38.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 23, Color.White) }
 }
 
 @Composable
-private fun IdeaRow(t: FoodTemplate, d: Dash, acts: Acts, facts: Boolean) = Row(Modifier.fillMaxWidth().height(if (facts) 44.dp else 34.dp).tile(Color.Transparent, 8, "${t.name} dazulegen") { take(t, d, acts) }, verticalAlignment = Alignment.CenterVertically) {
+private fun IdeaRow(t: FoodTemplate, d: Dash, acts: Acts, facts: Boolean) = Row(Modifier.fillMaxWidth().height((if (facts) 44 else 34).tall()).tile(Color.Transparent, 8, "${t.name} dazulegen") { take(t, d, acts) }, verticalAlignment = Alignment.CenterVertically) {
     Dish(t.name, if (facts) 40 else 30)
     Column(Modifier.weight(1f).padding(start = 8.dp)) { T(t.name, if (facts) 15.5 else 14.5, weight = if (facts) FontWeight.Bold else FontWeight.SemiBold, lines = if (facts) 1 else 2, line = if (facts) 19 else 16.5); if (facts && !d.simple) T("${n0(t.kcal)} kcal, ${n0(t.proteinG)} g Eiweiß", 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
     if (facts) Box(Modifier.size(32.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 20, Color.White) }

@@ -137,7 +137,7 @@ internal fun HomeHeader(home: HomeData, onResync: (() -> Unit)? = null, syncing:
                             .clickable(enabled = !syncing, onClickLabel = "Daten aus Health Connect neu laden", onClick = onResync),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(if (syncing) "⏳" else "🔄", fontSize = 15.sp, maxLines = 1)
+                        FitText(if (syncing) "⏳" else "🔄", fontSize = 15.sp, maxLines = 1)
                     }
                 }
             }
@@ -444,7 +444,7 @@ internal fun RingLegend(rings: List<DayRing>) {
                         }
                         Spacer(Modifier.width(8.dp))
                         Column {
-                            Text(r.value, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            FitText(r.value, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                             Text(r.label, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -490,6 +490,7 @@ fun MilestoneDialog(home: HomeData, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) { MilestoneCard(home, onDismiss) }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
     val m = home.milestone ?: return
@@ -517,7 +518,7 @@ internal fun MilestoneCard(home: HomeData, onDismiss: () -> Unit) {
                     if (gain && d >= 0.5 && p != BodyPart.WAIST) p to d
                     else if (!gain && d <= -0.5 && p != BodyPart.UPPER_ARM) p to d else null
                 }.sortedByDescending { kotlin.math.abs(it.second) }.take(3)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     badges.forEach { (p, d) ->
                         Text(
                             "${p.label} " + de("%+.0f cm", d).replace("-", "−"),

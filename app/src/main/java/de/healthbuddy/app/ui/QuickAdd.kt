@@ -171,7 +171,7 @@ internal fun QuickAddCard(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(if (day == java.time.LocalDate.now()) "Wie gestern" else "Wie am Tag davor", fontWeight = FontWeight.Bold, color = look.ink)
-                            Text(yesterday.joinToString(", ") { it.name }, fontSize = 12.sp, color = look.ink.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            FitText(yesterday.joinToString(", ") { it.name }, fontSize = 12.sp, color = look.ink.copy(alpha = 0.8f), maxLines = 1)
                         }
                         Text("$kcal kcal", fontWeight = FontWeight.Bold, color = look.ink)
                     }
@@ -227,7 +227,7 @@ private fun SmallAction(icon: String, label: String, bg: Color, ink: Color, modi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(icon, fontSize = 18.sp)
-        Text(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+        FitText(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
     }
 }
 
@@ -240,7 +240,7 @@ private fun QuickTile(emoji: String, name: String, look: MealLook, modifier: Mod
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(emoji, fontSize = 26.sp)
-        Text(name, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = look.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(name, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = look.ink, maxLines = 1)
         // Eiweiß der üblichen Portion, wenn die Tabelle das Lebensmittel sicher kennt
         val g = remember(name) { de.healthbuddy.app.food.Protein.usualGrams(name) }
         val per = remember(name) { de.healthbuddy.app.ai.NutritionTable.lookup(name) ?: de.healthbuddy.app.ai.Bls.lookup(name)?.per100 }
@@ -270,12 +270,12 @@ internal fun TemplateRow(
         Box(Modifier.size(40.dp).clip(CircleShape).background(look.soft), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 20.sp) }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(t.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF2E2850), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(t.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF2E2850), maxLines = 2)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (t.proteinG >= 1) ProteinPill(t.kcal, t.proteinG, Modifier.padding(end = 6.dp), dark = false, text = "${t.proteinG.roundToInt()} g")
-                Text(
+                FitText(
                     "${t.kcal.roundToInt()} kcal" + (note?.let { " · $it" } ?: if (t.count > 1) " · ${t.count}×" else ""),
-                    fontSize = 11.5.sp, color = Color(0xFF6E6890), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 11.5.sp, color = Color(0xFF6E6890), maxLines = 1,
                 )
             }
         }

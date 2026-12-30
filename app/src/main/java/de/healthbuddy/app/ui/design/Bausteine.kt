@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -183,12 +184,12 @@ private fun BsHome(d: Dash, acts: Acts, start: Boolean = false) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (edit) {
                 T("Umbauen", 28, weight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 6.dp), lines = 1)
-                if (board.toText() != old) Box(Modifier.padding(end = 8.dp).height(46.dp).tile(Color.White, 23, "Zurück") { chosen = null; acts.board(old) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { T("Zurück", 16.5) }
-                Box(Modifier.height(46.dp).tile(Ink, 23, "Fertig", done).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) { T("Fertig", 17, Color.White) }
+                if (board.toText() != old) Box(Modifier.padding(end = 8.dp).heightIn(min = 46.dp).tile(Color.White, 23, "Zurück") { chosen = null; acts.board(old) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { T("Zurück", 16.5) }
+                Box(Modifier.heightIn(min = 46.dp).tile(Ink, 23, "Fertig", done).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) { T("Fertig", 17, Color.White) }
             } else {
                 IconBox(Icons.Rounded.Menu, "Menü", 46, 23, Color.White, Ink, onClick = acts.menu)
                 T("Dein Brett", 28, weight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 12.dp), lines = 1)
-                Row(Modifier.height(46.dp).tile(Color.White, 23, "Umbauen") { begin(null) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.DashboardCustomize, 22); T("Umbauen", 16.5, modifier = Modifier.padding(start = 6.dp)) }
+                Row(Modifier.heightIn(min = 46.dp).tile(Color.White, 23, "Umbauen") { begin(null) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.DashboardCustomize, 22); T("Umbauen", 16.5, modifier = Modifier.padding(start = 6.dp)) }
             }
         }
         NoticeStrip(d, Color.White, Ink, 22)
@@ -211,15 +212,15 @@ private fun BsTools(d: Dash, board: Board<TileKind>, picked: Tile<TileKind>?, on
         }
         RowOf(7) {
             SIZES.forEach { s -> val on = s.w == picked.w && s.h == picked.h
-                Column(Modifier.weight(1f).height(70.dp).tile(if (on) Ink else Bg, 22, "${picked.kind.label}: ${s.label}") { onSize(s.w, s.h) }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(s.icon, 27, if (on) Color.White else Ink); T(s.label, 14.5, if (on) Color.White else Ink, lines = 1) }
+                Column(Modifier.weight(1f).heightIn(min = 70.dp).tile(if (on) Ink else Bg, 22, "${picked.kind.label}: ${s.label}") { onSize(s.w, s.h) }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(s.icon, 27, if (on) Color.White else Ink); T(s.label, 14.5, if (on) Color.White else Ink, lines = 1) }
             }
-            Column(Modifier.weight(1f).height(70.dp).tile(Orange, 22, "${picked.kind.label} wegnehmen", onRemove), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(Icons.Rounded.Delete, 27); T("Weg", 14.5, lines = 1) }
+            Column(Modifier.weight(1f).heightIn(min = 70.dp).tile(Orange, 22, "${picked.kind.label} wegnehmen", onRemove), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(Icons.Rounded.Delete, 27); T("Weg", 14.5, lines = 1) }
         }
     } else {
         val rest = TileKind.entries.filter { k -> board.tiles.none { it.kind == k } && !(d.teen && k == TileKind.FASTING) && !(d.cycle == null && k == TileKind.CYCLE) }
         T("Tippe eine Kachel an für die Größe, halte sie zum Verschieben.", 15, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
         if (rest.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            rest.forEach { k -> Row(Modifier.height(56.dp).tile(k.color, 22, "${k.label} dazuholen") { onAdd(k) }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) { Ic(k.icon, 24); T(k.label, 16.5, modifier = Modifier.padding(horizontal = 8.dp), lines = 1); Ic(Icons.Rounded.AddCircle, 24) } }
+            rest.forEach { k -> Row(Modifier.heightIn(min = 56.dp).tile(k.color, 22, "${k.label} dazuholen") { onAdd(k) }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) { Ic(k.icon, 24); T(k.label, 16.5, modifier = Modifier.padding(horizontal = 8.dp), lines = 1); Ic(Icons.Rounded.AddCircle, 24) } }
         }
         if (board != Board.DEFAULT) T("Grundstellung", 15.5, modifier = Modifier.tile(Bg, 18, "Grundstellung", onReset).padding(horizontal = 16.dp, vertical = 10.dp))
     }
@@ -332,10 +333,10 @@ private fun BsFood(d: Dash, acts: Acts) {
         } }
         RowOf(8) {
             listOf(Triple(Icons.Rounded.Mic, "Sagen", acts.speak) to Lilac, Triple(Icons.Rounded.PhotoCamera, "Foto", acts.camera) to Green, Triple(Icons.Rounded.QrCodeScanner, "Scan", acts.scan) to Blue, Triple(Icons.Rounded.Search, "Suchen", { focus.requestFocus(); Unit }) to Pink).forEach { (x, c) ->
-                Column(Modifier.weight(1f).height(72.dp).tile(c, 26, x.second, x.third), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(x.first, 27); T(x.second, 14.5, lines = 1) }
+                Column(Modifier.weight(1f).heightIn(min = 72.dp).tile(c, 26, x.second, x.third), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(x.first, 27); T(x.second, 14.5, lines = 1) }
             }
         }
-        RowOf(8) { listOf("Rezepte" to acts.recipes, "Alle Gerichte" to acts.allDishes).forEach { (t, a) -> Box(Modifier.weight(1f).height(46.dp).tile(Color.White, 23, t, a), contentAlignment = Alignment.Center) { T(t, 15.5, lines = 1) } } }
+        RowOf(8) { listOf("Rezepte" to acts.recipes, "Alle Gerichte" to acts.allDishes).forEach { (t, a) -> Box(Modifier.weight(1f).heightIn(min = 46.dp).tile(Color.White, 23, t, a), contentAlignment = Alignment.Center) { T(t, 15.5, lines = 1) } } }
         MoreWays(TILE_SKIN, d, acts)
     }
 }

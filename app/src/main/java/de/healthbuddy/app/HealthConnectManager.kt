@@ -62,6 +62,14 @@ internal fun mergeIntervals(list: List<Pair<Instant, Instant>>): List<Pair<Insta
     return merged
 }
 
+/** Minuten einer Nacht, in denen man wirklich schlief; ohne Schlafphasen die ganze Zeit. */
+internal fun asleepMinutes(start: Instant, end: Instant, stages: List<Triple<Instant, Instant, Int>>): Long {
+    fun min(t: Instant) = Duration.between(start, t).toMinutes()
+    if (stages.isEmpty()) return min(end)
+    return stages.filter { it.third !in AWAKE_STAGES }.sumOf { min(it.second) - min(it.first) }
+}
+private val AWAKE_STAGES = setOf(SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_OUT_OF_BED, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED)
+
 data class FoodEntry(
     val id: String,
     val name: String,
@@ -307,8 +315,12 @@ class HealthConnectManager(private val context: Context) {
             0.0
         }
 
+    /** Geschlafene Minuten ohne Wachzeiten, wie auf der Schlafseite; aus mehreren Quellen zählt die längste Aufzeichnung. */
     private fun sleepMinutesOf(sessions: List<SleepSessionRecord>): Long =
-        mergeIntervals(sessions.map { it.startTime to it.endTime }).sumOf { Duration.between(it.first, it.second).toMinutes() }
+        mergeIntervals(sessions.map { it.startTime to it.endTime }).sumOf { (a, b) ->
+            val s = sessions.filter { !it.startTime.isBefore(a) && !it.endTime.isAfter(b) }.maxBy { Duration.between(it.startTime, it.endTime) }
+            asleepMinutes(s.startTime, s.endTime, s.stages.map { Triple(it.startTime, it.endTime, it.stage) })
+        }
 
     private suspend fun readFoods(range: TimeRangeFilter): List<FoodEntry> {
         val ownPackage = context.packageName
@@ -801,10 +813,10 @@ class HealthConnectManager(private val context: Context) {
         val zone = ZoneId.systemDefault()
         val end = Instant.now()
         val all = readAll(ExerciseSessionRecord::class, TimeRangeFilter.between(end.minus(Duration.ofDays(days)), end)).sortedBy { it.startTime }
-        // Doppelte (Uhr + Handeintrag) nur einmal: bei Überlappung die längere Einheit behalten
+        // Doppelte (Uhr + Handeintrag) nur einmal: die längere Einheit behalten
         val kept = mutableListOf<ExerciseSessionRecord>()
         all.forEach { s ->
-            val i = kept.indexOfFirst { k -> s.startTime.isBefore(k.endTime) && k.startTime.isBefore(s.endTime) }
+            val i = kept.indexOfFirst { k -> de.healthbuddy.app.sport.SameWorkout.twice(s.startTime, s.endTime, k.startTime, k.endTime) }
             if (i < 0) kept += s
             else if (Duration.between(s.startTime, s.endTime) > Duration.between(kept[i].startTime, kept[i].endTime)) kept[i] = s
         }

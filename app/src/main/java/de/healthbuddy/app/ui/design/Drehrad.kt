@@ -302,7 +302,11 @@ private fun DrFood(d: Dash, acts: Acts) {
         val i = sel.coerceIn(0, items.size - 1)
         val a = remember(items[i]) { Amounts(items[i].food) }; val m = rememberMeasures(d, i, a)
         Frame(Sand, wheel = {
-            Dial(a.count, a.step, i, { n -> acts.basket(d.basket.replace(i, a.with(n))) }, acts.saveBasket)
+            Column {
+                // fest über dem Rad: beim Scrollen verschwand die Summe halb dahinter
+                if (!d.simple) T("Zusammen ${n0(d.basket.kcal)}, ${d.afterText}", 17, weight = FontWeight.Bold, align = TextAlign.Center, lines = 2, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp).fillMaxWidth().tile(Color.White, 24).padding(vertical = 11.dp, horizontal = 10.dp))
+                Dial(a.count, a.step, i, { n -> acts.basket(d.basket.replace(i, a.with(n))) }, acts.saveBasket)
+            }
         }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 T(HealthConnectManager.mealName(d.meal), 23, weight = FontWeight.Bold, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp))
@@ -326,7 +330,6 @@ private fun DrFood(d: Dash, acts: Acts) {
                 T("entfernen", 16, Ink.copy(alpha = .75f), modifier = Modifier.tile(Color.Transparent, 12, "${a.base} entfernen") { acts.basket(d.basket.removeAt(i)) }.padding(horizontal = 14.dp, vertical = 8.dp))
             }
             MeasureRow(WHEEL_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
-            if (!d.simple) T("Zusammen ${n0(d.basket.kcal)}, ${d.afterText}", 17, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().tile(Color.White, 24).padding(vertical = 12.dp, horizontal = 10.dp))
         }
     }
 }

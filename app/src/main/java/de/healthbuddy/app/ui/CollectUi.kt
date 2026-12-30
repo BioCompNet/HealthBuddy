@@ -158,7 +158,7 @@ internal fun BasketCard(
                         Box(Modifier.size(40.dp).clip(CircleShape).background(look.soft), contentAlignment = Alignment.Center) { Text(dishEmoji(b.food.name), fontSize = 20.sp) }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(b.food.name, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            FitText(b.food.name, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2)
                             Text(
                                 "${b.food.kcal.roundToInt()} kcal" + if (b.food.proteinG >= 1) " · ${b.food.proteinG.roundToInt()} g Eiweiß" else "",
                                 fontSize = 11.5.sp, color = Soft,
@@ -262,7 +262,7 @@ private fun TidyRow(d: Dish, onForget: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(dishEmoji(d.food.name), fontSize = 20.sp)
-        Text(d.food.name, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+        FitText(d.food.name, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
         TextButton(onClick = onForget) { Text("Entfernen", color = Color(0xFFB3412E)) }
     }
 }

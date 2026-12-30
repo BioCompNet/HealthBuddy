@@ -265,7 +265,7 @@ private fun AnswerCard(m: ChatMessage, isLast: Boolean, onAsk: (String) -> Unit,
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     main.chips.forEach { chip ->
-                        Text(
+                        FitText(
                             chip.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0B6E5F), maxLines = 1,
                             modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFE3F7EF))
                                 .clickable(onClickLabel = chip.question) { onAsk(chip.question) }.padding(horizontal = 12.dp, vertical = 9.dp),

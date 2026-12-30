@@ -235,7 +235,7 @@ internal fun RecentNights(s: Skin, d: Dash, acts: Acts, count: Int = 3) {
 }
 
 @Composable
-private fun NightRow(s: Skin, d: Dash, n: SleepNight, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().height(44.dp).tile(Color.Transparent, 10, "Nacht ansehen", onClick), verticalAlignment = Alignment.CenterVertically) {
+private fun NightRow(s: Skin, d: Dash, n: SleepNight, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).tile(Color.Transparent, 10, "Nacht ansehen", onClick), verticalAlignment = Alignment.CenterVertically) {
     T(dayShort(n.date, d.today), 15.5, modifier = Modifier.width(98.dp), lines = 1)
     Box(Modifier.weight(1f).height(13.dp).clip(CircleShape).background(s.ink.copy(alpha = .1f))) { Box(Modifier.fillMaxWidth((n.asleepMin / 600f).coerceIn(.02f, 1f)).height(13.dp).clip(CircleShape).background(s.sleep)) }
     T("${hm(n.asleepMin)} h", 16, weight = FontWeight.Bold, modifier = Modifier.width(66.dp), align = TextAlign.End, lines = 1)
@@ -311,7 +311,7 @@ internal fun Extras(s: Skin, d: Dash, acts: Acts) = Column(verticalArrangement =
             WideButton("Etwas anderes", 44, s.radius * 2 / 3, if (s.dark) s.soft else s.ink.copy(alpha = .08f), s.ink, Modifier.weight(1f), null, 15, FontWeight.SemiBold, acts.otherStep)
         }
     }
-    Row(Modifier.fillMaxWidth().height(50.dp).tile(s.card, s.radius * .8f, "Was kann ich noch essen?", acts.ideas).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).tile(s.card, s.radius * .8f, "Was kann ich noch essen?", acts.ideas).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Ic(Icons.Rounded.Restaurant, 22, if (s.dark) s.food else s.ink); T("Was kann ich noch essen?", 16, modifier = Modifier.weight(1f).padding(horizontal = 10.dp), lines = 1); T("›", 18, s.mute)
     }
 }
@@ -352,7 +352,7 @@ internal fun MoreWays(s: Skin, d: Dash, acts: Acts) {
         "Von Hand" to acts.manualFood, "Meine Lebensmittel" to acts.ownFoods, "Speisekarte" to acts.menuPhoto, "Galerie" to acts.gallery, "Kühlschrank" to acts.fridge,
     )
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        list.forEach { (t, a) -> Box(Modifier.height(44.dp).tile(if (s.dark) s.soft else s.card, 22, t, a).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(t, 15.5, lines = 1) } }
+        list.forEach { (t, a) -> Box(Modifier.heightIn(min = 44.dp).tile(if (s.dark) s.soft else s.card, 22, t, a).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(t, 15.5, lines = 1) } }
     }
 }
 
@@ -494,7 +494,7 @@ private fun TrainingsPage(s: Skin, d: Dash, acts: Acts) {
             if (types.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (listOf<Pair<String?, String>>(null to "Alle ${all.size}") + types.map { it.key to "${it.key} ${it.value}" }).forEach { (k, t) ->
                     val on = k == only
-                    Box(Modifier.height(42.dp).tile(if (on) s.accent else s.card, 21, t) { only = k }.padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(t, 15.5, if (on) s.onAccent else s.ink, lines = 1) }
+                    Box(Modifier.heightIn(min = 42.dp).tile(if (on) s.accent else s.card, 21, t) { only = k }.padding(horizontal = 15.dp), contentAlignment = Alignment.Center) { T(t, 15.5, if (on) s.onAccent else s.ink, lines = 1) }
                 }
             }
             list.groupBy { monday(it.start.toLocalDate()) }.forEach { (w, l) ->

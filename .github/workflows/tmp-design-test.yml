@@ -21,7 +21,7 @@ jobs:
         id: seed
         run: |
           gh release download apk-latest -p test-seeder.apk && echo ok=1 >> "$GITHUB_OUTPUT" || echo ok=0 >> "$GITHUB_OUTPUT"
-          gh release download app -p HealthBuddy.apk
+          gh release download apk-latest -p HealthBuddy-debug-apk.zip && unzip -q -o HealthBuddy-debug-apk.zip
           echo "$SCRIPT" | base64 -d | gunzip > tools/emu/user_script.py
       - uses: actions/setup-java@v5
         if: steps.seed.outputs.ok == '0'

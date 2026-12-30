@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -155,7 +156,7 @@ private fun SleepHeader(r: SleepReport, onBack: () -> Unit) {
             drawCircle(Color(0xFFFFE8A3), radius = 26.dp.toPx(), center = c)
             drawCircle(SleepColors.NightTop, radius = 22.dp.toPx(), center = c + Offset(12.dp.toPx(), -7.dp.toPx()))
         }
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück", tint = Color.White) }
                 Text("Schlaf", color = Color.White, fontWeight = FontWeight.Bold, fontSize = sp(20f))
@@ -206,7 +207,8 @@ private fun ScoreRing(score: Int, word: String) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("$score", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = sp(52f))
-            Text("Schlafwert · $word", color = Color.White.copy(alpha = 0.8f), fontSize = sp(13f))
+            Text("Schlafwert", color = Color.White.copy(alpha = 0.8f), fontSize = sp(13f), lineHeight = sp(16f))
+            FitText(word, Modifier.padding(horizontal = 26.dp), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = sp(14f), lineHeight = sp(17f))
         }
     }
 }

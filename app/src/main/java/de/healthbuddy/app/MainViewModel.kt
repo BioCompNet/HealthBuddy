@@ -978,7 +978,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         saidDay = said
         saidMeal = said?.let { de.healthbuddy.app.food.EntryDay.saidMeal(text) }
         // auf der Essensseite wechselt sie gleich mit; schon Gesammeltes bleibt, wo es ist
-        if (said != null && collecting && basket.isEmpty) chooseDay(said)
+        // Sport gehört nicht zum Essen: „gestern 1 Stunde Schwimmen“ lässt die Seite bei ihrem Tag
+        if (said != null && collecting && basket.isEmpty && de.healthbuddy.app.sport.SportSpeech.detect(text) == null) chooseDay(said)
         // „Frühstück wie gestern“: ohne KI, zum Bestätigen im gleichen Dialog
         de.healthbuddy.app.food.Yesterday.request(text)?.let { ask ->
             val m = ask.meal ?: pendingMealType ?: HealthConnectManager.guessMealType()
@@ -995,7 +996,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         de.healthbuddy.app.food.Recipes.match(text, recipes)?.let { (r, n) ->
             val t = r.template(n)
             analysis = Analysis.Result(
-                FoodAnalysis(true, t.name, listOf(de.healthbuddy.app.ai.FoodItem(t.name, 0.0, t.kcal, t.proteinG, t.carbsG, t.fatG, ref = "Rezept")), "Dein Rezept „${r.name}“"),
+                FoodAnalysis(true, t.name, listOf(de.healthbuddy.app.ai.FoodItem(t.name, 0.0, t.kcal, t.proteinG, t.carbsG, t.fatG, ref = de.healthbuddy.app.food.Recipes.REF, sugarG = t.sugarG)), "Dein Rezept „${r.name}“"),
                 fromVoice, null,
             )
             return

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -147,9 +148,9 @@ private val DARK_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.COCKPIT)
 @Composable
 private fun CkHome(d: Dash, acts: Acts, go: (Int) -> Unit) = Page(Bg, gap = 10, bottom = {
     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Box(Modifier.weight(2f).height(70.dp).tile(Lime, 20, "Essen eintragen") { acts.eat(HealthConnectManager.guessMealType()) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 31, Bg, label = "Essen eintragen") }
+        Box(Modifier.weight(2f).heightIn(min = 70.dp).tile(Lime, 20, "Essen eintragen") { acts.eat(HealthConnectManager.guessMealType()) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 31, Bg, label = "Essen eintragen") }
         listOf(Triple(Icons.Rounded.Mic, "Sagen", acts.speak), Triple(Icons.Rounded.QrCodeScanner, "Scannen", acts.scan), Triple(Icons.Rounded.PhotoCamera, "Foto", acts.camera)).forEach { (ic, t, a) ->
-            Box(Modifier.weight(1f).height(70.dp).tile(Btn, 20, t, a), contentAlignment = Alignment.Center) { Ic(ic, 31, label = t) }
+            Box(Modifier.weight(1f).heightIn(min = 70.dp).tile(Btn, 20, t, a), contentAlignment = Alignment.Center) { Ic(ic, 31, label = t) }
         }
     }
 }) {
@@ -191,7 +192,7 @@ private fun CkHome(d: Dash, acts: Acts, go: (Int) -> Unit) = Page(Bg, gap = 10, 
 
 @Composable
 private fun RowScope.Slim(text: String, onClick: () -> Unit, end: @Composable () -> Unit) =
-    Row(Modifier.weight(1f).height(44.dp).tile(Card, 14, text, onClick).padding(start = 15.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) { T(text, 15, modifier = Modifier.weight(1f), lines = 1); end() }
+    Row(Modifier.weight(1f).heightIn(min = 44.dp).tile(Card, 14, text, onClick).padding(start = 15.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) { T(text, 15, modifier = Modifier.weight(1f), lines = 1); end() }
 
 @Composable
 private fun RowScope.Tile(title: String, value: String, sub: String, color: Color, spark: List<Double>, onClick: () -> Unit) =
@@ -304,7 +305,7 @@ private fun CkFood(d: Dash, acts: Acts) {
             }
             RowOf(9) {
                 listOf("Foto" to acts.camera, "Scan" to acts.scan, "Rezept" to acts.recipes, "Alle" to acts.allDishes).forEach { (t, a) ->
-                    Box(Modifier.weight(1f).height(48.dp).tile(Btn, 14, t, a), contentAlignment = Alignment.Center) { T(t, 16) }
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp).tile(Btn, 14, t, a), contentAlignment = Alignment.Center) { T(t, 16) }
                 }
             }
             MoreWays(DARK_SKIN, d, acts)
@@ -317,7 +318,7 @@ private fun CkFood(d: Dash, acts: Acts) {
                 }
                 items.forEachIndexed { n, it ->
                     val a = remember(it) { Amounts(it.food) }
-                    Row(Modifier.fillMaxWidth().height(50.dp).tile(if (n == i) Color(0xFF1D2A10) else Color.Transparent, 10, "Menge ändern") { sel = n; typed = "" }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).tile(if (n == i) Color(0xFF1D2A10) else Color.Transparent, 10, "Menge ändern") { sel = n; typed = "" }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         T(a.base, 17.5, modifier = Modifier.weight(1f), lines = 1)
                         T(a.text, 17, if (n == i) Lime else Color.White, modifier = Modifier.width(88.dp), align = TextAlign.End, lines = 1)
                         if (!d.simple) { T(n0(it.food.kcal), 17, modifier = Modifier.width(52.dp), align = TextAlign.End); T(d.gram(it.food.proteinG), 17, Orange, modifier = Modifier.width(56.dp), align = TextAlign.End) }
@@ -333,13 +334,13 @@ private fun CkFood(d: Dash, acts: Acts) {
             if (amount != null) {
                 MeasureRow(DARK_SKIN, rememberMeasures(d, i, amount)) { typed = ""; acts.basket(d.basket.replace(i, it)) }
                 RowOf(9) {
-                    amount.quick.forEach { q -> Box(Modifier.weight(1f).height(42.dp).tile(Btn, 14, "Menge $q") { typed = ""; set(q) }, contentAlignment = Alignment.Center) { T(n1(q).removeSuffix(",0"), 17) } }
-                    Box(Modifier.weight(1f).height(42.dp).tile(Btn, 14, "${amount.base} entfernen") { typed = ""; acts.basket(d.basket.removeAt(i)) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Close, 22, Orange, label = "Entfernen") }
+                    amount.quick.forEach { q -> Box(Modifier.weight(1f).heightIn(min = 42.dp).tile(Btn, 14, "Menge $q") { typed = ""; set(q) }, contentAlignment = Alignment.Center) { T(n1(q).removeSuffix(",0"), 17) } }
+                    Box(Modifier.weight(1f).heightIn(min = 42.dp).tile(Btn, 14, "${amount.base} entfernen") { typed = ""; acts.basket(d.basket.removeAt(i)) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Close, 22, Orange, label = "Entfernen") }
                 }
                 listOf("123", "456", "789", ",0<").forEach { r ->
                     RowOf(9) { r.forEach { k ->
                         val v = if (k == '<') "" else "$k"
-                        Box(Modifier.weight(1f).height(54.dp).tile(Card, 16, if (k == '<') "Löschen" else v) { key(v) }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).heightIn(min = 54.dp).tile(Card, 16, if (k == '<') "Löschen" else v) { key(v) }, contentAlignment = Alignment.Center) {
                             if (k == '<') Ic(Icons.AutoMirrored.Rounded.Backspace, 26, label = "Löschen") else T(v, 26)
                         }
                     } }
@@ -432,7 +433,7 @@ private fun CkSport(d: Dash, acts: Acts) = Page(Bg, bottom = { WideButton("Train
         val z = d.zoneMinutes(w)
         if (z.isNotEmpty()) C(label = "Training im Einzelnen", onClick = { acts.session(w) }) {
             val names = listOf("leicht", "locker", "zügig", "hart", "Maximum"); val cols = listOf(Cyan, Lime, Color(0xFFFFD23F), Orange, Color(0xFFFF4D6D))
-            (4 downTo 0).forEach { n -> Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            (4 downTo 0).forEach { n -> Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("${n + 1}", 16.5, cols[n], FontWeight.Bold, Modifier.width(22.dp)); T(names[n], 16.5, modifier = Modifier.width(88.dp), lines = 1)
                 Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(Btn)) { Box(Modifier.fillMaxWidth(z[n] / z.max().coerceAtLeast(1).toFloat()).height(14.dp).clip(RoundedCornerShape(4.dp)).background(cols[n])) }
                 T("${z[n]} min", 16, modifier = Modifier.width(62.dp), align = TextAlign.End)
@@ -514,7 +515,7 @@ private fun CkWeek(d: Dash, acts: Acts, onHome: () -> Unit) {
     Page(Bg, bottom = {
         RowOf(8) { listOf("Woche", "Monat", "Alles").forEachIndexed { n, t ->
             val on = (n == 1) == month && n < 2
-            Box(Modifier.weight(1f).height(52.dp).tile(if (on) Lime else Btn, 14, t) { if (n == 2) acts.tab(1, null) else month = n == 1 }, contentAlignment = Alignment.Center) { T(t, 16.5, if (on) Bg else Color.White, FontWeight.Bold) }
+            Box(Modifier.weight(1f).heightIn(min = 52.dp).tile(if (on) Lime else Btn, 14, t) { if (n == 2) acts.tab(1, null) else month = n == 1 }, contentAlignment = Alignment.Center) { T(t, 16.5, if (on) Bg else Color.White, FontWeight.Bold) }
         } }
     }) {
         Hd(if (month) "4 Wochen" else "Woche", if (month) "Schnitt je Tag" else "${d.last7.first().dayOfMonth}. bis ${dayMonth(d.today)}", onHome)
@@ -522,7 +523,7 @@ private fun CkWeek(d: Dash, acts: Acts, onHome: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { Box(Modifier.width(if (month) 50.dp else 34.dp)); listOf("kcal", "Eiweiß", "Schlaf", "Sport", "kg").forEach { T(it, 14, Mute, modifier = Modifier.weight(1f), align = TextAlign.Center) } }
             rows.forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(r.label, 15.5, if (r.now) Lime else Color.White, FontWeight.Bold, Modifier.width(if (month) 50.dp else 34.dp), lines = 1)
-                r.cells.forEach { (t, c, day) -> Box(Modifier.weight(1f).height(50.dp).tile(c, 9, "Tag ansehen", if (month) null else ({ acts.dayInfo(day) })), contentAlignment = Alignment.Center) { T(t, 15.5, weight = FontWeight.Bold, lines = 1) } }
+                r.cells.forEach { (t, c, day) -> Box(Modifier.weight(1f).heightIn(min = 50.dp).tile(c, 9, "Tag ansehen", if (month) null else ({ acts.dayInfo(day) })), contentAlignment = Alignment.Center) { T(t, 15.5, weight = FontWeight.Bold, lines = 1) } }
             } }
         }
         RowOf {
@@ -572,7 +573,7 @@ private fun CkTech(d: Dash, acts: Acts, onHome: () -> Unit) = Page(Bg) {
         T("Wer rechnet?", 15, Mute, modifier = Modifier.padding(bottom = 9.dp))
         RowOf(8) { listOf(Triple(AiProvider.AUTO, "Auto", "wählt selbst"), Triple(AiProvider.NANO, "Handy", "ohne Netz"), Triple(AiProvider.GROQ, "Groq", "schnell"), Triple(AiProvider.CLOUD, "Gemini", "genauer")).forEach { (p, t, s) ->
             val on = p == d.provider
-            Column(Modifier.weight(1f).height(68.dp).tile(if (on) Lime else Btn, 14, t) { acts.provider(p) }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { T(t, 16.5, if (on) Bg else Color.White, FontWeight.Bold, lines = 1); T(s, 12, if (on) Bg else Color.White, FontWeight.Medium, lines = 1) }
+            Column(Modifier.weight(1f).heightIn(min = 68.dp).tile(if (on) Lime else Btn, 14, t) { acts.provider(p) }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { T(t, 16.5, if (on) Bg else Color.White, FontWeight.Bold, lines = 1); T(s, 12, if (on) Bg else Color.White, FontWeight.Medium, lines = 1) }
         } }
     }
     C {
@@ -587,7 +588,7 @@ private fun CkTech(d: Dash, acts: Acts, onHome: () -> Unit) = Page(Bg) {
 private fun usd(v: Double) = String.format(java.util.Locale.GERMANY, "%.2f", v)
 
 @Composable
-private fun Switch(t: String, s: String, on: Boolean, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().height(58.dp).tile(Color.Transparent, 12, t, onClick), verticalAlignment = Alignment.CenterVertically) {
+private fun Switch(t: String, s: String, on: Boolean, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).tile(Color.Transparent, 12, t, onClick), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { T(t, 17.5, weight = FontWeight.Bold); T(s, 15, Mute) }
     Toggle(on, Lime, Bar, Bg)
 }

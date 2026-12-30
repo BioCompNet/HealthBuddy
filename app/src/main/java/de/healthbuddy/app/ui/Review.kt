@@ -76,7 +76,7 @@ internal fun ReviewCard(items: List<FoodEntry>, onOk: (FoodEntry) -> Unit, onEdi
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(f.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            FitText(f.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
                             Text(
                                 "${de.healthbuddy.app.HealthConnectManager.mealName(f.mealType)} · ${f.kcal.roundToInt()} kcal",
                                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,

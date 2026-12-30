@@ -98,11 +98,19 @@ internal fun DesignText(font: FontFamily, color: Color, content: @Composable () 
 internal fun T(
     text: String, size: Number = 16, color: Color = LocalTextStyle.current.color, weight: FontWeight = FontWeight.SemiBold, modifier: Modifier = Modifier,
     align: TextAlign? = null, lines: Int = Int.MAX_VALUE, line: Number? = null, strike: Boolean = false,
-) = Text(
-    text, modifier, color = color, fontSize = size.toFloat().sp, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis,
-    lineHeight = (line ?: (size.toFloat() * 1.24f)).toFloat().sp,
-    textDecoration = if (strike) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
-)
+) {
+    val high = (line ?: (size.toFloat() * 1.24f)).toFloat().sp; val deco = if (strike) androidx.compose.ui.text.style.TextDecoration.LineThrough else null
+    if (lines == Int.MAX_VALUE) Text(text, modifier, color = color, fontSize = size.toFloat().sp, fontWeight = weight, textAlign = align, lineHeight = high, textDecoration = deco)
+    // Zu lang für den Platz: erst kleiner werden, dann erst „…“
+    else BasicText(
+        text, modifier, maxLines = lines, overflow = TextOverflow.Ellipsis, autoSize = de.healthbuddy.app.ui.fitSizes(size.toFloat()),
+        style = LocalTextStyle.current.merge(color = color, fontSize = size.toFloat().sp, fontWeight = weight, textAlign = align ?: TextAlign.Unspecified, lineHeight = high, textDecoration = deco),
+    )
+}
+
+/** Feste Höhen in Kacheln wachsen mit der Systemschrift, sonst schneiden sie den Text ab. */
+@Composable
+internal fun Number.tall(): Dp = (toFloat() * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).dp
 
 /** Große Zahl, die nie umbricht: wird bei wenig Platz oder großer Systemschrift kleiner. */
 @Composable
@@ -251,6 +259,7 @@ internal fun Bars(
     onClick: ((Int) -> Unit)? = null,
 ) {
     val max = maxOf(values.maxOf { it ?: 0.0 }, goal ?: 0.0, 1e-6)
+    val under = 18.tall()
     Box(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.Bottom) {
             values.forEachIndexed { i, v ->
@@ -260,11 +269,11 @@ internal fun Bars(
                 ) {
                     top?.get(i)?.takeIf { it.isNotEmpty() }?.let { T(it, labelSize, textColor, lines = 1, modifier = Modifier.padding(bottom = 3.dp)) }
                     Box(Modifier.fillMaxWidth().height(((v ?: 0.0) / max * height).coerceAtLeast(3.0).dp).clip(RoundedCornerShape(minOf(radius, ((v ?: 0.0) / max * height / 2).toInt() + 1).dp)).background(if (i == hi) hiColor else color))
-                    T(labels[i], labelSize, textColor, lines = 1, line = 16, modifier = Modifier.padding(top = 4.dp).height(18.dp))
+                    T(labels[i], labelSize, textColor, lines = 1, line = 16, modifier = Modifier.padding(top = 4.dp).height(under))
                 }
             }
         }
-        if (goal != null) Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().offset(y = (-22 - goal / max * height).dp).height(2.dp)) {
+        if (goal != null) Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().offset(y = -under - (4 + goal / max * height).dp).height(2.dp)) {
             drawLine(goalColor, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())))
         }
     }

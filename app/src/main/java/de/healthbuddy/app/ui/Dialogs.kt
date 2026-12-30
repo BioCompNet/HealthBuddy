@@ -544,13 +544,13 @@ private fun FoodSuggestions(
                 ) { Text(icon, fontSize = 17.sp) }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text(sub, fontSize = 11.5.sp, color = Color(0xFF8A5A3C), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    FitText(title, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, maxLines = 1)
+                    FitText(sub, fontSize = 11.5.sp, color = Color(0xFF8A5A3C), maxLines = 1)
                 }
                 // Eiweiß der üblichen Portion mit Ampel, damit man schon beim Aussuchen sieht, was viel bringt
                 if (protein > 0) Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
                     ProteinPill(kcal, protein, dark = false)
-                    Text("🥚 ${protein.roundToInt()} g$per", fontSize = 11.sp, color = Color(0xFF8A5A3C), maxLines = 1)
+                    FitText("🥚 ${protein.roundToInt()} g$per", fontSize = 11.sp, color = Color(0xFF8A5A3C), maxLines = 1)
                 }
             }
         }
@@ -656,7 +656,10 @@ private fun GramField(count: Double, unit: String, onCount: (Double) -> Unit) {
     var text by remember { mutableStateOf(count.roundToInt().toString()) }
     // Von außen geändert (− / +): neue Zahl zeigen; ein leeres Feld bleibt leer
     val shown = if ((text.toIntOrNull() ?: 0) == count.roundToInt()) text else count.roundToInt().toString()
-    val width = with(androidx.compose.ui.platform.LocalDensity.current) { (12.5f * shown.length.coerceAtLeast(1) + 3f).sp.toDp() }
+    // Breite wirklich messen: große Schrift wächst nicht gleichmäßig, geschätzt verschwand die Zahl
+    val style = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val width = with(androidx.compose.ui.platform.LocalDensity.current) { measurer.measure("0".repeat(shown.length.coerceAtLeast(1)), style).size.width.toDp() + 4.dp }
     androidx.compose.foundation.text.BasicTextField(
         shown,
         { v ->
@@ -667,7 +670,7 @@ private fun GramField(count: Double, unit: String, onCount: (Double) -> Unit) {
             }
         },
         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3B2418), textAlign = androidx.compose.ui.text.style.TextAlign.End),
+        textStyle = style,
         decorationBox = { inner ->
             Row(
                 Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 7.dp),

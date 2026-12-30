@@ -374,9 +374,10 @@ private fun Nutrients(r: Recipe) {
     list.chunked(2).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             row.forEach { (t, v) ->
-                Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 9.dp)) {
-                    Text(t, fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                    Text(v, fontSize = 12.5.sp, maxLines = 1, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                // Name über dem Wert: nebeneinander fehlte „Kohlenhydrate“ bei großer Schrift
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 7.dp)) {
+                    FitText(t, fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+                    FitText(v, fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
             if (row.size == 1) Spacer(Modifier.weight(1f))

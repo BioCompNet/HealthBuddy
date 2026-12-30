@@ -33,6 +33,11 @@
             android:gravity="center"
             android:text="🎤 Sprechen"
             android:textColor="#FFFFFFFF"
+            android:maxLines="1"
+            android:autoSizeMaxTextSize="15sp"
+            android:autoSizeMinTextSize="9sp"
+            android:autoSizeTextType="uniform"
+            android:paddingHorizontal="4dp"
             android:textSize="15sp" />
 
         <TextView
@@ -45,6 +50,11 @@
             android:gravity="center"
             android:text="📷 Foto"
             android:textColor="#FFFFFFFF"
+            android:maxLines="1"
+            android:autoSizeMaxTextSize="15sp"
+            android:autoSizeMinTextSize="9sp"
+            android:autoSizeTextType="uniform"
+            android:paddingHorizontal="4dp"
             android:textSize="15sp" />
     </LinearLayout>
 </LinearLayout>

@@ -35,7 +35,7 @@ import de.healthbuddy.app.MainViewModel
 
 /** Ganze Seite für Schlaf oder Sport, mit Laden, „noch keine Daten“ und Hinweis auf fehlende Rechte. */
 @Composable
-fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit) {
+fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit, photoCamera: () -> Unit = {}, photoGallery: () -> Unit = {}) {
     val close = { vm.back() }
     val window: (InfoWindow) -> Unit = { vm.window = it }
     if (which.startsWith("news")) {
@@ -100,7 +100,7 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit)
             return
         }
         "photos" -> {
-            PhotoCompareContent(photoItems(vm), onDelete = { id -> vm.photos.firstOrNull { it.id == id }?.let(vm::deleteProgressPhoto) }, onBack = close)
+            PhotoCompareContent(photoItems(vm), onDelete = { id -> vm.photos.firstOrNull { it.id == id }?.let(vm::deleteProgressPhoto) }, onBack = close, onCamera = photoCamera, onGallery = photoGallery)
             return
         }
     }

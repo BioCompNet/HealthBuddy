@@ -285,7 +285,7 @@ private fun BedPage(d: Dash, acts: Acts) {
             val span = (((d.plan.bedMin - from + d.plan.nightMin + 120).coerceAtLeast(300) + 179) / 180 * 180).toFloat()
             fun x(min: Int) = ((((min - from) % 1440) + 1440) % 1440).let { if (it > 1200) it - 1440 else it } / span
             d.last7.forEach { day -> val night = d.night(day)
-                Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) { T(day.short, 15, weight = FontWeight.Bold, modifier = Modifier.width(34.dp))
+                Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) { T(day.short, 15, weight = FontWeight.Bold, modifier = Modifier.width(34.dp))
                     Canvas(Modifier.weight(1f).height(26.dp)) {
                         val r = CornerRadius(9.dp.toPx())
                         drawRoundRect(Blue.copy(alpha = .4f), Offset(x(d.plan.bedMin) * size.width, 1.dp.toPx()), Size(d.plan.nightMin / span * size.width, size.height - 2.dp.toPx()), r, Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))

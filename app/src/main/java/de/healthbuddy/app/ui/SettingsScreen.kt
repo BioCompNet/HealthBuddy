@@ -295,17 +295,17 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                 OutlinedTextField(target, { target = it; saved = false }, label = { Text("Zielgewicht (kg)") }, keyboardOptions = numberKeyboard, modifier = Modifier.fillMaxWidth().focusRequester(targetFocus))
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(stepGoal, { stepGoal = it; saved = false }, label = { Text("Schritte") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                    OutlinedTextField(activeGoal, { activeGoal = it; saved = false }, label = { Text("Aktiv kcal") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                    OutlinedTextField(sleepGoal, { sleepGoal = it; saved = false }, label = { Text("Schlaf h") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(stepGoal, { stepGoal = it; saved = false }, label = { FitText("Schritte", fontSize = 13.sp) }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(activeGoal, { activeGoal = it; saved = false }, label = { FitText("Aktiv kcal", fontSize = 13.sp) }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(sleepGoal, { sleepGoal = it; saved = false }, label = { FitText("Schlaf h", fontSize = 13.sp) }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    OutlinedTextField(proteinGoal, { proteinGoal = it; saved = false }, label = { Text("Eiweiß g/Tag") }, placeholder = { Text("auto") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                    OutlinedTextField(strengthGoal, { strengthGoal = it; saved = false }, label = { Text("Kraft pro Woche") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
-                    OutlinedTextField(endurance, { endurance = it; saved = false }, label = { Text("Ausdauer min/Wo") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(proteinGoal, { proteinGoal = it; saved = false }, label = { FitText("Eiweiß g", fontSize = 13.sp) }, placeholder = { Text("auto") }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(strengthGoal, { strengthGoal = it; saved = false }, label = { FitText("Kraft-Tage", fontSize = 13.sp) }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
+                    OutlinedTextField(endurance, { endurance = it; saved = false }, label = { FitText("Ausdauer min", fontSize = 13.sp) }, keyboardOptions = numberKeyboard, modifier = Modifier.weight(1f))
                 }
                 Text(
-                    if (p.direction == de.healthbuddy.app.goal.GoalDirection.GAIN) "Eiweiß leer lassen = Wert aus dem Fragebogen. Krafttraining sorgt dafür, dass du Muskeln statt Fett aufbaust."
+                    "Eiweiß gilt pro Tag, Kraft-Tage und Ausdauer pro Woche. " + if (p.direction == de.healthbuddy.app.goal.GoalDirection.GAIN) "Eiweiß leer lassen = Wert aus dem Fragebogen. Krafttraining sorgt dafür, dass du Muskeln statt Fett aufbaust."
                     else "Eiweiß leer lassen = Wert aus dem Fragebogen. Viel Eiweiß und Krafttraining schützen im Defizit die Muskeln.",
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -726,7 +726,7 @@ internal fun HealthDataCard(
                     Text(s.emoji, fontSize = 16.sp, modifier = Modifier.width(28.dp))
                     Column(Modifier.weight(1f)) {
                         Text(s.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        if (s.latest != null && (s.count ?: 0) > 0) Text("zuletzt ${s.latest}", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        if (s.latest != null && (s.count ?: 0) > 0) FitText("zuletzt ${s.latest}", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                     val (txt, col) = when {
                         s.count == null -> "kein Zugriff" to Color(0xFFB0A8C0)
@@ -767,7 +767,7 @@ internal fun ThemePicker(selected: ThemeChoice, onPick: (ThemeChoice) -> Unit) {
                                 Box(Modifier.size(22.dp).clip(CircleShape).background(c).border(2.dp, Color.White, CircleShape))
                             }
                         }
-                        Text(t.label + if (sel) " ✓" else "", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                        FitText(t.label + if (sel) " ✓" else "", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                         Text(t.hint, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 14.sp)
                     }
                 }

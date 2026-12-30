@@ -44,6 +44,9 @@ data class Recipe(
 }
 
 object Recipes {
+    /** Herkunft der Werte: eigenes Rezept. */
+    const val REF = "Rezept"
+
     fun toJson(list: List<Recipe>): String = JSONArray(
         list.map { r ->
             JSONObject().put("id", r.id).put("name", r.name).put("portions", r.portions).put("emoji", r.emoji).put(

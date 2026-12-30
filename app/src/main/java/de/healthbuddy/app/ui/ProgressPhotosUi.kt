@@ -87,15 +87,21 @@ internal fun ProgressPhotoCard(photos: List<PhotoItem>, today: LocalDate, onCame
             }
         }
         Text("🔒 Bleibt nur in der App (nicht in Google Fotos)", fontSize = 11.sp, color = PageSoft, modifier = Modifier.padding(top = 6.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onCamera, modifier = Modifier.weight(1f)) { Text("📷 Foto machen", maxLines = 1) }
-            OutlinedButton(onClick = onGallery, modifier = Modifier.weight(1f)) { Text("🖼️ Aus Galerie", maxLines = 1) }
-        }
+        AddPhoto(onCamera, onGallery)
         if (photos.isNotEmpty()) TextButton(onClick = onCompare, modifier = Modifier.fillMaxWidth()) {
             Text(if (photos.size >= 2) "Alle Fotos vergleichen ›" else "Foto ansehen oder löschen ›")
         }
     }
 }
+
+/** Foto machen oder auswählen; bei großer Schrift untereinander, damit nichts abgeschnitten ist. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AddPhoto(onCamera: () -> Unit, onGallery: () -> Unit) =
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCamera, modifier = Modifier.weight(1f)) { FitText("📷 Foto machen", maxLines = 1) }
+        OutlinedButton(onClick = onGallery, modifier = Modifier.weight(1f)) { FitText("🖼️ Aus Galerie", maxLines = 1) }
+    }
 
 @Composable
 private fun PhotoTile(p: PhotoItem, modifier: Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null) {
@@ -116,15 +122,22 @@ private fun PhotoTile(p: PhotoItem, modifier: Modifier, selected: Boolean = fals
 
 /** Vergleich nebeneinander; unten alle Fotos zum Auswählen (links / rechts). */
 @Composable
-internal fun PhotoCompareContent(photos: List<PhotoItem>, onDelete: (String) -> Unit, onBack: () -> Unit) {
+internal fun PhotoCompareContent(photos: List<PhotoItem>, onDelete: (String) -> Unit, onBack: () -> Unit, onCamera: () -> Unit = {}, onGallery: () -> Unit = {}) {
     var left by remember(photos.size) { mutableStateOf(photos.firstOrNull()?.id) }
     var right by remember(photos.size) { mutableStateOf(photos.lastOrNull()?.id) }
     var pickLeft by remember { mutableStateOf(false) }
     val a = photos.firstOrNull { it.id == left }
     val b = photos.firstOrNull { it.id == right }
-    FeaturePage("Vorher · Nachher", if (photos.size == 1) "1 Foto" else "${photos.size} Fotos", PhotoTop, PhotoBottom, onBack) {
+    FeaturePage("Vorher · Nachher", if (photos.isEmpty()) "Noch keine Fotos" else if (photos.size == 1) "1 Foto" else "${photos.size} Fotos", PhotoTop, PhotoBottom, onBack) {
         if (a == null || b == null) {
-            PageCard { Text("Noch keine Fotos.", color = PageSoft) }
+            PageCard("Dein erstes Foto", "📸") {
+                Text(
+                    "Einmal im Monat ein Foto: gleiche Stelle, gleiches Licht, morgens. Nebeneinander siehst du Veränderungen, die die Waage nicht zeigt.",
+                    fontSize = 14.sp, lineHeight = 19.sp, color = PageInk,
+                )
+                AddPhoto(onCamera, onGallery)
+                Text("🔒 Bleibt nur in der App (nicht in Google Fotos)", fontSize = 12.sp, color = PageSoft, modifier = Modifier.padding(top = 8.dp))
+            }
             return@FeaturePage
         }
         // mit einem einzigen Foto gibt es nichts zu vergleichen, nur ansehen und löschen
@@ -156,6 +169,7 @@ internal fun PhotoCompareContent(photos: List<PhotoItem>, onDelete: (String) -> 
                 Text("Markiertes Foto löschen", color = Color(0xFFB0475E), fontSize = 12.sp)
             }
         }
+        PageCard("Neues Foto", "📸") { AddPhoto(onCamera, onGallery) }
         PageCard(tint = Color(0xFFFFF1F5)) {
             Text(
                 "Tipp: Gleiche Stelle, gleiches Licht, morgens vor dem Frühstück, entspannte Haltung. Dann zeigt der Vergleich echte Veränderung.",

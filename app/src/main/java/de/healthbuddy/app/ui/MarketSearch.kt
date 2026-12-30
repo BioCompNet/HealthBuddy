@@ -202,23 +202,23 @@ private fun ProductRow(p: Product, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(p.name, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, maxLines = 2, lineHeight = 18.sp, overflow = TextOverflow.Ellipsis)
+            FitText(p.name, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, maxLines = 2, lineHeight = 18.sp)
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 p.shops.forEach { ShopTag(it) }
-                Text(
+                FitText(
                     listOfNotNull(
                         // je 100 g wie bei den allgemeinen Treffern darüber; vorne, damit es nie abgeschnitten wird
                         "${p.kcal.roundToInt()} kcal",
                         p.brand.takeIf { b -> b.isNotBlank() && b !in p.shops },
                         p.packG.takeIf { it > 0 }?.let { "${it.roundToInt()} ${p.unit}" },
                     ).joinToString(" · "),
-                    fontSize = 11.5.sp, color = Brown, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 11.5.sp, color = Brown, maxLines = 1,
                 )
             }
         }
         if (p.proteinG * g / 100 >= 0.5) Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
             ProteinPill(p.kcal * g / 100, p.proteinG * g / 100, dark = false)
-            Text("🥚 ${(p.proteinG * g / 100).roundToInt()} g je ${g.roundToInt()} ${p.unit}", fontSize = 11.sp, color = Brown, maxLines = 1)
+            FitText("🥚 ${(p.proteinG * g / 100).roundToInt()} g je ${g.roundToInt()} ${p.unit}", fontSize = 11.sp, color = Brown, maxLines = 1)
         }
     }
 }

@@ -186,7 +186,7 @@ internal fun <E> Chips(all: List<E>, on: Set<E>, name: (E) -> String, color: Col
 internal fun Steps5(value: Int?, color: Color, label: String, onSet: (Int?) -> Unit) {
     val look = LocalMind.current
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        (1..5).forEach { n -> Box(Modifier.weight(1f).height(44.dp).tile(Color.Transparent, 9, "$label $n von 5") { onSet(if (value == n) null else n) }.semantics { contentDescription = "$label $n von 5" }, contentAlignment = Alignment.Center) {
+        (1..5).forEach { n -> Box(Modifier.weight(1f).heightIn(min = 44.dp).tile(Color.Transparent, 9, "$label $n von 5") { onSet(if (value == n) null else n) }.semantics { contentDescription = "$label $n von 5" }, contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxWidth().height(24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).background(if (n <= (value ?: 0)) color else look.soft()))
         } }
     }
