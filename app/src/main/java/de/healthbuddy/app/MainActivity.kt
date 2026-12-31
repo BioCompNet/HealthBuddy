@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        de.healthbuddy.app.trainer.RunLive.restore(this)
 
         if (savedInstanceState == null) {
             val asked = actionFor(intent)
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
             // wer über Widget oder Teilen kommt, will erst eintragen: dann erscheint es beim nächsten normalen Öffnen
             if (asked == null) vm.offerNews()
         }
+        if (savedInstanceState == null) openRun(intent)
         if (vm.prefs.watchPhotos) PhotoWatchWorker.schedule(this)
 
         de.healthbuddy.app.ui.AppTheme.choice =
@@ -189,7 +191,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        openRun(intent)
         actionFor(intent)?.let { startAction = it }
+    }
+
+    /** Aus der Anzeige des laufenden Laufs direkt auf seine Seite. */
+    private fun openRun(intent: Intent?) {
+        if (intent?.action == ACTION_RUN && de.healthbuddy.app.trainer.RunLive.run != null) vm.openDetail(de.healthbuddy.app.ui.pageFor("runlive"))
     }
 
     override fun onResume() {
@@ -221,6 +229,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_VOICE_FOOD = "de.healthbuddy.app.VOICE_FOOD"
+        const val ACTION_RUN = "de.healthbuddy.app.RUN"
         const val ACTION_PHOTO_FOOD = "de.healthbuddy.app.PHOTO_FOOD"
         const val ACTION_ANALYZE_PHOTO = "de.healthbuddy.app.ANALYZE_PHOTO"
         const val HEALTH_CONNECT_PACKAGE = "com.google.android.apps.healthdata"

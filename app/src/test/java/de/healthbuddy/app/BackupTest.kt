@@ -118,6 +118,13 @@ class BackupTest {
         assertEquals(setOf("apfel=150.0", "ei=60.0"), merge("custom_pieces", "apfel=150.0", "apfel=120.0;ei=60.0").split(';').toSet())
     }
 
+    @Test fun trainer_kommt_mit_und_behaelt_alle_laeufe() {
+        fun log(start: Long) = de.healthbuddy.app.trainer.RunLog(start, de.healthbuddy.app.trainer.RunGoal.START, 0, 480_000, true)
+        val s = de.healthbuddy.app.trainer.TrainerState(run = de.healthbuddy.app.trainer.RunGoal.START, runs = listOf(log(1_000)))
+        val both = de.healthbuddy.app.trainer.TrainerState.fromJson(merge("trainer", s.toJson(), s.copy(runs = listOf(log(1_000), log(99_000_000))).toJson()))
+        assertEquals(listOf(1_000L, 99_000_000L), both.runs.map { it.start })
+    }
+
     @Test fun rueckmeldung_nennt_zahlen() {
         assertEquals("1 Essens-Eintrag, 1 Training, 1 Gewicht, 6 Körpermessungen, 0 Fotos.", BackupText.counts(data, 6, 0))
         assertEquals("Essen, Sport und Gewicht waren schon vollständig da.", BackupText.imported(HealthData(), 3))
