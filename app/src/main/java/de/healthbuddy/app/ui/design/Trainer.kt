@@ -706,7 +706,7 @@ private fun SwimCard(d: Dash, acts: Acts) {
     MindFrame("Merkzettel", WaterTint, acts.back, buttons = {
         MindButton(Icons.Rounded.Print, "Drucken") { acts.trainer.print("Schwimmen ${p.meters} m", cardHtml(p, s.pool)) }
         MindButton(Icons.Rounded.Share, "Teilen") { acts.share(cardText(p, s.pool)) }
-    }, bottom = { MainButton("Fertig geschwommen") { acts.open("swimdone") } }) {
+    }, bottom = { MainButton("Fertig geschwommen") { acts.back(); acts.open("swimdone") } }) {
         p.sets.forEach { x -> val c = x.kind.color()
             Row(Modifier.fillMaxWidth().heightIn(min = 104.dp).tile(if (look.s.dark) c.copy(alpha = .3f) else c, 26, x.label, x.drill?.let { { acts.open("swimdrill:${it.name}") } }).padding(horizontal = 18.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Big(x.size.removeSuffix(" m"), 50, weight = FontWeight.Bold); T(x.label, 23, weight = FontWeight.Medium, lines = 1) }
