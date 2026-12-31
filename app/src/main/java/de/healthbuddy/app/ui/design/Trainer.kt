@@ -137,6 +137,7 @@ import de.healthbuddy.app.trainer.TrainerWeek
 import de.healthbuddy.app.trainer.knownDays
 import de.healthbuddy.app.trainer.swimMeters
 import de.healthbuddy.app.trainer.swimPace
+import de.healthbuddy.app.trainer.swumMeters
 import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.roundToInt
@@ -210,7 +211,7 @@ private fun TrainerHome(run: Boolean, first: View?, d: Dash, acts: Acts) {
         }
     }
     val icon = if (at == View.GOAL || !set) Icons.Rounded.Check else if (at == View.TODAY) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.Chat
-    val label = if (at == View.GOAL || !set) "Weiter" else if (at != View.TODAY) "Coach fragen" else if (!run) "Merkzettel öffnen" else if (live != null) "Zum Lauf" else "Lauf starten"
+    val label = if (at == View.GOAL || !set) "Weiter" else if (at != View.TODAY) "Coach fragen" else if (!run) "Merkzettel öffnen" else if (live?.over == true) "Lauf abschließen" else if (live != null) "Zum Lauf" else "Lauf starten"
     val roomy = LocalDensity.current.fontScale < 1.25f
     val spoke = { v: View -> when (v) {
         View.GOAL -> if (run) s.run?.short else s.swim?.short
@@ -280,13 +281,13 @@ private fun ColumnScope.RunGoals(d: Dash, acts: Acts) {
 private fun ColumnScope.SwimGoals(d: Dash, acts: Acts) {
     val s = d.trainer; val look = LocalMind.current; val now = System.currentTimeMillis()
     val icons = listOf(Icons.Rounded.AllInclusive, Icons.Rounded.Speed, Icons.Rounded.Gesture)
-    val level = if (s.swim == null) SwimLevel.of(swimMeters(d.trainings)) else s.swimLevel
+    val level = if (s.swim == null) SwimLevel.of(swimMeters(d.trainings, d.trainer.pool)) else s.swimLevel
     SwimGoal.entries.forEach { g -> val on = s.swim == g
         Say3(icons[g.ordinal], g.title, g.sub, if (on) look.card(Sun) else look.plain(), on, Mark2(on)) { if (!on) acts.trainer.change(s.copy(swim = g, swimFrom = now, swimLevel = level), true) }
     }
     MindCard(Icons.Rounded.Straighten, "Wie viel schwimmst du jetzt?", look.plain()) {
         Chips(SwimLevel.entries, setOf(level), { it.label }) { acts.trainer.change(s.copy(swimLevel = it), false) }
-        swimMeters(d.trainings)?.let { T("Zuletzt im Schnitt ${SwimPlan.m((it / 50).roundToInt() * 50)}.", 15, weight = FontWeight.Medium, modifier = Modifier.padding(top = 7.dp)) }
+        swimMeters(d.trainings, d.trainer.pool)?.let { T("Zuletzt im Schnitt ${SwimPlan.m((it / 50).roundToInt() * 50)}.", 15, weight = FontWeight.Medium, modifier = Modifier.padding(top = 7.dp)) }
     }
     MindCard(Icons.Rounded.CalendarViewWeek, "Wie oft pro Woche schwimmen?", look.plain()) { Picks { listOf(1, 2).forEach { n -> Pick("$n-mal", s.swimWeek == n) { acts.trainer.change(s.copy(swimWeek = n), true) } } } }
     Pool(d, acts)
@@ -382,8 +383,8 @@ private fun ColumnScope.SwimToday(d: Dash, acts: Acts, go: () -> Unit, onGoal: (
     val s = d.trainer; val look = LocalMind.current; val p = s.nextSwim(d.today); val item = d.swimItem(); val place = s.swimPlace(d.today)
     if (s.swimDone(d.today)) Say3(Icons.Rounded.EmojiEvents, "Ziel geschafft!", "${s.swim!!.title}. Such dir dein nächstes Ziel aus.", look.card(Sun), onClick = onGoal)
     val seen = d.watched("schwimmen")
-    if (seen != null && s.swims.none { it.date == d.today }) Say3(Icons.Rounded.Watch, "Deine Uhr war mit im Wasser", "${seen.distanceKm?.let { SwimPlan.m((it * 1000).roundToInt()) + " in " } ?: ""}${seen.minutes} min. Sag kurz, wie es war.", look.card(Mint)) { acts.open("swimdone") }
-    WaterCard("kraul", if (item?.date == d.today) "Heute ist dein Schwimmtag" else "${d.whenText(item?.date)}, dein nächstes Mal", SwimPlan.m(p.meters), "${p.meters / s.pool} Bahnen, etwa ${p.minutes(swimPace(d.trainings))} min", go)
+    if (seen != null && s.swims.none { it.date == d.today }) Say3(Icons.Rounded.Watch, "Deine Uhr war mit im Wasser", "${seen.swumMeters(s.pool)?.let { SwimPlan.m(it.roundToInt()) + " in " } ?: ""}${seen.minutes} min. Sag kurz, wie es war.", look.card(Mint)) { acts.open("swimdone") }
+    WaterCard("kraul", if (item?.date == d.today) "Heute ist dein Schwimmtag" else "${d.whenText(item?.date)}, dein nächstes Mal", SwimPlan.m(p.meters), "${p.meters / s.pool} Bahnen, etwa ${p.minutes(swimPace(d.trainings, d.trainer.pool))} min", go)
     MindCard(Icons.Rounded.FormatListNumbered, "So läuft es ab", look.plain()) {
         Rows(p.sets.map { x -> Triple(if (look.s.dark && x.kind.color() == Aqua) Aqua.copy(alpha = .5f) else x.kind.color(), x.size, (x.drill?.let { "Technik: ${it.label}" } ?: x.kind.text) + if (x.reps > 1) ", je ${x.pause} s Pause" else "") })
     }
@@ -449,7 +450,7 @@ private fun WeekCard(d: Dash, acts: Acts) {
             val sport = did?.let { w -> de.healthbuddy.app.sport.SportCatalog.all.firstOrNull { it.name == w.type }?.key ?: "sonstiges" } ?: item?.sport ?: usual
             val name = when { did != null -> if (did.type == "Joggen") "Laufen" else did.type; sport == null -> "frei"; sport == TrainerWeek.RUN -> "Laufen"; else -> sportName(sport) }
             val info = when {
-                did != null -> did.distanceKm?.takeIf { sport == TrainerWeek.SWIM }?.let { SwimPlan.m((it * 1000).roundToInt()) } ?: "${did.minutes} min"
+                did != null -> (if (sport == TrainerWeek.SWIM) did.swumMeters(s.pool) else null)?.let { SwimPlan.m(it.roundToInt()) } ?: "${did.minutes} min"
                 usual != null -> "wie sonst"
                 item == null -> ""
                 item.done -> "geschafft"
@@ -541,13 +542,13 @@ private fun ColumnScope.RunWay(d: Dash, acts: Acts) {
 
 @Composable
 private fun ColumnScope.SwimWay(d: Dash, acts: Acts) {
-    val look = LocalMind.current; val all = d.trainings.filter { it.type == "Schwimmen" }.sortedBy { it.start }; val far = all.filter { (it.distanceKm ?: 0.0) > 0 }.map { it.distanceKm!! * 1000 }; val soft = if (look.s.dark) look.s.sport.copy(alpha = .5f) else Color.White.copy(alpha = .7f)
+    val look = LocalMind.current; val all = d.trainings.filter { it.type == "Schwimmen" }.sortedBy { it.start }; val far = all.mapNotNull { it.swumMeters(d.trainer.pool) }; val soft = if (look.s.dark) look.s.sport.copy(alpha = .5f) else Color.White.copy(alpha = .7f)
     val own = d.trainer.swims.map { it.meters.toDouble() }; val v = far.ifEmpty { own }
     if (v.isEmpty()) { Say3(Icons.AutoMirrored.Rounded.TrendingUp, "Hier wächst dein Fortschritt", "Nach dem ersten Mal siehst du deine Strecke, danach jedes Mal im Vergleich.", look.card(Lavender)); return }
     MindCard(Icons.Rounded.Straighten, "Strecke je Mal", look.card(Lavender)) { Big(SwimPlan.m(v.last().roundToInt()), 40, weight = FontWeight.Bold); T(if (v.size > 1) "zuletzt, am Anfang waren es ${SwimPlan.m(v.first().roundToInt())}" else "dein Startwert", 16, weight = FontWeight.Medium, lines = 1); Sticks(v.takeLast(14), "Strecke der letzten Male", soft) }
     Pair2 {
         Box(Modifier.weight(1f)) { Kachel(look.card(Aqua), Icons.Rounded.Pool, "In 12 Wochen", "${maxOf(all.size, own.size)}-mal", "geschwommen") }
-        Box(Modifier.weight(1f)) { Kachel(look.plain(), Icons.Rounded.Speed, "Je 100 m", swimPace(d.trainings)?.let { de.healthbuddy.app.analysis.TrainingStats.ms(it) } ?: "–", "mit Pausen") }
+        Box(Modifier.weight(1f)) { Kachel(look.plain(), Icons.Rounded.Speed, "Je 100 m", swimPace(d.trainings, d.trainer.pool)?.let { de.healthbuddy.app.analysis.TrainingStats.ms(it) } ?: "–", "mit Pausen") }
     }
     all.lastOrNull()?.let { w -> Say3(Icons.Rounded.Waves, "Letztes Mal ansehen", w.facts(), look.plain()) { acts.session(w) } }
 }
@@ -744,11 +745,11 @@ private fun SwimDonePage(d: Dash, acts: Acts) {
     var feel by rememberSaveable { mutableStateOf(old?.feel) }
     var byWatch by rememberSaveable { mutableStateOf(true) }
     val planned = old?.meters ?: plan.meters
-    val meters = watch?.distanceKm?.let { (it * 1000).roundToInt() } ?: if (old != null && part == old.part) planned else when (part) { Part.ALL -> planned; Part.MOST -> (planned * .85 / 50).roundToInt() * 50; Part.LESS -> (planned * .5 / 50).roundToInt() * 50 }
+    val meters = watch?.swumMeters(s.pool)?.roundToInt() ?: if (old != null && part == old.part) planned else when (part) { Part.ALL -> planned; Part.MOST -> (planned * .85 / 50).roundToInt() * 50; Part.LESS -> (planned * .5 / 50).roundToInt() * 50 }
     val log = SwimLog(at, old?.goal ?: s.swim ?: SwimGoal.KM1, old?.step ?: plan.step, meters, old?.extra ?: plan.extra, part, feel)
     val next = s.swam(log); val np = next.nextSwim(d.today)
     val save = {
-        if (watch == null && old == null && !byWatch) acts.trainer.swam(meters, (plan.minutes(swimPace(d.trainings)) * meters / plan.meters.toDouble()).roundToInt().coerceAtLeast(5))
+        if (watch == null && old == null && !byWatch) acts.trainer.swam(meters, (plan.minutes(swimPace(d.trainings, d.trainer.pool)) * meters / plan.meters.toDouble()).roundToInt().coerceAtLeast(5))
         else d.plan.sport(d.today)?.takeIf { it.sport == TrainerWeek.SWIM && !it.done }?.let { acts.plan(d.plan.done(it.id)) }
         if (watch != null && feel != null) acts.noteTraining((d.notes.on(watch.startMs, watch.type) ?: TrainingNote(watch.startMs, watch.type)).copy(feel = feel))
         acts.trainer.change(next, true); acts.back()

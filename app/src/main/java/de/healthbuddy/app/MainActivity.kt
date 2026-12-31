@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        de.healthbuddy.app.trainer.RunLive.restore(this)
 
         if (savedInstanceState == null) {
             val asked = actionFor(intent)

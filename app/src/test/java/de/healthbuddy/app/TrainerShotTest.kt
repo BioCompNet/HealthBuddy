@@ -83,6 +83,14 @@ class TrainerShotTest {
         shot("rand_ziel", AppDesign.KACHELRAD, "run", dash(done)); shot("rand_naechstes", AppDesign.COCKPIT, de.healthbuddy.app.ui.design.trainingPage(TrainingSamples.swim.last()), dash(state, TrainingSamples.swim))
     }
 
+    @Test fun lauf_uebersteht_das_ende_der_app() {
+        RunGoal.entries.forEach { g -> listOf(false, true).forEach { easy ->
+            val plan = RunPlan(if (easy) RunGoal.easy(2) else g.steps[2]); val r = LiveRun(RunClock(plan, plan.total, 0, false, 500_000, 700_000), g, 2, easy, 1_000, ended = true)
+            assertEquals(r, LiveRun.read(r.save())); assertTrue(r.over && LiveRun.read(r.save())!!.clock.enough == r.clock.enough)
+        } }
+        listOf(null, "", "x;1").forEach { assertEquals(null, LiveRun.read(it)) }
+    }
+
     /** Alles Antippbare führt irgendwohin, nichts stürzt ab, und jeder neue Stand lässt sich speichern und planen. */
     @Test fun antippen() { AppTheme.design = AppDesign.KACHELRAD; pages.forEach { page ->
         val got = mutableListOf<String>(); val found = mutableListOf<() -> Unit>()

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -36,6 +37,14 @@ import java.util.Locale
 data class LiveRun(val clock: RunClock, val goal: RunGoal, val step: Int, val easy: Boolean, val start: Long, val ended: Boolean = false) {
     val over get() = ended || clock.over
     val plan get() = clock.plan
+    /** Kurzform zum Merken, falls Android die App nach dem Lauf beendet, bevor man sie wieder öffnet. */
+    fun save() = listOf(goal.name, step, easy, start, clock.ms, clock.ran, clock.active).joinToString(";")
+    companion object {
+        fun read(text: String?): LiveRun? = runCatching {
+            val p = text!!.split(";"); val goal = RunGoal.valueOf(p[0]); val step = p[1].toInt(); val easy = p[2].toBoolean()
+            LiveRun(RunClock(RunPlan(if (easy) RunGoal.easy(step) else goal.steps[step]), p[4].toLong(), 0, false, p[5].toLong(), p[6].toLong()), goal, step, easy, p[3].toLong(), ended = true)
+        }.getOrNull()
+    }
 }
 
 /** Der Lauf gehört nicht zu einer Seite: Er geht weiter, wenn der Bildschirm aus ist oder eine andere App offen ist. Alles auf dem Haupt-Thread. */
@@ -44,10 +53,16 @@ object RunLive {
         internal set
     var voice by mutableStateOf(true)
     private fun now() = SystemClock.elapsedRealtime()
+    private var store: SharedPreferences? = null
+    private fun open(c: Context) = c.applicationContext.getSharedPreferences("run_left", Context.MODE_PRIVATE).also { store = it }
+    internal fun keep() { run?.let { store?.edit()?.putString("run", it.save())?.apply() } }
+    /** Beim Öffnen der App: ein Lauf, der noch nicht ausgewertet ist. */
+    fun restore(c: Context) { if (run == null) run = LiveRun.read(open(c).getString("run", null)) }
 
     fun start(c: Context, goal: RunGoal, step: Int, easy: Boolean, plan: RunPlan, voice: Boolean) {
         this.voice = voice
         run = LiveRun(RunClock(plan, at = now()), goal, step, easy, System.currentTimeMillis())
+        open(c); keep()
         // Ohne den Dienst liefe die Zeit nur bei offener App; das ist besser als gar kein Lauf
         runCatching { ContextCompat.startForegroundService(c, Intent(c, RunService::class.java)) }
     }
@@ -56,9 +71,9 @@ object RunLive {
     fun toggle() = change { if (it.on) it.pause(now()) else it.resume(now()) }
     fun skip() = change { it.skip(now()) }
     fun back() = change { it.back(now()) }
-    fun end() { tick(); run = run?.copy(ended = true) }
+    fun end() { tick(); run = run?.copy(ended = true); keep() }
     /** Fertig ausgewertet: Platz für den nächsten Lauf. */
-    fun clear() { run = null }
+    fun clear() { run = null; store?.edit()?.remove("run")?.apply() }
 }
 
 /** Führt den Lauf: Ansagen und Vibration bei jedem Wechsel, dazu die Anzeige oben in der Statusleiste. */
@@ -95,6 +110,7 @@ class RunService : Service() {
         val r = RunLive.run ?: return finish()
         val c = r.clock
         if (r.over) {
+            RunLive.keep()
             if (!r.ended) { buzz(longArrayOf(0, 300, 150, 300, 150, 600)); say("Fertig. Gut gemacht!") }
             // erst ausreden lassen
             main.postDelayed(::finish, if (r.ended) 0 else 4000)
@@ -108,7 +124,7 @@ class RunService : Service() {
         } else r.plan.extra(last, c.ms)?.let(::say)
         last = c.ms
         val text = "${leg.index}${c.on}${c.ms / 60_000}"
-        if (text != shown) { shown = text; getSystemService(NotificationManager::class.java).notify(ID, note(r)) }
+        if (text != shown) { shown = text; RunLive.keep(); getSystemService(NotificationManager::class.java).notify(ID, note(r)) }
         main.postDelayed(::beat, 250)
     }
 
@@ -121,11 +137,12 @@ class RunService : Service() {
         runCatching { v?.vibrate(VibrationEffect.createWaveform(pattern, -1), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()) }
     }
 
+    private fun open() = PendingIntent.getActivity(this, 73, Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_RUN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
     private fun note(r: LiveRun?): Notification {
         val c = r?.clock; val leg = c?.let { r.plan.at(it.ms) }
-        val open = PendingIntent.getActivity(this, 73, Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_RUN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         fun act(a: String, n: Int) = PendingIntent.getService(this, n, Intent(this, RunService::class.java).setAction(a), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_food).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setContentIntent(open)
+        return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_food).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setContentIntent(open())
             .setCategory(NotificationCompat.CATEGORY_WORKOUT).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(if (leg == null) "Lauftrainer" else if (c.on) "${leg.pace.word}, ${r.plan.then(leg)}" else "Pause").apply {
                 if (leg == null || c == null) return@apply
@@ -137,6 +154,9 @@ class RunService : Service() {
     }
 
     private fun finish() {
+        val r = RunLive.run
+        if (r != null && r.clock.over && !r.ended) getSystemService(NotificationManager::class.java).notify(ID + 1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_food).setAutoCancel(true).setContentIntent(open())
+            .setContentTitle("Lauf geschafft!").setContentText("Wie war es? Tippe hier, dann passt sich dein Plan an.").build())
         main.removeCallbacksAndMessages(null)
         lock?.let { if (it.isHeld) it.release() }; lock = null
         voice?.shutdown(); voice = null
