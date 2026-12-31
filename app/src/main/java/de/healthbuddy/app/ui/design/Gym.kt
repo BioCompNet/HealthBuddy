@@ -144,8 +144,8 @@ private enum class GymSpot(val plan: GymPlan? = null) {
     A(GymPlan.A), B(GymPlan.B), EGYM(GymPlan.EGYM), PHOTO, MAX, FREE(GymPlan.FREE), OWN(GymPlan.OWN), STRETCH;
     val label get() = plan?.label ?: when (this) { PHOTO -> "Foto"; MAX -> "Kraft"; else -> "Dehnen" }
     val icon get() = plan?.icon ?: when (this) { PHOTO -> Icons.Rounded.AddPhotoAlternate; MAX -> Icons.AutoMirrored.Rounded.TrendingUp; else -> Icons.Rounded.SelfImprovement }
-    val color get() = plan?.color ?: when (this) { PHOTO -> Rose; MAX -> Apricot; else -> Mint }
-    val tint get() = plan?.tint ?: when (this) { PHOTO -> Area.BODY.tint; MAX -> Area.FOOD.tint; else -> Area.SPORT.tint }
+    val color get() = plan?.color ?: when (this) { PHOTO -> Rose; MAX -> Apricot; else -> Area.MOOD.color }
+    val tint get() = plan?.tint ?: when (this) { PHOTO -> Area.BODY.tint; MAX -> Area.FOOD.tint; else -> Area.MOOD.tint }
     companion object { fun of(p: GymPlan) = entries.first { it.plan == p } }
 }
 

@@ -19,7 +19,7 @@ class EgymScanTest {
     private fun read(vararg r: TextRow) = EgymReader.read(r.toList(), today)!!
 
     @Test fun liste_mit_gewicht_rechts_und_runden_darunter() {
-        val s = read(t("Training vom 28.12.2026", 60, 100), t("27 min", 60, 160), t("Beinpresse", 60, 300), t("97 kg", 900, 310), t("2 x 15", 60, 350, 30), t("Rückentrainer", 60, 450), t("44,5 kg", 900, 460), t("2 Runden, 12 Wdh.", 60, 500, 30))
+        val s = read(t("Training vom 28.12.2026", 60, 100), t("27 min · 6.240 kg bewegt", 60, 160), t("Beinpresse", 60, 300), t("97 kg", 900, 310), t("2 x 15", 60, 350, 30), t("Rückentrainer", 60, 450), t("44,5 kg", 900, 460), t("2 Runden, 12 Wdh.", 60, 500, 30))
         assertEquals(listOf(ScanRow(Lift.LEG_PRESS, 97.0, 15, 2), ScanRow(Lift.BACK, 44.5, 12, 2)), s.rows)
         assertFalse(s.test); assertEquals(LocalDate.of(2026, 12, 28), s.date); assertTrue(s.dated); assertEquals(27, s.minutes)
     }

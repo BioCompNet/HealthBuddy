@@ -96,7 +96,7 @@ object EgymReader {
         }
         val text = all.sortedBy { it.top }
         val date = text.firstNotNullOfOrNull { dateIn(it.text, today) }
-        val minutes = text.filter { it !in other }.firstNotNullOfOrNull { r -> MINUTES.find(r.text)?.groupValues?.get(1)?.toInt()?.takeIf { it in 10..240 } }
+        val minutes = text.firstNotNullOfOrNull { r -> MINUTES.find(r.text)?.groupValues?.get(1)?.toInt()?.takeIf { it in 10..240 } }
         return EgymScan(all.any { TEST.containsMatchIn(plain(it.text)) }, date ?: today, date != null, minutes, rows)
     }
 

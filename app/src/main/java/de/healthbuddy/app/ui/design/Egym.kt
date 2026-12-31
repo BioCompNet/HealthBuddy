@@ -89,7 +89,7 @@ internal fun ColumnScope.PhotoSpot(d: Dash, acts: Acts) {
         return
     }
     var adding by rememberSaveable { mutableStateOf(false) }
-    Start("${devices(s.rows.size)} erkannt", "Noch ein Bild dazunehmen", "Noch ein Bild", Icons.Rounded.AddPhotoAlternate, acts.gym.pick)
+    Start("${devices(s.rows.size)} erkannt", "${if (s.test) "Krafttest" else "Training"} vom ${s.date.dm()}, Bild dazunehmen", "Noch ein Bild", Icons.Rounded.AddPhotoAlternate, acts.gym.pick)
     MindCard(Icons.Rounded.Checklist, "Stimmt das so? Antippen zum Ändern") {
         s.rows.forEachIndexed { i, r -> if (i > 0) Line1(); ReadRow(r, s, d, acts) }
         val missing = s.rows.size - s.ready
