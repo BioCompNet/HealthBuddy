@@ -92,12 +92,13 @@ fun WorkoutDialog(
     initialDetail: SportDetail = SportDetail(),
     restKcalPerDay: Double? = null,
     initialDay: LocalDate = LocalDate.now(),
+    onDetail: (Sport, java.time.Instant, Long, SportDetail) -> Unit = { _, _, _, _ -> },
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         SportSheet(
             onDismiss, onSave, existing, weightKg, recentKeys, strengthDone, strengthGoal, Modifier.padding(horizontal = 14.dp),
             initialSport = initialSport, initialMinutes = initialMinutes, initialIntensity = initialIntensity,
-            initialDetail = initialDetail, restKcalPerDay = restKcalPerDay, initialDay = initialDay,
+            initialDetail = initialDetail, restKcalPerDay = restKcalPerDay, initialDay = initialDay, onDetail = onDetail,
         )
     }
 }
@@ -121,6 +122,7 @@ internal fun SportSheet(
     restKcalPerDay: Double? = null,
     maxHeight: androidx.compose.ui.unit.Dp = 700.dp,
     initialDay: LocalDate = LocalDate.now(),
+    onDetail: (Sport, java.time.Instant, Long, SportDetail) -> Unit = { _, _, _, _ -> },
 ) {
     val today = remember { LocalDate.now() }
     var day by remember { mutableStateOf(initialDay) }
@@ -175,7 +177,7 @@ internal fun SportSheet(
                     s, onBack = { sport = null }, onDismiss, onSave, there, weightKg, strengthDone, strengthGoal, now,
                     // Vorgaben aus der Spracheingabe nur für die erkannte Sportart
                     initialMinutes.takeIf { s == initialSport }, initialIntensity.takeIf { s == initialSport },
-                    if (s == initialSport) initialDetail else SportDetail(), restKcalPerDay, day, today, { day = it },
+                    if (s == initialSport) initialDetail else SportDetail(), restKcalPerDay, day, today, { day = it }, onDetail,
                 )
             }
         }
@@ -232,6 +234,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     day: LocalDate,
     today: LocalDate,
     onDay: (LocalDate) -> Unit,
+    onDetail: (Sport, java.time.Instant, Long, SportDetail) -> Unit = { _, _, _, _ -> },
 ) {
     val past = day != today
     var minutesText by remember { mutableStateOf((initialMinutes ?: 45L).toString()) }
@@ -418,7 +421,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SportDetails(
     Box(
         Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 54.dp).clip(RoundedCornerShape(18.dp))
             .background(if (ok) Brush.linearGradient(listOf(a, b)) else Brush.linearGradient(listOf(Color(0xFFC9CDD6), Color(0xFFC9CDD6))))
-            .clickable(enabled = ok) { onSave(s, minutes ?: 0, kcalToSave, startInstant ?: java.time.Instant.now()) },
+            .clickable(enabled = ok) { onDetail(s, startInstant ?: java.time.Instant.now(), minutes ?: 0, detail); onSave(s, minutes ?: 0, kcalToSave, startInstant ?: java.time.Instant.now()) },
         contentAlignment = Alignment.Center,
     ) {
         Text(

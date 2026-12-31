@@ -18,6 +18,11 @@ data class Workout(
     val distanceKm: Double? = null,
     /** Zugehöriger Eintrag in Health Connect (zum Löschen eigener Einträge), null in Beispieldaten. */
     val entry: de.healthbuddy.app.WorkoutEntry? = null,
+    /** kcal nicht gemessen, sondern aus Sportart, Dauer und Strecke geschätzt. */
+    val kcalEstimated: Boolean = false,
+    /** Runden oder Bahnen und der Schwimmstil, wenn die Uhr sie schickt. */
+    val laps: List<Lap> = emptyList(),
+    val style: SwimStyle? = null,
 ) {
     val avgHr: Int? get() = hrPerMin.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
     val maxHr: Int? get() = hrPerMin.maxOrNull()
