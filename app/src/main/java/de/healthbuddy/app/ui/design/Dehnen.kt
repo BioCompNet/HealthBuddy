@@ -212,7 +212,7 @@ internal fun StretchRun(p: Program, d: Dash, acts: Acts, startAt: Long = 0L, run
 /** So groß, dass Text und Knöpfe über dem Atemrad ohne Schieben Platz haben. */
 @Composable
 private fun figureHeight(): Dp {
-    val c = LocalConfiguration.current; val rest = 64 + LocalRad.current.wheel.height + 72 + 5 * SPACE
+    val c = LocalConfiguration.current; val rest = 64 + LocalRad.current.wheel.height + 92 + 5 * SPACE
     return (c.screenHeightDp - rest - (24 + 52 + 90) * c.fontScale.coerceAtLeast(1f)).coerceIn(150f, 380f).dp
 }
 
@@ -262,7 +262,7 @@ private fun StretchDone(p: Program, plan: StretchPlan, active: Long, complete: B
             if (!ask && active >= WORTH_IT) T("Als Training eingetragen", 15.5, weight = FontWeight.Medium)
         }
         val week = (if (saved || complete) d.stretch.did(p, d.today) else d.stretch).week(d.today)
-        MindCard(Icons.Rounded.CalendarViewWeek, "Diese Woche gedehnt") { T(if (week == 1) "1 Tag" else "$week Tage", 28, weight = FontWeight.Bold) }
+        if (week > 0) MindCard(Icons.Rounded.CalendarViewWeek, "Diese Woche gedehnt") { T(if (week == 1) "1 Tag" else "$week Tage", 28, weight = FontWeight.Bold) }
         MindCard(Icons.Rounded.Mood, "Wie war es?") {
             Chips(Feel.entries, setOfNotNull(feel), { it.label }) { f -> feel = f; acts.stretch.change(d.stretch.copy(extra = d.stretch.extra + (p to before)).feel(p, f)) }
             when (feel) { Feel.EASY -> "Nächstes Mal ein Atemzug mehr je Übung."; Feel.HARD -> "Nächstes Mal ein Atemzug weniger je Übung."; Feel.GOOD -> "Dann bleibt es so."; null -> null }?.let { T(it, 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp)) }
