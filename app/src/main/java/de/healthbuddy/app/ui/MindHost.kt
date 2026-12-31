@@ -110,10 +110,15 @@ internal fun rememberTrainerActs(vm: MainViewModel): TrainerActs {
     )
 }
 
+/** Hält die Seite fest, bis der nächste Druck kommt: Sonst räumt Android sie weg, während die Vorschau noch entsteht. */
+@android.annotation.SuppressLint("StaticFieldLeak")
+private var printing: android.webkit.WebView? = null
+
 /** Android druckt eine kleine Seite über seinen eigenen Dialog, dort geht auch „Als PDF speichern“. */
 private fun printHtml(context: android.content.Context, title: String, html: String) {
     runCatching {
         val web = android.webkit.WebView(context)
+        printing = web
         web.webViewClient = object : android.webkit.WebViewClient() {
             override fun onPageFinished(view: android.webkit.WebView, url: String?) {
                 runCatching { context.getSystemService(android.print.PrintManager::class.java).print(title, view.createPrintDocumentAdapter(title), android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A5).build()) }
