@@ -48,7 +48,11 @@ import de.healthbuddy.app.ui.design.GymRunPage
 import de.healthbuddy.app.gym.GymPlan
 import de.healthbuddy.app.gym.GymSession
 import de.healthbuddy.app.gym.GymState
+import de.healthbuddy.app.gym.EgymScan
 import de.healthbuddy.app.gym.Lift
+import de.healthbuddy.app.gym.ScanRow
+import de.healthbuddy.app.gym.StrengthTest
+import de.healthbuddy.app.ui.design.EgymInput
 import de.healthbuddy.app.gym.SetDone
 import de.healthbuddy.app.stretch.Move
 import de.healthbuddy.app.stretch.Program
@@ -303,6 +307,12 @@ class DesignShotTest {
         }
         val last = g.sessions.last { it.plan == GymPlan.A }
         shot("gym_${n}_fertig") { MindScope(design) { GymDone(last, d, Acts()) } }
+        // EGYM: Bild einlesen, prüfen, Maximalkraft
+        val rows = listOf(ScanRow(Lift.LEG_PRESS, 97.0, 15, 2), ScanRow(Lift.CHEST_PRESS, 42.0, 15, 2), ScanRow(Lift.ROW, 45.0, 15, 2), ScanRow(Lift.LEG_EXTENSION, 38.0), ScanRow(Lift.LAT_PULL, null, sure = false), ScanRow(Lift.ABS, 30.0, sure = false))
+        val read = d.copy(egym = EgymInput(EgymScan(false, d.today.minusDays(1), true, 27, rows))); val day = d.today
+        val tests = listOf(108L to 1.0, 70L to 1.04, 40L to 1.09, 12L to 1.14).flatMap { (b, f) -> listOf(Lift.LEG_PRESS to 120, Lift.CHEST_PRESS to 56, Lift.LAT_PULL to 62).map { (l, kg) -> StrengthTest(day.minusDays(b), l, Math.round(kg * f).toDouble()) } }
+        listOf(Triple("foto", "gym:PHOTO", d), Triple("fotofehler", "gym:PHOTO", d.copy(egym = EgymInput(error = "Auf dem Bild ist kein EGYM-Gerät zu erkennen. Nimm die Seite, auf der die Geräte mit Gewicht stehen."))), Triple("fotoliste", "gym:PHOTO", read), Triple("fotogewicht", "gymscan:CHEST_PRESS", read),
+            Triple("kraftleer", "gym:MAX", d), Triple("kraft", "gym:MAX", d.copy(gym = g.copy(tests = tests))), Triple("kraftgewicht", "gymmax", d.copy(gym = g.copy(tests = tests)))).forEach { (k, p, x) -> shot("egym_${n}_$k") { DesignPage(design, p, x, Acts()) } }
         if (design != AppDesign.CLASSIC) shot("gym_${n}_sport") { DesignPage(design, "sport", d, Acts()) }
         AppTheme.design = AppDesign.CLASSIC
     }

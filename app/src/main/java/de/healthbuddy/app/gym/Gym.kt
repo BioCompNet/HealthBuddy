@@ -107,8 +107,8 @@ data class GymRun(val plan: GymPlan, val start: Long, val lifts: List<Lift>, val
     companion object { const val STALE = 3 * 3600_000L }
 }
 
-/** Alles, was sich die App zum Gym merkt. [lists]: geänderte Pläne. */
-data class GymState(val sound: Boolean = true, val rest: Int = 90, val lists: Map<GymPlan, List<Lift>> = emptyMap(), val sessions: List<GymSession> = emptyList(), val run: GymRun? = null) {
+/** Alles, was sich die App zum Gym merkt. [lists]: geänderte Pläne, [tests]: Maximalkraft aus den EGYM-Krafttests. */
+data class GymState(val sound: Boolean = true, val rest: Int = 90, val lists: Map<GymPlan, List<Lift>> = emptyMap(), val sessions: List<GymSession> = emptyList(), val run: GymRun? = null, val tests: List<StrengthTest> = emptyList()) {
     fun lifts(p: GymPlan) = lists[p] ?: p.lifts
     fun toggle(p: GymPlan, l: Lift): GymState { val now = lifts(p); return copy(lists = lists + (p to if (l in now) now - l else now + l)) }
     fun move(p: GymPlan, l: Lift): GymState { val now = lifts(p); val i = now.indexOf(l); return if (i < 1) this else copy(lists = lists + (p to now.toMutableList().apply { removeAt(i); add(i - 1, l) })) }
@@ -139,6 +139,7 @@ data class GymState(val sound: Boolean = true, val rest: Int = 90, val lists: Ma
     fun toJson(): String = JSONObject().put("sound", sound).put("rest", rest)
         .put("lists", JSONObject().also { o -> lists.forEach { (p, l) -> o.put(p.name, JSONArray(l.map { it.name })) } })
         .put("sessions", JSONArray(sessions.map { JSONObject().put("s", it.start).put("e", it.end).put("p", it.plan.name).put("l", sets(it.sets)) }))
+        .put("tests", JSONArray(tests.map { JSONArray().put(it.day.toString()).put(it.lift.name).put(it.kg) }))
         .also { o -> run?.let { r -> o.put("run", JSONObject().put("p", r.plan.name).put("s", r.start).put("x", JSONArray(r.lifts.map { it.name })).put("at", r.at).put("l", sets(r.sets)).put("r", r.rest).put("e", r.last)) } }.toString()
 
     companion object {
@@ -157,11 +158,12 @@ data class GymState(val sound: Boolean = true, val rest: Int = 90, val lists: Ma
                 lists?.keys()?.asSequence()?.mapNotNull { k -> GymPlan.of(k)?.let { it to lifts(lists.optJSONArray(k)) } }?.toMap().orEmpty(),
                 if (all == null) emptyList() else (0 until all.length()).mapNotNull { i -> all.optJSONObject(i)?.let { x -> GymPlan.of(x.optString("p"))?.let { p -> GymSession(x.optLong("s"), x.optLong("e"), p, sets(x.optJSONArray("l"))) } } }.filter { it.sets.isNotEmpty() },
                 o.optJSONObject("run")?.let { x -> GymPlan.of(x.optString("p"))?.let { p -> GymRun(p, x.optLong("s"), lifts(x.optJSONArray("x")), x.optInt("at"), sets(x.optJSONArray("l")), x.optLong("r"), x.optLong("e")) } }?.let { r -> r.copy(at = r.at.coerceIn(0, (r.lifts.size - 1).coerceAtLeast(0))) }?.takeIf { it.lifts.isNotEmpty() || it.plan == GymPlan.FREE },
+                o.optJSONArray("tests")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { t -> lift(t.optString(1))?.let { l -> runCatching { StrengthTest(LocalDate.parse(t.optString(0)), l, t.optDouble(2, 0.0)) }.getOrNull() } } } }.orEmpty(),
             )
         }.getOrDefault(GymState())
 
         /** Sicherung einlesen: Trainings beider Seiten zählen, dasselbe nur einmal; sonst gewinnt dieses Handy. */
-        fun merge(here: GymState, file: GymState) = here.copy(lists = file.lists + here.lists, sessions = (here.sessions + file.sessions).distinctBy { it.start }.sortedBy { it.start }.takeLast(KEEP))
+        fun merge(here: GymState, file: GymState) = here.copy(lists = file.lists + here.lists, sessions = (here.sessions + file.sessions).distinctBy { it.start }.sortedBy { it.start }.takeLast(KEEP), tests = (here.tests + file.tests).distinctBy { it.day to it.lift }.sortedBy { it.day })
     }
 }
 

@@ -1,12 +1,20 @@
 package de.healthbuddy.app
 
+import java.time.LocalDate
+import de.healthbuddy.app.gym.EgymScan
 import de.healthbuddy.app.gym.GymPlan
 import de.healthbuddy.app.gym.GymReport
 import de.healthbuddy.app.gym.GymRun
 import de.healthbuddy.app.gym.GymSession
 import de.healthbuddy.app.gym.GymState
 import de.healthbuddy.app.gym.Lift
+import de.healthbuddy.app.gym.ScanRow
 import de.healthbuddy.app.gym.SetDone
+import de.healthbuddy.app.gym.Strength
+import de.healthbuddy.app.gym.StrengthTest
+import de.healthbuddy.app.gym.take
+import de.healthbuddy.app.gym.tested
+import de.healthbuddy.app.gym.time
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -95,5 +103,24 @@ class GymTest {
     @Test fun jede_uebung_ist_vollstaendig() {
         assertEquals(Lift.entries.mapNotNull { it.egym }.size, Lift.entries.mapNotNull { it.egym }.toSet().size)
         GymPlan.entries.forEach { p -> assertTrue(p.lifts.all { it in p.choice }) }
+    }
+
+    @Test fun krafttests_speichern_und_zusammenfuehren() {
+        val d1 = LocalDate.of(2026, 9, 12); val d2 = LocalDate.of(2026, 12, 19)
+        val a = GymState().tested(listOf(StrengthTest(d1, Lift.LEG_PRESS, 120.0), StrengthTest(d1, Lift.LAT_PULL, 60.0), StrengthTest(d2, Lift.LEG_PRESS, 130.0)))
+        assertEquals(a, GymState.fromJson(a.toJson()))
+        val b = a.tested(listOf(StrengthTest(d2, Lift.LEG_PRESS, 138.0)))
+        assertEquals(3, b.tests.size); assertEquals(15.0, Strength(b.tests).percent!!, 1e-6); assertEquals(d2, Strength(b.tests).last)
+        assertEquals(b.tests.toSet(), GymState.merge(b, a).tests.toSet()); assertNull(Strength(emptyList()).percent)
+    }
+
+    @Test fun eingelesenes_training_zaehlt_nur_einmal() {
+        val day = LocalDate.of(2026, 12, 28); val scan = EgymScan(false, day, true, 27, listOf(ScanRow(Lift.LEG_PRESS, 97.0, 15, 2), ScanRow(Lift.LAT_PULL, 46.0), ScanRow(Lift.ABS)))
+        val (s, e) = scan.time(t0 + 400 * 86_400_000L); assertEquals(27 * 60_000L, e - s)
+        val g = GymState().take(scan, s, e)
+        assertEquals(day, g.sessions.single().date); assertEquals(listOf(Lift.LEG_PRESS, Lift.LAT_PULL, Lift.LEG_PRESS, Lift.LAT_PULL), g.sessions.single().sets.map { it.lift })
+        // zweites Bild vom selben Tag: ein Gerät berichtigt, eines dazu
+        val h = g.take(scan.copy(rows = listOf(ScanRow(Lift.LAT_PULL, 47.0, 12, 1), ScanRow(Lift.ROW, 44.0, 15, 1))), 5, 6)
+        val x = h.sessions.single(); assertEquals(s, x.start); assertEquals(listOf(47.0), x.of(Lift.LAT_PULL).map { it.kg }); assertEquals(2, x.of(Lift.LEG_PRESS).size); assertEquals(1, x.of(Lift.ROW).size)
     }
 }

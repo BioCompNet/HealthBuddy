@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("egym-foto", dec(31), "📲", "EGYM vom Bildschirmfoto und deine Maximalkraft", "Mach in der EGYM-App ein Bildschirmfoto und teile es mit HealthBuddy oder wähl es im Gym unter „Foto“ aus. Dein Handy liest Geräte und Gewichte, du prüfst sie und tippst auf den Haken. Unter „Kraft“ siehst du, wie sich die Werte aus deinen Krafttests über die Monate entwickeln.", NewsTarget.GYM),
         NewsItem("gym", dec(31), "🏋️", "Gym-Tracker", "Zwei fertige Pläne, dein eigener oder der EGYM-Zirkel. Das Gewicht vom letzten Mal steht schon da, du drehst es am Rad und tippst in die Mitte. Danach läuft die Pause ab und meldet sich. Die Figur zeigt jede Übung. Zeichnet deine Uhr mit, zählt das Training nur einmal.", NewsTarget.GYM),
         NewsItem("dehnen", dec(31), "🙆", "Dehnen zum Mitmachen", "Programme für morgens, fürs Büro, nach Gym, Schwimmen oder Volleyball, abends und für den Rücken, oder dein eigenes. Eine große Figur macht jede Übung vor, das Rad geht beim Einatmen auf und beim Ausatmen zu, eine Stimme sagt die Übungen an. Danach steht es als Training da.", NewsTarget.STRETCH),
         NewsItem("trainer", dec(31), "🎽", "Lauftrainer und Schwimmtrainer", "Vom Gehen zum Laufen, geführt mit Stimme und Vibration, auch mit dem Handy in der Tasche. Fürs Schwimmen gibt es fertige Einheiten, einen Merkzettel für den Beckenrand und Technikübungen. Beide teilen sich eine Woche und passen sich deinen Antworten an.", NewsTarget.TRAINER),

@@ -27,11 +27,13 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cyclone
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
@@ -88,13 +90,17 @@ class GymActs(
     val change: (GymState) -> Unit = {},
     /** Laufendes Training abschließen und als Training eintragen. */
     val finish: () -> Unit = {},
+    /** EGYM: Bildschirmfoto auswählen, gelesene Werte ändern (null = verwerfen) und übernehmen; Antwort: Beginn des Trainings, 0 beim Krafttest. */
+    val pick: () -> Unit = {},
+    val scan: (de.healthbuddy.app.gym.EgymScan?) -> Unit = {},
+    val save: () -> Long = { 0L },
     /** Pause vorbei: vibrieren und ansagen. */
     val signal: (String) -> Unit = {},
 )
 
 private val GymPlan.icon: ImageVector get() = when (this) { GymPlan.EGYM -> Icons.Rounded.Cyclone; GymPlan.OWN -> Icons.Rounded.Edit; GymPlan.FREE -> Icons.Rounded.Add; else -> Icons.Rounded.FitnessCenter }
-private val GymPlan.color: Color get() = when (this) { GymPlan.A -> Mint; GymPlan.B -> Sky; GymPlan.EGYM -> Lavender; GymPlan.FREE -> Apricot; GymPlan.OWN -> Rose }
-private val GymPlan.tint: Color get() = when (this) { GymPlan.A -> Area.SPORT.tint; GymPlan.B -> Area.COACH.tint; GymPlan.EGYM -> Area.SLEEP.tint; GymPlan.FREE -> Area.FOOD.tint; GymPlan.OWN -> Area.BODY.tint }
+private val GymPlan.color: Color get() = when (this) { GymPlan.A -> Mint; GymPlan.B -> Sky; GymPlan.EGYM -> Lavender; GymPlan.FREE -> Sun; GymPlan.OWN -> Rose }
+private val GymPlan.tint: Color get() = when (this) { GymPlan.A -> Area.SPORT.tint; GymPlan.B -> Area.COACH.tint; GymPlan.EGYM -> Area.SLEEP.tint; GymPlan.FREE -> Area.ALL.tint; GymPlan.OWN -> Area.BODY.tint }
 private val Lift.film get() = "kraft/${name.lowercase()}"
 
 private fun Lift.goalText(p: GymPlan) = if (p.circuit) "${p.rounds} Runden" else "${p.rounds} Sätze" + when (count) { Count.TIME -> ", $goal s"; else -> ", $goal Mal" }
@@ -111,6 +117,8 @@ internal fun GymPage(page: String, d: Dash, acts: Acts) {
     when (page.substringBefore(':')) {
         "gymedit" -> GymEdit(p ?: GymPlan.OWN, d, acts)
         "gymlift" -> LiftPage(Lift.entries.firstOrNull { it.name == args.getOrNull(1) } ?: Lift.LEG_PRESS, p ?: GymPlan.A, d, acts)
+        "gymscan" -> ScanLiftPage(Lift.entries.firstOrNull { it.name == args.firstOrNull() } ?: Lift.LEG_PRESS, d, acts)
+        "gymmax" -> MaxPage(Lift.entries.firstOrNull { it.name == args.firstOrNull() }, d, acts)
         "gymrun" -> {
             // Einmal beim Öffnen starten; danach zeigt dieselbe Seite die Auswertung
             var started by rememberSaveable { mutableLongStateOf(0L) }
@@ -122,38 +130,65 @@ internal fun GymPage(page: String, d: Dash, acts: Acts) {
             when {
                 run != null -> GymRunPage(run, d, acts)
                 done != null -> GymDone(done, d, acts)
-                else -> GymHome(plan, d, acts)
+                else -> GymHome(GymSpot.of(plan), page, d, acts)
             }
         }
-        else -> GymHome(p ?: d.gym.run?.plan ?: d.gym.suggest(), d, acts)
+        else -> GymHome(GymSpot.entries.firstOrNull { it.plan == null && it.name == args.firstOrNull() } ?: GymSpot.of(p ?: d.gym.run?.plan ?: d.gym.suggest()), page, d, acts)
     }
 }
 
 // ---------- Plan wählen ----------
 
+/** Felder am Rad: die Pläne, neben EGYM das Einlesen und die Maximalkraft, am Ende das Dehnen. */
+private enum class GymSpot(val plan: GymPlan? = null) {
+    A(GymPlan.A), B(GymPlan.B), EGYM(GymPlan.EGYM), PHOTO, MAX, FREE(GymPlan.FREE), OWN(GymPlan.OWN), STRETCH;
+    val label get() = plan?.label ?: when (this) { PHOTO -> "Foto"; MAX -> "Kraft"; else -> "Dehnen" }
+    val icon get() = plan?.icon ?: when (this) { PHOTO -> Icons.Rounded.AddPhotoAlternate; MAX -> Icons.AutoMirrored.Rounded.TrendingUp; else -> Icons.Rounded.SelfImprovement }
+    val color get() = plan?.color ?: when (this) { PHOTO -> Rose; MAX -> Apricot; else -> Area.MOOD.color }
+    val tint get() = plan?.tint ?: when (this) { PHOTO -> Area.BODY.tint; MAX -> Area.FOOD.tint; else -> Area.MOOD.tint }
+    companion object { fun of(p: GymPlan) = entries.first { it.plan == p } }
+}
+
 @Composable
-private fun GymHome(first: GymPlan, d: Dash, acts: Acts) {
-    val plans = GymPlan.entries; val g = d.gym; val look = LocalMind.current; val wheel = look.wheel
-    /** Hinter den Plänen steht am Rad noch das Dehnen. */
-    var at by rememberSaveable { mutableIntStateOf(first.ordinal) }
-    val stretch = at >= plans.size; val p = plans[at.coerceAtMost(plans.lastIndex)]; val lifts = g.lifts(p); val run = g.run
-    val empty = !stretch && p != GymPlan.FREE && lifts.isEmpty()
-    val go = { acts.open(if (stretch) "stretch:${Program.GYM.name}" else if (empty) "gymedit:${p.name}" else "gymrun:${p.name}") }
-    val label = if (empty) "Übungen wählen" else if (run != null && !stretch) "Weiter trainieren" else "Starten"
-    val icon = if (empty) Icons.Rounded.Add else Icons.Rounded.PlayArrow
-    fun hint(x: GymPlan) = when { x == GymPlan.FREE -> "ohne Plan"; run?.plan == x -> "läuft"; g.lifts(x).isEmpty() -> "leer"; x == g.suggest() -> "heute"; else -> g.lastOf(x)?.date?.let { if (it > d.today.minusDays(7)) "zuletzt ${it.short}" else "am ${it.dayOfMonth}.${it.monthValue}." }.orEmpty() }
+private fun GymHome(first: GymSpot, page: String, d: Dash, acts: Acts) {
+    val g = d.gym; val look = LocalMind.current; val wheel = look.wheel; val run = g.run
+    var spot by rememberSaveable(page) { mutableStateOf(first) }
+    /** Gerade eingelesenes Training: erst die Auswertung, dann zurück zum Rad. */
+    var added by rememberSaveable(page) { mutableLongStateOf(0L) }
+    g.sessions.lastOrNull { added != 0L && it.start == added }?.let { s -> androidx.activity.compose.BackHandler { added = 0L }; return GymDone(s, d, acts.copy(back = { added = 0L })) }
+    val p = spot.plan; val lifts = p?.let(g::lifts).orEmpty(); val empty = p != null && p != GymPlan.FREE && lifts.isEmpty(); val scan = d.egym.scan
+    val go: () -> Unit = when {
+        spot == GymSpot.STRETCH -> { { acts.open("stretch:${Program.GYM.name}") } }
+        spot == GymSpot.MAX -> { { acts.open("gymmax") } }
+        spot == GymSpot.PHOTO && scan == null -> acts.gym.pick
+        spot == GymSpot.PHOTO -> { { if (scan!!.ready > 0) { added = acts.gym.save(); spot = if (scan.test) GymSpot.MAX else GymSpot.EGYM } } }
+        empty -> { { acts.open("gymedit:${p!!.name}") } }
+        else -> { { acts.open("gymrun:${p!!.name}") } }
+    }
+    val (label, icon) = when {
+        spot == GymSpot.MAX -> "Krafttest eintragen" to Icons.Rounded.Add
+        spot == GymSpot.PHOTO -> if (scan == null) "Bild auswählen" to Icons.Rounded.AddPhotoAlternate else "Eintragen" to Icons.Rounded.Check
+        empty -> "Übungen wählen" to Icons.Rounded.Add
+        else -> (if (run != null && p != null) "Weiter trainieren" else "Starten") to Icons.Rounded.PlayArrow
+    }
+    fun hint(x: GymSpot): String { val q = x.plan ?: return when (x) { GymSpot.PHOTO -> if (scan != null) "prüfen" else "einlesen"; GymSpot.MAX -> "Verlauf"; else -> "danach" }
+        return when { q == GymPlan.FREE -> "ohne Plan"; run?.plan == q -> "läuft"; g.lifts(q).isEmpty() -> "leer"; q == g.suggest() -> "heute"; else -> g.lastOf(q)?.date?.let { if (it > d.today.minusDays(7)) "zuletzt ${it.short}" else "am ${it.dayOfMonth}.${it.monthValue}." }.orEmpty() } }
     MindFrame(
-        if (stretch) "Dehnen" else p.label, if (stretch) Color(0xFFFFF4CF) else p.tint, acts.back, place = at,
-        buttons = { if (!stretch && p != GymPlan.FREE) MindButton(Icons.Rounded.Edit, "Plan ändern") { acts.open("gymedit:${p.name}") } },
-        wheel = wheel?.let { w -> { bg -> Wheel(plans.map { Spoke(it.label, it.icon, it.color, value = hint(it)) } + Spoke("Dehnen", Icons.Rounded.SelfImprovement, Sun, value = "danach"), at, { at = it }, icon, label, go, look = w, ground = bg) } },
+        if (spot == GymSpot.PHOTO) "Einlesen" else spot.label, spot.tint, acts.back, place = spot,
+        buttons = {
+            if (p != null && p != GymPlan.FREE) MindButton(Icons.Rounded.Edit, "Plan ändern") { acts.open("gymedit:${p.name}") }
+            if (spot == GymSpot.PHOTO && scan != null) MindButton(Icons.Rounded.Delete, "Gelesenes verwerfen") { acts.gym.scan(null) }
+        },
+        wheel = wheel?.let { w -> { bg -> Wheel(GymSpot.entries.map { Spoke(it.label, it.icon, it.color, value = hint(it)) }, spot.ordinal, { spot = GymSpot.entries[it] }, icon, label, go, look = w, ground = bg) } },
         bottom = { MainButton(label, icon, go) },
     ) {
-        if (wheel == null) Chips(plans, setOf(p), { it.label }) { at = it.ordinal }
+        if (wheel == null) Chips(GymSpot.entries.filter { it != GymSpot.STRETCH }, setOf(spot), { if (it == GymSpot.PHOTO) "Einlesen" else it.label }) { spot = it }
+        when (spot) { GymSpot.PHOTO -> { PhotoSpot(d, acts); return@MindFrame }; GymSpot.MAX -> { MaxSpot(d, acts); return@MindFrame }; else -> {} }
         if (run != null) Running(run, acts)
-        if (stretch) Start("Nach dem Gym, ${d.stretch.minutes(Program.GYM)} min", "Brust, Schultern, Beine und Gesäß", "Starten", go)
-        else if (empty) MindCard(Icons.Rounded.Edit, "Noch leer", look.card(p.color), onClick = go) { T("Stell dir deinen Plan zusammen", 24, weight = FontWeight.Bold); T("Übungen antippen, Reihenfolge ändern, fertig.", 15.5, weight = FontWeight.Medium) }
-        else if (run == null) Start(p.title, if (p == GymPlan.FREE) "Du wählst jede Übung selbst" else "${count(lifts.size)}, etwa ${g.minutes(p)} min", "Starten", go)
-        if (!stretch && lifts.isNotEmpty()) MindCard(p.icon, if (g.lastOf(p) == null) "Übungen" else "Übungen, Gewicht vom letzten Mal") {
+        if (p == null) { Start("Nach dem Gym, ${d.stretch.minutes(Program.GYM)} min", "Brust, Schultern, Beine und Gesäß", "Starten", go = go); return@MindFrame }
+        if (empty) MindCard(Icons.Rounded.Edit, "Noch leer", look.card(p.color), onClick = go) { T("Stell dir deinen Plan zusammen", 24, weight = FontWeight.Bold); T("Übungen antippen, Reihenfolge ändern, fertig.", 15.5, weight = FontWeight.Medium) }
+        else if (run == null) Start(p.title, if (p == GymPlan.FREE) "Du wählst jede Übung selbst" else "${count(lifts.size)}, etwa ${g.minutes(p)} min", "Starten", go = go)
+        if (lifts.isNotEmpty()) MindCard(p.icon, if (g.lastOf(p) == null) "Übungen" else "Übungen, Gewicht vom letzten Mal") {
             lifts.forEachIndexed { i, l ->
                 if (i > 0) Line1()
                 Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).tile(Color.Transparent, 0, l.title) { acts.open("gymlift:${p.name}:${l.name}") }, verticalAlignment = Alignment.CenterVertically) {
@@ -163,31 +198,29 @@ private fun GymHome(first: GymPlan, d: Dash, acts: Acts) {
                 }
             }
         }
-        if (!stretch) {
-            if (p.circuit) T("Das Gewicht liest du am Gerät ab, von selbst kommt es nicht.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
-            Pair2 {
-                Box(Modifier.weight(1f)) { Kachel(look.card(Sun), Icons.Rounded.FitnessCenter, "Kraft", "${d.strengthDone} von ${d.strengthGoal}", if (d.strengthDone >= d.strengthGoal) "Ziel erreicht" else "diese Woche") }
-                Box(Modifier.weight(1f)) { Kachel(look.card(Rose), Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", when (d.recovery) { "gut" -> "volles Training passt"; "mittel" -> "heute etwas leichter"; "niedrig" -> "besser morgen"; else -> "noch zu wenig Daten" }) }
-            }
-            if (!p.circuit) RestCard(d, acts)
+        if (p.circuit) T("Das Gewicht liest du am Gerät ab oder holst es danach mit „${if (wheel == null) "Einlesen" else "Foto"}“ aus der EGYM-App.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
+        Pair2 {
+            Box(Modifier.weight(1f)) { Kachel(look.card(Sun), Icons.Rounded.FitnessCenter, "Kraft", "${d.strengthDone} von ${d.strengthGoal}", if (d.strengthDone >= d.strengthGoal) "Ziel erreicht" else "diese Woche") }
+            Box(Modifier.weight(1f)) { Kachel(look.card(Rose), Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", when (d.recovery) { "gut" -> "volles Training passt"; "mittel" -> "heute etwas leichter"; "niedrig" -> "besser morgen"; else -> "noch zu wenig Daten" }) }
         }
+        if (!p.circuit) RestCard(d, acts)
     }
 }
 
 /** Dunkle Karte mit Startknopf. */
 @Composable
-private fun Start(title: String, sub: String, label: String, go: () -> Unit) {
+internal fun Start(title: String, sub: String, label: String, icon: ImageVector = Icons.Rounded.PlayArrow, go: () -> Unit) {
     val s = LocalMind.current.s
     Row(Modifier.fillMaxWidth().tile(s.accent, 26, label, go).padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { T(title, 26, s.onAccent, FontWeight.Bold, lines = 1); T(sub, 15.5, s.onAccent, FontWeight.Medium, lines = 1) }
-        Box(Modifier.size(52.dp).clip(CircleShape).background(s.onAccent), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.PlayArrow, 32, s.accent) }
+        Box(Modifier.size(52.dp).clip(CircleShape).background(s.onAccent), contentAlignment = Alignment.Center) { Ic(icon, 32, s.accent) }
     }
 }
 
 @Composable private fun Running(r: GymRun, acts: Acts) = Start("${r.plan.label} läuft", "${setCount(r.sets.size)} geschafft", "Weiter trainieren") { acts.open("gymrun:${r.plan.name}") }
-@Composable private fun Line1() = Box(Modifier.fillMaxWidth().height(1.5.dp).background(LocalMind.current.s.ink.copy(alpha = .08f)))
+@Composable internal fun Line1() = Box(Modifier.fillMaxWidth().height(1.5.dp).background(LocalMind.current.s.ink.copy(alpha = .08f)))
 /** Nummer des EGYM-Geräts. */
-@Composable private fun Badge(l: Lift) = Box(Modifier.width(48.dp).heightIn(min = 30.dp).tile(LocalMind.current.soft(), 15), contentAlignment = Alignment.Center) { T(l.egym.orEmpty(), 15, weight = FontWeight.Bold, lines = 1) }
+@Composable internal fun Badge(l: Lift) = Box(Modifier.width(48.dp).heightIn(min = 30.dp).tile(LocalMind.current.soft(), 15), contentAlignment = Alignment.Center) { T(l.egym.orEmpty(), 15, weight = FontWeight.Bold, lines = 1) }
 
 /** Pause zwischen den Sätzen einstellen. */
 @Composable
@@ -245,7 +278,7 @@ private fun LiftPage(l: Lift, p: GymPlan, d: Dash, acts: Acts) {
 
 /** Die Figur macht Wiederholungen: zügig in die Endstellung, langsam zurück. */
 @Composable
-private fun Moving(l: Lift, modifier: Modifier) {
+internal fun Moving(l: Lift, modifier: Modifier) {
     val c = androidx.compose.ui.platform.LocalContext.current
     // Wer am Handy „Animationen entfernen“ eingestellt hat, sieht ein Standbild
     val still = remember { runCatching { android.provider.Settings.Global.getFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false) }

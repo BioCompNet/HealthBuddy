@@ -1,7 +1,8 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Gym-Tracker mit Gewicht am Rad und Pausenuhr
+EGYM vom Bildschirmfoto einlesen und Maximalkraft über Monate
+📲 EGYM: Bildschirmfoto teilen, Gewichte prüfen, fertig. Dazu deine Maximalkraft über die Monate
 🏋️ Gym: Sätze und Gewicht am Rad eintragen, mit Pausenuhr und Figur, auch für den EGYM-Zirkel
 🙆 Dehnen mit großer Figur, neu fürs Büro und nach Gym, Schwimmen und Volleyball
 🎽 Lauftrainer mit Stimme und Vibration, Schwimmtrainer mit Merkzettel und Technikübungen, ein Plan für beide
