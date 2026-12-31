@@ -100,6 +100,7 @@ class TrainerShotTest {
             trainer = TrainerActs(change = change, start = { got += "start" }, swam = { m, min -> assertTrue(m > 0 && min >= 5); got += "swam" }, print = { _, h -> assertTrue("null" !in h); got += "print" }))
         paparazzi.snapshot("trainer_tipp_${page.replace(":", "_")}") { HealthBuddyTheme { val view = LocalView.current as ViewRootForTest
             Box(Modifier.drawWithContent { drawContent(); found.clear(); clicks(view.semanticsOwner.unmergedRootSemanticsNode, found) }) { DesignPage(AppDesign.KACHELRAD, page, full, a) } } }
+        assertEquals("$page: Zeichnen allein löst nichts aus", emptyList<String>(), got.toList())
         found.toList().forEach { it() }
         assertTrue(page, got.isNotEmpty())
         when (page) { "run:TODAY" -> assertTrue("start" in got && "runlive" in got); "swimcard" -> assertTrue(listOf("print", "share", "swimdone").all { it in got }); "swimdone" -> assertTrue("change" in got); "run:GOAL" -> assertTrue(got.count { it == "change" } >= 3) }

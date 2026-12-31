@@ -351,8 +351,8 @@ private fun ColumnScope.RunToday(d: Dash, acts: Acts, go: () -> Unit, onGoal: ()
     }
     if (!s.runDone(d.today)) Say3(Icons.Rounded.Lightbulb, week(place.step.coerceAtMost(s.run!!.steps.size - 1)) + " von ${s.run.steps.size}", place.why, look.plain())
     Pair2 {
-        Box(Modifier.weight(1f)) { Kachel(look.card(if (d.readiness?.light == Light.RED) Rose else Sun), Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", when (d.readiness?.light) { Light.GREEN -> "Heute passt es"; Light.YELLOW -> "Heute ganz ruhig"; Light.RED -> "Heute lieber gehen"; null -> "noch keine Werte" }) { acts.classic("recovery") } }
-        Box(Modifier.weight(1f)) { Kachel(look.plain(), if (s.voice) Icons.Rounded.RecordVoiceOver else Icons.AutoMirrored.Rounded.VolumeOff, "Ansagen", if (s.voice) "Stimme" else "Nur Vibration", if (s.voice) "auch mit Musik" else "tippen für Stimme") { acts.trainer.change(s.copy(voice = !s.voice), false) } }
+        Box(Modifier.weight(1f)) { Kachel(look.card(if (d.readiness?.light == Light.RED) Rose else Sun), Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", when (d.readiness?.light) { Light.GREEN -> "Heute passt es"; Light.YELLOW -> "Heute ganz ruhig"; Light.RED -> "Heute lieber gehen"; null -> "noch keine Werte" }, onClick = { acts.classic("recovery") }) }
+        Box(Modifier.weight(1f)) { Kachel(look.plain(), if (s.voice) Icons.Rounded.RecordVoiceOver else Icons.AutoMirrored.Rounded.VolumeOff, "Ansagen", if (s.voice) "Stimme" else "Nur Vibration", if (s.voice) "auch mit Musik" else "tippen für Stimme", onClick = { acts.trainer.change(s.copy(voice = !s.voice), false) }) }
     }
 }
 
@@ -389,8 +389,8 @@ private fun ColumnScope.SwimToday(d: Dash, acts: Acts, go: () -> Unit, onGoal: (
         Rows(p.sets.map { x -> Triple(if (look.s.dark && x.kind.color() == Aqua) Aqua.copy(alpha = .5f) else x.kind.color(), x.size, (x.drill?.let { "Technik: ${it.label}" } ?: x.kind.text) + if (x.reps > 1) ", je ${x.pause} s Pause" else "") })
     }
     Pair2 {
-        Box(Modifier.weight(1f)) { Kachel(look.card(Sun), Icons.AutoMirrored.Rounded.StickyNote2, "Mitnehmen", "Merkzettel", "groß für den Rand", big = 27) { acts.open("swimcard") } }
-        Box(Modifier.weight(1f)) { Kachel(look.card(Lavender), Icons.Rounded.Gesture, "Technik heute", p.drill.label, "kurz ansehen", big = 27) { acts.open("swimdrill:${p.drill.name}") } }
+        Box(Modifier.weight(1f)) { Kachel(look.card(Sun), Icons.AutoMirrored.Rounded.StickyNote2, "Mitnehmen", "Merkzettel", "groß für den Rand", big = 27, onClick = { acts.open("swimcard") }) }
+        Box(Modifier.weight(1f)) { Kachel(look.card(Lavender), Icons.Rounded.Gesture, "Technik heute", p.drill.label, "kurz ansehen", big = 27, onClick = { acts.open("swimdrill:${p.drill.name}") }) }
     }
     if (!s.swimDone(d.today)) Say3(Icons.Rounded.Lightbulb, week(place.step.coerceAtMost(s.swim!!.size - 1)) + " von ${s.swim.size}", place.why, look.plain())
 }

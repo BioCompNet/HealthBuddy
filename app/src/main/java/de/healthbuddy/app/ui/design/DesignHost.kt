@@ -276,7 +276,7 @@ internal fun MenuCard(teen: Boolean, onClose: () -> Unit, onDesign: (AppDesign) 
         Text("Schließen", Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClose).padding(10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     }
     val entries = listOf(
-        "mood" to "🙂 Stimmung", "cycle" to "🩸 Zyklus", "days" to "📅 Vortage", "trainings" to "🏅 Alle Trainings", "stretch" to "🙆 Dehnen", "run" to "👟 Lauftrainer", "swim" to "🏊 Schwimmtrainer", "nights" to "🛏️ Alle Nächte", "history" to "📈 Verlauf", "body" to "📏 Körper", "photos" to "📷 Fotos", "trend" to "🎯 Prognose", "protein" to "🥚 Eiweiß", "recovery" to "💚 Erholung", "sleep" to "🌙 Schlaf", "sport" to "🏃 Sport", "week" to "🗓️ Woche",
+        "mood" to "🙂 Stimmung", "cycle" to "🩸 Zyklus", "days" to "📅 Vortage", "trainings" to "🏅 Alle Trainings", "stretch" to "🙆 Dehnen", "run" to "🎽 Lauftrainer", "swim" to "🏊 Schwimmtrainer", "nights" to "🛏️ Alle Nächte", "history" to "📈 Verlauf", "body" to "📏 Körper", "photos" to "📷 Fotos", "trend" to "🎯 Prognose", "protein" to "🥚 Eiweiß", "recovery" to "💚 Erholung", "sleep" to "🌙 Schlaf", "sport" to "🏃 Sport", "week" to "🗓️ Woche",
         "coach" to "💬 Coach", "ideas" to "🍽️ Was esse ich?", "fridge" to "🧊 Kühlschrank", "gallery" to "🖼️ Foto wählen", "recipes" to "🍲 Rezepte", "own" to "📦 Lebensmittel", "fasting" to "⏳ Fasten", "news" to "✨ Neues", "refresh" to "🔄 Neu laden", "settings" to "⚙️ Einstellungen",
     ).filter { !(teen && it.first == "fasting") && (cycle || it.first != "cycle") }
     entries.chunked(2).forEach { two ->
