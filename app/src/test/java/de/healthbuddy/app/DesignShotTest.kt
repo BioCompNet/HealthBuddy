@@ -41,6 +41,12 @@ import de.healthbuddy.app.mind.MindSettings
 import de.healthbuddy.app.mind.Symptom
 import de.healthbuddy.app.mind.WellCheck
 import de.healthbuddy.app.ui.design.MindActs
+import de.healthbuddy.app.ui.design.MindScope
+import de.healthbuddy.app.ui.design.StretchRun
+import de.healthbuddy.app.stretch.Move
+import de.healthbuddy.app.stretch.Program
+import de.healthbuddy.app.stretch.StretchPlan
+import de.healthbuddy.app.stretch.StretchState
 import de.healthbuddy.app.ai.CostSummary
 import de.healthbuddy.app.analysis.CompositionReport
 import de.healthbuddy.app.analysis.DayValue
@@ -245,6 +251,17 @@ class DesignShotTest {
         AppTheme.design = design
         (listOf("mood", "cycle") + mindPages).forEach { p -> shot("mind_${n}_${p.replace(":", "_")}") { DesignPage(design, p, d, Acts(mind = MindActs(listen = {}))) } }
         if (design != AppDesign.CLASSIC) shot("mind_${n}_start") { DesignPage(design, "", d, Acts()) }
+        AppTheme.design = AppDesign.CLASSIC
+    }
+
+    /** Dehnen: Programme, eigenes, mitten in Ein- und Ausatmen, Pause vor dem Start und fertig. */
+    @Test fun dehnen() = AppDesign.entries.forEach { design ->
+        AppTheme.design = design; val n = design.name.lowercase()
+        val d = full.copy(stretch = StretchState(own = listOf(Move.NECK, Move.CAT_COW), days = mapOf(full.today.minusDays(1) to setOf(Program.MORNING))))
+        listOf("stretch:MORNING", "stretch:AFTER", "stretch:OWN", "stretchown", "stretchrun:MORNING").forEach { p -> shot("dehnen_${n}_${p.replace(":", "_")}") { DesignPage(design, p, d, Acts()) } }
+        val plan = StretchPlan(d.stretch, Program.MORNING); val side = plan.steps.first { it.move == Move.SIDE && it.breath == 2 }.from
+        listOf("ein" to side + 3000, "aus" to side + 7500, "fertig" to plan.total).forEach { (k, ms) -> shot("dehnen_${n}_$k") { MindScope(design) { StretchRun(Program.MORNING, d, Acts(), ms, running = true) } } }
+        if (design != AppDesign.CLASSIC) shot("dehnen_${n}_sport") { DesignPage(design, "sport", d, Acts()) }
         AppTheme.design = AppDesign.CLASSIC
     }
 

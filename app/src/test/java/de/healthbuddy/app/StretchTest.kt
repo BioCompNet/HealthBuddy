@@ -1,0 +1,79 @@
+package de.healthbuddy.app
+
+import de.healthbuddy.app.stretch.Cue
+import de.healthbuddy.app.stretch.Feel
+import de.healthbuddy.app.stretch.Move
+import de.healthbuddy.app.stretch.Program
+import de.healthbuddy.app.stretch.StepKind
+import de.healthbuddy.app.stretch.StretchPlan
+import de.healthbuddy.app.stretch.StretchReminder
+import de.healthbuddy.app.stretch.StretchState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+class StretchTest {
+    private val s = StretchState()
+    private val morning = StretchPlan(s, Program.MORNING)
+
+    @Test fun ablauf_ist_lueckenlos_und_zaehlt_jede_seite() {
+        morning.steps.zipWithNext().forEach { (a, b) -> assertEquals(a.to, b.from) }
+        assertEquals(6, morning.steps.count { it.kind == StepKind.BREATH && it.move == Move.NECK })
+        assertEquals(2, morning.steps.count { it.kind == StepKind.SWITCH })
+        assertNull(morning.at(morning.total))
+    }
+
+    @Test fun programme_dauern_fuenf_bis_zehn_minuten() = (Program.entries - Program.OWN).forEach { assertTrue("$it ${s.minutes(it)}", s.minutes(it) in 5..10) }
+
+    @Test fun atemrad_geht_auf_und_zu() {
+        val b = morning.steps.first { it.kind == StepKind.BREATH }
+        assertEquals(0f, Cue(b, b.from).open, .001f)
+        assertEquals(1f, Cue(b, b.from + StretchPlan.IN).open, .001f)
+        assertEquals("Einatmen" to 4, Cue(b, b.from).let { it.word to it.seconds })
+        assertEquals("Ausatmen" to 6, Cue(b, b.from + StretchPlan.IN).let { it.word to it.seconds })
+        assertEquals(1, Cue(b, b.to - 1).seconds)
+    }
+
+    @Test fun vor_und_zurueck_springen() {
+        val second = morning.steps.first { it.index == 1 }.from
+        assertEquals(second, morning.next(0))
+        assertEquals(0L, morning.back(second + 1000))
+        assertEquals(second, morning.back(second + 5000))
+        assertEquals(morning.total, morning.next(morning.total - 1))
+    }
+
+    @Test fun zu_viel_macht_kuerzer_aber_nie_unter_zwei_atemzuege() {
+        val less = (1..9).fold(s) { x, _ -> x.feel(Program.MORNING, Feel.HARD) }
+        assertEquals(2, less.breaths(Program.MORNING, Move.NECK))
+        assertEquals(s.minutes(Program.AFTER), less.minutes(Program.AFTER))
+        assertTrue(s.feel(Program.MORNING, Feel.EASY).minutes(Program.MORNING) > s.minutes(Program.MORNING))
+    }
+
+    @Test fun vorschlag_passt_zur_lage() {
+        val day = LocalDate.of(2026, 12, 31)
+        assertEquals(Program.AFTER, Program.suggest(day.atTime(20, 0), day.atTime(18, 30)))
+        assertEquals(Program.EVENING, Program.suggest(day.atTime(22, 0), day.atTime(18, 30)))
+        assertEquals(Program.MORNING, Program.suggest(day.atTime(7, 0), null))
+        assertEquals(Program.BACK, Program.suggest(day.atTime(14, 0), null))
+    }
+
+    @Test fun merken_und_sichern() {
+        val day = LocalDate.of(2026, 12, 31)
+        val a = s.copy(voice = false).toggle(Move.CHILD).toggle(Move.NECK).feel(Program.BACK, Feel.EASY).did(Program.BACK, day)
+        assertEquals(a, StretchState.fromJson(a.toJson()))
+        assertEquals(listOf(Move.NECK, Move.CHILD), a.own)
+        assertEquals(s, StretchState.fromJson("kaputt"))
+        val b = s.did(Program.MORNING, day.minusDays(1)).did(Program.MORNING, day.minusDays(10))
+        assertEquals(2, StretchState.merge(a, b).week(day))
+        assertEquals(1, a.week(day))
+    }
+
+    @Test fun erinnerung_kommt_zur_naechsten_uhrzeit() {
+        val now = LocalDateTime.of(2026, 12, 31, 8, 0)
+        assertEquals(LocalDateTime.of(2027, 1, 1, 7, 0), StretchReminder.next(7 * 60, now))
+        assertEquals(LocalDateTime.of(2026, 12, 31, 9, 0), StretchReminder.next(9 * 60, now))
+    }
+}

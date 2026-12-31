@@ -281,6 +281,16 @@ class Prefs(context: Context) {
     var bedReminder: Boolean
         get() = sp.getBoolean("bed_reminder", false)
         set(value) = sp.edit().putBoolean("bed_reminder", value).apply()
+    /** Dehnen: Ansage, eigenes Programm, Länge und Tage (stretch/StretchState). */
+    var stretch: String
+        get() = sp.getString("stretch", "") ?: ""
+        set(value) = sp.edit().putString("stretch", value).apply()
+    var stretchReminder: Boolean
+        get() = sp.getBoolean("stretch_reminder", false)
+        set(value) = sp.edit().putBoolean("stretch_reminder", value).apply()
+    var stretchReminderMin: Int
+        get() = sp.getInt("stretch_reminder_min", 7 * 60)
+        set(value) = sp.edit().putInt("stretch_reminder_min", value).apply()
     /** Gestrichelten Vorher-Umriss am Avatar zeigen. */
     var showPreviousOutline: Boolean
         get() = sp.getBoolean("show_prev_outline", true)

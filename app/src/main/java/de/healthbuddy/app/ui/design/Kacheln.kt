@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.LocalDrink
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -238,6 +239,12 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             Kachel(c, ic, k.label, if (rows) "" else "${l.size}", if (rows) "" else "in 12 Wochen", onClick = { acts.open("trainings") }, sideW = 206, side = if (flat && l.isNotEmpty()) { { l.take(2).forEach { SessionRow(it, d, acts, c, 30, false) } } } else null) {
                 if (rows) Column(Modifier.fillMaxSize().padding(top = if (l.size > 2) 0.dp else 8.dp), verticalArrangement = if (l.size > 2) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp)) { l.take(3).forEach { SessionRow(it, d, acts, c) } }
                 else if (tall && l.isEmpty()) Mark(ic) else if (tall) Lines(l.take(4).map { it.type to "${it.minutes} min" })
+            }
+        }
+        Brick.STRETCH -> { val p = d.stretchNow(); val s = d.stretch; val moves = s.moves(p); val go = { acts.open("stretchrun:${p.name}") }
+            Kachel(c, ic, if (wide) d.stretchWhy(p) else p.label, if (wide) "Dehnen, ${s.minutes(p)} min" else "${s.minutes(p)} min", if (flat) moves.take(3).joinToString(", ") { it.title } else if (tall) "" else "Dehnen", big = if (wide) 27 else big, onClick = { acts.open("stretch:${p.name}") },
+                end = if (tall) null else { { IconBox(Icons.Rounded.PlayArrow, "Dehnen starten", if (wide) 52 else 42, 26, Ink, Color.White, 28, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.TopEnd).padding(end = if (wide) 14.dp else 10.dp, top = if (wide) 0.dp else 10.dp), go) } }) {
+                if (tall) { Lines(moves.take(if (large) 4 else 3).map { it.title to if (large) "${if (it.sides) "je " else ""}${s.breaths(p, it)} Atemzüge" else "" }); TileButton("Starten", Icons.Rounded.PlayArrow, onClick = go) }
             }
         }
         Brick.NEXT -> { val all = (0L..6L).mapNotNull { openSport(d, d.today.plusDays(it)) }; val p = all.firstOrNull()

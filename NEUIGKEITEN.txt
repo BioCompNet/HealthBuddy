@@ -1,5 +1,6 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Menge beim Essen nur noch einmal wählen
+Dehnen mit Atemrad, Programme für morgens und nach dem Sport
+🙆 Dehnen: Programme mit Ansage, das Atemrad zeigt Ein- und Ausatmen
 🎯 Von Hand nur die Werte eingeben, die Menge danach am Rad einstellen
