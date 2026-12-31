@@ -117,9 +117,10 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
         } } else null) {
             if (tall) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) { d.meals.forEach { m ->
                 Row(Modifier.fillMaxWidth().height((if (t.h > 2) 60 else if (wide) 37 else 35).tall()).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
-                    MealSign(m, if (wide && t.h > 2) 46 else if (wide) 34 else 30)
+                    val bigFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
+                    MealSign(m, if (wide && t.h > 2) 46 else if (wide) 34 else if (bigFont) 23 else 30)
                     if (wide) Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) { T(m.name, 15.5, weight = FontWeight.Bold, lines = 1, line = 18); T(if (m.foods.isEmpty()) "noch offen" else m.foods.joinToString(", ") { it.name }, if (t.h > 2) 14.5 else 13.5, weight = FontWeight.Medium, lines = if (t.h > 2) 2 else 1, line = if (t.h > 2) 18 else 16) }
-                    else T(m.name, 15.5, modifier = Modifier.weight(1f).padding(start = 8.dp), lines = 1)
+                    else T(m.name, if (bigFont) 14.5 else 15.5, modifier = Modifier.weight(1f).padding(start = if (bigFont) 5.dp else 8.dp, end = 4.dp), lines = 1)
                     if (m.foods.isNotEmpty() || !d.simple) Column(horizontalAlignment = Alignment.End) { MealKcal(m, d, if (wide) 15.5 else 14.5, if (wide) 9f else 1.15f); if (wide && !d.simple && m.foods.isNotEmpty()) T("${n0(m.protein)} g Eiweiß", 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
                 }
             } }
