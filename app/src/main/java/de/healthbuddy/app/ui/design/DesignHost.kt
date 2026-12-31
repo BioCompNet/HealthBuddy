@@ -199,6 +199,7 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
         update = { if (vm.updater.offer != null) vm.window = InfoWindow.Update else vm.jumpTo(3, "update") },
         mind = de.healthbuddy.app.ui.rememberMindActs(vm),
         stretch = de.healthbuddy.app.ui.rememberStretchActs(vm, page),
+        gym = de.healthbuddy.app.ui.rememberGymActs(vm, page),
         share = { text -> runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Einkaufsliste teilen")) } },
     )
     if (places != null) places.SaveableStateProvider("design ${vm.placeId}") { DesignPage(AppTheme.design, page, d, acts) } else DesignPage(AppTheme.design, page, d, acts)
@@ -208,7 +209,7 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
                 "history" -> vm.jumpTo(1); "body" -> if (AppTheme.design == AppDesign.KACHELRAD || AppTheme.design == AppDesign.DREHRAD) vm.openDetail("d:body") else vm.jumpTo(2); "settings" -> vm.jumpTo(3); "own" -> hooks.ownFoods(HealthConnectManager.guessMealType()); "recipes" -> hooks.recipes(HealthConnectManager.guessMealType())
                 "ideas" -> vm.suggestOpen = true; "fridge" -> actions.fridgeCamera(); "gallery" -> { vm.forgetMeal(); actions.gallery() }
                 "days" -> vm.openDetail("d:day:${LocalDate.now().minusDays(1)}"); "trainings" -> vm.openDetail("d:trainings"); "nights" -> vm.openDetail("d:nights")
-                "mood", "cycle", "stretch" -> vm.openDetail("d:$it")
+                "mood", "cycle", "stretch", "gym" -> vm.openDetail("d:$it")
                 "refresh" -> vm.resync(actions.requestHealthPermissions)
                 else -> vm.openDetail(it)
             }
@@ -254,7 +255,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
         foodStep = vm.foodStep, foodMore = vm.foodMore, hand = vm.hand,
         basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),
-        costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, stretch = vm.stretch, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin, plan = vm.weekPlan, board = vm.boardText, boards = vm.wheelBoards, heightCm = p.heightCm.toDouble(), sex = p.sex, scale = vm.composition?.points.orEmpty(), comp = vm.composition,
+        costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, stretch = vm.stretch, gym = vm.gym, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin, plan = vm.weekPlan, board = vm.boardText, boards = vm.wheelBoards, heightCm = p.heightCm.toDouble(), sex = p.sex, scale = vm.composition?.points.orEmpty(), comp = vm.composition,
         mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,
         recentSports = SportCatalog.quick(p.recentSports, 4), notices = notices, version = build, updateReady = vm.updater.offer != null, syncing = vm.loading,
         picked = vm.pickedProducts.toList(),
@@ -272,7 +273,7 @@ internal fun MenuCard(teen: Boolean, onClose: () -> Unit, onDesign: (AppDesign) 
         Text("Schließen", Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClose).padding(10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     }
     val entries = listOf(
-        "mood" to "🙂 Stimmung", "cycle" to "🩸 Zyklus", "days" to "📅 Vortage", "trainings" to "🏅 Alle Trainings", "stretch" to "🙆 Dehnen", "nights" to "🛏️ Alle Nächte", "history" to "📈 Verlauf", "body" to "📏 Körper", "photos" to "📷 Fotos", "trend" to "🎯 Prognose", "protein" to "🥚 Eiweiß", "recovery" to "💚 Erholung", "sleep" to "🌙 Schlaf", "sport" to "🏃 Sport", "week" to "🗓️ Woche",
+        "mood" to "🙂 Stimmung", "cycle" to "🩸 Zyklus", "days" to "📅 Vortage", "trainings" to "🏅 Alle Trainings", "gym" to "🏋️ Gym", "stretch" to "🙆 Dehnen", "nights" to "🛏️ Alle Nächte", "history" to "📈 Verlauf", "body" to "📏 Körper", "photos" to "📷 Fotos", "trend" to "🎯 Prognose", "protein" to "🥚 Eiweiß", "recovery" to "💚 Erholung", "sleep" to "🌙 Schlaf", "sport" to "🏃 Sport", "week" to "🗓️ Woche",
         "coach" to "💬 Coach", "ideas" to "🍽️ Was esse ich?", "fridge" to "🧊 Kühlschrank", "gallery" to "🖼️ Foto wählen", "recipes" to "🍲 Rezepte", "own" to "📦 Lebensmittel", "fasting" to "⏳ Fasten", "news" to "✨ Neues", "refresh" to "🔄 Neu laden", "settings" to "⚙️ Einstellungen",
     ).filter { !(teen && it.first == "fasting") && (cycle || it.first != "cycle") }
     entries.chunked(2).forEach { two ->

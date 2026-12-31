@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
-/** Die Modellpuppe beim Dehnen: vorab gerenderte Bilder, je Übung eine Datei in assets/dehnen (gebaut mit packen.py). */
+/** Die Modellpuppe beim Dehnen: vorab gerenderte Bilder, je Übung eine Datei in assets/dehnen und assets/kraft (gebaut mit packen.py). */
 
 /** Breite zu Höhe der Bilder. */
 internal const val FIGURE_ASPECT = 644f / 598f
@@ -55,15 +55,18 @@ internal class Film(private val data: ByteArray, private val loop: Boolean) {
 
     companion object {
         private const val KEEP = 14
-        fun open(c: Context, m: Move): Film? = runCatching { Film(c.assets.open("dehnen/${m.name.lowercase()}.film").use { it.readBytes() }, m == Move.SHOULDERS) }.getOrNull()
+        fun open(c: Context, path: String, loop: Boolean): Film? = runCatching { Film(c.assets.open("$path.film").use { it.readBytes() }, loop) }.getOrNull()
     }
 }
 
 /** Die Figur macht die Übung vor. Zwischen zwei Bildern wird weich überblendet. */
 @Composable
-internal fun Figure(move: Move, shot: Shot, modifier: Modifier = Modifier) {
+internal fun Figure(move: Move, shot: Shot, modifier: Modifier = Modifier) = Figure("dehnen/${move.name.lowercase()}", shot, modifier, move == Move.SHOULDERS)
+
+@Composable
+internal fun Figure(path: String, shot: Shot, modifier: Modifier = Modifier, loop: Boolean = false) {
     val c = LocalContext.current
-    val film = remember(move) { Film.open(c, move) } ?: return
+    val film = remember(path) { Film.open(c, path, loop) } ?: return
     val at = film.position(shot); val i = film.wrap(at.toInt()); val j = film.wrap(at.toInt() + 1)
     var loaded by remember(film) { mutableIntStateOf(0) }
     LaunchedEffect(film, i) { withContext(Dispatchers.Default) { listOf(i, j, film.wrap(j + 1), film.wrap(j + 2), film.wrap(i - 1), film.wrap(i - 2)).forEach { film.load(it) } }; loaded++ }
@@ -81,8 +84,11 @@ internal fun Figure(move: Move, shot: Shot, modifier: Modifier = Modifier) {
 
 /** Standbild für die Kacheln, eng beschnitten. */
 @Composable
-internal fun FigureStill(move: Move, modifier: Modifier = Modifier) {
+internal fun FigureStill(move: Move, modifier: Modifier = Modifier) = FigureStill("dehnen/${move.name.lowercase()}", modifier)
+
+@Composable
+internal fun FigureStill(path: String, modifier: Modifier = Modifier) {
     val c = LocalContext.current
-    val img = remember(move) { runCatching { c.assets.open("dehnen/${move.name.lowercase()}.webp").use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull() } ?: return
+    val img = remember(path) { runCatching { c.assets.open("$path.webp").use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull() } ?: return
     Image(img, null, modifier, alignment = Alignment.BottomCenter, contentScale = ContentScale.Fit)
 }

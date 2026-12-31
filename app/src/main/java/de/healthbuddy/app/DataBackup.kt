@@ -195,6 +195,7 @@ object DataBackup {
             }
             "mind_log" -> de.healthbuddy.app.mind.MindLog.merge(de.healthbuddy.app.mind.MindLog.fromJson(here), de.healthbuddy.app.mind.MindLog.fromJson(file)).toJson()
             "stretch" -> de.healthbuddy.app.stretch.StretchState.run { merge(fromJson(here), fromJson(file)) }.toJson()
+            "gym" -> de.healthbuddy.app.gym.GymState.run { merge(fromJson(here), fromJson(file)) }.toJson()
             "measurements_backup" -> here
             else -> file
         }

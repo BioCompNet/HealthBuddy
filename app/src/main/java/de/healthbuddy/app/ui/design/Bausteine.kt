@@ -423,6 +423,7 @@ private fun BsSport(d: Dash, acts: Acts) = Page(Bg, pad = 12, gap = 10, bottom =
         Bars(wk, d.last7.map { it.short }, 78, Ink.copy(alpha = .19f), Ink, 6, radius = 12, top = wk.map { if (it > 0) n0(it) else "" }, labelSize = 15)
     }
     d.nextSport()?.let { C(Color.White) { G(Icons.Rounded.Event, it) } }
+    GymStrip(TILE_SKIN, d, acts)
     StretchStrip(TILE_SKIN, d, acts)
     RecentSport(TILE_SKIN, d, acts, skipLast = true)
     T("Schnell eintragen", 17, modifier = Modifier.padding(start = 6.dp))

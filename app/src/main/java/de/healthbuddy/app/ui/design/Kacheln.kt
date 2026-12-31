@@ -249,6 +249,13 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
                 if (tall) { Lines(moves.take(if (large) 4 else 3).map { it.title to if (large) "${if (it.sides) "je " else ""}${s.breaths(p, it)} Atemzüge" else "" }); TileButton("Starten", Icons.Rounded.PlayArrow, onClick = go) }
             }
         }
+        Brick.GYM -> { val r = d.gym.run; val p = r?.plan ?: d.gym.suggest(); val last = d.gym.lastOf(p); val lifts = d.gym.lifts(p); val go = { acts.open("gymrun:${p.name}") }
+            val sub = if (r != null) "${r.sets.size} Sätze geschafft" else if (last != null) "zuletzt ${dayShort(last.date, d.today)}" else if (wide) "Sätze und Gewicht mitzählen" else "Gewicht zählen"
+            Kachel(c, ic, if (r != null) "Training läuft" else k.label, p.label, sub, big = big, onClick = { acts.open("gym:${p.name}") },
+                end = if (tall) null else { { IconBox(Icons.Rounded.PlayArrow, if (r != null) "Weiter trainieren" else "Training starten", if (wide) 52 else 42, 26, Ink, Color.White, 28, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.TopEnd).padding(end = if (wide) 14.dp else 10.dp, top = if (wide) 0.dp else 10.dp), go) } }) {
+                if (tall) { Lines(lifts.take(if (large) 4 else 2).map { l -> l.title to if (large) d.gym.before(l, p.circuit).maxOfOrNull { it.kg }?.takeIf { it > 0 }?.let { "${kgText(it)} kg" }.orEmpty() else "" }); TileButton(if (r != null) "Weiter" else "Starten", Icons.Rounded.PlayArrow, onClick = go) }
+            }
+        }
         Brick.NEXT -> { val all = (0L..6L).mapNotNull { openSport(d, d.today.plusDays(it)) }; val p = all.firstOrNull()
             fun day(x: PlanItem) = dayName(x.date, d.today).let { n -> if (n == "Heute" || n == "Morgen") n else x.date.short }
             Kachel(c, p?.let { sportIcon(it.sport) } ?: ic, k.label, p?.let { "${day(it)} ${clock(it.at)}" } ?: "offen", p?.let { "${sportName(it.sport)}, ${it.minutes} min" } ?: "Sport einplanen", big = 27, onClick = { acts.open("plansport") },
