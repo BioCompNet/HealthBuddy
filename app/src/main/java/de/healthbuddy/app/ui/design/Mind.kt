@@ -153,11 +153,11 @@ internal fun MainButton(text: String, icon: ImageVector? = Icons.Rounded.Check, 
 @Composable
 internal fun MindFrame(
     title: String, tint: Color, close: () -> Unit, place: Any = title, buttons: @Composable RowScope.() -> Unit = {},
-    wheel: (@Composable (Color) -> Unit)? = null, bottom: (@Composable () -> Unit)? = null, fill: Boolean = false, content: @Composable ColumnScope.() -> Unit,
+    wheel: (@Composable (Color) -> Unit)? = null, bottom: (@Composable () -> Unit)? = null, fill: Boolean = false, below: Int = LocalRad.current.wheel.height, content: @Composable ColumnScope.() -> Unit,
 ) = Box {
     RadFrame(tint, place, head = { HeadTitle(title); buttons(); MindButton(Icons.Rounded.Close, "Schließen", close) }, wheel = wheel ?: bottom?.let { b ->
         { bg -> Box(Modifier.fillMaxWidth().background(bg).padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp)) { b() } }
-    }, below = if (wheel != null) LocalRad.current.wheel.height else 84, fill = fill, content = content)
+    }, below = if (wheel != null) below else 84, fill = fill, content = content)
 }
 
 /** Weiße (oder im dunklen Design graue) Karte mit Zeichen und Namen, so hoch wie ihr Inhalt. */

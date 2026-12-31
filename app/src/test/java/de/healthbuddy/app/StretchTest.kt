@@ -99,7 +99,7 @@ class StretchTest {
         val dir = java.io.File("src/main/assets/dehnen"); val n = m.name.lowercase()
         assertTrue(n, java.io.File(dir, "$n.webp").length() > 1000)
         val data = java.io.File(dir, "$n.film").readBytes(); val b = java.nio.ByteBuffer.wrap(data)
-        val count = b.int + b.int; assertTrue(n, count >= 24)
-        assertEquals(n, data.size, 8 + 4 * count + (0 until count).sumOf { b.int })
+        val count = b.int + b.int; repeat(4) { assertTrue(n, b.float in 0f..1f) }; assertTrue(n, count >= 24)
+        assertEquals(n, data.size, 24 + 4 * count + (0 until count).sumOf { b.int })
     }
 }

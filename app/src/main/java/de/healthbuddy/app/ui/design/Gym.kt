@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -267,6 +268,9 @@ private fun rep(ms: Long): Float { val t = ms % (UP + DOWN + 2 * HOLD)
 internal fun GymRunPage(run: GymRun, d: Dash, acts: Acts, clock: Long? = null) {
     val g = d.gym; val save = { r: GymRun -> acts.gym.change(g.copy(run = r)) }
     var picking by rememberSaveable { mutableStateOf(false) }
+    /** Zurückgenommener Satz: Seine Werte stehen wieder am Rad, damit man nur ändern muss, was falsch war. */
+    var redo by remember { mutableStateOf<SetDone?>(null) }
+    val undo = { redo = run.sets.lastOrNull(); save(run.undo()) }
     var now by remember { mutableLongStateOf(clock ?: System.currentTimeMillis()) }
     val resting = run.rest > now
     Awake(clock == null)
@@ -282,8 +286,9 @@ internal fun GymRunPage(run: GymRun, d: Dash, acts: Acts, clock: Long? = null) {
     when {
         run.stale(now) && run.sets.isNotEmpty() -> StaleRun(run, d, acts) { save(run.copy(last = System.currentTimeMillis())); now = System.currentTimeMillis() }
         picking || lift == null || run.complete -> PickPage(run, d, acts, { picking = false }) { picking = false; save(run.go(it)) }
-        resting -> RestPage(run, lift, now, d, acts, { save(run.copy(rest = (run.rest + it).coerceAtLeast(System.currentTimeMillis()))) }, { save(run.copy(rest = 0)) }) { save(run.undo()) }
-        else -> SetPage(run, lift, d, acts, { picking = true }, { save(run.undo()) }) { kg, n ->
+        resting -> RestPage(run, lift, now, d, acts, { save(run.copy(rest = (run.rest + it).coerceAtLeast(System.currentTimeMillis()))) }, { save(run.copy(rest = 0)) }, undo)
+        else -> SetPage(run, lift, redo?.takeIf { it.lift == lift }, d, acts, { picking = true }, undo) { kg, n ->
+            redo = null
             val r = run.add(kg, n, System.currentTimeMillis(), g.rest * 1000L)
             save(r)
             if (r.complete && r.plan != GymPlan.FREE) acts.gym.finish()
@@ -295,8 +300,8 @@ internal fun GymRunPage(run: GymRun, d: Dash, acts: Acts, clock: Long? = null) {
 private fun ProgressBars(run: GymRun) = Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) { run.lifts.forEach { l -> Box(Modifier.weight(1f)) { RadGauge(run.done(l) / run.plan.rounds.toFloat()) } } }
 
 @Composable
-private fun SetPage(run: GymRun, l: Lift, d: Dash, acts: Acts, onPick: () -> Unit, onUndo: () -> Unit, onSet: (Double, Int) -> Unit) {
-    val g = d.gym; val p = run.plan; val look = LocalMind.current; val key = "${l.name} ${run.sets.size}"; val preset = remember(key) { g.preset(run) }
+private fun SetPage(run: GymRun, l: Lift, redo: SetDone?, d: Dash, acts: Acts, onPick: () -> Unit, onUndo: () -> Unit, onSet: (Double, Int) -> Unit) {
+    val g = d.gym; val p = run.plan; val look = LocalMind.current; val key = "${l.name} ${run.sets.size}"; val preset = remember(key) { redo ?: g.preset(run) }
     var kg by rememberSaveable(key) { mutableDoubleStateOf(preset.kg) }
     var n by rememberSaveable(key) { mutableIntStateOf(preset.n) }
     /** Stoppuhr fürs Halten: Beginn, 0 = aus. */
@@ -308,7 +313,7 @@ private fun SetPage(run: GymRun, l: Lift, d: Dash, acts: Acts, onPick: () -> Uni
     MindFrame(l.title, p.tint, acts.back, place = p, buttons = {
         if (p.circuit) l.egym?.let { Badge(l) }
         MindButton(Icons.AutoMirrored.Rounded.FormatListBulleted, "Andere Übung oder beenden", onPick)
-    }, fill = true, wheel = { bg -> Box(Modifier.background(bg)) { when (l.count) {
+    }, fill = true, below = dial.height, wheel = { bg -> Box(Modifier.background(bg)) { when (l.count) {
         Count.KG -> Dial(kg, p.step, key, { kg = it }, ok, if (p.circuit) dial.copy(deg = 3.4f, every = 5) else dial, "Satz eintragen", 0..(500 / p.step).toInt())
         Count.REPS -> Dial(n.toDouble(), 1.0, key, { n = it.toInt() }, ok, dial, "Satz eintragen", 1..100)
         Count.TIME -> Dial(n.toDouble(), 5.0, key, { watch = 0; n = it.toInt() }, ok, dial, "Satz eintragen", 1..120)
@@ -401,23 +406,31 @@ private fun RestPage(run: GymRun, l: Lift, now: Long, d: Dash, acts: Acts, chang
     val look = LocalMind.current; val p = run.plan; val s = run.sets.last(); val before = best(d.gym.before(s.lift, p.circuit)); val left = run.rest - now
     MindFrame(l.title, p.tint, acts.back, place = p, buttons = {
         MindButton(if (d.gym.sound) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (d.gym.sound) "Ansage ausschalten" else "Ansage einschalten") { acts.gym.change(d.gym.copy(sound = !d.gym.sound)) }
-    }, wheel = { bg -> RestWheel(left, (run.rest - run.last).coerceAtLeast(1), p.color, bg, skip) }) {
-        ProgressBars(run)
-        MindCard(Icons.Rounded.CheckCircle, "${s.lift.title}, Satz ${run.done(s.lift)} geschafft", look.card(p.color)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Big(s.text(), 31, weight = FontWeight.Bold)
-                    val more = before?.let { s.kg - it.kg } ?: 0.0
-                    if (more > 0) T("${kgText(more)} kg mehr als letztes Mal", 15.5, weight = FontWeight.Medium, lines = 1) }
-                IconBox(Icons.AutoMirrored.Rounded.Undo, "Satz ändern", 46, 23, look.soft(), look.s.ink, 24, onClick = onUndo)
+    }, fill = true, wheel = { bg -> RestWheel(left, (run.rest - run.last).coerceAtLeast(1), p.color, bg, skip) }) {
+        val next = d.gym.preset(run); val then = run.lifts.getOrNull(run.lifts.indexOf(l) + 1)?.takeIf { !run.full(it) }
+        Stage(150.dp, top = {
+            ProgressBars(run)
+            MindCard(Icons.Rounded.CheckCircle, "${s.lift.title}, ${if (p.circuit) "Runde" else "Satz"} ${run.done(s.lift)} geschafft", look.card(p.color)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Big(s.text(), 31, weight = FontWeight.Bold)
+                        val more = before?.let { s.kg - it.kg } ?: 0.0
+                        if (more > 0) T("${kgText(more)} kg mehr als letztes Mal", 15.5, weight = FontWeight.Medium, lines = 1) }
+                    IconBox(Icons.AutoMirrored.Rounded.Undo, "Satz ändern", 46, 23, look.soft(), look.s.ink, 24, onClick = onUndo)
+                }
             }
+        }, middle = {
+            Row(Modifier.fillMaxSize().tile(look.plain(), 26).padding(start = 15.dp, end = 6.dp, top = 11.dp, bottom = 8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.FitnessCenter, 19, modifier = Modifier.padding(end = 6.dp)); T("Gleich", 15, lines = 1) }
+                    T(if (l == s.lift) "Satz ${run.round} von ${p.rounds}" else l.title, 25, weight = FontWeight.Bold, lines = 2); T(next.text(), 17, weight = FontWeight.Medium, lines = 1)
+                    Box(Modifier.weight(1f))
+                    then?.let { T("Danach ${it.title}", 15.5, weight = FontWeight.Medium, lines = 2) }
+                }
+                Moving(l, Modifier.weight(1.25f).fillMaxHeight())
+            }
+        }) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { listOf(-15_000L to "15 s weniger", 15_000L to "15 s mehr").forEach { (ms, t) -> TileButton(t, null, look.plain(), look.s.ink, Modifier.weight(1f)) { change(ms) } } }
         }
-        val next = d.gym.preset(run)
-        MindCard(Icons.Rounded.FitnessCenter, "Gleich") { Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { T(if (l == s.lift) "Satz ${run.round} von ${p.rounds}" else l.title, 27, weight = FontWeight.Bold, lines = 1); T(next.text(), 16, weight = FontWeight.Medium, lines = 1) }
-            FigureStill(l.film, Modifier.size(76.dp))
-        } }
-        run.lifts.getOrNull(run.lifts.indexOf(l) + 1)?.takeIf { !run.full(it) }?.let { MindCard(Icons.AutoMirrored.Rounded.ArrowForward, "Danach") { T(it.title, 22, weight = FontWeight.Bold, lines = 1) } }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { listOf(-15_000L to "15 s weniger", 15_000L to "15 s mehr").forEach { (ms, t) -> TileButton(t, null, look.plain(), look.s.ink, Modifier.weight(1f)) { change(ms) } } }
     }
 }
 
