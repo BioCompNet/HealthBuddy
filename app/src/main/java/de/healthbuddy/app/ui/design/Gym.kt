@@ -1,5 +1,6 @@
 package de.healthbuddy.app.ui.design
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -307,47 +308,58 @@ private fun SetPage(run: GymRun, l: Lift, d: Dash, acts: Acts, onPick: () -> Uni
     MindFrame(l.title, p.tint, acts.back, place = p, buttons = {
         if (p.circuit) l.egym?.let { Badge(l) }
         MindButton(Icons.AutoMirrored.Rounded.FormatListBulleted, "Andere Übung oder beenden", onPick)
-    }, wheel = { bg -> Box(Modifier.background(bg)) { when (l.count) {
+    }, fill = true, wheel = { bg -> Box(Modifier.background(bg)) { when (l.count) {
         Count.KG -> Dial(kg, p.step, key, { kg = it }, ok, if (p.circuit) dial.copy(deg = 3.4f, every = 5) else dial, "Satz eintragen", 0..(500 / p.step).toInt())
         Count.REPS -> Dial(n.toDouble(), 1.0, key, { n = it.toInt() }, ok, dial, "Satz eintragen", 1..100)
         Count.TIME -> Dial(n.toDouble(), 5.0, key, { watch = 0; n = it.toInt() }, ok, dial, "Satz eintragen", 1..120)
     } } }) {
-        ProgressBars(run)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Moving(l, Modifier.weight(1.15f).height(270.dp))
-            Column(Modifier.weight(1f).padding(end = 4.dp)) {
-                val last = best(g.before(l, p.circuit))
-                T(when (l.count) { Count.KG -> "Gewicht"; Count.REPS -> "Wiederholungen"; Count.TIME -> "Halten" }, 17, weight = FontWeight.Bold, lines = 1)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Big(when (l.count) { Count.KG -> kgText(kg); else -> "$n" }, 66, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false)); T(when (l.count) { Count.KG -> "kg"; Count.REPS -> "Mal"; Count.TIME -> "s" }, 23, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(start = 4.dp, bottom = 9.dp))
+        val mine = run.sets.filter { it.lift == l }; val word = if (p.circuit) "Runde" else "Satz"
+        val next = run.copy(sets = run.sets + SetDone(l, kg, n)).let { r -> r.next()?.let { r.lifts[it] } }
+        Stage(170.dp, top = {
+            ProgressBars(run)
+            // Höchstens drei nebeneinander, der jetzige ist immer dabei
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                val all = maxOf(p.rounds, mine.size + 1); val first = (mine.size - 1).coerceIn(0, (all - 3).coerceAtLeast(0))
+                (first until minOf(all, first + 3)).forEach { i ->
+                    val s = mine.getOrNull(i); val newest = s != null && run.sets.last() === s; val name = "$word ${i + 1}"
+                    when {
+                        s != null -> SetChip(name, s.brief(), look.card(p.color), look.s.ink, if (newest) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.Check, if (newest) onUndo else null)
+                        i == mine.size -> SetChip(name, "jetzt", look.s.accent, look.s.onAccent)
+                        else -> SetChip(name, "offen", look.plain().copy(alpha = .55f), look.s.ink)
+                    }
                 }
-                T(last?.let { "letztes Mal ${it.short()}" } ?: if (l.count == Count.KG) "Fang leicht an, die letzten zwei Mal dürfen schwer sein" else "Nur so lange es sauber klappt", 15, weight = FontWeight.Medium, lines = 3)
-                if (l.count == Count.KG) {
-                    T("Wiederholungen", 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            }
+            g.raise(l, p)?.takeIf { it != kg && run.done(l) == 0 }?.let { more -> TileButton("Letztes Mal ging es leicht: ${kgText(more)} kg", Icons.AutoMirrored.Rounded.TrendingUp, look.card(Sun), look.s.ink, Modifier.fillMaxWidth()) { kg = more } }
+        }, middle = { Moving(l, Modifier.fillMaxSize()) }) {
+            val last = best(g.before(l, p.circuit)); val before = last?.let { "letztes Mal ${it.short()}" }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    T(when (l.count) { Count.KG -> "Gewicht"; Count.REPS -> "Wiederholungen"; Count.TIME -> "Halten" }, 16, weight = FontWeight.Bold, lines = 1)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Big(when (l.count) { Count.KG -> kgText(kg); else -> "$n" }, 58, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false)); T(when (l.count) { Count.KG -> "kg"; Count.REPS -> "Mal"; Count.TIME -> "s" }, 22, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+                    }
+                }
+                if (l.count == Count.KG) Column(Modifier.weight(1f)) {
+                    T("Wiederholungen", 16, weight = FontWeight.Bold, lines = 1)
+                    Row(Modifier.height(66.tall()), verticalAlignment = Alignment.CenterVertically) {
                         IconBox(Icons.Rounded.Remove, "Eine weniger", 46, 23, look.plain(), look.s.ink) { n = (n - 1).coerceAtLeast(1) }
                         Big("$n", 42, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.weight(1f)); IconBox(Icons.Rounded.Add, "Eine mehr", 46, 23, look.plain(), look.s.ink) { n = (n + 1).coerceAtMost(100) }
                     }
                 }
-                if (l.count == Count.TIME) TileButton(if (watch > 0) "Stopp" else "Stoppuhr", if (watch > 0) Icons.Rounded.Stop else Icons.Rounded.Timer, look.s.accent, look.s.onAccent, Modifier.padding(top = 14.dp)) { if (watch > 0) watch = 0 else { n = 0; watch = System.currentTimeMillis() } }
+                if (l.count == Count.TIME) TileButton(if (watch > 0) "Stopp" else "Stoppuhr", if (watch > 0) Icons.Rounded.Stop else Icons.Rounded.Timer, look.s.accent, look.s.onAccent, Modifier.weight(1f).padding(bottom = 6.dp)) { if (watch > 0) watch = 0 else { n = 0; watch = System.currentTimeMillis() } }
             }
+            val then = if (next == null) if (p == GymPlan.FREE) "" else "letzter Satz" else if (next == l) "" else "danach ${next.title}"
+            T(listOf(before ?: if (l.count == Count.KG) "Fang leicht an, die letzten zwei dürfen schwer sein" else "Nur so lange es sauber klappt", then).filter { it.isNotEmpty() }.joinToString(", "), 15.5, weight = FontWeight.Medium, lines = 1, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp))
         }
-        g.raise(l, p)?.takeIf { it != kg && run.done(l) == 0 }?.let { more -> MindCard(Icons.AutoMirrored.Rounded.TrendingUp, "Letztes Mal ging es leicht", look.card(Sun), onClick = { kg = more }) { T("Heute ${kgText(more)} kg probieren", 20, weight = FontWeight.Bold, lines = 1) } }
-        val mine = run.sets.filter { it.lift == l }; val word = if (p.circuit) "Runde" else "Satz"
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            mine.forEachIndexed { i, s -> val newest = run.sets.last() === s
-                Pill("$word ${i + 1}", s.text(), look.card(p.color), look.s.ink, if (newest) ({ Ic(Icons.AutoMirrored.Rounded.Undo, 22, label = "Zurücknehmen") }) else ({ Ic(Icons.Rounded.Check, 22) }), if (newest) onUndo else null) }
-            Pill("$word ${mine.size + 1}", SetDone(l, kg, n).text(), look.s.accent, look.s.onAccent, { T("jetzt", 16.5, look.s.onAccent, FontWeight.Bold, lines = 1) })
-            (mine.size + 2..p.rounds).forEach { Pill("$word $it", "", look.plain().copy(alpha = .55f), look.s.ink, { T("offen", 16.5, weight = FontWeight.Bold, lines = 1) }) }
-        }
-        val next = run.copy(sets = run.sets + SetDone(l, kg, n)).let { r -> r.next()?.let { r.lifts[it] } }
-        T(if (next == null) if (p == GymPlan.FREE) "Danach wählst du weiter" else "Letzter Satz" else if (next == l) "Danach ${hm(g.rest)} Pause" else "Danach ${next.title}", 16, weight = FontWeight.Medium, lines = 1, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
+private fun SetDone.brief() = when (lift.count) { Count.KG -> "${kgText(kg)} × $n"; Count.REPS -> "$n Mal"; Count.TIME -> "$n s" }
+
 @Composable
-private fun Pill(a: String, b: String, bg: Color, fg: Color, end: @Composable () -> Unit, onClick: (() -> Unit)? = null) = Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).tile(bg, 24, "$a zurücknehmen", onClick).padding(horizontal = 17.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    T(a, 16.5, fg.copy(alpha = .72f), FontWeight.Bold, lines = 1); T(b, 17, fg, FontWeight.Bold, Modifier.weight(1f).padding(horizontal = 10.dp), lines = 1); end()
+private fun RowScope.SetChip(name: String, text: String, bg: Color, fg: Color, icon: ImageVector? = null, onClick: (() -> Unit)? = null) = Column(Modifier.weight(1f).heightIn(min = 56.dp).tile(bg, 20, if (onClick != null) "$name zurücknehmen" else name, onClick).padding(horizontal = 13.dp, vertical = 7.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) { T(name, 14.5, fg.copy(alpha = .78f), FontWeight.Bold, Modifier.weight(1f), lines = 1); icon?.let { Ic(it, 18, fg, label = if (onClick != null) "Zurücknehmen" else null) } }
+    T(text, 18, fg, FontWeight.Bold, lines = 1)
 }
 
 /** Übung wechseln, dazunehmen oder aufhören. */

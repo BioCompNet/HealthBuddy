@@ -30,9 +30,6 @@ import kotlin.math.roundToInt
 
 /** Die Modellpuppe beim Dehnen: vorab gerenderte Bilder, je Übung eine Datei in assets/dehnen und assets/kraft (gebaut mit packen.py). */
 
-/** Breite zu Höhe der Bilder. */
-internal const val FIGURE_ASPECT = 644f / 598f
-
 /** Eine Datei: Anzahl Bilder für den Weg hinein, Anzahl für den Atem, alle Längen, dann die WebP-Bilder hintereinander. */
 internal class Film(private val data: ByteArray, private val loop: Boolean) {
     val enter: Int; val breath: Int
@@ -43,7 +40,7 @@ internal class Film(private val data: ByteArray, private val loop: Boolean) {
         from = IntArray(sizes.size + 1).also { it[0] = b.position(); sizes.forEachIndexed { i, n -> it[i + 1] = it[i] + n } }
     }
     val size get() = enter + breath
-    // Ein Bild braucht entpackt 1,5 MB: nur die Nachbarn behalten
+    // Ein Bild braucht entpackt etwa 3 MB: nur die Nachbarn behalten
     private val cache = object : LinkedHashMap<Int, ImageBitmap>(20, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, ImageBitmap>?) = size > KEEP }
 
     fun cached(i: Int): ImageBitmap? = synchronized(cache) { cache[i] }
@@ -54,7 +51,7 @@ internal class Film(private val data: ByteArray, private val loop: Boolean) {
     fun wrap(i: Int): Int = if (i < size) i.coerceAtLeast(0) else if (loop) enter + (i - enter) % breath else size - 1
 
     companion object {
-        private const val KEEP = 14
+        private const val KEEP = 12
         fun open(c: Context, path: String, loop: Boolean): Film? = runCatching { Film(c.assets.open("$path.film").use { it.readBytes() }, loop) }.getOrNull()
     }
 }

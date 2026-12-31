@@ -53,17 +53,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.stretch.Cue
 import de.healthbuddy.app.stretch.Feel
 import de.healthbuddy.app.stretch.Move
 import de.healthbuddy.app.stretch.Program
 import de.healthbuddy.app.stretch.Shot
+import de.healthbuddy.app.stretch.StepKind
 import de.healthbuddy.app.stretch.StretchPlan
 import de.healthbuddy.app.stretch.StretchState
 
@@ -188,32 +187,28 @@ internal fun StretchRun(p: Program, d: Dash, acts: Acts, startAt: Long = 0L, run
     val go = { to: Long -> ms = to.coerceIn(0, plan.total) }
     MindFrame(step.move.title, p.tint, leave, place = p, buttons = {
         MindButton(if (d.stretch.voice) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (d.stretch.voice) "Ansage ausschalten" else "Ansage einschalten") { acts.stretch.change(d.stretch.copy(voice = !d.stretch.voice)) }
-    }, wheel = { bg -> BreathWheel(cue, on, bg) { on = !on } }) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            plan.moves.indices.forEach { i -> val from = plan.steps.first { it.index == i }.from; val to = plan.steps.last { it.index == i }.to
-                Box(Modifier.weight(1f)) { RadGauge((ms - from) / (to - from).toFloat()) }
+    }, fill = true, wheel = { bg -> Box {
+        BreathWheel(cue, on, bg) { on = !on }
+        // In den freien Ecken über dem Rad, so bleibt mehr Höhe für die Figur
+        Box(Modifier.align(Alignment.TopStart).padding(start = 14.dp)) { MindButton(Icons.Rounded.SkipPrevious, "Übung zurück") { go(plan.back(ms)) } }
+        Box(Modifier.align(Alignment.TopEnd).padding(end = 14.dp)) { MindButton(Icons.Rounded.SkipNext, plan.moves.getOrNull(step.index + 1)?.let { "Weiter zu ${it.title}" } ?: "Übung überspringen") { go(plan.next(ms)) } }
+    } }) {
+        Stage(150.dp, top = {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                plan.moves.indices.forEach { i -> val from = plan.steps.first { it.index == i }.from; val to = plan.steps.last { it.index == i }.to
+                    Box(Modifier.weight(1f)) { RadGauge((ms - from) / (to - from).toFloat()) }
+                }
+            }
+            T(cue.count, 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(horizontal = 6.dp))
+        }, middle = { Figure(step.move, Shot.of(step, ms), Modifier.fillMaxSize()) }) {
+            // Immer gleich hoch, sonst springt die Größe der Figur
+            Column(Modifier.fillMaxWidth().height(98.tall()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                val ready = on && step.kind == StepKind.READY; val text = Modifier.fillMaxWidth().padding(horizontal = 10.dp)
+                if (ready) T(cue.word, 17, weight = FontWeight.Bold, align = TextAlign.Center, lines = 1, modifier = text) else Big(if (on) cue.word else "Pause", 38, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                T(if (on) cue.hint else "Tippe in die Mitte, dann geht es weiter.", 19, weight = FontWeight.Medium, align = TextAlign.Center, line = 24, lines = if (ready) 3 else 2, modifier = text)
             }
         }
-        T(cue.count, 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(horizontal = 6.dp))
-        Figure(step.move, Shot.of(step, ms), Modifier.fillMaxWidth().height(figureHeight()))
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Big(if (on) cue.word else "Pause", 42, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            T(if (on) cue.hint else "Tippe in die Mitte, dann geht es weiter.", 20, weight = FontWeight.Medium, align = TextAlign.Center, line = 26, modifier = Modifier.fillMaxWidth().heightIn(min = 90.tall()).padding(horizontal = 16.dp, vertical = 6.dp))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            MindButton(Icons.Rounded.SkipPrevious, "Übung zurück") { go(plan.back(ms)) }
-            val then = plan.moves.getOrNull(step.index + 1)
-            T(then?.let { "Danach ${it.title}" } ?: "Letzte Übung", 16, weight = FontWeight.Medium, lines = 1, align = TextAlign.Center, modifier = Modifier.weight(1f))
-            MindButton(Icons.Rounded.SkipNext, "Übung überspringen") { go(plan.next(ms)) }
-        }
     }
-}
-
-/** So groß, dass Text und Knöpfe über dem Atemrad ohne Schieben Platz haben. */
-@Composable
-private fun figureHeight(): Dp {
-    val c = LocalConfiguration.current; val rest = 64 + LocalRad.current.wheel.height + 92 + 5 * SPACE
-    return (c.screenHeightDp - rest - (24 + 52 + 90) * c.fontScale.coerceAtLeast(1f)).coerceIn(150f, 380f).dp
 }
 
 /** Ab hier lohnt sich ein Eintrag. */
