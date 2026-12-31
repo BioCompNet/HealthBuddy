@@ -63,7 +63,7 @@ import de.healthbuddy.app.ui.parseKcal
  * Essen von Hand auf der Essensseite, ohne Fenster: erst der Name, dann die Werte auf den Zifferntasten an der
  * Stelle des Rads, danach stellt dort das Rad die Menge ein. „Gesamte Menge“ wird ohne Rad eingetragen.
  */
-internal data class HandDraft(
+data class HandDraft(
     val name: String = "",
     /** Der Name wird gerade getippt. */
     val naming: Boolean = name.isBlank(),
@@ -116,7 +116,7 @@ internal data class HandDraft(
     val done: Boolean get() = name.isNotBlank() && firstWrong == null
 
     /** Werte je 100 g, sobald alles stimmt. */
-    val per100: NutritionTable.Per100? get() = if (whole || !done) null else per.parsed()
+    internal val per100: NutritionTable.Per100? get() = if (whole || !done) null else per.parsed()
     /** Das ganze Essen, sobald alles stimmt. */
     val meal: FoodTemplate? get() {
         if (!whole || !done) return null
@@ -140,7 +140,7 @@ internal data class HandDraft(
         }
 
         /** Werte von etwas Gesammeltem ändern, das [grams] wiegt. */
-        fun edit(at: Int, a: Amounts, grams: Double, own: List<OwnFood>, code: String = ""): HandDraft {
+        internal fun edit(at: Int, a: Amounts, grams: Double, own: List<OwnFood>, code: String = ""): HandDraft {
             val f = 100 / grams; val x = a.food; val mine = OwnFoods.find(own, a.base)
             val per = NutritionTable.Per100(x.kcal * f, x.proteinG * f, x.carbsG * f, x.fatG * f, x.sugarG * f)
             return HandDraft(a.base, per = LabelValues.of(per), code = mine?.code ?: code, id = mine?.id, at = at)
@@ -230,7 +230,7 @@ private fun HandName(s: Skin, h: HandDraft, d: Dash, acts: Acts) {
         if (h.name.isBlank()) {
             T("Tippe den Namen. Kennt die App das Essen schon, geht es gleich zur Menge.", 16, s.mute, FontWeight.Medium, Modifier.padding(horizontal = 6.dp))
             LabelPhoto(s, acts)
-        } else FindHits(s, h.name, d, acts, { acts.hand(h.copy(name = "")) }, { acts.search(h.name) }, own = go) { acts.toAmount(it) }
+        } else FindHits(s, h.name, d, acts, { acts.hand(h.copy(name = "")) }, { acts.search(h.name) }, pick = { acts.toAmount(it) }, own = go)
     }
 }
 

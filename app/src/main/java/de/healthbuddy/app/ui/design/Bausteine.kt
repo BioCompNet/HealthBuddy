@@ -306,7 +306,7 @@ private fun BsFood(d: Dash, acts: Acts) {
         }
         if (q.isBlank()) EntryDayRow(TILE_SKIN, d, acts)
         FindField(TILE_SKIN, q, { q = it }, focus, send)
-        if (q.isNotBlank()) { FindHits(TILE_SKIN, q, d, acts, { q = "" }, send) { t -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); sel = items.size; q = ""; keys.clearFocus() }; return@Page }
+        if (q.isNotBlank()) { FindHits(TILE_SKIN, q, d, acts, { q = "" }, send, { t -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); sel = items.size; q = ""; keys.clearFocus() }); return@Page }
         val i = if (sel in items.indices) sel else items.lastIndex
         if (i >= 0) {
             val a = remember(items[i]) { Amounts(items[i].food) }; val m = rememberMeasures(d, i, a)

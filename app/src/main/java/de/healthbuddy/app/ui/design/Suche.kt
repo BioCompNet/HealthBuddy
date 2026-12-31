@@ -62,7 +62,7 @@ internal const val FIND_HINT = "Suchen, z. B. Skyr Lidl"
  * darunter der Supermarkt. [pick] legt den Treffer dazu, die Menge stellt danach jedes Design selbst ein.
  */
 @Composable
-internal fun FindHits(s: Skin, q: String, d: Dash, acts: Acts, onClear: () -> Unit, send: () -> Unit, own: () -> Unit = { acts.hand(HandDraft.of(QuickLine.ask(q)?.name ?: q, d.ownFoods)) }, pick: (FoodTemplate) -> Unit) {
+internal fun FindHits(s: Skin, q: String, d: Dash, acts: Acts, onClear: () -> Unit, send: () -> Unit, pick: (FoodTemplate) -> Unit, own: () -> Unit = { acts.hand(HandDraft.of(QuickLine.ask(q)?.name ?: q, d.ownFoods)) }) {
     BackHandler(onBack = onClear)
     val preview = d.typed != null
     val ctx = LocalContext.current
