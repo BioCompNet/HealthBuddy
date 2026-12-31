@@ -334,7 +334,7 @@ class DesignLongShotTest {
 
     @Test fun stimmung_lang() = AppDesign.entries.forEach { design ->
         AppTheme.design = design; val d = DesignSamples().mind()
-        listOf("mood", "cycle", "cyclecal", "good", "moodadd").forEach { p -> paparazzi.snapshot("mindlang_${design.name.lowercase()}_$p") { HealthBuddyTheme { DesignPage(design, p, d, Acts()) } } }
+        listOf("mood", "cycle", "cyclecal", "good", "moodadd", "stretch:AFTER", "stretchrun:AFTER", "stretchown").forEach { p -> paparazzi.snapshot("mindlang_${design.name.lowercase()}_${p.replace(":", "_")}") { HealthBuddyTheme { DesignPage(design, p, d, Acts()) } } }
         AppTheme.design = AppDesign.CLASSIC
     }
 

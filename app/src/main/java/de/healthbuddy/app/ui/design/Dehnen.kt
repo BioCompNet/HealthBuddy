@@ -174,7 +174,7 @@ internal fun StretchRun(p: Program, d: Dash, acts: Acts, startAt: Long = 0L, run
     }
     Awake(on && !over)
     val leave: () -> Unit = { on = false; if (active < WORTH_IT) acts.back() else ended = true }
-    if (over) return StretchDone(p, plan, active, complete = !ended, d, acts)
+    if (over) return StretchDone(p, plan, active, complete = !ended && active * 2 >= plan.total, d, acts)
     BackHandler { leave() }
     val step = plan.at(ms) ?: return
     val cue = Cue(step, ms)
@@ -251,7 +251,7 @@ private fun StretchDone(p: Program, plan: StretchPlan, active: Long, complete: B
             Big("$min min", 46, weight = FontWeight.Bold); T(if (complete) "Alle ${count(plan.moves.size)} gedehnt" else "Auch ein Teil zählt.", 17, weight = FontWeight.Medium)
             if (!ask && active >= WORTH_IT) T("Als Training eingetragen", 15.5, weight = FontWeight.Medium)
         }
-        val week = (d.stretch.days.keys + d.today).let { if (saved) d.stretch.copy(days = d.stretch.days + (d.today to d.stretch.days[d.today].orEmpty() + p)) else d.stretch }.week(d.today)
+        val week = (if (saved || complete) d.stretch.did(p, d.today) else d.stretch).week(d.today)
         MindCard(Icons.Rounded.CalendarViewWeek, "Diese Woche gedehnt") { T(if (week == 1) "1 Tag" else "$week Tage", 28, weight = FontWeight.Bold) }
         MindCard(Icons.Rounded.Mood, "Wie war es?") {
             Chips(Feel.entries, setOfNotNull(feel), { it.label }) { f -> feel = f; acts.stretch.change(d.stretch.copy(extra = d.stretch.extra + (p to before)).feel(p, f)) }
