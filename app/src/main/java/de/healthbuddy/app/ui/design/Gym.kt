@@ -419,14 +419,13 @@ private fun RestPage(run: GymRun, l: Lift, now: Long, d: Dash, acts: Acts, chang
                 }
             }
         }, middle = {
-            Row(Modifier.fillMaxSize().tile(look.plain(), 26).padding(start = 15.dp, end = 6.dp, top = 11.dp, bottom = 8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.FitnessCenter, 19, modifier = Modifier.padding(end = 6.dp)); T("Gleich", 15, lines = 1) }
-                    T(if (l == s.lift) "Satz ${run.round} von ${p.rounds}" else l.title, 25, weight = FontWeight.Bold, lines = 2); T(next.text(), 17, weight = FontWeight.Medium, lines = 1)
-                    Box(Modifier.weight(1f))
-                    then?.let { T("Danach ${it.title}", 15.5, weight = FontWeight.Medium, lines = 2) }
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) { T("Gleich", 15, lines = 1); T(if (l == s.lift) "Satz ${run.round} von ${p.rounds}" else l.title, 25, weight = FontWeight.Bold, lines = 1) }
+                    T(next.text(), 21, weight = FontWeight.Bold, lines = 1)
                 }
-                Moving(l, Modifier.weight(1.25f).fillMaxHeight())
+                Box(Modifier.weight(1f)) { Moving(l, Modifier.wide()) }
+                then?.let { T("Danach ${it.title}", 15.5, weight = FontWeight.Medium, lines = 1) }
             }
         }) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { listOf(-15_000L to "15 s weniger", 15_000L to "15 s mehr").forEach { (ms, t) -> TileButton(t, null, look.plain(), look.s.ink, Modifier.weight(1f)) { change(ms) } } }
