@@ -58,6 +58,11 @@ class TrainingShotTest {
     @Test fun rad_riesig() = wheel(1.5f)
 
     @Test fun rad_uhr() = sports.take(2).forEach { (n, d) -> shot("rad_${n}_uhr", AppDesign.KACHELRAD, d, info = true) }
+    /** Haken nur bei Werten der Uhr; selbst Gewähltes heißt „von dir“, auch bei großer Schrift. */
+    @Test fun herkunft() { val w = s.swim.last()
+        val own = dash(s.swim, TrainingNotes(listOf(TrainingNote(w.startMs, w.type, 1450, de.healthbuddy.app.analysis.SwimStyle.BREAST))))
+        listOf(1f, 1.3f, 1.5f).forEach { f -> size(f); val p = (f * 100).toInt(); shot("uhr_haken_$p", AppDesign.KACHELRAD, sports[0].second, info = true); shot("uhr_vondir_$p", AppDesign.KACHELRAD, own, info = true) }
+    }
     @Test fun drehrad() = (0..4).forEach { shot("drehrad_schwimmen_${it + 1}", AppDesign.DREHRAD, sports[0].second, it) }
 
     @Test fun lang() = listOf(1f, 1.3f).forEach { f -> size(f, 8600); listOf(AppDesign.COCKPIT, AppDesign.BAUSTEINE, AppDesign.CLASSIC).forEach { x -> sports.filter { f == 1f || it.first == "schwimmen" }.forEach { (n, d) -> if (x == AppDesign.COCKPIT || n == "schwimmen") shot("lang_${x.name.lowercase()}_${n}_${(f * 100).toInt()}", x, d) } } }
