@@ -273,7 +273,8 @@ private fun CkFood(d: Dash, acts: Acts) {
     // „Noch etwas dazu“: Auswahl statt Zahlenfeld, bis etwas gewählt ist
     var more by rememberSaveable { mutableStateOf(false) }
     val port = rememberPort()
-    OnFoodStep(d, port) { sel = items.lastIndex; typed = ""; more = it }
+    OnFoodStep(d, port) { sel = items.lastIndex; typed = ""; more = it; query = "" }
+    d.hand?.let { HandPage(it, d, acts); return }
     BackHandler(enabled = more && items.isNotEmpty()) { more = false }
     val amount = remember(items, i) { items.getOrNull(i)?.let { Amounts(it.food) } }
     fun set(n: Double) { amount?.let { acts.basket(d.basket.replace(i, it.with(n))) } }
@@ -338,7 +339,9 @@ private fun CkFood(d: Dash, acts: Acts) {
                 }
             } }
             if (amount != null && !more) {
-                MeasureRow(DARK_SKIN, rememberMeasures(d, i, amount)) { typed = ""; acts.basket(d.basket.replace(i, it)) }
+                val m = rememberMeasures(d, i, amount)
+                MeasureRow(DARK_SKIN, m) { typed = ""; acts.basket(d.basket.replace(i, it)) }
+                EditValues(DARK_SKIN, d, acts, i, amount, m, Modifier.fillMaxWidth())
                 RowOf(9) {
                     amount.quick.forEach { q -> Box(Modifier.weight(1f).heightIn(min = 42.dp).tile(Btn, 14, "Menge $q") { typed = ""; set(q) }, contentAlignment = Alignment.Center) { T(n1(q).removeSuffix(",0"), 17) } }
                     Box(Modifier.weight(1f).heightIn(min = 42.dp).tile(Btn, 14, "${amount.base} entfernen") { typed = ""; acts.basket(d.basket.removeAt(i)) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Close, 22, Orange, label = "Entfernen") }

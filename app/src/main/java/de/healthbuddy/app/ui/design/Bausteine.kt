@@ -294,7 +294,8 @@ private fun BsFood(d: Dash, acts: Acts) {
     var sel by rememberSaveable { mutableIntStateOf(-1) }
     val items = d.basket.items
     val port = rememberPort()
-    OnFoodStep(d, port) { sel = items.lastIndex }
+    OnFoodStep(d, port) { sel = items.lastIndex; q = "" }
+    d.hand?.let { HandPage(it, d, acts); return }
     val send = { if (q.isNotBlank()) { acts.search(q); q = ""; keys.clearFocus() } }
     Page(Bg, pad = 12, gap = 10, port = port, bottom = { if (items.isNotEmpty() && q.isBlank()) Main("Eintragen", onClick = acts.saveBasket) }) {
         if (q.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) { T(HealthConnectManager.mealName(d.meal), 25, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp).weight(1f), lines = 1); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.White, Ink, 24, onClick = acts.back) }
@@ -315,6 +316,7 @@ private fun BsFood(d: Dash, acts: Acts) {
                 IconBox(Icons.Rounded.Add, "Mehr", 48, 24, Ink, Color.White) { acts.basket(d.basket.replace(i, a.with(a.count + a.step))) }
             }
             MeasureRow(TILE_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
+            EditValues(TILE_SKIN, d, acts, i, a, m, Modifier.fillMaxWidth())
         }
         val pool = d.often
         val cells: List<Pair<Int, FoodTemplate>> = items.mapIndexed { n, it -> n to it.food } + pool.filter { it.key !in d.basket.keys }.take(if (items.size > 4) 6 else 11 - items.size).map { -1 to it }

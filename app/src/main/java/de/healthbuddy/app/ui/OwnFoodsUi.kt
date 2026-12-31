@@ -79,6 +79,8 @@ internal data class LabelValues(
         /** Gramm je 100 g: leer = 0, sonst 0..100. */
         fun share(t: String): Double? = parseGrams(t)?.takeIf { it <= 100.0 }
 
+        fun show(v: Double) = shortNumber(v)
+
         fun of(p: NutritionTable.Per100): LabelValues {
             fun g(v: Double) = if (v > 0) shortNumber(v) else ""
             return LabelValues(shortNumber(p.kcal), g(p.protein), g(p.fat), g(p.carbs), g(p.sugar))

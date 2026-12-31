@@ -249,6 +249,7 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val items = d.basket.items
     OnFoodStep(d) { more -> sel = items.lastIndex; adding = more }
+    d.hand?.let { HandPage(it, d, acts); return }
     val planned = if (instead) d.plan.dinner(d.today)?.takeIf { !it.done } else null
     BackHandler(enabled = adding && items.isNotEmpty()) { adding = false }
     if (adding || items.isEmpty()) { KrPick(d, acts, planned, { adding = false; sel = items.size }) { if (items.isEmpty()) acts.back() else adding = false }; return }
@@ -272,6 +273,7 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
             listOf(m.hint, if (d.simple) "" else "${n0(items[i].food.kcal)} kcal, ${n0(items[i].food.proteinG)} g Eiweiß").filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { T(it.joinToString(", "), 17, weight = FontWeight.Medium, align = TextAlign.Center) }
         }
         MeasureRow(RAD_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
+        EditValues(RAD_SKIN, d, acts, i, a, m, Modifier.fillMaxWidth())
         if (!d.simple) T("Zusammen ${n0(d.basket.kcal)}, ${d.afterText}", 16.5, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().tile(Color.White, 22).padding(vertical = 12.dp, horizontal = 10.dp))
     }
 }
@@ -309,7 +311,7 @@ private fun KrPick(d: Dash, acts: Acts, planned: PlanItem?, onDone: () -> Unit, 
         Pair2 {
             val y = d.before.filter { it.mealType == d.meal || (d.meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }
             Box(Modifier.weight(1f)) { if (y.isEmpty()) Kachel(Color.White, Icons.Rounded.Inventory2, "Lebensmittel", "Meine", "gemerkte Produkte", big = 25, onClick = acts.ownFoods) else Kachel(Color.White, Icons.Rounded.Replay, d.likeBefore, if (d.simple) "${y.size} Einträge" else "${n0(y.sumOf { it.kcal })} kcal", y.first().name, big = 27, onClick = acts.likeYesterday) }
-            Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Edit, "Von Hand", "pro 100 g", "oder ganze Menge", big = 25, onClick = acts.manualFood) }
+            Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Edit, "Von Hand", "Neues Essen", "Werte selbst tippen", big = 25, onClick = acts.manualFood) }
         }
         DishRows(list.drop(4), d, pick)
         if (list.isNotEmpty()) WideButton("Alle Gerichte", 50, 25, Color.White, Ink, size = 16, weight = FontWeight.Bold, onClick = acts.allDishes)

@@ -40,7 +40,7 @@ internal fun OnFoodStep(d: Dash, /** Seite, die dafür nach oben rollt: „Von H
 }
 
 /** Maße für das gewählte Lebensmittel; leer, wenn sein Gewicht nicht bekannt ist. */
-internal class MeasureState(private val a: Amounts, private val grams: Double?, val list: List<Measure>, private val tapped: Measure?, private val onTapped: (Measure?) -> Unit) {
+internal class MeasureState(private val a: Amounts, val grams: Double?, val list: List<Measure>, private val tapped: Measure?, private val onTapped: (Measure?) -> Unit) {
     val now: Pair<Measure, Int>? = grams?.let { Measures.active(list, it, tapped) }
     /** Unter der Zahl: „2 Handvoll“ bei Gramm, „50 g“ bei Gezähltem. */
     val hint: String get() = when {

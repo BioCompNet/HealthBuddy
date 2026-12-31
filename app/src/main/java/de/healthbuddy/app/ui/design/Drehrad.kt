@@ -297,6 +297,7 @@ private fun DrFood(d: Dash, acts: Acts) {
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val items = d.basket.items
     OnFoodStep(d) { more -> sel = items.lastIndex; adding = more }
+    d.hand?.let { h -> CompositionLocalProvider(LocalRad provides STYLE) { HandPage(h, d, acts) }; return }
     val show = adding || items.isEmpty()
     BackHandler(enabled = adding && items.isNotEmpty()) { adding = false }
     if (show) DrPlus(d, acts, onDone = { adding = false; sel = items.size }, onClose = { if (items.isEmpty()) acts.back() else adding = false })
@@ -334,6 +335,7 @@ private fun DrFood(d: Dash, acts: Acts) {
                 T("entfernen", 16, Ink.copy(alpha = .75f), modifier = Modifier.tile(Color.Transparent, 12, "${a.base} entfernen") { acts.basket(d.basket.removeAt(i)) }.padding(horizontal = 14.dp, vertical = if (big) 3.dp else 8.dp))
             }
             MeasureRow(WHEEL_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
+            EditValues(WHEEL_SKIN, d, acts, i, a, m, Modifier.fillMaxWidth())
         }
     }
 }
