@@ -144,7 +144,6 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
                     ownFoods = { manualMeal = it; showOwnFoods = true },
                     dishes = { showDishes = it },
                     adjust = { adjustOpen = true },
-                    manual = { manualName = ""; manualCode = ""; manualMeal = it; manual = Manual.Food },
                 ),
             ) else DayContent(
                 update = vm.updater.offer,
@@ -325,6 +324,13 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
                 l,
                 onPhoto = { actions.labelCamera(l.code) },
                 onType = {
+                    // in den Designs direkt auf der Essensseite
+                    if (designed) {
+                        val meal = vm.pendingMealType ?: HealthConnectManager.guessMealType()
+                        val h = vm.hand?.copy(code = l.code) ?: de.healthbuddy.app.ui.design.HandDraft.of(l.item?.name.orEmpty(), vm.ownFoods, l.code)
+                        vm.dismissLabel(); de.healthbuddy.app.ui.design.openFoodPage(vm, meal); vm.hand = h
+                        return@LabelMissingCard
+                    }
                     manualName = l.item?.name.orEmpty(); manualMeal = vm.pendingMealType; manualCode = l.code
                     vm.dismissLabel(); manual = Manual.Food
                 },
@@ -417,30 +423,9 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
             mealType = manualMeal,
             onDismiss = { manual = Manual.None; manualName = ""; manualCode = ""; vm.backToBasket() },
             onSave = {
-                val t = it.asTemplate()
-                when {
-                    !designed -> vm.collect(listOf(t), manualMeal)
-                    vm.basket.isEmpty -> de.healthbuddy.app.ui.design.enterFromDesign(vm, t, manualMeal)
-                    else -> vm.collectToPage(t, manualMeal)
-                }
+                vm.collect(listOf(it.asTemplate()), manualMeal)
                 manual = Manual.None; manualName = ""; manualCode = ""
             },
-            later = if (!designed) null else AmountLater(
-                first = vm.basket.isEmpty,
-                next = { t, p ->
-                    p?.let(vm::pickProduct)
-                    manual = Manual.None; manualName = ""; manualCode = ""
-                    vm.collectToPage(t, manualMeal)
-                },
-                own = { f ->
-                    manual = Manual.None; manualName = ""; manualCode = ""
-                    vm.ownToPage(f, manualMeal)
-                },
-                more = { t ->
-                    manual = Manual.None; manualName = ""; manualCode = ""
-                    vm.collectToPage(t, manualMeal, more = true)
-                },
-            ),
             initialName = manualName,
             templates = vm.favorites + de.healthbuddy.app.food.Dishes.find(vm.dishes, "", de.healthbuddy.app.food.Dishes.Sort.OFTEN).map { it.food },
             ownFoods = vm.ownFoods,

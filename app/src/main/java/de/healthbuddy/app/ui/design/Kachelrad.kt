@@ -249,6 +249,7 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val items = d.basket.items
     OnFoodStep(d) { more -> sel = items.lastIndex; adding = more }
+    d.hand?.let { HandPage(it, d, acts); return }
     val planned = if (instead) d.plan.dinner(d.today)?.takeIf { !it.done } else null
     BackHandler(enabled = adding && items.isNotEmpty()) { adding = false }
     if (adding || items.isEmpty()) { KrPick(d, acts, planned, { adding = false; sel = items.size }) { if (items.isEmpty()) acts.back() else adding = false }; return }
@@ -267,7 +268,7 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
             Column(Modifier.size(84.dp, 112.dp).border(2.5.dp, Ink, RoundedCornerShape(26.dp)).tile(Color.Transparent, 26, "Noch etwas dazu") { adding = true }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { Ic(Icons.Rounded.Add, 30); T("mehr", 15.5) }
         }
         Column(Modifier.fillMaxWidth().tile(Color.White, 26).padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { T(a.base, 20, weight = FontWeight.Bold, lines = 2, modifier = Modifier.weight(1f)); IconBox(Icons.Rounded.Close, "${a.base} entfernen", 40, 20, Ink.copy(alpha = .07f), Ink, 21) { acts.basket(d.basket.removeAt(i)) } }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { T(a.base, 20, weight = FontWeight.Bold, lines = 2, modifier = Modifier.weight(1f)); editValues(d, acts, i, a, m)?.let { IconBox(Icons.Rounded.Edit, "Werte ändern", 40, 20, Ink.copy(alpha = .07f), Ink, 20, onClick = it); Box(Modifier.size(8.dp)) }; IconBox(Icons.Rounded.Close, "${a.base} entfernen", 40, 20, Ink.copy(alpha = .07f), Ink, 21) { acts.basket(d.basket.removeAt(i)) } }
             Row(verticalAlignment = Alignment.Bottom) { val u = a.text.substringAfter(' '); Big(a.text.substringBefore(' '), 74, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false), tight = -0.05); T(u, if (u.length > 3) 24 else 32, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp)) }
             listOf(m.hint, if (d.simple) "" else "${n0(items[i].food.kcal)} kcal, ${n0(items[i].food.proteinG)} g Eiweiß").filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let { T(it.joinToString(", "), 17, weight = FontWeight.Medium, align = TextAlign.Center) }
         }
@@ -309,7 +310,7 @@ private fun KrPick(d: Dash, acts: Acts, planned: PlanItem?, onDone: () -> Unit, 
         Pair2 {
             val y = d.before.filter { it.mealType == d.meal || (d.meal == MealType.MEAL_TYPE_SNACK && it.mealType == MealType.MEAL_TYPE_UNKNOWN) }
             Box(Modifier.weight(1f)) { if (y.isEmpty()) Kachel(Color.White, Icons.Rounded.Inventory2, "Lebensmittel", "Meine", "gemerkte Produkte", big = 25, onClick = acts.ownFoods) else Kachel(Color.White, Icons.Rounded.Replay, d.likeBefore, if (d.simple) "${y.size} Einträge" else "${n0(y.sumOf { it.kcal })} kcal", y.first().name, big = 27, onClick = acts.likeYesterday) }
-            Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Edit, "Von Hand", "pro 100 g", "oder ganze Menge", big = 25, onClick = acts.manualFood) }
+            Box(Modifier.weight(1f)) { Kachel(Color.White, Icons.Rounded.Edit, "Von Hand", "Neues Essen", "Werte selbst tippen", big = 25, onClick = acts.manualFood) }
         }
         DishRows(list.drop(4), d, pick)
         if (list.isNotEmpty()) WideButton("Alle Gerichte", 50, 25, Color.White, Ink, size = 16, weight = FontWeight.Bold, onClick = acts.allDishes)

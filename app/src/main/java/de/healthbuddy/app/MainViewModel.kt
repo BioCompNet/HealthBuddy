@@ -658,8 +658,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var foodMore by mutableStateOf(false)
 
+    /** Essen, das auf der Essensseite gerade von Hand eingetragen wird. */
+    internal var hand by mutableStateOf<de.healthbuddy.app.ui.design.HandDraft?>(null)
+
+    /** Auf der Essensseite das zuletzt Dazugelegte zeigen. */
+    fun showLast() { foodMore = false; foodStep++ }
+
     /** Dazulegen und auf der Essensseite die Menge einstellen; mit [more] gleich das Nächste aussuchen. */
     fun collectToPage(food: de.healthbuddy.app.food.FoodTemplate, meal: Int?, more: Boolean = false) {
+        hand = null
         collect(listOf(food), meal)
         foodMore = more
         foodStep++
@@ -1101,7 +1108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val name = when (val l = label) {
             is LabelState.Missing -> l.item?.name.orEmpty()
             is LabelState.Check -> l.reading.name
-            LabelState.Idle -> ""
+            LabelState.Idle -> hand?.name.orEmpty()
         }
         label = LabelState.Idle
         analysis = Analysis.Running("Ich lese die Nährwerttabelle …")
@@ -1135,6 +1142,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     LabelState.Why.UNREADABLE, code,
                     message = "Ich konnte keine Kalorien lesen. Halte das Handy näher an die Tabelle, möglichst gerade und ohne Spiegelung.",
                 )
+                // auf der Essensseite angefangen: gleich dort in die Felder, wenn alle Zahlen zusammenpassen
+                else if (hand != null && de.healthbuddy.app.ui.design.HandDraft.trust(read)) { hand = hand?.read(read); pendingMealType = null; LabelState.Idle }
                 else LabelState.Check(if (read.name.isBlank()) read.copy(name = name) else read, bmp, code)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
