@@ -309,6 +309,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Eigene Angaben zu Trainings ----
+    var trainingNotes by mutableStateOf(de.healthbuddy.app.analysis.TrainingNotes.fromJson(prefs.trainingNotes))
+        private set
+
+    fun noteTraining(n: de.healthbuddy.app.analysis.TrainingNote) { trainingNotes = trainingNotes.put(n); prefs.trainingNotes = trainingNotes.toJson() }
+
+    /** Strecke und Schwimmstil, die man beim Eintragen gesagt oder getippt hat, für die Seite des Trainings merken. */
+    fun noteWorkout(sport: de.healthbuddy.app.sport.Sport, start: java.time.Instant, minutes: Long, d: de.healthbuddy.app.sport.SportDetail) {
+        val km = d.distanceKm ?: d.speedKmh?.let { it * minutes / 60 }
+        val old = trainingNotes.on(start.toEpochMilli(), sport.name)
+        val style = d.stroke?.let { s -> de.healthbuddy.app.analysis.SwimStyle.entries.firstOrNull { it.name == s.name } }
+        if (km == null && style == null) return
+        noteTraining((old ?: de.healthbuddy.app.analysis.TrainingNote(start.toEpochMilli(), sport.name)).let { it.copy(meters = km?.let { k -> (k * 1000).toInt() }?.takeIf { m -> m > 0 } ?: it.meters, style = style ?: it.style) })
+    }
+
     // ---- Planung ----
     var weekPlan by mutableStateOf(de.healthbuddy.app.plan.WeekPlan.fromJson(prefs.weekPlanJson))
         private set
@@ -1816,6 +1831,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         reviewKeys = loadReview()
         weekPlan = de.healthbuddy.app.plan.WeekPlan.fromJson(prefs.weekPlanJson)
         mindLog = de.healthbuddy.app.mind.MindLog.fromJson(prefs.mindLog)
+        trainingNotes = de.healthbuddy.app.analysis.TrainingNotes.fromJson(prefs.trainingNotes)
         mindSettings = de.healthbuddy.app.mind.MindSettings.fromJson(prefs.mindSettings)
         stretch = de.healthbuddy.app.stretch.StretchState.fromJson(prefs.stretch)
         boardText = prefs.boardText

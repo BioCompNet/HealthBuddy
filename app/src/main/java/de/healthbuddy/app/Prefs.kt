@@ -310,6 +310,11 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putBoolean("asked_workout_perms", value).apply()
 
     /** Stimmung und Zyklus (mind/MindLog) und was damit geschehen darf (mind/MindSettings). */
+    /** Eigene Angaben zu Trainings: Strecke, Schwimmstil, „Wie war es?“ */
+    var trainingNotes: String
+        get() = sp.getString("training_notes", "") ?: ""
+        set(value) = sp.edit().putString("training_notes", value).apply()
+
     var mindLog: String
         get() = sp.getString("mind_log", "") ?: ""
         set(value) = sp.edit().putString("mind_log", value).apply()

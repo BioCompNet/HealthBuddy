@@ -76,6 +76,8 @@ data class Dash(
     val sleep: SleepReport? = null,
     val sport: SportReport? = null,
     val trainings: List<Workout> = emptyList(),
+    /** Eigene Angaben zu Trainings: Strecke, Schwimmstil, „Wie war es?“ */
+    val notes: de.healthbuddy.app.analysis.TrainingNotes = de.healthbuddy.app.analysis.TrainingNotes(),
     val pulse: List<Pair<Int, Int>> = emptyList(),
     val history: List<DayTotals> = emptyList(),
     val credit: Map<LocalDate, Double> = emptyMap(),
@@ -287,7 +289,10 @@ data class Acts(
     val weightInfo: () -> Unit = {},
     val addWeight: (Double) -> Unit = {},
     val addSport: (Sport?, Int?) -> Unit = { _, _ -> },
+    /** Seite eines Trainings öffnen ([TrainingPage]). */
     val session: (Workout) -> Unit = {},
+    val noteTraining: (de.healthbuddy.app.analysis.TrainingNote) -> Unit = {},
+    val deleteTraining: (WorkoutEntry) -> Unit = {},
     val ask: (String) -> Unit = {},
     /** Frage an den Coach sprechen; sie geht direkt los. */
     val askVoice: () -> Unit = {},

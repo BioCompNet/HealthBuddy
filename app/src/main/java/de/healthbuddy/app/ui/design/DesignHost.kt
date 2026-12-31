@@ -66,7 +66,7 @@ import java.time.ZoneId
 
 /** Ein Design mit einer seiner Seiten zeichnen. Ohne ViewModel, damit sich alles als Bild prüfen lässt. */
 @Composable
-internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = if (isMindPageIn(design, page)) MindPage(design, page, d, acts) else if (isPastPage(page) && !(page.startsWith("day") && (design == AppDesign.DREHRAD || design == AppDesign.KACHELRAD))) PastPage(design, page, d, acts) else when (design) {
+internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = if (isTrainingPage(page)) TrainingPage(design, page, d, acts) else if (isMindPageIn(design, page)) MindPage(design, page, d, acts) else if (isPastPage(page) && !(page.startsWith("day") && (design == AppDesign.DREHRAD || design == AppDesign.KACHELRAD))) PastPage(design, page, d, acts) else when (design) {
     AppDesign.COCKPIT -> Cockpit(page, d, acts)
     AppDesign.DREHRAD -> Drehrad(page, d, acts)
     AppDesign.BAUSTEINE -> Bausteine(page, d, acts)
@@ -179,7 +179,9 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
         weightInfo = { vm.window = InfoWindow.Weight },
         addWeight = { vm.addWeight(it) },
         addSport = { s, min -> if (s == null) hooks.workout() else vm.spokenSport = SpokenSport(s, min?.toLong(), null) },
-        session = { w -> vm.window = InfoWindow.Session(w, vm.sportReport?.zones.orEmpty()) },
+        session = { w -> vm.openDetail("d:${trainingPage(w)}") },
+        noteTraining = vm::noteTraining,
+        deleteTraining = { vm.deleteWorkout(it) },
         ask = { vm.askCoach(it) },
         askVoice = de.healthbuddy.app.ui.rememberCoachVoice(vm),
         provider = { p ->
@@ -247,7 +249,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         waterMl = vm.waterOwnMl + vm.waterOtherMl, waterGoal = Hydration.goalMl(p.sex, p.age, s.workouts.sumOf { it.minutes }),
         weights = vm.weights.groupBy { it.time.atZone(ZoneId.systemDefault()).toLocalDate() }.map { (day, l) -> day to l.last().kg }.sortedBy { it.first },
         startKg = p.startWeightKg.toDouble(), targetKg = p.targetWeightKg.toDouble(), trend = vm.trend, readiness = vm.readiness, illness = vm.illness,
-        sleep = vm.sleepReport?.takeIf { s.sleepMinutes == null || it.night.date == today }, sport = vm.sportReport, trainings = vm.trainings, pulse = vm.dayPulse, history = vm.history, credit = vm.creditByDay, week = vm.week, streak = home.streak.days, jokers = home.streak.jokersLeft,
+        sleep = vm.sleepReport?.takeIf { s.sleepMinutes == null || it.night.date == today }, sport = vm.sportReport, trainings = vm.trainings.noted(vm.trainingNotes), notes = vm.trainingNotes, pulse = vm.dayPulse, history = vm.history, credit = vm.creditByDay, week = vm.week, streak = home.streak.days, jokers = home.streak.jokersLeft,
         medal = home.milestone?.let { m -> if (m.goalReached) "Ziel erreicht" to "ab jetzt halten" else "noch ${n1(m.remainingKg)} kg" to "bis zur Medaille" }, step = home.step, stepDone = home.stepDone,
         activeKcal = s.activeBurnedKcal, activeGoal = p.activeGoalKcal, nights = vm.nights, days = vm.dayCache, yesterday = vm.yesterdayFoods, entryDay = vm.entryDay, before = vm.beforeFoods, writes = vm.writes,
         strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, enduranceMin = vm.enduranceWeek, enduranceGoal = p.enduranceMinutesGoal,

@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("trainingsseite", dec(31), "🏊", "Eine eigene Seite für jedes Training", "Tippe auf ein Training: Du siehst Strecke, Tempo und Puls im Vergleich zu deinen letzten Malen, deinen Fortschritt über 12 Wochen, deine Bestwerte und einen Vorschlag für das nächste Mal. Fehlt die Strecke, trägst du sie dort ein."),
         NewsItem("dehnen", dec(31), "🙆", "Dehnen zum Mitmachen", "Programme für morgens, nach dem Sport, abends und für den Rücken, oder dein eigenes. Eine Figur macht jede Übung vor, das Rad geht beim Einatmen auf und beim Ausatmen zu, eine Stimme sagt die Übungen an. Danach steht es als Training da.", NewsTarget.STRETCH),
         NewsItem("kcal-immer", dec(31), "🔥", "Gegessen von deinem Ziel, überall", "Jede Kachel mit Mahlzeiten zeigt jetzt „1.240 von 2.240 kcal“ für den Tag, dazu bei Früh, Mittag, Abend und Snacks den Anteil. Dieselbe Zeile steht über der Mahlzeitenliste und beim Eintragen, an vergangenen Tagen mit deren Werten."),
         NewsItem("schritte-sport", dec(31), "👟", "Schritte auf der Sportkachel", "Auf der Sportkachel stehen immer auch deine Schritte von heute, in jeder Größe und auch an Tagen ohne Training."),

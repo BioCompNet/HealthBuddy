@@ -180,7 +180,7 @@ internal fun Wheel(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Ic(s.icon, if (s.value.isEmpty()) (if (on) 40 else 32) else if (on) 34 else 27, fg)
-                T(s.label, (if (on) 18f else 15.5f) * fit, fg, FontWeight.Bold, lines = 1)
+                T(s.label, (if (on) 18f else 15.5f) * fit * (if (fit < 1f && s.label.length >= 9) .9f else 1f), fg, FontWeight.Bold, lines = 1)
                 if (s.value.isNotEmpty()) T(s.value, if (on) 16 else 14, fg, lines = 1, line = if (on) 18 else 16)
             }
         }

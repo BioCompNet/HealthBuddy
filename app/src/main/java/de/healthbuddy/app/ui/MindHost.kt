@@ -27,6 +27,9 @@ import de.healthbuddy.app.ui.design.Acts
 import de.healthbuddy.app.ui.design.Dash
 import de.healthbuddy.app.ui.design.MindActs
 import de.healthbuddy.app.ui.design.MindPage
+import de.healthbuddy.app.ui.design.TrainingPage
+import de.healthbuddy.app.ui.design.noted
+import de.healthbuddy.app.ui.design.trainingPage
 import de.healthbuddy.app.ui.design.StretchActs
 import java.time.LocalDate
 
@@ -91,4 +94,19 @@ internal fun MindDetail(vm: MainViewModel, page: String) {
         explain = { e, t, x -> vm.window = InfoWindow.Explain(e, t, x) }, mind = rememberMindActs(vm), stretch = rememberStretchActs(vm, page),
     )
     MindPage(AppTheme.design, page, d, acts)
+}
+
+/** Seite eines Trainings für das bisherige Design und für Wege aus den alten Sportseiten. */
+@Composable
+internal fun TrainingDetail(vm: MainViewModel, page: String) {
+    val p = vm.prefs
+    val d = Dash(
+        today = LocalDate.now(), simple = p.simpleMode, teen = p.age in 1..17, plan = vm.weekPlan, sport = vm.sportReport, readiness = vm.readiness, illness = vm.illness,
+        trainings = vm.trainings.noted(vm.trainingNotes), notes = vm.trainingNotes, workouts = vm.summary.workouts, strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, syncing = vm.detailLoading,
+    )
+    val acts = Acts(
+        open = { vm.openDetail(it) }, back = { vm.back() }, classic = { vm.openDetail(it) }, session = { vm.openDetail(trainingPage(it)) }, plan = { vm.changePlan(it) }, ask = { vm.askCoach(it) },
+        explain = { e, t, x -> vm.window = InfoWindow.Explain(e, t, x) }, noteTraining = vm::noteTraining, deleteTraining = { vm.deleteWorkout(it) },
+    )
+    TrainingPage(AppTheme.design, page, d, acts)
 }
