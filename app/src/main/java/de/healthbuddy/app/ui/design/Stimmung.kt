@@ -288,7 +288,7 @@ private fun Clock(running: Boolean, total: Long, base: Long, onTick: (Long) -> U
 }
 
 @Composable
-private fun Awake(on: Boolean) { val view = LocalView.current; DisposableEffect(on) { view.keepScreenOn = on; onDispose { view.keepScreenOn = false } } }
+internal fun Awake(on: Boolean) { val view = LocalView.current; DisposableEffect(on) { view.keepScreenOn = on; onDispose { view.keepScreenOn = false } } }
 
 private const val IN = 4000L
 private const val OUT = 6000L

@@ -91,7 +91,7 @@ class TileLinkTest {
         Brick.BREATHE to listOf("open:breathe"), Brick.HELP to listOf("open:good"), Brick.CHECK to listOf("open:check"), Brick.PRIVACY to listOf("open:mindata"),
         Brick.CYCLE to listOf("open:cycleadd", "open:cyclecal"), Brick.CYCWEIGHT to listOf("explain:Gewicht und Zyklus"), Brick.APPETITE to listOf("explain:Hunger und Zyklus"), Brick.CYCLEN to listOf("open:cyclecal"),
         Brick.PERIOD to listOf("open:cyclecal"), Brick.BEFORE to listOf("open:cycleadd"), Brick.CYCCAL to listOf("open:cyclecal"),
-        Brick.DAYS to listOf("open:day:*"), Brick.COSTS to listOf("tab:3:costs"),
+        Brick.DAYS to listOf("open:day:*"), Brick.COSTS to listOf("tab:3:costs"), Brick.STRETCH to listOf("open:stretch*"),
     )
     private fun fits(got: String, ok: List<String>) = ok.any { if (it.endsWith("*")) got.startsWith(it.dropLast(1)) else got == it }
 

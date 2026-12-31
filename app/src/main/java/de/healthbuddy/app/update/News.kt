@@ -6,7 +6,7 @@ import de.healthbuddy.app.R
 import java.time.LocalDate
 
 /** Wohin „Ausprobieren“ führt. */
-enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, RECIPES, MOOD, CYCLE, SPORT_CREDIT }
+enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, RECIPES, MOOD, CYCLE, SPORT_CREDIT, STRETCH }
 
 /** Eine Neuerung. [id] bleibt für immer gleich, daran merkt sich die App, was schon gezeigt wurde. */
 data class NewsItem(
@@ -23,6 +23,7 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("dehnen", dec(31), "🙆", "Dehnen zum Mitmachen", "Programme für morgens, nach dem Sport, abends und für den Rücken, oder dein eigenes. Eine Figur macht jede Übung vor, das Rad geht beim Einatmen auf und beim Ausatmen zu, eine Stimme sagt die Übungen an. Danach steht es als Training da.", NewsTarget.STRETCH),
         NewsItem("kcal-immer", dec(31), "🔥", "Gegessen von deinem Ziel, überall", "Jede Kachel mit Mahlzeiten zeigt jetzt „1.240 von 2.240 kcal“ für den Tag, dazu bei Früh, Mittag, Abend und Snacks den Anteil. Dieselbe Zeile steht über der Mahlzeitenliste und beim Eintragen, an vergangenen Tagen mit deren Werten."),
         NewsItem("schritte-sport", dec(31), "👟", "Schritte auf der Sportkachel", "Auf der Sportkachel stehen immer auch deine Schritte von heute, in jeder Größe und auch an Tagen ohne Training."),
         NewsItem("hand-am-rad", dec(31), "✍️", "Von Hand eintragen ohne Fenster", "Du tippst Kalorien und Nährwerte jetzt direkt auf der Essensseite, auf großen Ziffern an der Stelle des Rads. Danach erscheint dort das Rad für die Menge. In „Bausteine“ und „Cockpit“ sieht es passend dazu aus."),

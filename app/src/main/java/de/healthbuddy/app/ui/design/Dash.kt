@@ -128,6 +128,9 @@ data class Dash(
     val photos: Int = 0,
     val watchPhotos: Boolean = false,
     val bedReminder: Boolean = false,
+    val stretch: de.healthbuddy.app.stretch.StretchState = de.healthbuddy.app.stretch.StretchState(),
+    val stretchReminder: Boolean = false,
+    val stretchReminderMin: Int = 7 * 60,
     val plan: WeekPlan = WeekPlan(),
     val board: String = "",
     /** Kacheln je Bereich des Kachelrads ([Boards]). */
@@ -302,6 +305,7 @@ data class Acts(
     val update: () -> Unit = {},
     val share: (String) -> Unit = {},
     val mind: MindActs = MindActs(),
+    val stretch: StretchActs = StretchActs(),
 )
 
 val WorkoutEntry.minutes: Int get() = Duration.between(start, end).toMinutes().toInt()
