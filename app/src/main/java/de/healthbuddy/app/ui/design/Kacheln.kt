@@ -87,7 +87,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             val bonus = if (d.simple) 0.0 else (d.budget - d.kcalGoal).coerceAtLeast(0.0)
             val rows: @Composable ColumnScope.(Int) -> Unit = { n ->
                 val open = d.meals.firstOrNull { it.type == meal && it.foods.isEmpty() }
-                (d.meals.filter { it.foods.isNotEmpty() }.takeLast(if (open != null) n - 1 else n) + listOfNotNull(open)).forEach { MealRow(it, d, acts, if (flat) 25 else 28) }
+                (d.meals.filter { it.foods.isNotEmpty() }.takeLast(if (open != null) n - 1 else n) + listOfNotNull(open)).forEach { MealRow(it, d, acts, if (flat) 25 else 28, narrow = !wide) }
             }
             Kachel(c, ic, title, d.leftBig, if (d.simple) d.leftWord else d.eatenOf(), big = if (large) 46 else big, onClick = acts.todayInfo, sideW = if (d.simple && flat) 198 else 178,
                 side = if (large || (flat && !d.simple)) { { rows(3) } } else if (flat) { { Row(verticalAlignment = Alignment.CenterVertically) {
@@ -120,7 +120,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
                     MealSign(m, if (wide && t.h > 2) 46 else if (wide) 34 else 30)
                     if (wide) Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) { T(m.name, 15.5, weight = FontWeight.Bold, lines = 1, line = 18); T(if (m.foods.isEmpty()) "noch offen" else m.foods.joinToString(", ") { it.name }, if (t.h > 2) 14.5 else 13.5, weight = FontWeight.Medium, lines = if (t.h > 2) 2 else 1, line = if (t.h > 2) 18 else 16) }
                     else T(m.name, 15.5, modifier = Modifier.weight(1f).padding(start = 8.dp), lines = 1)
-                    if (m.foods.isNotEmpty() || !d.simple) Column(horizontalAlignment = Alignment.End) { MealKcal(m, d, if (wide) 15.5 else 14.5); if (wide && !d.simple && m.foods.isNotEmpty()) T("${n0(m.protein)} g Eiweiß", 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
+                    if (m.foods.isNotEmpty() || !d.simple) Column(horizontalAlignment = Alignment.End) { MealKcal(m, d, if (wide) 15.5 else 14.5, if (wide) 9f else 1.15f); if (wide && !d.simple && m.foods.isNotEmpty()) T("${n0(m.protein)} g Eiweiß", 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
                 }
             } }
         }
@@ -386,14 +386,14 @@ internal fun Row2(name: String, value: String, modifier: Modifier = Modifier, do
 private fun MealSign(m: Meal, size: Int) = if (m.foods.isEmpty()) Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) { Box(Modifier.size((size * .8f).dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, size * .6f, Color.White) } } else Dish(m.foods.maxBy { it.kcal }.name, size)
 
 @Composable
-private fun MealRow(m: Meal, d: Dash, acts: Acts, high: Int = 28) = Row(Modifier.fillMaxWidth().height(high.tall()).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
-    MealSign(m, minOf(high - 1, 26)); T(m.name, 14.5, lines = 1, line = 18, modifier = Modifier.weight(1f).padding(start = 7.dp, end = 4.dp)); if (m.foods.isNotEmpty() || !d.simple) MealKcal(m, d)
+private fun MealRow(m: Meal, d: Dash, acts: Acts, high: Int = 28, narrow: Boolean = false) = Row(Modifier.fillMaxWidth().height(high.tall()).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
+    MealSign(m, minOf(high - 1, 26)); T(m.name, 14.5, lines = 1, line = 18, modifier = Modifier.weight(1f).padding(start = 7.dp, end = 4.dp)); if (m.foods.isNotEmpty() || !d.simple) MealKcal(m, d, short = if (narrow) 1.15f else 1.35f)
 }
 
-/** „520 von 560“: gegessen vom Anteil dieser Mahlzeit am Tagesziel. */
+/** „520 von 560“: gegessen vom Anteil dieser Mahlzeit am Tagesziel; ab der Schriftgröße [short] „520/560“, damit der Name Platz hat. */
 @Composable
-private fun MealKcal(m: Meal, d: Dash, size: Number = 14.5) = if (d.simple) T("✓", size, weight = FontWeight.Bold, lines = 1, line = 18) else Row(verticalAlignment = Alignment.CenterVertically) {
-    T(n0(m.kcal), size, weight = FontWeight.Bold, lines = 1, line = 18); T(" von ${n0(d.budget * mealShare(m.type))}", 12.5, weight = FontWeight.Medium, lines = 1, line = 18)
+private fun MealKcal(m: Meal, d: Dash, size: Number = 14.5, short: Float) = if (d.simple) T("✓", size, weight = FontWeight.Bold, lines = 1, line = 18) else Row(verticalAlignment = Alignment.CenterVertically) {
+    T(n0(m.kcal), size, weight = FontWeight.Bold, lines = 1, line = 18); T("${if (androidx.compose.ui.platform.LocalDensity.current.fontScale > short) "/" else " von "}${n0(d.budget * mealShare(m.type))}", 12.5, weight = FontWeight.Medium, lines = 1, line = 18)
 }
 
 private fun take(t: FoodTemplate, d: Dash, acts: Acts) { val m = HealthConnectManager.guessMealType(d.now.hour); acts.basket(d.basket.add(listOf(BasketItem(t)), m)); acts.eat(m) }

@@ -382,10 +382,10 @@ class DesignBigFontShotTest {
     @Test fun kacheln() = listOf("", "sleep", "sport", "day@SLEEP:2026-12-28", "day@FOOD:2026-12-28").forEach { p ->
         AppTheme.design = AppDesign.KACHELRAD
         val big = Boards().with(Area.ALL, Board(listOf(Brick.SLEEP, Brick.PROTEIN, Brick.STEPS, Brick.WATER).map { Tile(it, 2, 1) } + Tile(Brick.RECOVERY, 1, 2) + Tile(Brick.WEIGHT, 1, 2))).toText()
-        if (p.isEmpty()) listOf(1 to 1, 1 to 2, 2 to 1, 2 to 2).forEach { (w, h) ->
+        if (p.isEmpty()) listOf(1.5f, 1.3f).forEach { font -> paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1133, screenHeight = 2516, fontScale = font)); listOf(1 to 1, 1 to 2, 2 to 1, 2 to 2).forEach { (w, h) ->
             val b = Boards().with(Area.ALL, Board(listOf(Brick.MEALS, Brick.FREE, Brick.SPORT, Brick.PROTEIN).map { Tile(it, w, h) })).toText()
-            paparazzi.snapshot("gross_immer_${w}x$h") { HealthBuddyTheme { DesignPage(AppDesign.KACHELRAD, p, DesignSamples().full.copy(boards = b), Acts()) } }
-        }
+            paparazzi.snapshot("gross_immer_${(font * 100).toInt()}_${w}x$h") { HealthBuddyTheme { DesignPage(AppDesign.KACHELRAD, p, DesignSamples().full.copy(boards = b), Acts()) } }
+        } }
         paparazzi.snapshot("gross_kacheln_${p.ifEmpty { "start" }.replace(":", "_")}") { HealthBuddyTheme { DesignPage(AppDesign.KACHELRAD, p, DesignSamples().full.copy(boards = big), Acts()) } }
         AppTheme.design = AppDesign.CLASSIC
     }
