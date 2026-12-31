@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pool
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Add
@@ -464,16 +466,19 @@ private fun Goalcard(t: Tr, label: String, title: String, sub: String, share: Fl
 private fun ColumnScope.Next(t: Tr) {
     val s = t.s; val d = t.d; val key = SportCatalog.all.firstOrNull { it.name == t.w.type }?.key ?: "sonstiges"
     val planned = d.plan.items.filter { it.kind == PlanKind.SPORT && it.sport == key && !it.done && it.date >= d.today && (it.date > d.today || s.all.last().date < d.today) }.minByOrNull { it.date }
+    // Wer mit dem Trainer übt, bekommt nur einen Plan zu sehen
+    val coach = if (key == "laufen" && d.trainer.run != null) "run" else if (key == "schwimmen" && d.trainer.swim != null) "swim" else null
+    if (coach != null) Say(if (coach == "run") Icons.AutoMirrored.Rounded.DirectionsRun else Icons.Rounded.Pool, if (coach == "run") "Dein Lauftrainer" else "Dein Schwimmtrainer", trainerNext(d, coach == "run"), t.paint(Look.NEXT)) { t.acts.open(coach) }
     val busy = d.plan.items.filter { it.kind == PlanKind.SPORT && it.sport != key }.map { it.date }.toSet()
     val p = s.next(Shape(d.illness != null, d.readiness?.light == Light.RED, d.teen, d.strengthDone, d.strengthGoal, busy))
-    MindCard(Icons.Rounded.Flag, if (p.type == PlanType.REST) "Vorschlag" else "Vorschlag, ${p.size}", t.paint(Look.NEXT)) {
+    if (coach == null) MindCard(Icons.Rounded.Flag, if (p.type == PlanType.REST) "Vorschlag" else "Vorschlag, ${p.size}", t.paint(Look.NEXT)) {
         Big(p.title, 31, weight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
         p.steps.forEach { (a, b) -> Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) { T(a, 16, weight = FontWeight.Bold, modifier = Modifier.width((92 * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)).dp).padding(end = 6.dp), line = 20); T(b, 16, weight = FontWeight.Medium, modifier = Modifier.weight(1f), line = 20) } }
         if (planned != null) TileButton("Geplant für ${longDay(planned.date)}", Icons.Rounded.EventAvailable, t.look.soft(), t.ink, Modifier.fillMaxWidth().padding(top = 10.dp)) { t.acts.plan(d.plan.remove(planned.id)) }
         else if (p.type != PlanType.REST) TileButton("Für ${longDay(p.day)} planen", Icons.Rounded.Event, t.look.s.accent, t.look.s.onAccent, Modifier.fillMaxWidth().padding(top = 10.dp)) { t.acts.plan(d.plan.put(PlanItem(0, p.day, PlanKind.SPORT, meal = 0, sport = key, minutes = p.minutes, at = p.at))) }
         if (planned != null) T("${clock(planned.at)} Uhr, ${planned.minutes} min. Noch einmal tippen nimmt es zurück.", 14.5, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
     }
-    Say(Icons.Rounded.Lightbulb, "Warum genau das?", p.why, t.plain)
+    if (coach == null) Say(Icons.Rounded.Lightbulb, "Warum genau das?", p.why, t.plain)
     Say(Icons.Rounded.ThumbUp, "Das läuft gut", s.good, t.paint(Look.NOW))
     Say(Icons.AutoMirrored.Rounded.TrendingUp, "Da geht noch was", s.more, t.plain)
     if (s.kind != TrainingKind.CALM) T("Bei Schmerzen oder Krankheit lieber pausieren.", 14.5, if (t.look.s.dark) t.look.s.mute else t.ink.copy(alpha = .75f), FontWeight.Medium, Modifier.padding(horizontal = 6.dp))

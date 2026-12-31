@@ -38,8 +38,11 @@ import kotlin.math.roundToInt
 
 /** Die Modellpuppe beim Dehnen: vorab gerenderte Bilder, je Übung eine Datei in assets/dehnen und assets/kraft (gebaut mit packen.py). */
 
+/** Breite zu Höhe der Bilder. */
+internal const val FIGURE_ASPECT = 644f / 598f
+
 /** Eine Datei: Anzahl Bilder für den Weg hinein, Anzahl für den Atem, Kasten um die Haltung (Anteile von Breite und Höhe), alle Längen, dann die WebP-Bilder hintereinander. */
-internal class Film(private val data: ByteArray, private val loop: Boolean) {
+internal class Film(private val data: ByteArray, private val loop: Boolean, private val keep: Int = KEEP) {
     val enter: Int; val breath: Int
     /** Wo die Figur in der Haltung ist: So nah geht der Blick heran. */
     val box: Rect
@@ -51,7 +54,7 @@ internal class Film(private val data: ByteArray, private val loop: Boolean) {
     }
     val size get() = enter + breath
     // Ein Bild braucht entpackt etwa 3 MB: nur die Nachbarn behalten
-    private val cache = object : LinkedHashMap<Int, ImageBitmap>(20, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, ImageBitmap>?) = size > KEEP }
+    private val cache = object : LinkedHashMap<Int, ImageBitmap>(20, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, ImageBitmap>?) = size > keep }
 
     fun cached(i: Int): ImageBitmap? = synchronized(cache) { cache[i] }
     fun load(i: Int): ImageBitmap? = cached(i) ?: BitmapFactory.decodeByteArray(data, from[i], from[i + 1] - from[i])?.asImageBitmap()?.also { synchronized(cache) { cache[i] = it } }

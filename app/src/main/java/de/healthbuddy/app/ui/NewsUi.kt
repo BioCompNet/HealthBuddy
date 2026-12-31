@@ -151,6 +151,7 @@ internal fun tryNews(vm: MainViewModel, context: android.content.Context, target
         NewsTarget.WEEK -> vm.openDetail("week")
         NewsTarget.GYM -> vm.openDetail("gym")
         NewsTarget.STRETCH -> vm.openDetail("stretch")
+        NewsTarget.TRAINER -> vm.openDetail("run")
         NewsTarget.MOOD -> vm.openDetail("mood")
         NewsTarget.CYCLE -> vm.openDetail(if (vm.cycle() != null) "cycle" else "mindata")
         NewsTarget.WATER -> vm.window = InfoWindow.Water

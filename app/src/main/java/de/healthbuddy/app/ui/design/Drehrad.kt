@@ -248,6 +248,7 @@ private fun DrSport(d: Dash, acts: Acts) {
     Facts(KV("${n0(wk.sum())} min", "in 7 Tagen") { acts.classic("sport") }, KV("${d.strengthWeek()} ×", "Kraft") { acts.classic("sport") }, KV(n0(d.steps.toDouble()), "Schritte", acts.stepsInfo))
     d.nextSport()?.let { T(it, 17) }
     GymStrip(WHEEL_SKIN, d, acts)
+    TrainerStrips(WHEEL_SKIN, d, acts)
     StretchStrip(WHEEL_SKIN, d, acts)
     RecentSport(WHEEL_SKIN, d, acts, skipLast = true)
 }

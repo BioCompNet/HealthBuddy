@@ -394,18 +394,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         trained("dehnen", end.minusMillis(ms), end)
     }
 
-    /** Selbst mitgezähltes Training eintragen, außer die Uhr hat dieselbe Zeit schon aufgezeichnet. */
-    private fun trained(key: String, start: java.time.Instant, end: java.time.Instant) {
-        val minutes = Math.round(java.time.Duration.between(start, end).toMillis() / 60_000.0).coerceAtLeast(1)
-        val sport = de.healthbuddy.app.sport.SportCatalog.all.first { it.key == key }
-        val kg = weights.lastOrNull()?.kg ?: prefs.startWeightKg.toDouble().takeIf { it > 0 }
-        val kcal = kg?.let { de.healthbuddy.app.sport.EnergyCost.estimate(sport, de.healthbuddy.app.sport.Intensity.EASY, minutes, it, restKcalPerDay = restKcalPerDay())?.activeKcal }
-        write {
-            val there = health.readDay(start.atZone(java.time.ZoneId.systemDefault()).toLocalDate()).workouts
-            if (there.none { !it.ownEntry && de.healthbuddy.app.sport.SameWorkout.twice(it.start, it.end, start, end) }) try { health.addWorkout(sport.type, minutes, kcal, end.minusSeconds(minutes * 60)) } finally { creditWrites++ }
-        }
-    }
-
     // ---- Gym ----
     var gym by mutableStateOf(de.healthbuddy.app.gym.GymState.fromJson(prefs.gym))
         private set
@@ -416,6 +404,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val done = gym.run?.takeIf { it.sets.isNotEmpty() }?.session()
         changeGym(gym.finish())
         if (done != null) trained("gym", java.time.Instant.ofEpochMilli(done.start), java.time.Instant.ofEpochMilli(done.end))
+    }
+
+    // ---- Lauf- und Schwimmtrainer ----
+    var trainer by mutableStateOf(de.healthbuddy.app.trainer.TrainerState.fromJson(prefs.trainer))
+        private set
+    fun changeTrainer(s: de.healthbuddy.app.trainer.TrainerState, again: Boolean = false) {
+        trainer = s; prefs.trainer = s.toJson(); fillTrainerWeek(again)
+    }
+
+    /** Diese und nächste Woche auffüllen; [again]: Offenes neu verteilen. */
+    fun fillTrainerWeek(again: Boolean = false) {
+        val p = de.healthbuddy.app.trainer.planTrainerWeek(weekPlan, trainer, trainings, java.time.LocalDate.now(), again)
+        if (p != weekPlan) changePlan(p)
+    }
+
+    /** Selbst mitgezähltes Training eintragen, außer die Uhr hat dieselbe Zeit schon aufgezeichnet. */
+    private fun trained(sport: String, start: java.time.Instant, end: java.time.Instant) {
+        val s = de.healthbuddy.app.sport.SportCatalog.all.first { it.key == sport }
+        val minutes = Math.round(java.time.Duration.between(start, end).toMillis() / 60_000.0).coerceAtLeast(1)
+        val kg = weights.lastOrNull()?.kg ?: prefs.startWeightKg.toDouble().takeIf { it > 0 }
+        val kcal = kg?.let { de.healthbuddy.app.sport.EnergyCost.estimate(s, de.healthbuddy.app.sport.Intensity.EASY, minutes, it, restKcalPerDay = restKcalPerDay())?.activeKcal }
+        write {
+            val there = health.readDay(start.atZone(java.time.ZoneId.systemDefault()).toLocalDate()).workouts
+            // Hat die Uhr dieselbe Zeit schon geschickt, zählt nur ihre Aufzeichnung
+            if (there.none { !it.ownEntry && de.healthbuddy.app.sport.SameWorkout.twice(it.start, it.end, start, end) }) try { health.addWorkout(s.type, minutes, kcal, start) } finally { creditWrites++ }
+        }
+        weekPlan.sport(java.time.LocalDate.now())?.takeIf { it.sport == sport && !it.done }?.let { changePlan(weekPlan.done(it.id)) }
+    }
+
+    /** Der geführte Lauf ist vorbei: merken und eintragen. */
+    fun ran(r: de.healthbuddy.app.trainer.LiveRun) {
+        if (trainer.runs.any { it.start == r.start }) return
+        val start = java.time.Instant.ofEpochMilli(r.start)
+        trained("laufen", start, start.plusMillis(r.clock.active))
+        changeTrainer(trainer.ran(de.healthbuddy.app.trainer.RunLog(r.start, r.goal, r.step, r.clock.ran, r.clock.enough, easy = r.easy)))
+    }
+
+    /** Schwimmen ohne Uhr: Strecke und geschätzte Dauer, zu Ende jetzt. */
+    fun swamByHand(meters: Int, minutes: Int) {
+        val end = java.time.Instant.now(); val start = end.minusSeconds(minutes * 60L)
+        trained("schwimmen", start, end)
+        noteTraining(de.healthbuddy.app.analysis.TrainingNote(start.toEpochMilli(), de.healthbuddy.app.sport.SportCatalog.all.first { it.key == "schwimmen" }.name, meters = meters, pool = trainer.pool))
     }
 
     fun chooseAi(p: AiProvider) { prefs.aiProvider = p; settingsVersion++ }
@@ -1852,6 +1882,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mindSettings = de.healthbuddy.app.mind.MindSettings.fromJson(prefs.mindSettings)
         stretch = de.healthbuddy.app.stretch.StretchState.fromJson(prefs.stretch)
         gym = de.healthbuddy.app.gym.GymState.fromJson(prefs.gym)
+        trainer = de.healthbuddy.app.trainer.TrainerState.fromJson(prefs.trainer)
         boardText = prefs.boardText
         wheelBoards = prefs.wheelBoards
         de.healthbuddy.app.ui.AppTheme.design = de.healthbuddy.app.ui.AppDesign.of(prefs.designChoice)

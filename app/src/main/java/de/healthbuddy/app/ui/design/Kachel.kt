@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Pool
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Psychology
@@ -119,7 +120,7 @@ enum class Area(val label: String, val icon: ImageVector, val color: Color, val 
     val start: Board<Brick> get() = Board(when (this) {
         ALL -> listOf(Tile(Brick.FREE, 2, 2), Tile(Brick.SLEEP), Tile(Brick.SPORT), Tile(Brick.WEIGHT), Tile(Brick.PROTEIN), Tile(Brick.WATER), Tile(Brick.STEPS), Tile(Brick.MOOD), Tile(Brick.CYCLE), Tile(Brick.DAYS, 2, 1), Tile(Brick.RECOVERY), Tile(Brick.STREAK), Tile(Brick.TRAININGS, 2, 2))
         FOOD -> listOf(Tile(Brick.MEALS, 2, 3), Tile(Brick.PROTEIN), Tile(Brick.WATER), Tile(Brick.PLANNED, 2, 2), Tile(Brick.SHOP), Tile(Brick.FRIDGE), Tile(Brick.IDEAS), Tile(Brick.WEEK), Tile(Brick.DAYS, 2, 1))
-        SPORT -> listOf(Tile(Brick.SPORT, 1, 2), Tile(Brick.SPORTWEEK), Tile(Brick.STRENGTH), Tile(Brick.GYM, 2, 1), Tile(Brick.STRETCH, 2, 1), Tile(Brick.TRAININGS, 2, 2), Tile(Brick.RECOVERY), Tile(Brick.ACTIVE), Tile(Brick.NEXT), Tile(Brick.STEPS))
+        SPORT -> listOf(Tile(Brick.SPORT, 1, 2), Tile(Brick.SPORTWEEK), Tile(Brick.STRENGTH), Tile(Brick.GYM, 2, 1), Tile(Brick.RUN), Tile(Brick.SWIM), Tile(Brick.STRETCH, 2, 1), Tile(Brick.TRAININGS, 2, 2), Tile(Brick.RECOVERY), Tile(Brick.ACTIVE), Tile(Brick.NEXT), Tile(Brick.STEPS))
         SLEEP -> listOf(Tile(Brick.SLEEP, 2, 1), Tile(Brick.HYPNO, 2, 2), Tile(Brick.DEEP), Tile(Brick.REM), Tile(Brick.BED), Tile(Brick.PULSE), Tile(Brick.NIGHTS, 2, 2))
         BODY -> listOf(Tile(Brick.FIGURE, 1, 3), Tile(Brick.WEIGHT), Tile(Brick.BELLY), Tile(Brick.FAT), Tile(Brick.MUSCLE), Tile(Brick.STATS), Tile(Brick.FORECAST, 2, 1), Tile(Brick.SIZES, 2, 2), Tile(Brick.PHOTOS), Tile(Brick.MEDAL))
         MOOD -> listOf(Tile(Brick.MOODWEEK, 2, 2), Tile(Brick.ENERGY), Tile(Brick.STRESS), Tile(Brick.GOODFOR, 2, 1), Tile(Brick.BREATHE), Tile(Brick.HELP), Tile(Brick.CHECK), Tile(Brick.PRIVACY))
@@ -159,6 +160,7 @@ enum class Brick(val label: String, val icon: ImageVector, val color: Color, val
     PERIOD("Periode", Icons.Rounded.WaterDrop, Color.White), BEFORE("Oft kurz davor", Icons.Rounded.Insights, Sun), CYCCAL("Kalender", Icons.Rounded.CalendarMonth, Color.White),
     DAYS("Letzte Tage", Icons.Rounded.CalendarMonth, Color.White), COSTS("KI-Kosten", Icons.Rounded.Payments, Color.White),
     STRETCH("Dehnen", Icons.Rounded.SelfImprovement, Sun), GYM("Gym", Icons.Rounded.FitnessCenter, Rose),
+    RUN("Lauftrainer", Icons.AutoMirrored.Rounded.DirectionsRun, Mint), SWIM("Schwimmtrainer", Icons.Rounded.Pool, Sky),
 }
 
 /** Schrift, Rad und Grundfarbe der Kachelseiten; das Drehrad zeigt „Körper“ damit in seinem eigenen Aussehen. */

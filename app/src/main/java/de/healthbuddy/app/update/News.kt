@@ -6,7 +6,7 @@ import de.healthbuddy.app.R
 import java.time.LocalDate
 
 /** Wohin „Ausprobieren“ führt. */
-enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, RECIPES, MOOD, CYCLE, SPORT_CREDIT, STRETCH, GYM }
+enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, RECIPES, MOOD, CYCLE, SPORT_CREDIT, STRETCH, GYM, TRAINER }
 
 /** Eine Neuerung. [id] bleibt für immer gleich, daran merkt sich die App, was schon gezeigt wurde. */
 data class NewsItem(
@@ -25,6 +25,7 @@ object Changelog {
     val items: List<NewsItem> = listOf(
         NewsItem("gym", dec(31), "🏋️", "Gym-Tracker", "Zwei fertige Pläne, dein eigener oder der EGYM-Zirkel. Das Gewicht vom letzten Mal steht schon da, du drehst es am Rad und tippst in die Mitte. Danach läuft die Pause ab und meldet sich. Die Figur zeigt jede Übung. Zeichnet deine Uhr mit, zählt das Training nur einmal.", NewsTarget.GYM),
         NewsItem("dehnen", dec(31), "🙆", "Dehnen zum Mitmachen", "Programme für morgens, fürs Büro, nach Gym, Schwimmen oder Volleyball, abends und für den Rücken, oder dein eigenes. Eine große Figur macht jede Übung vor, das Rad geht beim Einatmen auf und beim Ausatmen zu, eine Stimme sagt die Übungen an. Danach steht es als Training da.", NewsTarget.STRETCH),
+        NewsItem("trainer", dec(31), "🎽", "Lauftrainer und Schwimmtrainer", "Vom Gehen zum Laufen, geführt mit Stimme und Vibration, auch mit dem Handy in der Tasche. Fürs Schwimmen gibt es fertige Einheiten, einen Merkzettel für den Beckenrand und Technikübungen. Beide teilen sich eine Woche und passen sich deinen Antworten an.", NewsTarget.TRAINER),
         NewsItem("trainingsseite", dec(31), "🏊", "Eine eigene Seite für jedes Training", "Tippe auf ein Training: Du siehst Strecke, Tempo und Puls im Vergleich zu deinen letzten Malen, deinen Fortschritt über 12 Wochen, deine Bestwerte und einen Vorschlag für das nächste Mal. Fehlt die Strecke, trägst du sie dort ein."),
         NewsItem("kcal-immer", dec(31), "🔥", "Gegessen von deinem Ziel, überall", "Jede Kachel mit Mahlzeiten zeigt jetzt „1.240 von 2.240 kcal“ für den Tag, dazu bei Früh, Mittag, Abend und Snacks den Anteil. Dieselbe Zeile steht über der Mahlzeitenliste und beim Eintragen, an vergangenen Tagen mit deren Werten."),
         NewsItem("schritte-sport", dec(31), "👟", "Schritte auf der Sportkachel", "Auf der Sportkachel stehen immer auch deine Schritte von heute, in jeder Größe und auch an Tagen ohne Training."),
