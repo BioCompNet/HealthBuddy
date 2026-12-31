@@ -71,7 +71,7 @@ internal val BIG_WHEEL = WheelLook(Color(0xFF173B35), 312, 284, 262, 112, 20, 80
 
 /** Aussehen des Reglers: [every] Rasten bis zur nächsten Zahl, [deg] Grad je Rastung. */
 internal data class DialLook(
-    val color: Color, val marks: Color, val ink: Color, val height: Int, val cy: Int, val outer: Int, val hub: Int, val text: Int, val deg: Float = 3.4f, val every: Int = 5, val tick: Int = 40, val thin: Float = 3f,
+    val color: Color, val marks: Color, val ink: Color, val height: Int, val cy: Int, val outer: Int, val hub: Int, val text: Int, val deg: Float = 3.4f, val every: Int = 5, val tick: Int = 40, val thin: Float = 3f, val onHub: Color = Color.White,
 )
 internal val BIG_DIAL = DialLook(Color(0xFFF4502F), Color.White, Color(0xFF173B35), 332, 304, 282, 80, 202)
 
@@ -233,6 +233,6 @@ internal fun Dial(value: Double, step: Double, key: Any, onChange: (Double) -> U
             val a = (n - ticks) * deg; val m = Math.toRadians((-90 + a).toDouble())
             T(n1(n * step).removeSuffix(",0"), if (abs(n - ticks) < 2) 24 else 19, look.marks, FontWeight.ExtraBold, Modifier.offset(cx + (look.text * cos(m)).dp - 35.dp, cy + (look.text * sin(m)).dp - 14.dp).width(70.dp).rotate(a), TextAlign.Center)
         }
-        Box(Modifier.offset(cx - 30.dp, cy - (look.hub - 22).dp).size(60.dp).semantics { role = Role.Button; contentDescription = okLabel; onClick(okLabel) { onOk(); true } }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Check, 44, Color.White) }
+        Box(Modifier.offset(cx - 30.dp, cy - (look.hub - 22).dp).size(60.dp).semantics { role = Role.Button; contentDescription = okLabel; onClick(okLabel) { onOk(); true } }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Check, 44, look.onHub) }
     }
 }

@@ -21,7 +21,7 @@ enum class Lift(val title: String, val muscle: String, val how: String, val egym
     LEG_CURL("Beinbeuger", "Oberschenkel hinten", "Zieh das Polster nach unten und hinten. Das Becken bleibt fest im Sitz.", "M4"),
     ABDUCTOR("Abduktor", "Po, außen", "Drück die Knie langsam auseinander und führ sie gebremst zurück.", "M10"),
     ADDUCTOR("Adduktor", "Oberschenkel innen", "Drück die Knie langsam zusammen und lass sie gebremst wieder auf.", "M11"),
-    GLUTE("Glutaeus", "Po", "Drück ein Bein nach hinten, ohne ins Hohlkreuz zu gehen. Dann die andere Seite.", "M8"),
+    GLUTE("Gluteus", "Po", "Drück ein Bein nach hinten, ohne ins Hohlkreuz zu gehen. Dann die andere Seite.", "M8"),
     HIP_THRUST("Hip Thrust", "Po", "Schulterblätter aufs Polster, Füße fest. Heb die Hüfte, bis Rumpf und Oberschenkel eine Linie sind.", "M19", first = 30.0),
     CALF("Wadenheben", "Waden", "Geh langsam auf die Zehenspitzen und lass die Fersen wieder sinken.", "M16", goal = 12),
     CHEST_PRESS("Brustpresse", "Brust und Arme hinten", "Schulterblätter an die Lehne. Drück die Griffe nach vorn, die Ellbogen bleiben leicht gebeugt.", "M5"),
@@ -124,7 +124,7 @@ data class GymState(val sound: Boolean = true, val rest: Int = 90, val lists: Ma
     fun before(l: Lift, egym: Boolean): List<SetDone> = history(l, egym).lastOrNull()?.of(l).orEmpty()
 
     /** Womit das Rad anfängt: letzter Satz von heute, sonst letztes Mal. */
-    fun preset(r: GymRun, l: Lift = r.lift): SetDone = r.sets.lastOrNull { it.lift == l } ?: before(l, r.plan.circuit).let { b -> b.maxByOrNull { it.kg }?.copy(n = if (l.count == Count.KG) l.goal else b.maxOf { it.n }) } ?: SetDone(l, if (l.count == Count.KG) l.first else 0.0, l.goal)
+    fun preset(r: GymRun, l: Lift = r.lift): SetDone = r.sets.lastOrNull { it.lift == l } ?: before(l, r.plan.circuit).let { b -> b.maxByOrNull { it.kg }?.copy(n = if (l.count == Count.KG && !r.plan.circuit) l.goal else b.maxOf { it.n }) } ?: SetDone(l, if (l.count == Count.KG) l.first else 0.0, l.goal)
 
     /** Neues Gewicht zum Ausprobieren: letztes Mal in allen Sätzen mindestens zwei Wiederholungen mehr als nötig. */
     fun raise(l: Lift, p: GymPlan): Double? {

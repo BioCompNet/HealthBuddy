@@ -93,10 +93,9 @@ class GymActs(
 private val GymPlan.icon: ImageVector get() = when (this) { GymPlan.EGYM -> Icons.Rounded.Cyclone; GymPlan.OWN -> Icons.Rounded.Edit; GymPlan.FREE -> Icons.Rounded.Add; else -> Icons.Rounded.FitnessCenter }
 private val GymPlan.color: Color get() = when (this) { GymPlan.A -> Mint; GymPlan.B -> Sky; GymPlan.EGYM -> Lavender; GymPlan.FREE -> Apricot; GymPlan.OWN -> Rose }
 private val GymPlan.tint: Color get() = when (this) { GymPlan.A -> Area.SPORT.tint; GymPlan.B -> Area.COACH.tint; GymPlan.EGYM -> Area.SLEEP.tint; GymPlan.FREE -> Area.FOOD.tint; GymPlan.OWN -> Area.BODY.tint }
-private val Ink = Color(0xFF1A1530)
 private val Lift.film get() = "kraft/${name.lowercase()}"
 
-private fun Lift.goalText(p: GymPlan) = "${p.rounds} ${if (p.circuit) "Runden" else "Sätze"}" + when (count) { Count.TIME -> ", $goal s"; else -> ", $goal Mal" }
+private fun Lift.goalText(p: GymPlan) = if (p.circuit) "${p.rounds} Runden" else "${p.rounds} Sätze" + when (count) { Count.TIME -> ", $goal s"; else -> ", $goal Mal" }
 /** „47,5 kg × 10“, „12 Mal“ oder „40 s“. */
 private fun SetDone.text() = when (lift.count) { Count.KG -> "${kgText(kg)} kg × $n"; Count.REPS -> "$n Mal"; Count.TIME -> "$n s" }
 private fun best(l: List<SetDone>) = l.maxWithOrNull(compareBy<SetDone> { it.kg }.thenBy { it.n })
@@ -140,7 +139,7 @@ private fun GymHome(first: GymPlan, d: Dash, acts: Acts) {
     val go = { acts.open(if (stretch) "stretch:${Program.AFTER.name}" else if (empty) "gymedit:${p.name}" else "gymrun:${p.name}") }
     val label = if (empty) "Übungen wählen" else if (run != null && !stretch) "Weiter trainieren" else "Starten"
     val icon = if (empty) Icons.Rounded.Add else Icons.Rounded.PlayArrow
-    fun hint(x: GymPlan) = when { x == GymPlan.FREE -> "ohne Plan"; run?.plan == x -> "läuft"; g.lifts(x).isEmpty() -> "leer"; x == g.suggest() -> "heute"; else -> g.lastOf(x)?.let { "zuletzt ${it.date.short}" }.orEmpty() }
+    fun hint(x: GymPlan) = when { x == GymPlan.FREE -> "ohne Plan"; run?.plan == x -> "läuft"; g.lifts(x).isEmpty() -> "leer"; x == g.suggest() -> "heute"; else -> g.lastOf(x)?.date?.let { if (it > d.today.minusDays(7)) "zuletzt ${it.short}" else "am ${it.dayOfMonth}.${it.monthValue}." }.orEmpty() }
     MindFrame(
         if (stretch) "Dehnen" else p.label, if (stretch) Color(0xFFFFF4CF) else p.tint, acts.back, place = at,
         buttons = { if (!stretch && p != GymPlan.FREE) MindButton(Icons.Rounded.Edit, "Plan ändern") { acts.open("gymedit:${p.name}") } },
@@ -163,7 +162,7 @@ private fun GymHome(first: GymPlan, d: Dash, acts: Acts) {
             }
         }
         if (!stretch) {
-            if (p.circuit) T("Gewicht vom Gerät ablesen und eintragen. Von selbst kommen die Werte nicht, EGYM gibt sie nicht an andere Apps weiter.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
+            if (p.circuit) T("Das Gewicht liest du am Gerät ab, von selbst kommt es nicht.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
             Pair2 {
                 Box(Modifier.weight(1f)) { Kachel(look.card(Sun), Icons.Rounded.FitnessCenter, "Kraft", "${d.strengthDone} von ${d.strengthGoal}", if (d.strengthDone >= d.strengthGoal) "Ziel erreicht" else "diese Woche") }
                 Box(Modifier.weight(1f)) { Kachel(look.card(Rose), Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", when (d.recovery) { "gut" -> "volles Training passt"; "mittel" -> "heute etwas leichter"; "niedrig" -> "besser morgen"; else -> "noch zu wenig Daten" }) }
@@ -245,8 +244,11 @@ private fun LiftPage(l: Lift, p: GymPlan, d: Dash, acts: Acts) {
 /** Die Figur macht Wiederholungen: zügig in die Endstellung, langsam zurück. */
 @Composable
 private fun Moving(l: Lift, modifier: Modifier) {
-    var ms by remember(l) { mutableLongStateOf(0L) }
-    LaunchedEffect(l) { val from = androidx.compose.runtime.withFrameMillis { it }; while (true) ms = androidx.compose.runtime.withFrameMillis { it } - from }
+    val c = androidx.compose.ui.platform.LocalContext.current
+    // Wer am Handy „Animationen entfernen“ eingestellt hat, sieht ein Standbild
+    val still = remember { runCatching { android.provider.Settings.Global.getFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false) }
+    var ms by remember(l) { mutableLongStateOf(HOLD + UP) }
+    LaunchedEffect(l) { if (still) return@LaunchedEffect; val from = androidx.compose.runtime.withFrameMillis { it } - ms; while (true) ms = androidx.compose.runtime.withFrameMillis { it } - from }
     Figure(l.film, Shot(1f, rep(ms), false, 1f), modifier)
 }
 private const val UP = 1500L
@@ -300,8 +302,8 @@ private fun SetPage(run: GymRun, l: Lift, d: Dash, acts: Acts, onPick: () -> Uni
     var watch by rememberSaveable(key) { mutableLongStateOf(0L) }
     LaunchedEffect(watch) { while (watch > 0) { n = ((System.currentTimeMillis() - watch) / 1000).toInt().coerceIn(0, 600); delay(200) } }
     val ok = { if (n > 0) onSet(if (l.count == Count.KG) kg else 0.0, n) }
-    val ink = look.s.accent.takeIf { look.s.dark } ?: Ink; val face = if (look.s.dark) look.s.card else p.color; val marks = if (look.s.dark) look.s.ink else Ink
-    val dial = DialLook(face, marks, ink, 296, 282, 256, 72, 186, 6.5f, 2, 36, 3f)
+    val ink = if (look.s.dark) look.s.accent else look.s.ink; val face = if (look.s.dark) look.s.card else p.color; val marks = look.s.ink
+    val dial = DialLook(face, marks, ink, 296, 282, 256, 72, 186, 6.5f, 2, 36, 3f, if (look.s.dark) look.s.onAccent else Color.White)
     MindFrame(l.title, p.tint, acts.back, place = p, buttons = {
         if (p.circuit) l.egym?.let { Badge(l) }
         MindButton(Icons.AutoMirrored.Rounded.FormatListBulleted, "Andere Übung oder beenden", onPick)
@@ -411,7 +413,6 @@ private fun RestPage(run: GymRun, l: Lift, now: Long, d: Dash, acts: Acts, chang
 @Composable
 private fun RestWheel(left: Long, total: Long, color: Color, ground: Color, skip: () -> Unit) {
     val w = LocalRad.current.wheel; val look = LocalMind.current; val hub = if (look.s.dark) look.s.accent else w.ink; val fg = if (look.s.dark) look.s.onAccent else Color.White; val sec = ((left + 999) / 1000).toInt()
-    val on = if (look.s.dark) Color(0xFF1A1530) else look.s.ink
     BoxWithConstraints(Modifier.fillMaxWidth().height(w.height.dp).background(ground)) {
         val cx = maxWidth / 2; val cy = w.cy.dp
         Canvas(Modifier.fillMaxSize()) {
@@ -419,7 +420,7 @@ private fun RestWheel(left: Long, total: Long, color: Color, ground: Color, skip
             fun part(from: Float, sweep: Float, col: Color) { if (sweep > .1f) drawPath(Path().apply { arcTo(Rect(c, r1), from, sweep, true); arcTo(Rect(c, r0), from + sweep, -sweep, false); close() }, col) }
             part(180f, 180f, look.s.ink.copy(alpha = .1f)); part(180f, 180f * share, color); drawCircle(hub, w.hub.dp.toPx(), c)
         }
-        Column(Modifier.fillMaxWidth().offset(y = cy - (w.outer - 26).dp).padding(horizontal = 110.dp).tile(look.plain().copy(alpha = if (look.s.dark) 0f else .5f), 26).padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) { T("Pause", 17, if (look.s.dark) look.s.ink else on, FontWeight.Bold, lines = 1, line = 20); Big(hm(sec), 56, if (look.s.dark) look.s.ink else on, FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+        Column(Modifier.fillMaxWidth().offset(y = cy - (w.outer - 26).dp).padding(horizontal = 110.dp).tile(look.plain().copy(alpha = if (look.s.dark) .9f else .5f), 26).padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) { T("Pause", 17, look.s.ink, FontWeight.Bold, lines = 1, line = 20); Big(hm(sec), 56, look.s.ink, FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
         Box(Modifier.offset(cx - w.hub.dp, cy - w.hub.dp).size((w.hub * 2).dp).tile(Color.Transparent, w.hub, "Pause überspringen", skip).padding(bottom = 46.dp), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.SkipNext, 44, fg, label = "Pause überspringen") }
     }
 }
