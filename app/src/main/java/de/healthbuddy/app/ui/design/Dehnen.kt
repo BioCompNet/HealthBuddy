@@ -53,15 +53,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.stretch.Cue
 import de.healthbuddy.app.stretch.Feel
 import de.healthbuddy.app.stretch.Move
 import de.healthbuddy.app.stretch.Program
-import de.healthbuddy.app.stretch.StepKind
+import de.healthbuddy.app.stretch.Shot
 import de.healthbuddy.app.stretch.StretchPlan
 import de.healthbuddy.app.stretch.StretchState
 
@@ -122,8 +124,8 @@ private fun StretchHome(first: Program, d: Dash, acts: Acts) {
             Column(Modifier.weight(1f)) { T("${count(moves.size)}, ${s.minutes(at)} min", 26, look.s.onAccent, FontWeight.Bold, lines = 1); T(moves.place(), 15.5, look.s.onAccent, FontWeight.Medium, lines = 1) }
             Box(Modifier.size(52.dp).clip(CircleShape).background(look.s.onAccent), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.PlayArrow, 32, look.s.accent) }
         }
-        moves.chunked(2).forEach { two -> Pair2 {
-            two.forEach { m -> Box(Modifier.weight(1f)) { Kachel(look.plain(), null, m.title, sub = breathText(s, at, m), onClick = { acts.explain("🙆", m.title, "${m.how}\n\nEinatmen: ${m.inhale}.\nAusatmen: ${m.exhale}.") }) } }
+        moves.chunked(2).forEach { two -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SPACE.dp)) {
+            two.forEach { m -> Box(Modifier.weight(1f).height(162.tall())) { Kachel(look.plain(), null, m.title, sub = breathText(s, at, m), body = { FigureStill(m, Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp)) }, onClick = { acts.explain("🙆", m.title, "${m.how}\n\nEinatmen: ${m.inhale}.\nAusatmen: ${m.exhale}.") }) } }
             if (two.size == 1) Box(Modifier.weight(1f))
         } }
         T("Es darf ziehen, aber nicht weh tun. Atme ruhig, und wenn dir schwindelig wird, normal weiter.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
@@ -193,9 +195,10 @@ internal fun StretchRun(p: Program, d: Dash, acts: Acts, startAt: Long = 0L, run
             }
         }
         T(cue.count, 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(horizontal = 6.dp))
-        Column(Modifier.fillMaxWidth().padding(top = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Figure(step.move, Shot.of(step, ms), Modifier.fillMaxWidth().height(figureHeight()))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Big(if (on) cue.word else "Pause", 42, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            T(if (on) cue.hint else "Tippe in die Mitte, dann geht es weiter.", 20, weight = FontWeight.Medium, align = TextAlign.Center, line = 26, modifier = Modifier.fillMaxWidth().heightIn(min = 82.dp).padding(horizontal = 16.dp, vertical = 6.dp))
+            T(if (on) cue.hint else "Tippe in die Mitte, dann geht es weiter.", 20, weight = FontWeight.Medium, align = TextAlign.Center, line = 26, modifier = Modifier.fillMaxWidth().heightIn(min = 90.tall()).padding(horizontal = 16.dp, vertical = 6.dp))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             MindButton(Icons.Rounded.SkipPrevious, "Übung zurück") { go(plan.back(ms)) }
@@ -204,6 +207,13 @@ internal fun StretchRun(p: Program, d: Dash, acts: Acts, startAt: Long = 0L, run
             MindButton(Icons.Rounded.SkipNext, "Übung überspringen") { go(plan.next(ms)) }
         }
     }
+}
+
+/** So groß, dass Text und Knöpfe über dem Atemrad ohne Schieben Platz haben. */
+@Composable
+private fun figureHeight(): Dp {
+    val c = LocalConfiguration.current; val rest = 64 + LocalRad.current.wheel.height + 72 + 5 * SPACE
+    return (c.screenHeightDp - rest - (24 + 52 + 90) * c.fontScale.coerceAtLeast(1f)).coerceIn(150f, 380f).dp
 }
 
 /** Ab hier lohnt sich ein Eintrag. */

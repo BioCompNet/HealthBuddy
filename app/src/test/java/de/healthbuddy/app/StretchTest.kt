@@ -4,11 +4,13 @@ import de.healthbuddy.app.stretch.Cue
 import de.healthbuddy.app.stretch.Feel
 import de.healthbuddy.app.stretch.Move
 import de.healthbuddy.app.stretch.Program
+import de.healthbuddy.app.stretch.Shot
 import de.healthbuddy.app.stretch.StepKind
 import de.healthbuddy.app.stretch.StretchPlan
 import de.healthbuddy.app.stretch.StretchReminder
 import de.healthbuddy.app.stretch.StretchState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -75,5 +77,29 @@ class StretchTest {
         val now = LocalDateTime.of(2026, 12, 31, 8, 0)
         assertEquals(LocalDateTime.of(2027, 1, 1, 7, 0), StretchReminder.next(7 * 60, now))
         assertEquals(LocalDateTime.of(2026, 12, 31, 9, 0), StretchReminder.next(9 * 60, now))
+    }
+
+    @Test fun puppe_geht_hinein_atmet_und_wechselt_die_seite() {
+        val plan = StretchPlan(listOf(Move.CALF, Move.SHOULDERS)) { 1 }
+        fun shot(ms: Long) = Shot.of(plan.at(ms)!!, ms)
+        assertEquals(0f, shot(0).enter); assertEquals(1f, shot(StretchPlan.READY - 1).enter)
+        val breath = plan.steps.filter { it.kind == StepKind.BREATH }
+        assertEquals(Shot(1f, 0f, false, 1f), shot(breath[0].from))
+        assertEquals(1f, shot(breath[0].from + StretchPlan.IN).breath)
+        val swap = plan.steps.first { it.kind == StepKind.SWITCH }
+        assertEquals(1f, shot(swap.from).enter); assertFalse(shot(swap.from).mirrored)
+        assertEquals(Shot(1f, 0f, true, 1f), shot(swap.to - 1)); assertTrue(shot(breath[1].from).mirrored)
+        // Schulterkreisen läuft weiter und nicht zurück
+        val round = breath[2].from
+        val way = (0 until 10_000L step 250).map { shot(round + it).breath }
+        assertEquals(way.sorted(), way); assertTrue(way.last() > .98f)
+    }
+
+    @Test fun jede_uebung_hat_film_und_standbild() = Move.entries.forEach { m ->
+        val dir = java.io.File("src/main/assets/dehnen"); val n = m.name.lowercase()
+        assertTrue(n, java.io.File(dir, "$n.webp").length() > 1000)
+        val data = java.io.File(dir, "$n.film").readBytes(); val b = java.nio.ByteBuffer.wrap(data)
+        val count = b.int + b.int; assertTrue(n, count >= 24)
+        assertEquals(n, data.size, 8 + 4 * count + (0 until count).sumOf { b.int })
     }
 }

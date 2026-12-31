@@ -155,3 +155,32 @@ class Cue(val step: Step, ms: Long) {
         else -> "$word."
     }
 }
+
+/**
+ * Welches Bild der Figur gerade dran ist: erst hinein in die Übung ([enter] 0 bis 1), dann der Atem ([breath] 0 bis 1).
+ * Die Bilder zeigen immer die erste Seite, für die zweite werden sie gespiegelt.
+ */
+data class Shot(val enter: Float, val breath: Float, val mirrored: Boolean, val alpha: Float) {
+    companion object {
+        /** Kurz stehen, dann in die Haltung gehen und sie bis zum Start zeigen. */
+        private const val REST = 1500f
+        private const val GO = 2600f
+        private const val OUT = 2000f
+        private const val FADE = 350f
+
+        fun of(step: Step, ms: Long): Shot {
+            val t = (ms - step.from).toFloat()
+            fun part(from: Float, len: Float) = ((t - from) / len).coerceIn(0f, 1f)
+            return when (step.kind) {
+                StepKind.READY -> Shot(part(REST, GO), 0f, false, .4f + .6f * part(0f, FADE)) // nie ganz weg, auch in der Pause
+                StepKind.SWITCH -> if (t < OUT + FADE) Shot(1 - part(0f, OUT), 0f, false, 1 - part(OUT, FADE)) else Shot(part(OUT + 2 * FADE, 2200f), 0f, true, part(OUT + FADE, FADE))
+                StepKind.BREATH -> {
+                    val open = Cue(step, ms).open
+                    // Schultern kreisen einmal herum, statt denselben Weg zurückzugehen
+                    val round = step.move == Move.SHOULDERS && t >= StretchPlan.IN
+                    Shot(1f, when { step.move != Move.SHOULDERS -> open; round -> 1 - open / 2; else -> open / 2 }, step.side == 2, 1f)
+                }
+            }
+        }
+    }
+}
