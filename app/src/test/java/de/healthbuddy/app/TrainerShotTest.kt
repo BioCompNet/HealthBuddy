@@ -56,6 +56,14 @@ class TrainerShotTest {
     @Test fun rad_gross() = wheel(1.3f)
     @Test fun rad_riesig() = wheel(1.5f)
 
+    /** Der Puls am Ende gehört zu diesem Lauf, nicht zu einem anderen vom selben Tag. */
+    @Test fun puls_nur_vom_selben_lauf() {
+        val zone = java.time.ZoneId.systemDefault(); val at = today.atTime(18, 30); val start = at.atZone(zone).toInstant().toEpochMilli()
+        val early = Workout("Joggen", "", today.atTime(17, 0), 45, hrPerMin = List(45) { 132 }); val same = early.copy(start = at.minusMinutes(1), minutes = 31, hrPerMin = List(31) { 140 })
+        assertEquals(null, watchOfRun(listOf(early), start, 60_000)); assertEquals(null, watchOfRun(listOf(early), start, 0))
+        assertEquals(same, watchOfRun(listOf(early, same), start, 29 * 60_000L))
+    }
+
     /** Unterwegs: laufen, gehen, Pause und der Abschluss. */
     private fun live(name: String, design: AppDesign) {
         val step = state.nextRun(today); val plan = RunPlan(step); val runs = plan.legs.filter { it.pace.run }; val walk = plan.legs.first { it.from > runs[1].from && !it.pace.run }

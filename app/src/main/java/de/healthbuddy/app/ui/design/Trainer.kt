@@ -138,6 +138,7 @@ import de.healthbuddy.app.trainer.knownDays
 import de.healthbuddy.app.trainer.swimMeters
 import de.healthbuddy.app.trainer.swimPace
 import de.healthbuddy.app.trainer.swumMeters
+import de.healthbuddy.app.trainer.watchOfRun
 import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.roundToInt
@@ -664,7 +665,7 @@ internal fun RunDone(r: LiveRun, d: Dash, acts: Acts) {
     val log = s.runs.firstOrNull { it.start == r.start }
     val leave = { RunLive.clear(); acts.back() }
     BackHandler { leave() }
-    val watch = d.watched(TrainerWeek.RUN)
+    val watch = watchOfRun(d.trainings, r.start, r.clock.active)
     MindFrame(if (r.clock.enough) "Geschafft" else "Bis hierhin", Area.SPORT.tint, leave, bottom = { MainButton("Fertig") { leave() } }) {
         Box(Modifier.fillMaxWidth().tile(look.card(Mint), 26)) {
             Loop("lauf", 720, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp).height(128.dp).aspectRatio(344f / 424f))

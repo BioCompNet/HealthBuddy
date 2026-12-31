@@ -1,5 +1,8 @@
 package de.healthbuddy.app.trainer
 
+import java.time.ZoneId
+import java.time.Instant
+import de.healthbuddy.app.sport.SameWorkout
 import de.healthbuddy.app.analysis.Workout
 import de.healthbuddy.app.plan.WeekPlan
 import de.healthbuddy.app.sport.SportCatalog
@@ -29,4 +32,11 @@ fun planTrainerWeek(plan: WeekPlan, s: TrainerState, trainings: List<Workout>, t
     // zur Uhrzeit, zu der man meistens trainiert
     val at = trainings.sortedBy { it.start }.takeLast(12).map { it.start.hour * 60 + it.start.minute }.sorted().let { if (it.isEmpty()) 18 * 60 else it[it.size / 2] / 15 * 15 }
     return TrainerWeek.fill(plan, s, today, knownDays(trainings, today), { i -> runs.getOrNull(i)?.let { RunPlan(it).minutes } ?: 30 }, { i -> swims.getOrNull(i)?.minutes(pace) ?: 40 }, at, again)
+}
+
+/** Was die Uhr von genau diesem Lauf aufgezeichnet hat: nicht irgendein Lauf vom selben Tag, sondern einer zur selben Zeit. */
+fun watchOfRun(trainings: List<Workout>, start: Long, active: Long, zone: ZoneId = ZoneId.systemDefault()): Workout? {
+    val from = Instant.ofEpochMilli(start)
+    return trainings.filter { (it.type == "Joggen" || it.type == "Laufband") && it.avgHr != null }
+        .firstOrNull { val a = it.start.atZone(zone).toInstant(); SameWorkout.twice(from, from.plusMillis(active), a, a.plusSeconds(it.minutes * 60L)) }
 }
