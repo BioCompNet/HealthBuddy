@@ -25,6 +25,7 @@ import de.healthbuddy.app.MainViewModel
 import de.healthbuddy.app.Speaker
 import de.healthbuddy.app.ui.design.Acts
 import de.healthbuddy.app.ui.design.Dash
+import de.healthbuddy.app.ui.design.GymActs
 import de.healthbuddy.app.ui.design.MindActs
 import de.healthbuddy.app.ui.design.MindPage
 import de.healthbuddy.app.trainer.RunGoal
@@ -83,6 +84,17 @@ internal fun rememberStretchActs(vm: MainViewModel, page: String): StretchActs {
     )
 }
 
+/** Ton, Vibration und Speichern fürs Gym. */
+@Composable
+internal fun rememberGymActs(vm: MainViewModel, page: String): GymActs {
+    val context = LocalContext.current
+    val speaker = if (page.startsWith("gymrun")) remember { Speaker(context) }.also { s -> DisposableEffect(s) { onDispose { s.shutdown() } } } else null
+    return GymActs(change = vm::changeGym, finish = vm::finishGym, signal = { text ->
+        runCatching { context.getSystemService(android.os.Vibrator::class.java).vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 250, 150, 250, 150, 400), -1)) }
+        if (vm.gym.sound) speaker?.speak(text)
+    })
+}
+
 /** Seite im gewählten Design: Die neuen Designs erkennen ihre Seiten am „d:“. */
 internal fun pageFor(page: String) = if (AppTheme.design == AppDesign.CLASSIC) page else "d:$page"
 
@@ -137,12 +149,12 @@ internal fun MindDetail(vm: MainViewModel, page: String) {
     val d = Dash(
         today = LocalDate.now(), simple = p.simpleMode, teen = p.age in 1..17, plan = vm.weekPlan, sex = p.sex,
         mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,
-        workouts = vm.summary.workouts, trainings = vm.trainings.noted(vm.trainingNotes), stretch = vm.stretch, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin,
+        workouts = vm.summary.workouts, trainings = vm.trainings.noted(vm.trainingNotes), stretch = vm.stretch, gym = vm.gym, strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin,
         trainer = vm.trainer, notes = vm.trainingNotes, readiness = vm.readiness, illness = vm.illness, sport = vm.sportReport,
     )
     val acts = Acts(
         open = { vm.openDetail(it) }, back = { vm.back() }, classic = { vm.openDetail(it) },
-        explain = { e, t, x -> vm.window = InfoWindow.Explain(e, t, x) }, mind = rememberMindActs(vm), stretch = rememberStretchActs(vm, page),
+        explain = { e, t, x -> vm.window = InfoWindow.Explain(e, t, x) }, mind = rememberMindActs(vm), stretch = rememberStretchActs(vm, page), gym = rememberGymActs(vm, page),
         trainer = rememberTrainerActs(vm), plan = { vm.changePlan(it) }, session = { vm.openDetail(trainingPage(it)) }, noteTraining = vm::noteTraining, ask = { vm.askCoach(it) },
         share = { shareText(context, it) },
     )

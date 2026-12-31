@@ -1,5 +1,10 @@
 package de.healthbuddy.app.ui.design
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -115,7 +120,7 @@ enum class Area(val label: String, val icon: ImageVector, val color: Color, val 
     val start: Board<Brick> get() = Board(when (this) {
         ALL -> listOf(Tile(Brick.FREE, 2, 2), Tile(Brick.SLEEP), Tile(Brick.SPORT), Tile(Brick.WEIGHT), Tile(Brick.PROTEIN), Tile(Brick.WATER), Tile(Brick.STEPS), Tile(Brick.MOOD), Tile(Brick.CYCLE), Tile(Brick.DAYS, 2, 1), Tile(Brick.RECOVERY), Tile(Brick.STREAK), Tile(Brick.TRAININGS, 2, 2))
         FOOD -> listOf(Tile(Brick.MEALS, 2, 3), Tile(Brick.PROTEIN), Tile(Brick.WATER), Tile(Brick.PLANNED, 2, 2), Tile(Brick.SHOP), Tile(Brick.FRIDGE), Tile(Brick.IDEAS), Tile(Brick.WEEK), Tile(Brick.DAYS, 2, 1))
-        SPORT -> listOf(Tile(Brick.SPORT, 1, 2), Tile(Brick.SPORTWEEK), Tile(Brick.STRENGTH), Tile(Brick.RUN), Tile(Brick.SWIM), Tile(Brick.STRETCH, 2, 1), Tile(Brick.TRAININGS, 2, 2), Tile(Brick.RECOVERY), Tile(Brick.ACTIVE), Tile(Brick.NEXT), Tile(Brick.STEPS))
+        SPORT -> listOf(Tile(Brick.SPORT, 1, 2), Tile(Brick.SPORTWEEK), Tile(Brick.STRENGTH), Tile(Brick.GYM, 2, 1), Tile(Brick.RUN), Tile(Brick.SWIM), Tile(Brick.STRETCH, 2, 1), Tile(Brick.TRAININGS, 2, 2), Tile(Brick.RECOVERY), Tile(Brick.ACTIVE), Tile(Brick.NEXT), Tile(Brick.STEPS))
         SLEEP -> listOf(Tile(Brick.SLEEP, 2, 1), Tile(Brick.HYPNO, 2, 2), Tile(Brick.DEEP), Tile(Brick.REM), Tile(Brick.BED), Tile(Brick.PULSE), Tile(Brick.NIGHTS, 2, 2))
         BODY -> listOf(Tile(Brick.FIGURE, 1, 3), Tile(Brick.WEIGHT), Tile(Brick.BELLY), Tile(Brick.FAT), Tile(Brick.MUSCLE), Tile(Brick.STATS), Tile(Brick.FORECAST, 2, 1), Tile(Brick.SIZES, 2, 2), Tile(Brick.PHOTOS), Tile(Brick.MEDAL))
         MOOD -> listOf(Tile(Brick.MOODWEEK, 2, 2), Tile(Brick.ENERGY), Tile(Brick.STRESS), Tile(Brick.GOODFOR, 2, 1), Tile(Brick.BREATHE), Tile(Brick.HELP), Tile(Brick.CHECK), Tile(Brick.PRIVACY))
@@ -154,7 +159,7 @@ enum class Brick(val label: String, val icon: ImageVector, val color: Color, val
     CYCLE("Zyklus", Icons.Rounded.WaterDrop, Color(0xFFFF7F8E)), CYCWEIGHT("Zyklusgewicht", Icons.Rounded.MonitorWeight, Color.White), APPETITE("Appetit", Icons.Rounded.Restaurant, Color.White), CYCLEN("Zykluslänge", Icons.Rounded.Timeline, Color.White),
     PERIOD("Periode", Icons.Rounded.WaterDrop, Color.White), BEFORE("Oft kurz davor", Icons.Rounded.Insights, Sun), CYCCAL("Kalender", Icons.Rounded.CalendarMonth, Color.White),
     DAYS("Letzte Tage", Icons.Rounded.CalendarMonth, Color.White), COSTS("KI-Kosten", Icons.Rounded.Payments, Color.White),
-    STRETCH("Dehnen", Icons.Rounded.SelfImprovement, Sun),
+    STRETCH("Dehnen", Icons.Rounded.SelfImprovement, Sun), GYM("Gym", Icons.Rounded.FitnessCenter, Rose),
     RUN("Lauftrainer", Icons.AutoMirrored.Rounded.DirectionsRun, Mint), SWIM("Schwimmtrainer", Icons.Rounded.Pool, Sky),
 }
 
@@ -173,12 +178,29 @@ internal val RAD_SKIN get() = skinOf(de.healthbuddy.app.ui.AppDesign.KACHELRAD)
 
 internal const val CELL = 97
 internal const val SPACE = 10
+
+/** Freie Höhe zwischen Kopf und Rad auf Seiten mit fill. */
+internal val LocalRoom = staticCompositionLocalOf { 400.dp }
+
+/** Oben, Mitte, unten: Die Mitte bekommt alle Höhe, die übrig bleibt, aber mindestens [least]; dann wird geschoben. */
+@Composable
+internal fun Stage(least: Dp, top: @Composable ColumnScope.() -> Unit, middle: @Composable () -> Unit, bottom: @Composable ColumnScope.() -> Unit) {
+    val room = LocalRoom.current
+    Layout(content = {
+        Column(verticalArrangement = Arrangement.spacedBy(SPACE.dp), content = top); Box { middle() }; Column(verticalArrangement = Arrangement.spacedBy(SPACE.dp), content = bottom)
+    }, modifier = Modifier.fillMaxWidth()) { (a, m, b), c ->
+        val loose = c.copy(minHeight = 0, maxHeight = Constraints.Infinity); val pa = a.measure(loose); val pb = b.measure(loose); val gap = 8.dp.roundToPx()
+        val h = (room.roundToPx() - pa.height - pb.height - 2 * gap).coerceAtLeast(least.roundToPx())
+        val pm = m.measure(c.copy(minWidth = c.maxWidth, minHeight = h, maxHeight = h))
+        layout(c.maxWidth, pa.height + pb.height + h + 2 * gap) { pa.place(0, 0); pm.place(0, pa.height + gap); pb.place(0, pa.height + h + 2 * gap) }
+    }
+}
 /** Bei großer Systemschrift werden auch die Kacheln höher. */
 @Composable internal fun cell(): Int = (CELL * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).toInt()
 
 /** Oben die Leiste, in der Mitte die Kacheln, unten das Rad; die Kacheln laufen unter das Rad. Beim Tippen macht das Rad der Tastatur Platz. */
 @Composable
-internal fun RadFrame(tint: Color, place: Any, head: @Composable RowScope.() -> Unit, wheel: (@Composable (Color) -> Unit)?, below: Int = LocalRad.current.wheel.height, port: Port = rememberPort(), content: @Composable ColumnScope.() -> Unit) {
+internal fun RadFrame(tint: Color, place: Any, head: @Composable RowScope.() -> Unit, wheel: (@Composable (Color) -> Unit)?, below: Int = LocalRad.current.wheel.height, port: Port = rememberPort(), fill: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val bg by animateColorAsState(LocalRad.current.ground ?: tint, label = "Grund")
     val dens = LocalDensity.current
     // Ein neuer Bereich oder Tag fängt oben an
@@ -191,7 +213,10 @@ internal fun RadFrame(tint: Color, place: Any, head: @Composable RowScope.() -> 
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 8.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = head)
         Box(Modifier.weight(1f).fillMaxWidth().port(port)) {
             key(place) {
-                Column(Modifier.fillMaxSize().verticalScroll(port.scroll).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (typing || wheel == null) 14.dp else (below + 4).dp), verticalArrangement = Arrangement.spacedBy(SPACE.dp), content = content)
+                val low = if (typing || wheel == null) 14.dp else (below + 4).dp
+                val list: @Composable () -> Unit = { Column(Modifier.fillMaxSize().verticalScroll(port.scroll).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = low), verticalArrangement = Arrangement.spacedBy(SPACE.dp), content = content) }
+                // Seiten, die den Platz genau füllen, müssen wissen, wie viel es ist
+                if (fill) BoxWithConstraints(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalRoom provides maxHeight - low - 2.dp, content = list) } else list()
             }
             if (wheel != null && !typing) Box(Modifier.align(Alignment.BottomCenter)) { wheel(bg) }
         }

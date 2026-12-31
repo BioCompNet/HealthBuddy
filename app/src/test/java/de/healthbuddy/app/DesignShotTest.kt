@@ -43,6 +43,13 @@ import de.healthbuddy.app.mind.WellCheck
 import de.healthbuddy.app.ui.design.MindActs
 import de.healthbuddy.app.ui.design.MindScope
 import de.healthbuddy.app.ui.design.StretchRun
+import de.healthbuddy.app.ui.design.GymDone
+import de.healthbuddy.app.ui.design.GymRunPage
+import de.healthbuddy.app.gym.GymPlan
+import de.healthbuddy.app.gym.GymSession
+import de.healthbuddy.app.gym.GymState
+import de.healthbuddy.app.gym.Lift
+import de.healthbuddy.app.gym.SetDone
 import de.healthbuddy.app.stretch.Move
 import de.healthbuddy.app.stretch.Program
 import de.healthbuddy.app.stretch.StretchPlan
@@ -277,13 +284,38 @@ class DesignShotTest {
         AppTheme.design = AppDesign.CLASSIC
     }
 
+    /** Beispieltrainings: zwei Wochen Plan A und B und zweimal der Zirkel. */
+    private fun gymSample(today: java.time.LocalDate): GymState {
+        fun at(back: Long) = today.minusDays(back).atTime(18, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        fun session(back: Long, p: GymPlan, plus: Double) = GymSession(at(back), at(back) + 42 * 60_000, p, p.lifts.flatMap { l -> List(p.rounds) { SetDone(l, if (l.first > 0 && l != Lift.PLANK) l.first + 20 + plus else 0.0, if (l == Lift.PLANK) 40 else if (l == Lift.CHEST_PRESS) 12 else 10) } })
+        return GymState(sessions = listOf(session(19, GymPlan.A, 0.0), session(16, GymPlan.B, 0.0), session(12, GymPlan.A, 2.5), session(9, GymPlan.EGYM, 1.0), session(8, GymPlan.B, 2.5), session(5, GymPlan.A, 5.0), session(3, GymPlan.B, 5.0)))
+    }
+
+    /** Gym: Pläne, Satz eintragen mit Gewicht, Wiederholungen und Zeit, Pause, Übung wechseln, Auswertung, Verlauf. */
+    @Test fun gym() = AppDesign.entries.forEach { design ->
+        AppTheme.design = design; val n = design.name.lowercase(); val g = gymSample(full.today); val d = full.copy(gym = g); val t0 = System.currentTimeMillis()
+        listOf("gym:A", "gym:EGYM", "gym:OWN", "gymedit:A", "gymlift:A:CHEST_PRESS").forEach { p -> shot("gym_${n}_${p.replace(":", "_")}") { DesignPage(design, p, d, Acts()) } }
+        var a = g.begin(GymPlan.A, t0).run!!; repeat(4) { a = a.add(if (it < 3) 65.0 else 47.5, 10, t0 + it * 120_000, 90_000) }
+        val plank = g.begin(GymPlan.A, t0).run!!.go(Lift.PLANK); val push = g.begin(GymPlan.FREE, t0).run!!.go(Lift.PUSH_UP)
+        val egym = g.begin(GymPlan.EGYM, t0).run!!.go(Lift.CHEST_PRESS).add(41.0, 15, t0, 0).go(Lift.CHEST_PRESS)
+        listOf("satz" to a.copy(rest = 0), "halten" to plank, "ohnegewicht" to push, "egym" to egym, "frei" to g.begin(GymPlan.FREE, t0).run!!, "pause" to a, "offen" to a.copy(last = t0 - 5 * 3600_000, rest = 0)).forEach { (k, r) ->
+            shot("gym_${n}_$k") { MindScope(design) { GymRunPage(r, d.copy(gym = g.copy(run = r)), Acts(), clock = if (k == "pause") a.rest - 62_000 else t0) } }
+        }
+        val last = g.sessions.last { it.plan == GymPlan.A }
+        shot("gym_${n}_fertig") { MindScope(design) { GymDone(last, d, Acts()) } }
+        if (design != AppDesign.CLASSIC) shot("gym_${n}_sport") { DesignPage(design, "sport", d, Acts()) }
+        AppTheme.design = AppDesign.CLASSIC
+    }
+
     /** Dehnen: Programme, eigenes, mitten in Ein- und Ausatmen, Pause vor dem Start und fertig. */
     @Test fun dehnen() = AppDesign.entries.forEach { design ->
         AppTheme.design = design; val n = design.name.lowercase()
         val d = full.copy(stretch = StretchState(own = listOf(Move.NECK, Move.CAT_COW), days = mapOf(full.today.minusDays(1) to setOf(Program.MORNING))))
-        listOf("stretch:MORNING", "stretch:AFTER", "stretch:OWN", "stretchown", "stretchrun:MORNING").forEach { p -> shot("dehnen_${n}_${p.replace(":", "_")}") { DesignPage(design, p, d, Acts()) } }
+        listOf("stretch:MORNING", "stretch:AFTER", "stretch:GYM", "stretch:SWIM", "stretch:VOLLEY", "stretch:OFFICE", "stretch:OWN", "stretchown", "stretchrun:MORNING").forEach { p -> shot("dehnen_${n}_${p.replace(":", "_")}") { DesignPage(design, p, d, Acts()) } }
         val plan = StretchPlan(d.stretch, Program.MORNING); val side = plan.steps.first { it.move == Move.SIDE && it.breath == 2 }.from
         listOf("ein" to side + 3000, "aus" to side + 7500, "fertig" to plan.total).forEach { (k, ms) -> shot("dehnen_${n}_$k") { MindScope(design) { StretchRun(Program.MORNING, d, Acts(), ms, running = true) } } }
+        // Jede Übung einmal in der Haltung, damit man Größe und Ausschnitt sieht
+        if (design == AppDesign.KACHELRAD) listOf(Program.EVENING, Program.GYM, Program.SWIM, Program.VOLLEY, Program.OFFICE).forEach { p -> val x = StretchPlan(d.stretch, p); x.moves.forEach { m -> shot("dehnen_uebung_${p.name.lowercase()}_${m.name.lowercase()}") { MindScope(design) { StretchRun(p, d, Acts(), x.steps.first { it.move == m && it.breath == 1 }.from + 9500, running = true) } } } }
         if (design != AppDesign.CLASSIC) shot("dehnen_${n}_sport") { DesignPage(design, "sport", d, Acts()) }
         AppTheme.design = AppDesign.CLASSIC
     }
@@ -357,7 +389,7 @@ class DesignLongShotTest {
 
     @Test fun stimmung_lang() = AppDesign.entries.forEach { design ->
         AppTheme.design = design; val d = DesignSamples().mind()
-        listOf("mood", "cycle", "cyclecal", "good", "moodadd", "stretch:AFTER", "stretchrun:AFTER", "stretchown").forEach { p -> paparazzi.snapshot("mindlang_${design.name.lowercase()}_${p.replace(":", "_")}") { HealthBuddyTheme { DesignPage(design, p, d, Acts()) } } }
+        listOf("mood", "cycle", "cyclecal", "good", "moodadd", "stretch:AFTER", "stretchrun:AFTER", "stretchown", "gym:A", "gymedit:A").forEach { p -> paparazzi.snapshot("mindlang_${design.name.lowercase()}_${p.replace(":", "_")}") { HealthBuddyTheme { DesignPage(design, p, d, Acts()) } } }
         AppTheme.design = AppDesign.CLASSIC
     }
 

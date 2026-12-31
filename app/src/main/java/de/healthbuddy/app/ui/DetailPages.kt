@@ -124,7 +124,7 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit,
                 Spacer(Modifier.height(24.dp))
             }
             !sleep && tr != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                SportContent(tr, onBack = close, onStretch = { vm.openDetail("stretch") }, onTrainer = { vm.openDetail(it) })
+                SportContent(tr, onBack = close, onStretch = { vm.openDetail("stretch") }, onGym = { vm.openDetail("gym") }, onTrainer = { vm.openDetail(it) })
                 if (vm.analysisMissingPermissions) PermissionHint(requestPermissions)
                 Spacer(Modifier.height(24.dp))
             }

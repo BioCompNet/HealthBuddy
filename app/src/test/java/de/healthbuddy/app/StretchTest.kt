@@ -59,7 +59,10 @@ class StretchTest {
         assertEquals(Program.AFTER, Program.suggest(day.atTime(20, 0), day.atTime(18, 30)))
         assertEquals(Program.EVENING, Program.suggest(day.atTime(22, 0), day.atTime(18, 30)))
         assertEquals(Program.MORNING, Program.suggest(day.atTime(7, 0), null))
-        assertEquals(Program.BACK, Program.suggest(day.atTime(14, 0), null))
+        assertEquals(Program.OFFICE, Program.suggest(day.atTime(14, 0), null))
+        assertEquals(Program.BACK, Program.suggest(day.plusDays(2).atTime(14, 0), null))
+        val at = { sport: String -> Program.suggest(day.atTime(20, 0), day.atTime(18, 30), sport) }
+        assertEquals(listOf(Program.GYM, Program.GYM, Program.SWIM, Program.VOLLEY, Program.VOLLEY, Program.AFTER), listOf("Gym", "Krafttraining", "Schwimmen", "Volleyball", "Beachvolleyball", "Laufen").map(at))
     }
 
     @Test fun merken_und_sichern() {
@@ -99,7 +102,7 @@ class StretchTest {
         val dir = java.io.File("src/main/assets/dehnen"); val n = m.name.lowercase()
         assertTrue(n, java.io.File(dir, "$n.webp").length() > 1000)
         val data = java.io.File(dir, "$n.film").readBytes(); val b = java.nio.ByteBuffer.wrap(data)
-        val count = b.int + b.int; assertTrue(n, count >= 24)
-        assertEquals(n, data.size, 8 + 4 * count + (0 until count).sumOf { b.int })
+        val count = b.int + b.int; repeat(4) { assertTrue(n, b.float in 0f..1f) }; assertTrue(n, count >= 24)
+        assertEquals(n, data.size, 24 + 4 * count + (0 until count).sumOf { b.int })
     }
 }

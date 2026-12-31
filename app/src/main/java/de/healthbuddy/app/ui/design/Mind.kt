@@ -96,7 +96,7 @@ internal class MindLook(val design: AppDesign) {
 }
 internal val LocalMind = staticCompositionLocalOf { MindLook(AppDesign.KACHELRAD) }
 
-private val PAGES = setOf("mood", "moodadd", "moodwhy", "good", "breathe", "muscles", "walk", "three", "worry", "check", "cycle", "cycleadd", "cyclecal", "mindata", "stretch", "stretchrun", "stretchown") + TRAINER_PAGES
+private val PAGES = setOf("mood", "moodadd", "moodwhy", "good", "breathe", "muscles", "walk", "three", "worry", "check", "cycle", "cycleadd", "cyclecal", "mindata", "stretch", "stretchrun", "stretchown", "gym", "gymrun", "gymedit", "gymlift") + TRAINER_PAGES
 fun isMindPage(page: String) = page.substringBefore(':') in PAGES
 /** „mood“ und „cycle“ sind in den Rad-Designs Felder des Rads und keine eigenen Seiten. */
 internal fun isMindPageIn(design: AppDesign, page: String) = isMindPage(page) && !((page == "mood" || page == "cycle") && (design == AppDesign.KACHELRAD || design == AppDesign.DREHRAD))
@@ -118,6 +118,7 @@ internal fun MindPage(design: AppDesign, page: String, d: Dash, acts: Acts) = Mi
         "cyclecal" -> CycleCalendar(d, acts)
         "mindata" -> DataPage(d, acts)
         "stretch", "stretchrun", "stretchown" -> StretchPage(page, d, acts)
+        "gym", "gymrun", "gymedit", "gymlift" -> GymPage(page, d, acts)
         in TRAINER_PAGES -> TrainerPage(page, d, acts)
         "cycle" -> AreaPage(Area.CYCLE, d, acts)
         else -> AreaPage(Area.MOOD, d, acts)
@@ -153,11 +154,11 @@ internal fun MainButton(text: String, icon: ImageVector? = Icons.Rounded.Check, 
 @Composable
 internal fun MindFrame(
     title: String, tint: Color, close: () -> Unit, place: Any = title, buttons: @Composable RowScope.() -> Unit = {},
-    wheel: (@Composable (Color) -> Unit)? = null, bottom: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+    wheel: (@Composable (Color) -> Unit)? = null, bottom: (@Composable () -> Unit)? = null, fill: Boolean = false, below: Int = LocalRad.current.wheel.height, content: @Composable ColumnScope.() -> Unit,
 ) = Box {
     RadFrame(tint, place, head = { HeadTitle(title); buttons(); MindButton(Icons.Rounded.Close, "Schließen", close) }, wheel = wheel ?: bottom?.let { b ->
         { bg -> Box(Modifier.fillMaxWidth().background(bg).padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp)) { b() } }
-    }, below = if (wheel != null) LocalRad.current.wheel.height else 84, content = content)
+    }, below = if (wheel != null) below else 84, fill = fill, content = content)
 }
 
 /** Weiße (oder im dunklen Design graue) Karte mit Zeichen und Namen, so hoch wie ihr Inhalt. */

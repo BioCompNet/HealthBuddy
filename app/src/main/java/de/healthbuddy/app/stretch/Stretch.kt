@@ -7,7 +7,7 @@ import java.time.LocalDateTime
 import kotlin.math.roundToInt
 
 /** Eine Dehnübung. [breaths] gilt je Seite, wenn sie zwei [sides] hat. */
-enum class Move(val title: String, val how: String, val inhale: String, val exhale: String, val breaths: Int, val sides: Boolean = false, val floor: Boolean = false) {
+enum class Move(val title: String, val how: String, val inhale: String, val exhale: String, val breaths: Int, val sides: Boolean = false, val floor: Boolean = false, val seat: Boolean = false) {
     REACH("Lang machen", "Stell dich hüftbreit hin und streck beide Arme nach oben.", "Arme nach oben ziehen", "Schultern sinken lassen", 4),
     NECK("Nacken", "Lass das Ohr zur Schulter sinken. Die andere Schulter bleibt unten.", "Kopf bleibt, wo er ist", "Schulter schwer werden lassen", 3, sides = true),
     SHOULDERS("Schultern", "Kreise die Schultern langsam nach hinten.", "Schultern nach oben", "nach hinten und unten", 4),
@@ -18,9 +18,18 @@ enum class Move(val title: String, val how: String, val inhale: String, val exha
     HAMSTRING("Oberschenkel hinten", "Stell eine Ferse vor dich, das Bein fast gestreckt, und beug dich mit geradem Rücken vor.", "Rücken lang", "aus der Hüfte weiter vor", 3, sides = true),
     HIP("Hüfte", "Mach einen großen Schritt nach vorn und lass das hintere Knie auf den Boden.", "Aufrichten", "Hüfte sinken lassen", 3, sides = true, floor = true),
     SHOULDER_PULL("Schulter quer", "Zieh einen Arm vor der Brust zur anderen Seite.", "Schulter bleibt unten", "Arm sanft heranziehen", 3, sides = true),
+    TRICEPS("Oberarm hinten", "Heb einen Arm, leg die Hand in den Nacken und fass mit der anderen den Ellbogen.", "Aufrecht bleiben", "Ellbogen sanft zur Mitte", 3, sides = true),
+    LAT("Lange Flanke", "Stell dich mit Abstand vor eine Wand, Hände auf Brusthöhe, und schieb den Po nach hinten.", "Rücken lang", "Brust sinken lassen", 4),
+    FOREARM("Unterarm", "Streck einen Arm vor, Finger nach oben, und zieh sie mit der anderen Hand zu dir.", "Arm lang, Schulter tief", "Finger sanft heranziehen", 2, sides = true),
+    ADDUCTOR("Innenschenkel", "Mach einen großen Schritt zur Seite. Ein Knie beugt sich, das andere Bein bleibt lang.", "Rücken gerade", "Po ein Stück tiefer", 3, sides = true),
+    SIT_BACK("Rücken im Sitzen", "Setz dich vorn auf den Stuhl, Hände auf die Knie. Der Rücken bewegt sich mit dem Atem.", "Brust nach vorn, Blick hoch", "Rücken rund, Kopf hängt", 4, seat = true),
+    SIT_TWIST("Drehung im Sitzen", "Dreh dich zur Seite, eine Hand an die Lehne, die andere ans Knie.", "Lang nach oben wachsen", "ein Stück weiter drehen", 2, sides = true, seat = true),
+    SIT_SIDE("Seitbeuge im Sitzen", "Halt dich am Sitz fest, streck einen Arm nach oben und neig dich zur anderen Seite.", "Arm lang, Po bleibt sitzen", "ein Stück weiter neigen", 2, sides = true, seat = true),
+    SIT_HIP("Gesäß im Sitzen", "Leg einen Knöchel auf das andere Knie und beug dich mit geradem Rücken vor.", "Aufrichten", "aus der Hüfte weiter vor", 2, sides = true, seat = true),
     CAT_COW("Katze und Kuh", "Geh auf Hände und Knie. Der Rücken bewegt sich mit dem Atem.", "Bauch sinkt, Blick nach vorn", "Rücken rund, Kopf hängt", 5, floor = true),
     CHILD("Kindhaltung", "Setz dich auf die Fersen und leg den Oberkörper nach vorn ab, die Arme lang.", "In den Rücken atmen", "Po zu den Fersen", 5, floor = true),
     KNEE("Knie zur Brust", "Leg dich auf den Rücken und zieh ein Knie heran.", "Locker halten", "Knie ein Stück näher", 3, sides = true, floor = true),
+    GLUTE("Gesäß", "Leg dich auf den Rücken, ein Knöchel auf das andere Knie, und zieh den Oberschenkel heran.", "Kopf bleibt liegen", "Bein ein Stück näher", 3, sides = true, floor = true),
     TWIST("Drehung im Liegen", "Leg dich auf den Rücken und lass beide Knie zu einer Seite sinken.", "Schultern bleiben liegen", "Knie sinken lassen", 4, sides = true, floor = true),
     BUTTERFLY("Schmetterling", "Setz dich hin, Fußsohlen aneinander, Knie nach außen.", "Rücken lang", "Knie sinken lassen", 4, floor = true),
 }
@@ -28,18 +37,35 @@ enum class Move(val title: String, val how: String, val inhale: String, val exha
 enum class Program(val label: String, val title: String, val moves: List<Move>) {
     MORNING("Morgens", "Morgens dehnen", listOf(Move.REACH, Move.NECK, Move.SHOULDERS, Move.CHEST, Move.SIDE)),
     AFTER("Nach Sport", "Nach dem Sport", listOf(Move.CALF, Move.THIGH, Move.HAMSTRING, Move.HIP, Move.SHOULDER_PULL, Move.CHEST)),
+    GYM("Gym", "Nach dem Gym", listOf(Move.CHEST, Move.TRICEPS, Move.SHOULDER_PULL, Move.THIGH, Move.HAMSTRING, Move.GLUTE, Move.CHILD)),
+    SWIM("Schwimmen", "Nach dem Schwimmen", listOf(Move.LAT, Move.TRICEPS, Move.SHOULDER_PULL, Move.CHEST, Move.SIDE, Move.CALF)),
+    VOLLEY("Volleyball", "Nach dem Volleyball", listOf(Move.CALF, Move.THIGH, Move.HAMSTRING, Move.ADDUCTOR, Move.HIP, Move.SHOULDER_PULL, Move.FOREARM)),
+    OFFICE("Büro", "Im Büro", listOf(Move.NECK, Move.SHOULDERS, Move.SIT_BACK, Move.SIT_TWIST, Move.SIT_SIDE, Move.FOREARM, Move.SIT_HIP)),
     EVENING("Abends", "Abends dehnen", listOf(Move.CAT_COW, Move.CHILD, Move.BUTTERFLY, Move.KNEE, Move.TWIST)),
     BACK("Rücken", "Für den Rücken", listOf(Move.SIDE, Move.CAT_COW, Move.CHILD, Move.KNEE, Move.TWIST)),
     OWN("Eigenes", "Dein Programm", emptyList());
 
+    /** Für nach dem Training, auf der Seite unter „Nach Sport“ zusammengefasst. */
+    val after get() = this in AFTERS
+
     companion object {
+        val AFTERS = listOf(AFTER, GYM, SWIM, VOLLEY)
         fun of(key: String?) = entries.firstOrNull { it.name == key }
 
+        /** Das Programm zur Sportart, sonst das allgemeine. */
+        fun forSport(type: String?): Program = type.orEmpty().lowercase().let { t -> when {
+            "volleyball" in t -> VOLLEY
+            "schwimm" in t -> SWIM
+            listOf("gym", "kraft", "gewicht", "fitnessstudio").any { it in t } -> GYM
+            else -> AFTER
+        } }
+
         /** Was gerade passt: bis drei Stunden nach einem Training dafür, sonst nach der Uhrzeit. */
-        fun suggest(now: LocalDateTime, trainingEnd: LocalDateTime?): Program = when {
-            trainingEnd != null && !trainingEnd.isAfter(now) && trainingEnd.isAfter(now.minusHours(3)) -> AFTER
+        fun suggest(now: LocalDateTime, trainingEnd: LocalDateTime?, sport: String? = null): Program = when {
+            trainingEnd != null && !trainingEnd.isAfter(now) && trainingEnd.isAfter(now.minusHours(3)) -> forSport(sport)
             now.hour in 4..10 -> MORNING
             now.hour >= 19 || now.hour < 4 -> EVENING
+            now.dayOfWeek.value <= 5 && now.hour in 11..16 -> OFFICE
             else -> BACK
         }
     }

@@ -66,7 +66,7 @@ private fun de1(v: Double) = "%.1f".format(Locale.GERMAN, v)
 /** Ganze Sportseite: Fitness-Kopf, Wochenziel, Pulszonen, Trainingslast, Ruhepuls, Fortschritt, Einheiten, Tipps. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun SportContent(r: SportReport, onBack: () -> Unit = {}, part: Int = 0, onStretch: (() -> Unit)? = null, onTrainer: ((String) -> Unit)? = null) {
+fun SportContent(r: SportReport, onBack: () -> Unit = {}, part: Int = 0, onStretch: (() -> Unit)? = null, onGym: (() -> Unit)? = null, onTrainer: ((String) -> Unit)? = null) {
     // part 1–4 nur für Vorschaubilder (lange Seite in Stücken), 0 = alles
     fun show(p: Int) = part == 0 || part == p
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -80,8 +80,10 @@ fun SportContent(r: SportReport, onBack: () -> Unit = {}, part: Int = 0, onStret
                     Text(sign, fontSize = sp(26f)); Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(text.first, fontWeight = FontWeight.Bold, fontSize = sp(17f), color = SportColors.Ink); Text(text.second, fontSize = sp(13f), color = SportColors.Soft) }
                 }
             }
-            if (show(1) && onStretch != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).clickable(onClickLabel = "Dehnen öffnen", onClick = onStretch).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("🙆", fontSize = sp(26f)); Column(Modifier.weight(1f).padding(start = 12.dp)) { Text("Dehnen", fontWeight = FontWeight.Bold, fontSize = sp(17f), color = SportColors.Ink); Text("Geführt mit Atmung, morgens oder nach dem Sport", fontSize = sp(13f), color = SportColors.Soft) }
+            if (show(1)) listOfNotNull(onGym?.let { Triple("🏋️", "Gym" to "Sätze und Gewicht mitzählen, auch am EGYM-Zirkel", it) }, onStretch?.let { Triple("🙆", "Dehnen" to "Geführt mit Atmung, morgens oder nach dem Sport", it) }).forEach { (icon, text, go) ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).clickable(onClickLabel = "${text.first} öffnen", onClick = go).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(icon, fontSize = sp(26f)); Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(text.first, fontWeight = FontWeight.Bold, fontSize = sp(17f), color = SportColors.Ink); Text(text.second, fontSize = sp(13f), color = SportColors.Soft) }
+                }
             }
             if (show(1)) { r.fitness?.let { FitnessCard(it) }; Box(Modifier.bringIntoViewRequester(toWeek)) { WeekGoalCard(r) } }
             if (show(2)) { ZonesCard(r); LoadCard(r) }
