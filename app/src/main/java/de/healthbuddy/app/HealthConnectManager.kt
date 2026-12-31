@@ -840,8 +840,8 @@ class HealthConnectManager(private val context: Context) {
             val atEnd = avgAround(s.endTime.minusSeconds(10), 20)
             val after = avgAround(s.endTime.plusSeconds(60), 12)
             val kcal = if (!details) null else runCatching {
-                workoutKcal(WorkoutEntry(s.metadata.id, "", s.exerciseType, s.startTime, s.endTime, false)).kcal.toInt()
-            }.getOrNull()?.takeIf { it > 0 }
+                workoutKcal(WorkoutEntry(s.metadata.id, "", s.exerciseType, s.startTime, s.endTime, false))
+            }.getOrNull()?.takeIf { it.kcal >= 1 }
             val sport = de.healthbuddy.app.sport.SportCatalog.byType(s.exerciseType)
             val entry = WorkoutEntry(
                 s.metadata.id, s.title ?: sport?.name ?: exerciseName(s.exerciseType), s.exerciseType, s.startTime, s.endTime,
@@ -852,15 +852,30 @@ class HealthConnectManager(private val context: Context) {
                 emoji = sport?.emoji ?: "💪",
                 start = s.startTime.atZone(zone).toLocalDateTime(),
                 minutes = minutes,
-                kcal = kcal,
+                kcal = kcal?.kcal?.toInt(),
+                kcalEstimated = kcal?.kcalEstimated == true,
                 hrPerMin = if (perMin.size >= minutes / 3) perMin else emptyList(),
                 recoveryDrop1Min = if (atEnd != null && after != null && atEnd > 100) (atEnd - after).toInt().takeIf { it in 0..80 } else null,
                 strength = s.exerciseType in STRENGTH_TYPES,
-                distanceKm = if (details && perMin.size >= minutes / 3 && s.exerciseType !in STRENGTH_TYPES) distanceKm(s.startTime, s.endTime) else null,
+                distanceKm = if (details && s.exerciseType !in STRENGTH_TYPES) distanceKm(s.startTime, s.endTime) else null,
                 entry = entry,
+                laps = s.laps.mapNotNull { l -> l.length?.inMeters?.takeIf { it > 0 }?.let { de.healthbuddy.app.analysis.Lap(Duration.between(l.startTime, l.endTime).seconds.toInt(), it) } },
+                style = swimStyle(s.segments),
             )
         }
     }
+
+    /** Schwimmstil aus den Abschnitten der Uhr; mehrere Stile sind „gemischt“. */
+    private fun swimStyle(segments: List<androidx.health.connect.client.records.ExerciseSegment>): de.healthbuddy.app.analysis.SwimStyle? = segments.mapNotNull {
+        when (it.segmentType) {
+            androidx.health.connect.client.records.ExerciseSegment.EXERCISE_SEGMENT_TYPE_SWIMMING_FREESTYLE -> de.healthbuddy.app.analysis.SwimStyle.CRAWL
+            androidx.health.connect.client.records.ExerciseSegment.EXERCISE_SEGMENT_TYPE_SWIMMING_BREASTSTROKE -> de.healthbuddy.app.analysis.SwimStyle.BREAST
+            androidx.health.connect.client.records.ExerciseSegment.EXERCISE_SEGMENT_TYPE_SWIMMING_BACKSTROKE -> de.healthbuddy.app.analysis.SwimStyle.BACK
+            androidx.health.connect.client.records.ExerciseSegment.EXERCISE_SEGMENT_TYPE_SWIMMING_BUTTERFLY -> de.healthbuddy.app.analysis.SwimStyle.FLY
+            androidx.health.connect.client.records.ExerciseSegment.EXERCISE_SEGMENT_TYPE_SWIMMING_MIXED -> de.healthbuddy.app.analysis.SwimStyle.MIXED
+            else -> null
+        }
+    }.distinct().let { if (it.size > 1) de.healthbuddy.app.analysis.SwimStyle.MIXED else it.firstOrNull() }
 
     /** Puls von heute als Mittel je Viertelstunde: Minute seit Mitternacht und Schläge. */
     suspend fun readDayPulse(date: LocalDate = LocalDate.now()): List<Pair<Int, Int>> {

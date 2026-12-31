@@ -458,7 +458,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
             recentKeys = vm.prefs.recentSports,
             strengthDone = vm.strengthWeek,
             strengthGoal = vm.prefs.strengthPerWeek,
-            restKcalPerDay = vm.restKcalPerDay(),
+            restKcalPerDay = vm.restKcalPerDay(), onDetail = vm::noteWorkout,
         )
         // Gewicht öffnet das gemeinsame Fenster (InfoWindows)
         Manual.Weight, Manual.None -> Unit

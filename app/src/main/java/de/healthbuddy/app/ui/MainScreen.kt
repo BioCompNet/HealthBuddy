@@ -77,7 +77,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     var savedTab by rememberSaveable { mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(Unit) { if (vm.placeId == 0 && savedTab != 0) vm.openTab(savedTab) }
     androidx.compose.runtime.LaunchedEffect(vm.placeId) { if (vm.placeId != 0) savedTab = vm.tab }
-    val openWindow = androidx.compose.runtime.remember(vm) { { w: InfoWindow -> vm.window = w } }
+    val openWindow = androidx.compose.runtime.remember(vm) { { w: InfoWindow -> if (w is InfoWindow.Session) vm.openDetail(de.healthbuddy.app.ui.design.trainingPage(w.workout)) else vm.window = w } }
     // merkt sich je Ort die Scrollstelle, damit Zurück genau dorthin führt
     val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     androidx.activity.compose.BackHandler(enabled = vm.canGoBack) { vm.back() }
@@ -259,7 +259,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             initialMinutes = sp.minutes,
             initialIntensity = sp.intensity,
             initialDetail = sp.detail,
-            restKcalPerDay = vm.restKcalPerDay(),
+            restKcalPerDay = vm.restKcalPerDay(), onDetail = vm::noteWorkout,
         )
     }
 }

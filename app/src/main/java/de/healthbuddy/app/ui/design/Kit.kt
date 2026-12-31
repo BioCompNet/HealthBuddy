@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pool
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Rowing
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.SportsTennis
@@ -392,6 +393,7 @@ internal fun sportName(key: String): String = if (key == "gym") "Krafttraining" 
 internal fun sportIcon(key: String): ImageVector = when (key) {
     "gym", "hanteln", "calisthenics" -> Icons.Rounded.FitnessCenter
     "schwimmen", "freiwasser" -> Icons.Rounded.Pool
+    "rudergeraet", "rudern" -> Icons.Rounded.Rowing
     "gehen", "wandern" -> Icons.AutoMirrored.Rounded.DirectionsWalk
     "volleyball" -> Icons.Rounded.SportsVolleyball
     "rad", "ergometer" -> Icons.AutoMirrored.Rounded.DirectionsBike

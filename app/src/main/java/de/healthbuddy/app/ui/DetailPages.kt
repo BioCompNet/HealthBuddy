@@ -46,6 +46,10 @@ fun DetailPage(vm: MainViewModel, which: String, requestPermissions: () -> Unit,
         MindDetail(vm, which)
         return
     }
+    if (de.healthbuddy.app.ui.design.isTrainingPage(which)) {
+        TrainingDetail(vm, which)
+        return
+    }
     if (which == "week") {
         WeekPage(vm.week, vm.prefs.direction == de.healthbuddy.app.goal.GoalDirection.GAIN, close, onTile = { label ->
             when (label) {

@@ -135,7 +135,7 @@ internal fun Dash.sportOn(day: LocalDate): List<Workout> {
     return (known + more).sortedBy { it.start }
 }
 private fun WorkoutEntry.asWorkout() = Workout(
-    title, "", start.atZone(ZoneId.systemDefault()).toLocalDateTime(), minutes, kcal.toInt().takeIf { it > 0 }, strength = SportCatalog.byType(exerciseType)?.strength == true, entry = this,
+    SportCatalog.byType(exerciseType)?.name ?: title, "", start.atZone(ZoneId.systemDefault()).toLocalDateTime(), minutes, kcal.toInt().takeIf { it > 0 }, strength = SportCatalog.byType(exerciseType)?.strength == true, entry = this, kcalEstimated = kcalEstimated,
 )
 
 /** Alle bekannten Trainings, neueste zuerst. */

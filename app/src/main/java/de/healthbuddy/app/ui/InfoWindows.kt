@@ -199,7 +199,7 @@ internal fun InfoWindows(vm: MainViewModel) {
             existing = vm.summary.workouts,
             weightKg = vm.weights.lastOrNull()?.kg ?: vm.prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 80.0,
             recentKeys = vm.prefs.recentSports, strengthDone = vm.strengthWeek, strengthGoal = vm.prefs.strengthPerWeek,
-            restKcalPerDay = vm.restKcalPerDay(), initialDay = day,
+            restKcalPerDay = vm.restKcalPerDay(), onDetail = vm::noteWorkout, initialDay = day,
         )
     }
     vm.foodForm?.let { f ->
