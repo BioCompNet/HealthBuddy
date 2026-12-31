@@ -211,10 +211,11 @@ private fun TrainerHome(run: Boolean, first: View?, d: Dash, acts: Acts) {
     }
     val icon = if (at == View.GOAL || !set) Icons.Rounded.Check else if (at == View.TODAY) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.Chat
     val label = if (at == View.GOAL || !set) "Weiter" else if (at != View.TODAY) "Coach fragen" else if (!run) "Merkzettel öffnen" else if (live != null) "Zum Lauf" else "Lauf starten"
+    val roomy = LocalDensity.current.fontScale < 1.25f
     val spoke = { v: View -> when (v) {
         View.GOAL -> if (run) s.run?.short else s.swim?.short
         View.TODAY -> if (set) week(if (run) s.runPlace(d.today).step.coerceAtMost(s.run!!.steps.size - 1) else s.swimPlace(d.today).step.coerceAtMost(s.swim!!.size - 1)) else null
-        View.PLAN -> if (set) "${if (run) s.run!!.steps.size else s.swim!!.size} Wochen" else null
+        View.PLAN -> if (set && roomy) "${if (run) s.run!!.steps.size else s.swim!!.size} Wochen" else null
         else -> null
     } ?: "" }
     MindFrame(
@@ -326,12 +327,12 @@ private fun ColumnScope.RunToday(d: Dash, acts: Acts, go: () -> Unit, onGoal: ()
         Column(Modifier.fillMaxWidth().padding(start = 15.dp, end = 15.dp, top = 11.dp, bottom = 13.dp)) {
             Column(Modifier.padding(end = 128.dp).heightIn(min = 146.dp)) {
                 val n = s.runs.count { it.enough && TrainerWeek.monday(it.date) == TrainerWeek.monday(d.today) }
-                T(if (ranToday) "Heute gelaufen, der nächste" else if (item == null || item.date == d.today) "Heute, Lauf ${(n + 1).coerceAtMost(s.runWeek)} von ${s.runWeek}" else "Dein nächster Lauf", 15, lines = 2, line = 19)
+                T(if (s.hurt) "Wenn alles gut ist, geht es leicht weiter" else if (ranToday) "Heute gelaufen, der nächste" else if (item == null || item.date == d.today) "Heute, Lauf ${(n + 1).coerceAtMost(s.runWeek)} von ${s.runWeek}" else "Dein nächster Lauf", 15, lines = 2, line = 19)
                 Big("${p.minutes} min", 48, weight = FontWeight.Bold)
                 T(step.text, 17, weight = FontWeight.Bold, lines = 2, line = 21)
                 if (item != null && item.date != d.today) T(d.whenText(item.date), 15.5, weight = FontWeight.Medium, lines = 1)
             }
-            Track(p)
+            Box(Modifier.padding(top = 5.dp)) { Track(p) }
             Row(Modifier.fillMaxWidth().padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) { val (r, w) = runColors()
                 listOf(r to "laufen ${p.sum(true)} min", w to "gehen ${p.sum(false)} min").forEach { (c, t) -> Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(11.dp).clip(RoundedCornerShape(4.dp)).background(c)); T(t, 15, lines = 1, modifier = Modifier.padding(start = 6.dp)) } }
             }
@@ -347,7 +348,7 @@ private fun ColumnScope.RunToday(d: Dash, acts: Acts, go: () -> Unit, onGoal: ()
         ))
         Box(Modifier.fillMaxWidth().padding(vertical = 9.dp).height(1.5.dp).background(look.s.line)); T(if (step.pace == Pace.FAST) "Zügig heißt: Einzelne Wörter gehen noch, kein Sprint." else "Richtig langsam: Du kannst dabei noch reden.", 16, line = 21)
     }
-    Say3(Icons.Rounded.Lightbulb, week(place.step.coerceAtMost(s.run!!.steps.size - 1)) + " von ${s.run.steps.size}", place.why, look.plain())
+    if (!s.runDone(d.today)) Say3(Icons.Rounded.Lightbulb, week(place.step.coerceAtMost(s.run!!.steps.size - 1)) + " von ${s.run.steps.size}", place.why, look.plain())
     Pair2 {
         Box(Modifier.weight(1f)) { Kachel(look.card(if (d.readiness?.light == Light.RED) Rose else Sun), Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", when (d.readiness?.light) { Light.GREEN -> "Heute passt es"; Light.YELLOW -> "Heute ganz ruhig"; Light.RED -> "Heute lieber gehen"; null -> "noch keine Werte" }) { acts.classic("recovery") } }
         Box(Modifier.weight(1f)) { Kachel(look.plain(), if (s.voice) Icons.Rounded.RecordVoiceOver else Icons.AutoMirrored.Rounded.VolumeOff, "Ansagen", if (s.voice) "Stimme" else "Nur Vibration", if (s.voice) "auch mit Musik" else "tippen für Stimme") { acts.trainer.change(s.copy(voice = !s.voice), false) } }
@@ -370,7 +371,7 @@ private fun Tired(d: Dash, acts: Acts, item: PlanItem?) {
 private fun Rows(l: List<Triple<Color, String, String>>) {
     val f = LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
     l.forEach { (c, a, b) -> Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(13.dp).height(24.dp).clip(RoundedCornerShape(6.dp)).background(c)); T(a, 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(start = 10.dp).width((104 * f).dp)); T(b, 16.5, weight = FontWeight.Medium, line = 21, modifier = Modifier.weight(1f))
+        Box(Modifier.width(13.dp).height(24.dp).clip(RoundedCornerShape(6.dp)).background(c)); T(a, 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(start = 10.dp).width((92 * f).dp)); T(b, 16.5, weight = FontWeight.Medium, line = 21, modifier = Modifier.weight(1f))
     } }
 }
 
@@ -390,7 +391,7 @@ private fun ColumnScope.SwimToday(d: Dash, acts: Acts, go: () -> Unit, onGoal: (
         Box(Modifier.weight(1f)) { Kachel(look.card(Sun), Icons.AutoMirrored.Rounded.StickyNote2, "Mitnehmen", "Merkzettel", "groß für den Rand", big = 27) { acts.open("swimcard") } }
         Box(Modifier.weight(1f)) { Kachel(look.card(Lavender), Icons.Rounded.Gesture, "Technik heute", p.drill.label, "kurz ansehen", big = 27) { acts.open("swimdrill:${p.drill.name}") } }
     }
-    Say3(Icons.Rounded.Lightbulb, week(place.step.coerceAtMost(s.swim!!.size - 1)) + " von ${s.swim.size}", place.why, look.plain())
+    if (!s.swimDone(d.today)) Say3(Icons.Rounded.Lightbulb, week(place.step.coerceAtMost(s.swim!!.size - 1)) + " von ${s.swim.size}", place.why, look.plain())
 }
 
 /** Karte mit Wasser und der Figur darin. */
@@ -620,7 +621,7 @@ internal fun RunNow(r: LiveRun, d: Dash, acts: Acts) {
             Box(Modifier.fillMaxWidth()) {
                 val h = (LocalConfiguration.current.screenHeightDp - 470).coerceIn(190, 420)
                 Column(Modifier.fillMaxWidth()) {
-                    Big(word, 54, weight = FontWeight.Bold); T(hint, 20, weight = FontWeight.Medium, line = 26, modifier = Modifier.fillMaxWidth(.62f))
+                    Big(word, 54, weight = FontWeight.Bold); T(hint, 20, weight = FontWeight.Medium, line = 26, modifier = Modifier.fillMaxWidth(.5f))
                     Box(Modifier.height(maxOf(20, h - 110 - ((LocalDensity.current.fontScale - 1) * 120).toInt()).dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { MindButton(Icons.Rounded.SkipPrevious, "Zurück") { RunLive.back() }; MindButton(Icons.Rounded.SkipNext, "Weiter zum nächsten Abschnitt") { RunLive.skip() } }
                 }
@@ -641,8 +642,9 @@ private fun RunWheel(run: Boolean, share: Float, left: String, then: String, on:
         val cx = maxWidth / 2; val cy = w.cy.dp
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(cx.toPx(), cy.toPx()); val r = w.outer.dp.toPx(); val box = Size(2 * r, 2 * r); val o = Offset(c.x - r, c.y - r)
-            drawArc(full, 180f, 180f, true, o, box); drawRect(full, Offset(o.x, c.y), Size(2 * r, size.height - c.y))
-            drawArc(past, 180f, 180f * share.coerceIn(0f, 1f), true, o, box)
+            drawArc(full, 180f, 180f, true, o, box); drawArc(past, 180f, 180f * share.coerceIn(0f, 1f), true, o, box)
+            // Unter der Mitte geht jede Seite in ihrer Farbe weiter
+            val y = c.y - 1; drawRect(if (share > .02f) past else full, Offset(o.x, y), Size(r, size.height - y)); drawRect(if (share > .98f) past else full, Offset(c.x, y), Size(r, size.height - y))
             drawCircle(ground, w.inner.dp.toPx(), c); drawCircle(w.ink, w.hub.dp.toPx(), c)
         }
         Column(Modifier.offset(cx - 120.dp, cy - (w.outer - 22).dp).width(240.dp).height((w.outer - w.inner - 26).dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

@@ -12,6 +12,17 @@ import de.healthbuddy.app.ui.HealthBuddyTheme
 import de.healthbuddy.app.ui.design.Acts
 import de.healthbuddy.app.ui.design.Dash
 import de.healthbuddy.app.ui.design.DesignPage
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
+import de.healthbuddy.app.ui.design.TrainerActs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -70,5 +81,22 @@ class TrainerShotTest {
         shot("rand_schmerz", AppDesign.KACHELRAD, "run", dash(hurt)); shot("rand_uhr_schwimmen", AppDesign.KACHELRAD, "swimdone", dash(state, TrainingSamples.swim))
         val done = state.copy(runs = state.runs + (0..23).map { RunLog(ms(1) + it, RunGoal.START, it / 2, 1_800_000, true, Feel.EASY, Pain.NO) })
         shot("rand_ziel", AppDesign.KACHELRAD, "run", dash(done)); shot("rand_naechstes", AppDesign.COCKPIT, de.healthbuddy.app.ui.design.trainingPage(TrainingSamples.swim.last()), dash(state, TrainingSamples.swim))
+    }
+
+    /** Alles Antippbare führt irgendwohin, nichts stürzt ab, und jeder neue Stand lässt sich speichern und planen. */
+    @Test fun antippen() { AppTheme.design = AppDesign.KACHELRAD; pages.forEach { page ->
+        val got = mutableListOf<String>(); val found = mutableListOf<() -> Unit>()
+        val change = { s: TrainerState, again: Boolean -> assertEquals(s, TrainerState.fromJson(s.toJson())); planTrainerWeek(full.plan, s, full.trainings, today, again); got += "change"; Unit }
+        val a = Acts(explain = { _, t, x -> got += "explain"; assertTrue(t.isNotBlank() && "null" !in x) }, plan = { got += "plan" }, open = { got += it }, classic = { got += it }, share = { assertTrue("Bahnen" in it); got += "share" }, session = { got += "session" }, back = { got += "back" },
+            trainer = TrainerActs(change = change, start = { got += "start" }, swam = { m, min -> assertTrue(m > 0 && min >= 5); got += "swam" }, print = { _, h -> assertTrue("null" !in h); got += "print" }))
+        paparazzi.snapshot("trainer_tipp_${page.replace(":", "_")}") { HealthBuddyTheme { val view = LocalView.current as ViewRootForTest
+            Box(Modifier.drawWithContent { drawContent(); found.clear(); clicks(view.semanticsOwner.unmergedRootSemanticsNode, found) }) { DesignPage(AppDesign.KACHELRAD, page, full, a) } } }
+        found.toList().forEach { it() }
+        assertTrue(page, got.isNotEmpty())
+        when (page) { "run:TODAY" -> assertTrue("start" in got && "runlive" in got); "swimcard" -> assertTrue(listOf("print", "share", "swimdone").all { it in got }); "swimdone" -> assertTrue("change" in got); "run:GOAL" -> assertTrue(got.count { it == "change" } >= 3) }
+    } }
+    private fun clicks(n: SemanticsNode, to: MutableList<() -> Unit>) {
+        n.config.getOrNull(SemanticsActions.OnClick)?.action?.let { a -> to += { a() } }
+        n.children.forEach { clicks(it, to) }
     }
 }
