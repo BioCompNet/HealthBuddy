@@ -112,6 +112,8 @@ data class Dash(
     /** Zählt hoch, wenn ein Fenster etwas dazugelegt hat ([OnFoodStep]). */
     val foodStep: Int = 0,
     val foodMore: Boolean = false,
+    /** Essen wird gerade von Hand eingetragen ([HandPage]). */
+    val hand: HandDraft? = null,
     /** Mahlzeit der offenen Essensseite. */
     val meal: Int = 0,
     val ideas: List<Suggestion> = emptyList(),
@@ -258,6 +260,15 @@ data class Acts(
     val needDay: (LocalDate) -> Unit = {},
     val likeYesterday: () -> Unit = {},
     val manualFood: () -> Unit = {},
+    /** Von Hand eintragen: Stand ändern, null = beendet. */
+    val hand: (HandDraft?) -> Unit = {},
+    /** Dazulegen und die Menge einstellen. */
+    val toAmount: (FoodTemplate) -> Unit = {},
+    /** Werte fürs ganze Essen: eintragen oder, wenn schon etwas gesammelt ist, dazulegen; [handMore] sucht gleich das Nächste aus. */
+    val handEat: (FoodTemplate) -> Unit = {},
+    val handMore: (FoodTemplate) -> Unit = {},
+    val saveOwn: (OwnFood) -> Unit = {},
+    val labelPhoto: () -> Unit = {},
     val ownFoods: () -> Unit = {},
     val menuPhoto: () -> Unit = {},
     val gallery: () -> Unit = {},

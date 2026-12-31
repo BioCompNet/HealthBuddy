@@ -55,7 +55,7 @@ internal fun shortNumber(v: Double): String {
 }
 
 /** Eingetippte Packungswerte je 100 g. Nur die Kalorien sind Pflicht. */
-internal data class LabelValues(
+data class LabelValues(
     val kcal: String = "", val protein: String = "", val fat: String = "", val carbs: String = "", val sugar: String = "",
 ) {
     val kcalOk get() = kcal.toNumber()?.let { it.isFinite() && it in 0.0..950.0 } == true
@@ -67,7 +67,7 @@ internal data class LabelValues(
         }
 
     /** null, solange etwas fehlt oder nicht stimmen kann. */
-    fun parsed(): NutritionTable.Per100? {
+    internal fun parsed(): NutritionTable.Per100? {
         if (!kcalOk || !sugarOk) return null
         return NutritionTable.Per100(
             kcal.toNumber() ?: return null, share(protein) ?: return null, share(carbs) ?: return null,
@@ -79,7 +79,9 @@ internal data class LabelValues(
         /** Gramm je 100 g: leer = 0, sonst 0..100. */
         fun share(t: String): Double? = parseGrams(t)?.takeIf { it <= 100.0 }
 
-        fun of(p: NutritionTable.Per100): LabelValues {
+        fun show(v: Double) = shortNumber(v)
+
+        internal fun of(p: NutritionTable.Per100): LabelValues {
             fun g(v: Double) = if (v > 0) shortNumber(v) else ""
             return LabelValues(shortNumber(p.kcal), g(p.protein), g(p.fat), g(p.carbs), g(p.sugar))
         }

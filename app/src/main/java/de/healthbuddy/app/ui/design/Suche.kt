@@ -62,7 +62,7 @@ internal const val FIND_HINT = "Suchen, z. B. Skyr Lidl"
  * darunter der Supermarkt. [pick] legt den Treffer dazu, die Menge stellt danach jedes Design selbst ein.
  */
 @Composable
-internal fun FindHits(s: Skin, q: String, d: Dash, acts: Acts, onClear: () -> Unit, send: () -> Unit, pick: (FoodTemplate) -> Unit) {
+internal fun FindHits(s: Skin, q: String, d: Dash, acts: Acts, onClear: () -> Unit, send: () -> Unit, pick: (FoodTemplate) -> Unit, own: () -> Unit = { acts.hand(HandDraft.of(QuickLine.ask(q)?.name ?: q, d.ownFoods)) }) {
     BackHandler(onBack = onClear)
     val preview = d.typed != null
     val ctx = LocalContext.current
@@ -89,6 +89,8 @@ internal fun FindHits(s: Skin, q: String, d: Dash, acts: Acts, onClear: () -> Un
                 Label(s, "Lebensmittel")
                 Hits(s, found) { f -> HitRow(s, f.name, sub = { if (!d.simple) Small(s, "${n0(f.kcal)} kcal, ${n0(f.protein)} g Eiweiß je 100 g") }) { pick(QuickLine.portion(f.name, f.per100, ask.grams)) } }
             }
+            Label(s, "Neu")
+            Hits(s, listOf(ask.name)) { HitRow(s, "„$it“ selbst eintragen", "✍️", { Small(s, "Werte tippen, dann die Menge") }, plus = false, onClick = own) }
             d.market?.let { market ->
                 val finder = rememberMarketFinder(ask.name, market, d.ownFoods, mine.size + found.size, preview)
                 Shops(s, finder, d, ask.name, acts.scan, market.online) { p ->
@@ -154,7 +156,7 @@ private fun <A> Hits(s: Skin, list: List<A>, row: @Composable (A) -> Unit) = Col
 }
 
 /** Sonst stünde bei Skyr ein Stück Käse und bei „Skyr Heidelbeere“ ein Apfel. */
-private val BOWL = Regex("skyr|joghurt|quark(?!bäll)", RegexOption.IGNORE_CASE)
+internal val BOWL = Regex("skyr|joghurt|quark(?!bäll)", RegexOption.IGNORE_CASE)
 
 @Composable
 private fun HitRow(s: Skin, title: String, icon: String? = null, sub: @Composable () -> Unit, plus: Boolean = true, onClick: () -> Unit) =

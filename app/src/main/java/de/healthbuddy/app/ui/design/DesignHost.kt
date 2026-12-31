@@ -77,7 +77,7 @@ internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = 
 /** Fenster, die der Startbildschirm für alle Designs bereithält. */
 internal class HostHooks(
     val workout: () -> Unit, val editFood: (FoodEntry) -> Unit, val review: () -> Unit, val recipes: (Int) -> Unit, val ownFoods: (Int) -> Unit,
-    val dishes: (Int) -> Unit, val adjust: () -> Unit, val manual: (Int) -> Unit = {},
+    val dishes: (Int) -> Unit, val adjust: () -> Unit,
 )
 
 private fun onFoodPage(vm: MainViewModel) = vm.detail == "d:food" || vm.detail == "d:other"
@@ -112,7 +112,7 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
     val build = remember { Regex("Build \\d+").find(de.healthbuddy.app.ui.appVersionText(context))?.value ?: "" }
     val d = dashOf(vm, home, ideas, hooks, build)
     // Essensseite verlassen: das nächste Mal wieder für heute
-    LaunchedEffect(page) { if (!onFoodPage(vm) && vm.quickMeal == null) vm.endEntry() }
+    LaunchedEffect(page) { if (!onFoodPage(vm) && vm.quickMeal == null) { vm.endEntry(); vm.hand = null } }
     // Sagen, Foto und Scan gehören auf der Essensseite zur offenen Mahlzeit, sonst zu keiner
     val meal = { if (onFoodPage(vm)) vm.pendingMealType = d.meal else vm.forgetMeal() }
     val acts = Acts(
@@ -131,7 +131,8 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
         search = { line ->
             val parts = QuickLine.split(line)
             val known = parts.map { it to QuickLine.resolve(it, vm.ownFoods, Dishes.visible(vm.dishes).map { x -> x.food }) }
-            known.mapNotNull { it.second }.takeIf { it.isNotEmpty() }?.let { vm.collect(it, d.meal) }
+            known.mapNotNull { it.second }.takeIf { it.isNotEmpty() }?.let { vm.collect(it, d.meal); if (vm.hand != null) vm.showLast() }
+            vm.hand = null
             // was die Tabelle nicht kennt, schätzt die KI
             known.filter { it.second == null }.map { it.first }.takeIf { it.isNotEmpty() }?.let { rest ->
                 vm.pendingMealType = d.meal
@@ -153,7 +154,13 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
         deleteFood = { vm.deleteFood(it) },
         needDay = { vm.needDay(it) },
         likeYesterday = { vm.collect(vm.beforeFoods.filter { it.mealType == d.meal || (d.meal == 4 && it.mealType == 0) }.map { it.asTemplate() }, d.meal) },
-        manualFood = { hooks.manual(d.meal) },
+        manualFood = { vm.hand = HandDraft() },
+        hand = { vm.hand = it },
+        toAmount = { vm.collectToPage(it, d.meal) },
+        handEat = { if (vm.basket.isEmpty) enterFromDesign(vm, it, d.meal) else vm.collectToPage(it, d.meal) },
+        handMore = { vm.collectToPage(it, d.meal, more = true) },
+        saveOwn = vm::saveOwnFood,
+        labelPhoto = { vm.pendingMealType = d.meal; actions.labelCamera(vm.hand?.code.orEmpty()) },
         ownFoods = { hooks.ownFoods(d.meal) },
         menuPhoto = { vm.menuMeal = d.meal; actions.menuCamera() },
         gallery = { meal(); actions.gallery() },
@@ -245,7 +252,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         activeKcal = s.activeBurnedKcal, activeGoal = p.activeGoalKcal, nights = vm.nights, days = vm.dayCache, yesterday = vm.yesterdayFoods, entryDay = vm.entryDay, before = vm.beforeFoods, writes = vm.writes,
         strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, enduranceMin = vm.enduranceWeek, enduranceGoal = p.enduranceMinutesGoal,
         often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
-        foodStep = vm.foodStep, foodMore = vm.foodMore,
+        foodStep = vm.foodStep, foodMore = vm.foodMore, hand = vm.hand,
         basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),
         costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, stretch = vm.stretch, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin, plan = vm.weekPlan, board = vm.boardText, boards = vm.wheelBoards, heightCm = p.heightCm.toDouble(), sex = p.sex, scale = vm.composition?.points.orEmpty(), comp = vm.composition,
         mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,

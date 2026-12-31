@@ -80,6 +80,7 @@ import de.healthbuddy.app.ui.AppTheme
 import de.healthbuddy.app.ui.HealthBuddyTheme
 import de.healthbuddy.app.ui.design.Acts
 import de.healthbuddy.app.ui.design.Dash
+import de.healthbuddy.app.ui.design.HandDraft
 import de.healthbuddy.app.ui.design.DesignPage
 import de.healthbuddy.app.ui.design.MenuCard
 import de.healthbuddy.app.ui.design.Notice
@@ -231,6 +232,28 @@ class DesignShotTest {
         shot("mass_unbekannt") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.FoodTemplate("Salat, 1 Schale", 105.0, 2.0))))), Acts()) }
         shot("suche_menge") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.QuickLine.portion(p.title, p.per100, 125.0))))), Acts()) }
     }
+
+    /** Von Hand auf der Essensseite: Name, Werte, gesamte Menge, danach die Menge. */
+    private fun vonHand(font: Float) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1133, screenHeight = 2516, fontScale = font))
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        val own = listOf(de.healthbuddy.app.food.OwnFood(1, "Skyr Vanille", 78.0, 9.4))
+        val base = full.copy(market = de.healthbuddy.app.ui.Market(ProductSamples.products, online = { emptyList() }), ownFoods = own, meal = 3)
+        val h = HandDraft("Skyr Vanille", per = de.healthbuddy.app.ui.LabelValues("78", "9,4"), field = 1)
+        val list = listOf(
+            "1_name" to base.copy(hand = HandDraft("Skyr V", naming = true), typed = ""), "2_start" to base.copy(hand = HandDraft("Skyr Vanille")), "3_werte" to base.copy(hand = h),
+            "4_letztes" to base.copy(hand = h.copy(per = de.healthbuddy.app.ui.LabelValues("78", "9,4", "0,2", "9,6", "9,1"), field = 4)),
+            "5_gesamt" to base.copy(hand = HandDraft("Pizza beim Italiener", whole = true, sum = de.healthbuddy.app.ui.LabelValues("850"))),
+            "6_fehler" to base.copy(hand = h.copy(per = de.healthbuddy.app.ui.LabelValues("78", "9,4", "0,2", "9,6", "19"), field = 4)), "7_leer" to base.copy(hand = HandDraft()),
+            "8_menge" to base.copy(basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.QuickLine.portion("Skyr Vanille", de.healthbuddy.app.ai.NutritionTable.Per100(78.0, 9.4, 9.6, 0.2, 9.1), 150.0))))),
+        )
+        AppDesign.entries.drop(1).forEach { x -> AppTheme.design = x
+            (if (font > 1f) list.filter { it.first[0] in "345678" } else list).forEach { (n, d) -> shot("hand_${x.name.lowercase()}_${n}_${(font * 100).toInt()}") { DesignPage(x, "food", d, Acts()) } }
+        }
+    }
+    @Test fun hand_normal() = vonHand(1f)
+    @Test fun hand_gross() = vonHand(1.3f)
+    @Test fun hand_riesig() = vonHand(1.5f)
 
     /** Beim Umbauen und die Tage je Bereich. */
     @Test fun tage() = listOf(AppDesign.KACHELRAD, AppDesign.DREHRAD).forEach { x -> pages(x, listOf("FOOD", "SPORT", "SLEEP", "BODY").flatMap { a -> listOf("day@$a:2026-12-27", "day@$a:2026-12-28") }.map { it to full }); AppTheme.design = x; listOf("FOOD", "SPORT", "SLEEP", "BODY").forEach { a -> shot("tage_leer_${x.name.lowercase()}_$a") { DesignPage(x, "day@$a:2026-12-28", dash(false), Acts()) } } }

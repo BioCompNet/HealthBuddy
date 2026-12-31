@@ -121,18 +121,6 @@ internal fun MealTimePicker(
 /** Uhrzeit von "jetzt" im Format HH:mm. */
 internal fun nowHm(): String = java.time.LocalTime.now().format(hm)
 
-/** In den Designs stellt die Essensseite die Menge ein (Rad, Plus oder Zahlen); das Fenster fragt dann nicht danach. */
-internal class AmountLater(
-    /** Noch nichts gesammelt: „Gesamte Menge“ lässt sich gleich eintragen. */
-    val first: Boolean,
-    /** Weiter zur Menge; das Produkt nur, wenn es aus dem Supermarkt kommt. */
-    val next: (de.healthbuddy.app.food.FoodTemplate, de.healthbuddy.app.food.Product?) -> Unit,
-    /** Eigenes Lebensmittel angetippt. */
-    val own: (de.healthbuddy.app.food.OwnFood) -> Unit,
-    /** Gesamte Menge dazulegen und das Nächste aussuchen. */
-    val more: (de.healthbuddy.app.food.FoodTemplate) -> Unit,
-)
-
 /** Essen von Hand eintragen oder bearbeiten: mit smarter Portion, Eiweiß, Mahlzeit, Tag und Uhrzeit. */
 @Composable
 internal fun FoodDialog(
@@ -148,13 +136,12 @@ internal fun FoodDialog(
     collect: String? = null,
     /** Supermarkt-Produkte in der Suche. */
     market: Market? = null,
-    later: AmountLater? = null,
 ) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        FoodSheet(initial, mealType, onDismiss, onSave, initialName, Modifier.padding(horizontal = 14.dp), templates = templates, onAskAi = onAskAi, ownFoods = ownFoods, onSaveOwn = onSaveOwn, collect = collect, market = market, later = later)
+        FoodSheet(initial, mealType, onDismiss, onSave, initialName, Modifier.padding(horizontal = 14.dp), templates = templates, onAskAi = onAskAi, ownFoods = ownFoods, onSaveOwn = onSaveOwn, collect = collect, market = market)
     }
 }
 
@@ -178,8 +165,6 @@ internal fun FoodSheet(
     collect: String? = null,
     market: Market? = null,
     initialProduct: de.healthbuddy.app.food.Product? = null,
-    later: AmountLater? = null,
-    per100: Boolean = true,
 ) {
     val zone = java.time.ZoneId.systemDefault()
     val startTime = initial?.time?.atZone(zone)
@@ -213,7 +198,7 @@ internal fun FoodSheet(
     }
     fun amountOf(n: String, k: Double, p: Double, c: Double, f: Double, s: Double) =
         de.healthbuddy.app.food.AmountEdit.forEntry(n, k, p, c, f, de.healthbuddy.app.ai.NutritionTable.lookup(de.healthbuddy.app.food.AmountEdit.split(n).base), s)
-    var amount by remember { mutableStateOf(initial?.takeIf { later == null }?.let { amountOf(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, it.sugarG) }) }
+    var amount by remember { mutableStateOf(initial?.let { amountOf(it.name, it.kcal, it.proteinG, it.carbsG, it.fatG, it.sugarG) }) }
     // Aus der Vorschlagsliste gewählt (BLS-Eintrag mit Nährwerten)
     var picked by remember { mutableStateOf(initialProduct?.let { it.title to it.per100 }) }
     // Aus dem Supermarkt gewählt, oder ein gemerktes Lebensmittel, dessen Packung wir kennen
@@ -230,7 +215,7 @@ internal fun FoodSheet(
     val knownPer = picked?.takeIf { it.first == name }?.second ?: saved?.per100 ?: tablePer ?: blsPer
 
     // Neues Essen: Werte je 100 g plus gegessene Menge, oder gleich die Werte der gesamten Menge
-    var per100Mode by remember { mutableStateOf(per100) }
+    var per100Mode by remember { mutableStateOf(true) }
     var label by remember { mutableStateOf(initialLabel ?: LabelValues()) }
     var editLabel by remember { mutableStateOf(initialLabel != null) }
     var keepFood by remember { mutableStateOf(true) }
@@ -314,7 +299,7 @@ internal fun FoodSheet(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(if (isNew) "Essen eintragen" else "Essen bearbeiten", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(if (later != null && !per100Mode) "Zum Beispiel im Restaurant" else if (later != null && typing && name.trim().length >= 2) "Antippen, dann gleich zur Menge" else if (amount != null) "Menge anpassen, ich rechne alles um." else if (labelOpen) "Werte von der Packung abtippen" else "Kurz eintippen, den Rest rechne ich aus.", fontSize = 12.5.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (amount != null) "Menge anpassen, ich rechne alles um." else if (labelOpen) "Werte von der Packung abtippen" else "Kurz eintippen, den Rest rechne ich aus.", fontSize = 12.5.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -346,22 +331,19 @@ internal fun FoodSheet(
                 FoodSuggestions(
                     q, own, found, onAskAi, mine,
                     market = if (market == null) null else { {
-                        MarketSection(q, market, ownFoods, mine.size + own.size + found.size, preview = searchPreview) pick@{ p ->
-                            if (later != null) { later.next(de.healthbuddy.app.food.QuickLine.start(p.title, p.per100, templates, de.healthbuddy.app.food.QuickLine.usual(p)), p); return@pick }
+                        MarketSection(q, market, ownFoods, mine.size + own.size + found.size, preview = searchPreview) { p ->
                             pickedProduct = p
                             picked = p.title to p.per100
                             name = p.title
                             per100Mode = true; editLabel = false; chosenGrams = null; typing = false
                         }
                     } },
-                    onMine = mine@{ f ->
-                        if (later != null) { later.own(f); return@mine }
+                    onMine = { f ->
                         picked = null
                         name = f.name
                         per100Mode = true; editLabel = false; chosenGrams = null; typing = false
                     },
-                    onTemplate = eaten@{ t ->
-                        if (later != null) { later.next(t, null); return@eaten }
+                    onTemplate = { t ->
                         amount = amountOf(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, t.sugarG)
                         name = t.name
                         kcal = "%.0f".format(t.kcal)
@@ -371,8 +353,7 @@ internal fun FoodSheet(
                         sugar = t.sugarG.takeIf { it > 0 }?.let { "%.0f".format(it) } ?: ""
                         portionUsed = false; typing = false
                     },
-                    onFood = food@{ f ->
-                        if (later != null) { later.next(de.healthbuddy.app.food.QuickLine.start(f.name, f.per100, templates), null); return@food }
+                    onFood = { f ->
                         picked = f.name to f.per100
                         name = f.name
                         per100Mode = true; editLabel = false; chosenGrams = null; typing = false
@@ -382,7 +363,6 @@ internal fun FoodSheet(
             val g100 = de.healthbuddy.app.food.Units.short(name)
             if (isNew && amount == null) {
                 val known = byPortion && !labelOpen && knownPer != null
-                // in den Designs bleibt „Gesamte Menge“ auch bei Bekanntem wählbar („Pizza beim Italiener“)
                 if (known && knownPer != null) {
                     // Bekanntes Lebensmittel: nur noch die Menge; die Werte je 100 g lassen sich ändern
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -394,13 +374,13 @@ internal fun FoodSheet(
                         TextButton(onClick = { label = LabelValues.of(knownPer); editLabel = true; typing = false }) { Text("Werte ändern", fontSize = 13.sp) }
                     }
                 }
-                if (!known || later != null) {
+                if (!known) {
                     ModeSwitch(
                         "Pro 100 $g100", "Gesamte Menge", first = per100Mode,
                         onFirst = { per100Mode = true },
                         onSecond = {
                             // schon Berechnetes mitnehmen
-                            if (byPortion && kcalValue != null && (later == null || labelOpen)) {
+                            if (byPortion && kcalValue != null) {
                                 fun t(v: Double?) = v?.takeIf { it > 0 }?.roundToInt()?.toString() ?: ""
                                 kcal = kcalValue.roundToInt().toString()
                                 protein = t(proteinValue); carbs = t(carbsValue); fat = t(fatValue); sugar = t(sugarValue)
@@ -412,9 +392,7 @@ internal fun FoodSheet(
                 }
                 if (labelOpen) LabelFields(label, { label = it; editLabel = true; typing = false })
             }
-            // in den Designs kommt die Menge erst auf der Essensseite
-            val asksLater = later != null && byPortion
-            if (unit != null && showPortion && !asksLater) {
+            if (unit != null && showPortion) {
                 PortionPicker(
                     effUnits, unitIndex, count,
                     onUnit = { i ->
@@ -448,7 +426,7 @@ internal fun FoodSheet(
                 Spacer(Modifier.width(8.dp))
                 OutlinedTextField(protein, { protein = it }, label = { Text("🥚 Eiweiß g") }, isError = parseGrams(protein) == null, keyboardOptions = numberKeyboard, singleLine = true, modifier = Modifier.weight(1f))
             }
-            if (!asksLater) ProteinPill(kcalValue ?: 0.0, if (kcalValue != null) proteinValue ?: 0.0 else 0.0, Modifier.padding(top = 6.dp).align(Alignment.End))
+            ProteinPill(kcalValue ?: 0.0, if (kcalValue != null) proteinValue ?: 0.0 else 0.0, Modifier.padding(top = 6.dp).align(Alignment.End))
             if (byPortion) Unit
             else if (more) {
                 Row(Modifier.padding(top = 4.dp)) {
@@ -486,9 +464,8 @@ internal fun FoodSheet(
                 androidx.compose.material3.Switch(keepFood, { keepFood = it })
             }
             }
-            val asksLater = later != null && byPortion
-            val buttonLabel = if (asksLater) "Weiter zur Menge" else buildString {
-                append(if (later?.first == true) "Eintragen" else collect ?: if (isNew) forDay(day, "Eintragen", today) else "Speichern")
+            val buttonLabel = buildString {
+                append(collect ?: if (isNew) forDay(day, "Eintragen", today) else "Speichern")
                 kcalValue?.let { append(" · ${it.roundToInt()} kcal") }
             }
             androidx.compose.foundation.layout.Box(
@@ -499,12 +476,6 @@ internal fun FoodSheet(
                         else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFC9CDD6), Color(0xFFC9CDD6))),
                     )
                     .clickable(enabled = ok) {
-                        if (later != null && asksLater && per != null) {
-                            if (labelOpen && keepFood) onSaveOwn?.invoke(ownFood(name, per, saved?.id))
-                            val shop = pickedProduct?.takeIf { it.title == name && !labelOpen }
-                            later.next(de.healthbuddy.app.food.QuickLine.start(name, per, templates, product?.usualG), shop)
-                            return@clickable
-                        }
                         val at = mealInstant(day, parsedTime ?: java.time.LocalTime.now())
                         // Portion im Namen merken ("Käse, 2 Scheiben"), damit man es im Tagebuch sieht
                         val finalName = when {
@@ -532,10 +503,6 @@ internal fun FoodSheet(
                     },
                 contentAlignment = Alignment.Center,
             ) { Text(buttonLabel, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp) }
-            if (later != null && !asksLater && later.first) androidx.compose.material3.OutlinedButton(
-                onClick = { later.more(de.healthbuddy.app.food.FoodTemplate(name.trim(), kcalValue ?: 0.0, proteinValue ?: 0.0, carbsValue ?: 0.0, fatValue ?: 0.0, sugarG = sugarValue ?: 0.0)) },
-                enabled = ok, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
-            ) { Text("Noch etwas dazu", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Abbrechen") }
         }
     }
