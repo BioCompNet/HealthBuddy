@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
             runCatching { de.healthbuddy.app.ui.ThemeChoice.valueOf(vm.prefs.themeChoice) }.getOrDefault(de.healthbuddy.app.ui.ThemeChoice.AUTO)
         de.healthbuddy.app.ui.AppTheme.design = de.healthbuddy.app.ui.AppDesign.of(vm.prefs.designChoice)
         if (vm.prefs.bedReminder) de.healthbuddy.app.plan.BedReminder.schedule(this)
+        if (vm.prefs.stretchReminder) de.healthbuddy.app.stretch.StretchReminder.schedule(this)
         setContent {
             // „Mitternacht“ und „Cockpit“ sind immer dunkel, die anderen Designs immer hell: Statusleiste anpassen
             val design = de.healthbuddy.app.ui.AppTheme.design

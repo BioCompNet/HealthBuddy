@@ -376,6 +376,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         settingsVersion++
     }
 
+    // ---- Dehnen ----
+    var stretch by mutableStateOf(de.healthbuddy.app.stretch.StretchState.fromJson(prefs.stretch))
+        private set
+    fun changeStretch(s: de.healthbuddy.app.stretch.StretchState) { stretch = s; prefs.stretch = s.toJson() }
+
+    fun changeStretchReminder(on: Boolean, min: Int) {
+        prefs.stretchReminder = on; prefs.stretchReminderMin = min
+        de.healthbuddy.app.stretch.StretchReminder.schedule(getApplication())
+        settingsVersion++
+    }
+
+    /** Gedehnt: merken und als Training eintragen, außer die Uhr hat dieselbe Zeit schon aufgezeichnet. */
+    fun stretched(p: de.healthbuddy.app.stretch.Program, ms: Long) {
+        val end = java.time.Instant.now(); val start = end.minusMillis(ms)
+        changeStretch(stretch.did(p, java.time.LocalDate.now()))
+        val minutes = Math.round(ms / 60_000.0).coerceAtLeast(1)
+        val sport = de.healthbuddy.app.sport.SportCatalog.all.first { it.key == "dehnen" }
+        val kg = weights.lastOrNull()?.kg ?: prefs.startWeightKg.toDouble().takeIf { it > 0 }
+        val kcal = kg?.let { de.healthbuddy.app.sport.EnergyCost.estimate(sport, de.healthbuddy.app.sport.Intensity.EASY, minutes, it, restKcalPerDay = restKcalPerDay())?.activeKcal }
+        write {
+            val there = health.readDay(java.time.LocalDate.now()).workouts
+            if (there.none { !it.ownEntry && de.healthbuddy.app.sport.SameWorkout.twice(it.start, it.end, start, end) }) try { health.addWorkout(sport.type, minutes, kcal, end.minusSeconds(minutes * 60)) } finally { creditWrites++ }
+        }
+    }
+
     fun chooseAi(p: AiProvider) { prefs.aiProvider = p; settingsVersion++ }
 
     private fun loadDetail(page: String) {
@@ -1808,6 +1833,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mindLog = de.healthbuddy.app.mind.MindLog.fromJson(prefs.mindLog)
         trainingNotes = de.healthbuddy.app.analysis.TrainingNotes.fromJson(prefs.trainingNotes)
         mindSettings = de.healthbuddy.app.mind.MindSettings.fromJson(prefs.mindSettings)
+        stretch = de.healthbuddy.app.stretch.StretchState.fromJson(prefs.stretch)
         boardText = prefs.boardText
         wheelBoards = prefs.wheelBoards
         de.healthbuddy.app.ui.AppTheme.design = de.healthbuddy.app.ui.AppDesign.of(prefs.designChoice)

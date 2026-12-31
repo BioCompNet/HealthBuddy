@@ -457,6 +457,7 @@ private fun CkSport(d: Dash, acts: Acts) = Page(Bg, bottom = { WideButton("Train
         T("Letzte 7 Tage: ${n0(wk.sum())} min, ${d.strengthWeek()} × Kraft", 15, Mute, modifier = Modifier.padding(bottom = 8.dp))
         Bars(wk, d.last7.map { it.short }, 92, Bar, Cyan, 6, radius = 5, top = wk.map { if (it > 0) n0(it) else "" }, labelSize = 14)
     }
+    StretchStrip(DARK_SKIN, d, acts)
     RecentSport(DARK_SKIN, d, acts, skipLast = true)
 }
 

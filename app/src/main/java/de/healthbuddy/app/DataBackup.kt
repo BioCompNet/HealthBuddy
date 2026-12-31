@@ -29,7 +29,7 @@ object DataBackup {
     internal val NOT_SAVED = setOf("healthbuddy_update")
     private val SECRET_KEYS = setOf("gemini_key", "groq_key")
     /** Gilt nur für das Handy, auf dem es entstand (Foto-Nummern, erteilte Rechte, halb fertige Eingaben). */
-    private val DEVICE_KEYS = setOf("last_photo_check", "last_photo_id", "watch_photos", "asked_workout_perms", "dishes_scanned", "basket", "bed_reminder")
+    private val DEVICE_KEYS = setOf("last_photo_check", "last_photo_id", "watch_photos", "asked_workout_perms", "dishes_scanned", "basket", "bed_reminder", "stretch_reminder")
 
     private const val JSON_ENTRY = "sicherung.json"
     private const val PHOTO_DIR = "fotos/"
@@ -195,6 +195,7 @@ object DataBackup {
             }
             "mind_log" -> de.healthbuddy.app.mind.MindLog.merge(de.healthbuddy.app.mind.MindLog.fromJson(here), de.healthbuddy.app.mind.MindLog.fromJson(file)).toJson()
             "training_notes" -> de.healthbuddy.app.analysis.TrainingNotes.fromJson(here).let { h -> de.healthbuddy.app.analysis.TrainingNotes.merge(h, de.healthbuddy.app.analysis.TrainingNotes.fromJson(file)).toJson() }
+            "stretch" -> de.healthbuddy.app.stretch.StretchState.run { merge(fromJson(here), fromJson(file)) }.toJson()
             "measurements_backup" -> here
             else -> file
         }

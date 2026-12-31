@@ -3,6 +3,7 @@
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
 Jedes Training hat jetzt eine eigene Seite
 🏊 Training antippen: Vergleich, Fortschritt, Bestwerte und ein Vorschlag für das nächste Mal
+🙆 Dehnen: eine Figur macht jede Übung vor, das Atemrad zeigt Ein- und Ausatmen
 🔥 „1.240 von 2.240 kcal“ auf jeder Kachel mit Mahlzeiten und beim Eintragen
 👟 Schritte von heute klein auf der Sportkachel
 ✍️ Werte auf großen Ziffern tippen, dann am Rad die Menge drehen, ohne Extra-Fenster
