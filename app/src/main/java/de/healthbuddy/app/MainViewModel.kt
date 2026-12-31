@@ -1,5 +1,9 @@
 package de.healthbuddy.app
 
+import de.healthbuddy.app.gym.egymOn
+import de.healthbuddy.app.gym.take
+import de.healthbuddy.app.gym.tested
+import de.healthbuddy.app.gym.time
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -406,6 +410,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (done != null) trained("gym", java.time.Instant.ofEpochMilli(done.start), java.time.Instant.ofEpochMilli(done.end))
     }
 
+    /** EGYM: gelesenes Bildschirmfoto, das noch niemand bestätigt hat. */
+    var egym by mutableStateOf(de.healthbuddy.app.ui.design.EgymInput())
+
+    /** Bildschirmfoto der EGYM-App lesen; steht schon eines da, kommen die Geräte dazu. */
+    fun readEgym(uri: Uri) {
+        if (egym.busy) return
+        egym = egym.copy(busy = true, error = null)
+        viewModelScope.launch {
+            val rows = shotText(uri)
+            egym = egym.copy(busy = false)
+            if (rows == null) egym = egym.copy(error = "Das Bild konnte nicht geladen werden.") else takeEgym(rows)
+        }
+    }
+
+    private fun takeEgym(rows: List<de.healthbuddy.app.food.TextRow>) {
+        val new = de.healthbuddy.app.gym.EgymReader.read(rows, java.time.LocalDate.now())
+        egym = if (new == null) egym.copy(error = "Auf dem Bild ist kein EGYM-Gerät zu erkennen. Nimm die Seite, auf der die Geräte mit Gewicht stehen.") else de.healthbuddy.app.ui.design.EgymInput(egym.scan?.plus(new) ?: new)
+    }
+
+    /** Geprüfte Werte übernehmen. Antwort: Beginn des Trainings, 0 beim Krafttest. */
+    fun saveEgym(): Long {
+        val s = egym.scan?.takeIf { it.ready > 0 } ?: return 0L
+        egym = de.healthbuddy.app.ui.design.EgymInput()
+        if (s.test) { changeGym(gym.tested(s.rows.mapNotNull { r -> r.kg?.let { de.healthbuddy.app.gym.StrengthTest(s.date, r.lift, it) } })); return 0L }
+        val there = gym.egymOn(s.date)
+        // Hat die Uhr an dem Tag Kraft aufgezeichnet, gelten ihre Zeiten
+        val watch = trainings.firstOrNull { it.strength && it.entry?.ownEntry == false && it.start.toLocalDate() == s.date }?.entry
+        val (start, end) = watch?.let { it.start.toEpochMilli() to it.end.toEpochMilli() } ?: s.time(System.currentTimeMillis())
+        changeGym(gym.take(s, start, end))
+        if (there == null) trained("gym", java.time.Instant.ofEpochMilli(start), java.time.Instant.ofEpochMilli(end))
+        return there?.start ?: start
+    }
+
     // ---- Lauf- und Schwimmtrainer ----
     var trainer by mutableStateOf(de.healthbuddy.app.trainer.TrainerState.fromJson(prefs.trainer))
         private set
@@ -430,7 +467,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Hat die Uhr dieselbe Zeit schon geschickt, zählt nur ihre Aufzeichnung
             if (there.none { !it.ownEntry && de.healthbuddy.app.sport.SameWorkout.twice(it.start, it.end, start, end) }) try { health.addWorkout(s.type, minutes, kcal, start) } finally { creditWrites++ }
         }
-        weekPlan.sport(java.time.LocalDate.now())?.takeIf { it.sport == sport && !it.done }?.let { changePlan(weekPlan.done(it.id)) }
+        weekPlan.sport(start.atZone(java.time.ZoneId.systemDefault()).toLocalDate())?.takeIf { it.sport == sport && !it.done }?.let { changePlan(weekPlan.done(it.id)) }
     }
 
     /** Der geführte Lauf ist vorbei: merken und eintragen. */
@@ -1271,21 +1308,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val bmp = runCatching { loadBitmap(uri) }.getOrNull()
             if (bmp == null) {
                 analysis = Analysis.Failed("Das Foto konnte nicht geladen werden.", false, null)
-            } else if (isRecipe(uri)) {
-                analysis = Analysis.Idle
-                readRecipe(uri)
             } else {
-                analyzePhoto(bmp)
+                val rows = shotText(uri).orEmpty()
+                if (de.healthbuddy.app.gym.EgymScan.fits(rows, java.time.LocalDate.now())) {
+                    analysis = Analysis.Idle; pendingMealType = null
+                    takeEgym(rows)
+                    openDetail(de.healthbuddy.app.ui.pageFor("gym:PHOTO"))
+                } else if (isRecipe(rows)) {
+                    analysis = Analysis.Idle
+                    readRecipe(uri)
+                } else analyzePhoto(bmp)
             }
         }
     }
 
     /** Geteilter oder ausgewählter Screenshot mit Zutatenliste: gehört zu den Rezepten, nicht auf den Teller. */
-    private suspend fun isRecipe(uri: Uri): Boolean = try {
+    private suspend fun isRecipe(rows: List<de.healthbuddy.app.food.TextRow>): Boolean = try {
         withContext(Dispatchers.IO) { de.healthbuddy.app.ai.Bls.load(getApplication<Application>()) }
-        val d = de.healthbuddy.app.food.RecipeText.parse(de.healthbuddy.app.ai.TextReader.read(loadBitmap(uri, 2560)))
+        val d = de.healthbuddy.app.food.RecipeText.parse(rows)
         d != null && d.items.count { it.hasAmount } >= de.healthbuddy.app.food.RecipeText.SURE
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { false }
+
+    /** Text auf dem Bild, auf dem Handy gelesen; null, wenn es nicht geht. */
+    private suspend fun shotText(uri: Uri): List<de.healthbuddy.app.food.TextRow>? = try { de.healthbuddy.app.ai.TextReader.read(loadBitmap(uri, 2560)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
 
     private suspend fun loadBitmap(uri: Uri, maxSide: Int = 1536): Bitmap = withContext(Dispatchers.IO) {
         val src = ImageDecoder.createSource(getApplication<Application>().contentResolver, uri)

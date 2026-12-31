@@ -89,7 +89,9 @@ internal fun rememberStretchActs(vm: MainViewModel, page: String): StretchActs {
 internal fun rememberGymActs(vm: MainViewModel, page: String): GymActs {
     val context = LocalContext.current
     val speaker = if (page.startsWith("gymrun")) remember { Speaker(context) }.also { s -> DisposableEffect(s) { onDispose { s.shutdown() } } } else null
-    return GymActs(change = vm::changeGym, finish = vm::finishGym, signal = { text ->
+    val shots = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.readEgym(uri) }
+    return GymActs(change = vm::changeGym, finish = vm::finishGym, pick = { runCatching { shots.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+        scan = { vm.egym = vm.egym.copy(scan = it, error = null) }, save = vm::saveEgym, signal = { text ->
         runCatching { context.getSystemService(android.os.Vibrator::class.java).vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 250, 150, 250, 150, 400), -1)) }
         if (vm.gym.sound) speaker?.speak(text)
     })
@@ -149,7 +151,7 @@ internal fun MindDetail(vm: MainViewModel, page: String) {
     val d = Dash(
         today = LocalDate.now(), simple = p.simpleMode, teen = p.age in 1..17, plan = vm.weekPlan, sex = p.sex,
         mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,
-        workouts = vm.summary.workouts, trainings = vm.trainings.noted(vm.trainingNotes), stretch = vm.stretch, gym = vm.gym, strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin,
+        workouts = vm.summary.workouts, trainings = vm.trainings.noted(vm.trainingNotes), stretch = vm.stretch, gym = vm.gym, egym = vm.egym, strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin,
         trainer = vm.trainer, notes = vm.trainingNotes, readiness = vm.readiness, illness = vm.illness, sport = vm.sportReport,
     )
     val acts = Acts(
