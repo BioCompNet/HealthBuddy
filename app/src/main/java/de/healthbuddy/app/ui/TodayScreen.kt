@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
+import de.healthbuddy.app.ui.design.asWorkout
 import de.healthbuddy.app.DaySummary
 import de.healthbuddy.app.HealthConnectManager
 import de.healthbuddy.app.WeightPoint
@@ -701,6 +702,7 @@ internal fun DayContent(
                                     if (w.kcal >= 1) " · ${if (w.kcalEstimated) "≈ " else ""}${w.kcal.roundToInt()} kcal" else "",
                                 value = "$minutes min",
                                 onDelete = if (w.ownEntry) ({ onDeleteWorkout(w) }) else null,
+                                onClick = { openWindow(InfoWindow.Session(w.asWorkout(), emptyList())) },
                             )
                         }
                         androidx.compose.material3.TextButton(onClick = onOpenSport) { Text("Pulszonen und Fortschritt ansehen ›") }
@@ -956,8 +958,8 @@ internal fun YesterdayCard(
 }
 
 @Composable
-private fun EntryRow(title: String, subtitle: String, value: String, onDelete: (() -> Unit)?) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun EntryRow(title: String, subtitle: String, value: String, onDelete: (() -> Unit)?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Training ansehen", onClick = onClick).padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall)
