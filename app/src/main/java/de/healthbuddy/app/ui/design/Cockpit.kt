@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MonitorHeart
@@ -341,9 +342,9 @@ private fun CkFood(d: Dash, acts: Acts) {
             if (amount != null && !more) {
                 val m = rememberMeasures(d, i, amount)
                 MeasureRow(DARK_SKIN, m) { typed = ""; acts.basket(d.basket.replace(i, it)) }
-                EditValues(DARK_SKIN, d, acts, i, amount, m, Modifier.fillMaxWidth())
                 RowOf(9) {
                     amount.quick.forEach { q -> Box(Modifier.weight(1f).heightIn(min = 42.dp).tile(Btn, 14, "Menge $q") { typed = ""; set(q) }, contentAlignment = Alignment.Center) { T(n1(q).removeSuffix(",0"), 17) } }
+                    editValues(d, acts, i, amount, m)?.let { Box(Modifier.weight(1f).heightIn(min = 42.dp).tile(Btn, 14, "Werte ändern", it), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Edit, 21, label = "Werte ändern") } }
                     Box(Modifier.weight(1f).heightIn(min = 42.dp).tile(Btn, 14, "${amount.base} entfernen") { typed = ""; acts.basket(d.basket.removeAt(i)) }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Close, 22, Orange, label = "Entfernen") }
                 }
                 listOf("123", "456", "789", ",0<").forEach { r ->

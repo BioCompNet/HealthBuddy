@@ -156,7 +156,7 @@ private fun <A> Hits(s: Skin, list: List<A>, row: @Composable (A) -> Unit) = Col
 }
 
 /** Sonst stünde bei Skyr ein Stück Käse und bei „Skyr Heidelbeere“ ein Apfel. */
-private val BOWL = Regex("skyr|joghurt|quark(?!bäll)", RegexOption.IGNORE_CASE)
+internal val BOWL = Regex("skyr|joghurt|quark(?!bäll)", RegexOption.IGNORE_CASE)
 
 @Composable
 private fun HitRow(s: Skin, title: String, icon: String? = null, sub: @Composable () -> Unit, plus: Boolean = true, onClick: () -> Unit) =

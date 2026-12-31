@@ -110,7 +110,7 @@ data class HandDraft(
         }
         if (whole) return if (parseGrams(t) == null) "Das ist zu viel" else null
         if (LabelValues.share(t) == null) return "Mehr als 100 g in 100 g geht nicht"
-        return if (i == 4 && !per.sugarOk) "Zucker gehört zu den Kohlenhydraten, mehr als dort geht nicht" else null
+        return if (i == 4 && !per.sugarOk) "Zucker zählt zu den Kohlenhydraten und kann nicht höher sein" else null
     }
     val firstWrong: Int? get() = (0..4).firstOrNull { wrong(it) != null }
     val done: Boolean get() = name.isNotBlank() && firstWrong == null
@@ -246,7 +246,7 @@ private fun HandValues(s: Skin, h: HandDraft, d: Dash, acts: Acts, finish: () ->
     val set = acts.hand
     Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).tile(s.card, s.radius).padding(start = 14.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).tile(Color.Transparent, 10, "Name ändern") { set(h.copy(naming = true)) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(remember(h.name) { dishEmoji(h.name) }, 25, lines = 1); T(h.name, 20, s.ink, FontWeight.Bold, Modifier.padding(start = 11.dp), lines = 2)
+            T(remember(h.name) { if (BOWL.containsMatchIn(h.name)) "🥣" else dishEmoji(h.name) }, 25, lines = 1); T(h.name, 20, s.ink, FontWeight.Bold, Modifier.padding(start = 11.dp), lines = 2)
         }
         IconBox(Icons.Rounded.PhotoCamera, "Nährwerttabelle fotografieren", 46, 23, Color.Transparent, s.ink, 26, onClick = acts.labelPhoto)
     }
@@ -314,13 +314,17 @@ private fun HandPad(p: PadLook, h: HandDraft, set: (HandDraft?) -> Unit, finish:
     }
 }
 
+/** Öffnet die Werte je 100 g von etwas Gesammeltem; null, wenn sein Gewicht nicht bekannt ist. */
+internal fun editValues(d: Dash, acts: Acts, i: Int, a: Amounts, m: MeasureState): (() -> Unit)? = m.grams?.takeIf { it > 0 && !d.simple }?.let { g ->
+    { acts.hand(HandDraft.edit(i, a, g, d.ownFoods, d.picked.lastOrNull { OwnFoods.key(it.title) == OwnFoods.key(a.base) }?.code.orEmpty())) }
+}
+
 /** Auf der Mengenseite: die Werte je 100 g zeigen und ändern. */
 @Composable
 internal fun EditValues(s: Skin, d: Dash, acts: Acts, i: Int, a: Amounts, m: MeasureState, modifier: Modifier = Modifier) {
-    val g = m.grams ?: return
-    if (d.simple) return
-    val x = a.food; val f = 100 / g
-    Row(modifier.heightIn(min = 44.dp).tile(if (s.dark) s.soft else s.card, 22, "Werte ändern") { acts.hand(HandDraft.edit(i, a, g, d.ownFoods, d.picked.lastOrNull { OwnFoods.key(it.title) == OwnFoods.key(a.base) }?.code.orEmpty())) }.padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+    val go = editValues(d, acts, i, a, m) ?: return
+    val x = a.food; val f = 100 / (m.grams ?: return)
+    Row(modifier.heightIn(min = 44.dp).tile(if (s.dark) s.soft else s.card, 22, "Werte ändern", go).padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Ic(Icons.Rounded.Edit, 19, s.ink); T("${n0(x.kcal * f)} kcal, ${kgText(x.proteinG * f)} g Eiweiß je 100 ${m.unit}", 15, s.ink, FontWeight.Medium, Modifier.padding(start = 8.dp), lines = 1)
     }
 }
