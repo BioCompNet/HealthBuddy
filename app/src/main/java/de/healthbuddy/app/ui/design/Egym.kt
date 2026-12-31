@@ -192,7 +192,7 @@ internal fun ColumnScope.MaxSpot(d: Dash, acts: Acts) {
     if (last == null) {
         Start("Krafttest eintragen", "Gerät für Gerät am Rad", "Krafttest eintragen", Icons.Rounded.Add) { acts.open("gymmax") }
         MindCard(Icons.Rounded.EmojiEvents, "Wofür das gut ist") { T("EGYM misst beim Krafttest, wie viel du höchstens bewegen kannst. Hier siehst du, wie das über die Monate steigt.", 17, weight = FontWeight.Medium) }
-        T("Du hast ein Bildschirmfoto vom Krafttest? Dann dreh das Rad auf „Foto“.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
+        T("Du hast ein Bildschirmfoto vom Krafttest? Dann ${if (look.wheel == null) "geh auf „Einlesen“" else "dreh das Rad auf „Foto“"}.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
         return
     }
     val p = s.percent?.roundToInt(); val top = s.lifts.maxByOrNull { (_, t) -> Strength.change(t) ?: -1e9 }!!.first

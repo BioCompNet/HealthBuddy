@@ -198,7 +198,7 @@ private fun GymHome(first: GymSpot, page: String, d: Dash, acts: Acts) {
                 }
             }
         }
-        if (p.circuit) T("Das Gewicht liest du am Gerät ab oder holst es danach mit „Foto“ aus der EGYM-App.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
+        if (p.circuit) T("Das Gewicht liest du am Gerät ab oder holst es danach mit „${if (wheel == null) "Einlesen" else "Foto"}“ aus der EGYM-App.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
         Pair2 {
             Box(Modifier.weight(1f)) { Kachel(look.card(Sun), Icons.Rounded.FitnessCenter, "Kraft", "${d.strengthDone} von ${d.strengthGoal}", if (d.strengthDone >= d.strengthGoal) "Ziel erreicht" else "diese Woche") }
             Box(Modifier.weight(1f)) { Kachel(look.card(Rose), Icons.Rounded.Favorite, "Erholung", d.recovery ?: "–", when (d.recovery) { "gut" -> "volles Training passt"; "mittel" -> "heute etwas leichter"; "niedrig" -> "besser morgen"; else -> "noch zu wenig Daten" }) }
