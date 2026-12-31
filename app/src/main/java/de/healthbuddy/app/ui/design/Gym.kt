@@ -130,17 +130,17 @@ internal fun GymPage(page: String, d: Dash, acts: Acts) {
             when {
                 run != null -> GymRunPage(run, d, acts)
                 done != null -> GymDone(done, d, acts)
-                else -> GymHome(Spot.of(plan), page, d, acts)
+                else -> GymHome(GymSpot.of(plan), page, d, acts)
             }
         }
-        else -> GymHome(Spot.entries.firstOrNull { it.plan == null && it.name == args.firstOrNull() } ?: Spot.of(p ?: d.gym.run?.plan ?: d.gym.suggest()), page, d, acts)
+        else -> GymHome(GymSpot.entries.firstOrNull { it.plan == null && it.name == args.firstOrNull() } ?: GymSpot.of(p ?: d.gym.run?.plan ?: d.gym.suggest()), page, d, acts)
     }
 }
 
 // ---------- Plan wählen ----------
 
 /** Felder am Rad: die Pläne, neben EGYM das Einlesen und die Maximalkraft, am Ende das Dehnen. */
-private enum class Spot(val plan: GymPlan? = null) {
+private enum class GymSpot(val plan: GymPlan? = null) {
     A(GymPlan.A), B(GymPlan.B), EGYM(GymPlan.EGYM), PHOTO, MAX, FREE(GymPlan.FREE), OWN(GymPlan.OWN), STRETCH;
     val label get() = plan?.label ?: when (this) { PHOTO -> "Foto"; MAX -> "Kraft"; else -> "Dehnen" }
     val icon get() = plan?.icon ?: when (this) { PHOTO -> Icons.Rounded.AddPhotoAlternate; MAX -> Icons.AutoMirrored.Rounded.TrendingUp; else -> Icons.Rounded.SelfImprovement }
@@ -150,7 +150,7 @@ private enum class Spot(val plan: GymPlan? = null) {
 }
 
 @Composable
-private fun GymHome(first: Spot, page: String, d: Dash, acts: Acts) {
+private fun GymHome(first: GymSpot, page: String, d: Dash, acts: Acts) {
     val g = d.gym; val look = LocalMind.current; val wheel = look.wheel; val run = g.run
     var spot by rememberSaveable(page) { mutableStateOf(first) }
     /** Gerade eingelesenes Training: erst die Auswertung, dann zurück zum Rad. */
@@ -158,32 +158,32 @@ private fun GymHome(first: Spot, page: String, d: Dash, acts: Acts) {
     g.sessions.lastOrNull { added != 0L && it.start == added }?.let { s -> androidx.activity.compose.BackHandler { added = 0L }; return GymDone(s, d, acts.copy(back = { added = 0L })) }
     val p = spot.plan; val lifts = p?.let(g::lifts).orEmpty(); val empty = p != null && p != GymPlan.FREE && lifts.isEmpty(); val scan = d.egym.scan
     val go: () -> Unit = when {
-        spot == Spot.STRETCH -> { { acts.open("stretch:${Program.GYM.name}") } }
-        spot == Spot.MAX -> { { acts.open("gymmax") } }
-        spot == Spot.PHOTO && scan == null -> acts.gym.pick
-        spot == Spot.PHOTO -> { { if (scan!!.ready > 0) { added = acts.gym.save(); spot = if (scan.test) Spot.MAX else Spot.EGYM } } }
+        spot == GymSpot.STRETCH -> { { acts.open("stretch:${Program.GYM.name}") } }
+        spot == GymSpot.MAX -> { { acts.open("gymmax") } }
+        spot == GymSpot.PHOTO && scan == null -> acts.gym.pick
+        spot == GymSpot.PHOTO -> { { if (scan!!.ready > 0) { added = acts.gym.save(); spot = if (scan.test) GymSpot.MAX else GymSpot.EGYM } } }
         empty -> { { acts.open("gymedit:${p!!.name}") } }
         else -> { { acts.open("gymrun:${p!!.name}") } }
     }
     val (label, icon) = when {
-        spot == Spot.MAX -> "Krafttest eintragen" to Icons.Rounded.Add
-        spot == Spot.PHOTO -> if (scan == null) "Bild auswählen" to Icons.Rounded.AddPhotoAlternate else "Eintragen" to Icons.Rounded.Check
+        spot == GymSpot.MAX -> "Krafttest eintragen" to Icons.Rounded.Add
+        spot == GymSpot.PHOTO -> if (scan == null) "Bild auswählen" to Icons.Rounded.AddPhotoAlternate else "Eintragen" to Icons.Rounded.Check
         empty -> "Übungen wählen" to Icons.Rounded.Add
         else -> (if (run != null && p != null) "Weiter trainieren" else "Starten") to Icons.Rounded.PlayArrow
     }
-    fun hint(x: Spot): String { val q = x.plan ?: return when (x) { Spot.PHOTO -> if (scan != null) "prüfen" else "einlesen"; Spot.MAX -> "Verlauf"; else -> "danach" }
+    fun hint(x: GymSpot): String { val q = x.plan ?: return when (x) { GymSpot.PHOTO -> if (scan != null) "prüfen" else "einlesen"; GymSpot.MAX -> "Verlauf"; else -> "danach" }
         return when { q == GymPlan.FREE -> "ohne Plan"; run?.plan == q -> "läuft"; g.lifts(q).isEmpty() -> "leer"; q == g.suggest() -> "heute"; else -> g.lastOf(q)?.date?.let { if (it > d.today.minusDays(7)) "zuletzt ${it.short}" else "am ${it.dayOfMonth}.${it.monthValue}." }.orEmpty() } }
     MindFrame(
-        if (spot == Spot.PHOTO) "Einlesen" else spot.label, spot.tint, acts.back, place = spot,
+        if (spot == GymSpot.PHOTO) "Einlesen" else spot.label, spot.tint, acts.back, place = spot,
         buttons = {
             if (p != null && p != GymPlan.FREE) MindButton(Icons.Rounded.Edit, "Plan ändern") { acts.open("gymedit:${p.name}") }
-            if (spot == Spot.PHOTO && scan != null) MindButton(Icons.Rounded.Delete, "Gelesenes verwerfen") { acts.gym.scan(null) }
+            if (spot == GymSpot.PHOTO && scan != null) MindButton(Icons.Rounded.Delete, "Gelesenes verwerfen") { acts.gym.scan(null) }
         },
-        wheel = wheel?.let { w -> { bg -> Wheel(Spot.entries.map { Spoke(it.label, it.icon, it.color, value = hint(it)) }, spot.ordinal, { spot = Spot.entries[it] }, icon, label, go, look = w, ground = bg) } },
+        wheel = wheel?.let { w -> { bg -> Wheel(GymSpot.entries.map { Spoke(it.label, it.icon, it.color, value = hint(it)) }, spot.ordinal, { spot = GymSpot.entries[it] }, icon, label, go, look = w, ground = bg) } },
         bottom = { MainButton(label, icon, go) },
     ) {
-        if (wheel == null) Chips(Spot.entries.filter { it != Spot.STRETCH }, setOf(spot), { if (it == Spot.PHOTO) "Einlesen" else it.label }) { spot = it }
-        when (spot) { Spot.PHOTO -> { PhotoSpot(d, acts); return@MindFrame }; Spot.MAX -> { MaxSpot(d, acts); return@MindFrame }; else -> {} }
+        if (wheel == null) Chips(GymSpot.entries.filter { it != GymSpot.STRETCH }, setOf(spot), { if (it == GymSpot.PHOTO) "Einlesen" else it.label }) { spot = it }
+        when (spot) { GymSpot.PHOTO -> { PhotoSpot(d, acts); return@MindFrame }; GymSpot.MAX -> { MaxSpot(d, acts); return@MindFrame }; else -> {} }
         if (run != null) Running(run, acts)
         if (p == null) { Start("Nach dem Gym, ${d.stretch.minutes(Program.GYM)} min", "Brust, Schultern, Beine und Gesäß", "Starten", go = go); return@MindFrame }
         if (empty) MindCard(Icons.Rounded.Edit, "Noch leer", look.card(p.color), onClick = go) { T("Stell dir deinen Plan zusammen", 24, weight = FontWeight.Bold); T("Übungen antippen, Reihenfolge ändern, fertig.", 15.5, weight = FontWeight.Medium) }
