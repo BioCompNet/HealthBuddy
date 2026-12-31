@@ -198,7 +198,8 @@ class TrainingStats(val w: Workout, trainings: List<Workout>, val notes: Trainin
     val bestDistance get() = if (kind.distance) best("Längste Strecke", { it.meters }, ::dist) else null
     val bestPace get() = if (kind.distance) best(if (kind == TrainingKind.SWIM && now.style != null) "Bestes Tempo, ${now.style.label}" else "Bestes Tempo", { s -> s.kmh?.takeIf { sameStyle(s) } }, ::pace) else null
     val bestTime get() = best("Längste Zeit", { it.w.minutes.toDouble() }, { "${it.roundToInt()} min" })!!
-    val bestLoad get() = if (kind == TrainingKind.GAME) best("Am intensivsten", { s -> hard(s.w)?.toDouble()?.takeIf { it > 0 } }, { "${it.roundToInt()} min" }) else null
+    /** Bei gleich vielen harten Minuten zählt die höhere Belastung, sonst widerspräche die Kachel der Überschrift. */
+    val bestLoad get() = if (kind == TrainingKind.GAME) best("Am intensivsten", { s -> hard(s.w)?.takeIf { it > 0 }?.let { it + (load(s.w) ?: 0.0) / 100_000 } }, { "${it.roundToInt()} min" }) else null
     val bestDrop get() = best("Beste Erholung", { it.w.recoveryDrop1Min?.toDouble()?.takeIf { x -> x > 0 } }, { "−${it.roundToInt()}" })
 
     /** Meter je Monat, ohne Strecke Minuten; ältester Monat zuerst. */

@@ -200,7 +200,7 @@ private fun question(t: Tr): String {
 @Composable
 private fun RowScope.Num(t: Tr, color: Color, icon: ImageVector, label: String, value: String, sub: String = "", vs: Versus? = null, big: Int = 31, onClick: () -> Unit) = Box(Modifier.weight(1f)) {
     val up = vs?.dir == Mood3.UP
-    Kachel(color, icon, label, value, if (vs == null) sub else "", big = big, onClick = onClick, body = if (vs == null) null else { { T((if (up) "↑ " else "") + vs.text, 14.5, if (up && color == t.plain) t.good else t.ink, if (up) FontWeight.Bold else FontWeight.Medium, lines = 1, line = 18) } })
+    Kachel(color, icon, label, value, if (vs == null) sub else "", big = big, onClick = onClick, body = if (vs == null) null else { { T((if (up) "↑ " else "") + vs.text, 14.5, if (up && color == t.plain) t.good else t.ink, if (up) FontWeight.Bold else FontWeight.Medium, lines = if (LocalDensity.current.fontScale > 1.15f) 2 else 1, line = 18) } })
 }
 
 /** Zwei Kacheln je Reihe; eine einzelne bekommt die ganze Breite. */
@@ -283,7 +283,7 @@ private fun ColumnScope.WeekBoxes(t: Tr, need: Int) = Row(Modifier.weight(1f).fi
 private fun ColumnScope.Now(t: Tr, edit: Boolean, onEdit: (Boolean) -> Unit, pick: Boolean, onPick: (Boolean) -> Unit) {
     val s = t.s; val w = t.w; val k = s.kind; val narrow = LocalDensity.current.fontScale > 1.15f
     val end = w.start.plusMinutes(w.minutes.toLong())
-    val span = "${t.day(s.now.date).replaceFirstChar { it.uppercase() }}, ${clock(w.start.toLocalTime())} bis ${clock(end.toLocalTime())} Uhr"
+    val span = "${t.day(s.now.date).replaceFirstChar { it.uppercase() }}, ${clock(w.start.toLocalTime())} bis ${clock(end.toLocalTime())}" + if (narrow) "" else " Uhr"
     val swim = k == TrainingKind.SWIM
     val hero = if (s.first) "Premiere!" else if (s.hasDistance) s.dist(s.now.meters!!) else "${w.minutes} min"
     // Strecke, wenn alle gezeigten Trainings eine haben, sonst Minuten
@@ -292,7 +292,7 @@ private fun ColumnScope.Now(t: Tr, edit: Boolean, onEdit: (Boolean) -> Unit, pic
     Pair2(2) { Kachel(
         t.paint(Look.NOW), Icons.Rounded.Schedule, span, hero, s.headline(t.d.strengthGoal), big = 46, subLines = 2,
         onClick = { t.tell("📏", t.name, "Verglichen wird mit deinen Trainings derselben Sportart aus den letzten 12 Wochen, so weit reicht das Lesen aus Health Connect.\n\nDie Balken sind deine letzten Male, der dunkle ist dieses. Ein Tipp auf einen Balken öffnet das Training.") },
-        end = if (swim || narrow) null else { { Ic(t.icon, 62, t.ink.copy(alpha = .26f), Modifier.align(Alignment.TopEnd).padding(top = 38.dp, end = 20.dp)) } },
+        end = if (swim || narrow) null else { { Ic(t.icon, 56, t.ink.copy(alpha = .26f), Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 20.dp)) } },
         sideW = (118 * LocalDensity.current.fontScale.coerceIn(1f, 1.25f)).toInt(),
         side = if (swim) { { Row(Modifier.padding(top = 24.dp).fillMaxWidth().heightIn(min = 42.dp).tile(if (t.look.s.dark) t.look.soft() else Color.White.copy(alpha = .55f), 21, "Schwimmstil wählen") { onPick(!pick) }.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             T(s.now.style?.label ?: "Stil?", 15.5, weight = FontWeight.Bold, lines = 1, modifier = Modifier.weight(1f, fill = false)); Ic(Icons.Rounded.ExpandMore, 20)
@@ -314,7 +314,7 @@ private fun ColumnScope.Now(t: Tr, edit: Boolean, onEdit: (Boolean) -> Unit, pic
         s.now.kmh?.takeIf { k.distance }?.let { v -> add { Num(t, t.plain, Icons.Rounded.Speed, if (s.paceUnit.isEmpty()) "Tempo" else "Tempo ${s.paceUnit}", s.pace(v), if (s.paceUnit.isEmpty()) "${TrainingStats.ms(3600 / v)} min je km" else "dein Startwert", s.paceVs?.takeIf { it.dir != Mood3.SAME || s.paceUnit.isNotEmpty() }) {
             t.tell("⏱️", "Tempo", "${s.dist(s.now.meters!!)} in ${w.minutes} min, Pausen zählen mit." + (if (k.per == 0) "\n\nDas sind ${TrainingStats.ms(3600 / v)} min je Kilometer." else "") + (s.paceVs?.let { "\n\nIm Vergleich zu deinen letzten Malen: ${it.text}." } ?: ""))
         } } }
-        if (k == TrainingKind.GAME) s.hard(w)?.let { h -> add { Num(t, t.plain, Icons.Rounded.Bolt, "Richtig Gas gegeben", "$h min", "zügig oder härter", s.hardVs) { t.tell("⚡", "Richtig Gas gegeben", "Minuten mit Puls ab ${s.zones[2].fromBpm}. Das ist ab 70 % deiner Pulsreserve, also zwischen Ruhepuls ${s.hrRest} und Höchstpuls ${s.hrMax}.") } } }
+        if (k == TrainingKind.GAME) s.hard(w)?.let { h -> add { Num(t, t.plain, Icons.Rounded.Bolt, if (LocalDensity.current.fontScale > 1.15f) "Richtig Gas" else "Richtig Gas gegeben", "$h min", "zügig oder härter", s.hardVs) { t.tell("⚡", "Richtig Gas gegeben", "Minuten mit Puls ab ${s.zones[2].fromBpm}. Das ist ab 70 % deiner Pulsreserve, also zwischen Ruhepuls ${s.hrRest} und Höchstpuls ${s.hrMax}.") } } }
         if (k == TrainingKind.GYM) add { Num(t, t.plain, Icons.Rounded.CalendarMonth, "Kraft-Wochen", "${s.weeks.count { it.second >= 2 }} von 8", "mit zwei Trainings") { t.tell("🏋️", "Kraft-Wochen", "In so vielen der letzten 8 Wochen warst du an mindestens zwei Tagen beim Krafttraining. Die laufende Woche zählt mit.") } }
         else if (s.hasDistance || s.first) add { Num(t, t.plain, Icons.Rounded.Timer, "Dauer", "${w.minutes} min", "dein Startwert", s.minutesVs) { t.tell("⏲️", "Dauer", "Vom Start bis zum Ende, mit Pausen." + (s.minutesVs?.let { "\n\nIm Vergleich zu deinen letzten Malen: ${it.text}." } ?: "")) } }
         if (s.first && s.hasDistance) add { Num(t, t.plain, Icons.Rounded.Straighten, "Strecke", s.dist(s.now.meters!!), "dein Startwert") { onEdit(true) } }
@@ -437,7 +437,7 @@ private fun ColumnScope.Way(t: Tr) {
         val total = s.totalMeters?.takeIf { k.distance }
         add { Num(t, t.plain, Icons.Rounded.CalendarMonth, "In 12 Wochen", if (total != null) (if (total >= 1000) "${n1(total / 1000)} km" else s.dist(total)) else if (s.totalMinutes >= 120) "${hm(s.totalMinutes)} h" else "${s.totalMinutes} min", "${s.all.size}-mal ${t.noun}") { t.acts.open("trainings") } }
         s.recovery?.takeIf { k != TrainingKind.SWIM }?.let { r -> add { Num(t, t.plain, Icons.Rounded.MonitorHeart, "Erholung", "−${r.now.roundToInt()}", "Schläge nach 1 Minute", (r.change.roundToInt()).let { x -> if (abs(x) < 2) Versus("wie am Anfang", Mood3.SAME) else Versus("${abs(x)} ${if (x > 0) "mehr" else "weniger"} als am Anfang", if (x > 0) Mood3.UP else Mood3.DOWN) }) { t.tell("💓", "Erholung", "So stark sinkt dein Puls in der ersten Minute nach dem Training: ${r.before.roundToInt()} Schläge am Anfang, ${r.now.roundToInt()} zuletzt. Mehr ist besser.") } } }
-        s.hardProgress?.takeIf { k == TrainingKind.GAME }?.let { r -> add { Num(t, t.plain, Icons.Rounded.Bolt, "Richtig Gas gegeben", "${r.now.roundToInt()} min", "zuletzt im Schnitt", r.change.roundToInt().let { x -> if (abs(x) < 3) Versus("wie am Anfang", Mood3.SAME) else Versus("${abs(x)} min ${if (x > 0) "mehr" else "weniger"} als am Anfang", if (x > 0) Mood3.UP else Mood3.DOWN) }) { t.tell("⚡", "Richtig Gas gegeben", "Minuten mit Puls ab ${s.zones[2].fromBpm}, je Training im Schnitt.") } } }
+        s.hardProgress?.takeIf { k == TrainingKind.GAME }?.let { r -> add { Num(t, t.plain, Icons.Rounded.Bolt, if (LocalDensity.current.fontScale > 1.15f) "Richtig Gas" else "Richtig Gas gegeben", "${r.now.roundToInt()} min", "zuletzt im Schnitt", r.change.roundToInt().let { x -> if (abs(x) < 3) Versus("wie am Anfang", Mood3.SAME) else Versus("${abs(x)} min ${if (x > 0) "mehr" else "weniger"} als am Anfang", if (x > 0) Mood3.UP else Mood3.DOWN) }) { t.tell("⚡", "Richtig Gas gegeben", "Minuten mit Puls ab ${s.zones[2].fromBpm}, je Training im Schnitt.") } } }
     }
     Tiles(tiles)
     s.samePulse?.let { q -> Pair2 { Kachel(t.plain, Icons.Rounded.Favorite, "Tempo bei Puls ${s.refHr}", "${n1(q.now)} km/h", if (q.change >= .2) "↑ ${n1(q.change)} km/h mehr als am Anfang" else if (q.change > -.2) "wie am Anfang" else "${n1(-q.change)} km/h ruhiger als am Anfang", onClick = { t.tell("🫀", "Tempo bei gleichem Puls", samePulseText(t)) }, end = { if (LocalDensity.current.fontScale <= 1.15f) Spark(q.points.map { it.second }, t.line, Modifier.align(Alignment.CenterEnd).padding(end = 20.dp).size(110.dp, 40.dp)) }) } }
@@ -454,7 +454,7 @@ private fun ColumnScope.Way(t: Tr) {
 
 @Composable
 private fun Goalcard(t: Tr, label: String, title: String, sub: String, share: Float, onClick: () -> Unit) = MindCard(Icons.Rounded.Flag, label, t.paint(Look.NEXT), onClick = onClick) {
-    Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) { Big(title, 29, weight = FontWeight.Bold, modifier = Modifier.weight(1f)); T(sub, 15.5, modifier = Modifier.padding(start = 8.dp).weight(.8f, fill = false), align = TextAlign.End, lines = 2) }
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) { Big(title, 29, weight = FontWeight.Bold, modifier = Modifier.weight(1f)); T(sub, 15.5, modifier = Modifier.padding(start = 8.dp).weight(.8f), align = TextAlign.End, lines = 2) }
     RadGauge(share)
 }
 
@@ -488,11 +488,11 @@ private fun ColumnScope.Bests(t: Tr) {
     // Oben steht ein Bestwert von diesem Training, sonst der wichtigste
     val top = list.firstOrNull { it.session === s.now && it.before != null } ?: list.first()
     val fresh = top.session === s.now && !s.first
-    Pair2(2) { Kachel(t.paint(Look.BEST), Icons.Rounded.EmojiEvents, if (fresh) "Neu seit ${t.day(top.session.date).let { if (it == "heute" || it == "gestern") it else "dem $it" }}" else "Bestwert vom ${dayMonth(top.session.date)}", top.value, top.label + if (top.label.startsWith("Bestes Tempo") && s.paceUnit.isNotEmpty()) " ${s.paceUnit}" else "", big = 46, onClick = { open(top) },
+    Pair2(2) { Kachel(t.paint(Look.BEST), Icons.Rounded.EmojiEvents, if (fresh) "Neu seit ${t.day(top.session.date).let { if (it == "heute" || it == "gestern") it else "dem $it" }}" else if (s.first) "Dein Startwert" else if (top.session === s.now) "Bestwert von diesem Training" else "Bestwert vom ${dayMonth(top.session.date)}", top.value, top.label + if (top.label.startsWith("Bestes Tempo") && s.paceUnit.isNotEmpty()) " ${s.paceUnit}" else "", big = 46, onClick = { open(top) },
         end = { Ic(Icons.Rounded.EmojiEvents, 84, t.ink.copy(alpha = if (LocalDensity.current.fontScale > 1.15f) .18f else .85f), Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp)) }) {
         T(top.beforeText?.let { "bisher $it\nam ${dayMonth(top.before!!.date)}" } ?: "aus den letzten 12 Wochen", 15, weight = FontWeight.Medium, line = 20, modifier = Modifier.padding(top = 2.dp))
     } }
-    Tiles(list.filter { it !== top }.map { b -> { Num(t, t.plain, when { b.label.startsWith("Bestes Tempo") -> Icons.Rounded.Speed; b.label == "Längste Zeit" -> Icons.Rounded.Timer; b.label == "Am intensivsten" -> Icons.Rounded.Bolt; b.label == "Beste Erholung" -> Icons.Rounded.MonitorHeart; else -> Icons.Rounded.Straighten }, b.label, b.value, (if (b.label.startsWith("Bestes Tempo") && s.paceUnit.isNotEmpty()) "${s.paceUnit}, " else if (b.label == "Am intensivsten") "zügig, " else "") + t.day(b.session.date)) { open(b) } } })
+    Tiles(list.filter { it !== top }.map { b -> { Num(t, t.plain, when { b.label.startsWith("Bestes Tempo") -> Icons.Rounded.Speed; b.label == "Längste Zeit" -> Icons.Rounded.Timer; b.label == "Am intensivsten" -> Icons.Rounded.Bolt; b.label == "Beste Erholung" -> Icons.Rounded.MonitorHeart; else -> Icons.Rounded.Straighten }, if (LocalDensity.current.fontScale > 1.15f) b.label.replace("Bestes Tempo, ", "Tempo, ") else b.label, b.value, (if (b.label.startsWith("Bestes Tempo") && s.paceUnit.isNotEmpty()) "${s.paceUnit}, " else if (b.label == "Am intensivsten") "zügig, " else "") + t.day(b.session.date)) { open(b) } } })
     val months = s.months
     if (months.isNotEmpty()) { val best = months.maxBy { it.second }; val count = s.all.count { java.time.YearMonth.from(it.date) == best.first }
         fun name(m: java.time.YearMonth) = m.month.getDisplayName(TextStyle.FULL, Locale.GERMAN)
