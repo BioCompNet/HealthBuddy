@@ -143,7 +143,7 @@ class RunService : Service() {
     private fun note(r: LiveRun?): Notification {
         val c = r?.clock; val leg = c?.let { r.plan.at(it.ms) }
         fun act(a: String, n: Int) = PendingIntent.getService(this, n, Intent(this, RunService::class.java).setAction(a), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_food).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setContentIntent(open())
+        return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_run).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setContentIntent(open())
             .setCategory(NotificationCompat.CATEGORY_WORKOUT).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(if (leg == null) "Lauftrainer" else if (c.on) "${leg.pace.word}, ${r.plan.then(leg)}" else "Pause").apply {
                 if (leg == null || c == null) return@apply
@@ -156,7 +156,7 @@ class RunService : Service() {
 
     private fun finish() {
         val r = RunLive.run
-        if (r != null && r.clock.over && !r.ended) getSystemService(NotificationManager::class.java).notify(ID + 1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_food).setAutoCancel(true).setContentIntent(open())
+        if (r != null && r.clock.over && !r.ended) getSystemService(NotificationManager::class.java).notify(ID + 1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_run).setAutoCancel(true).setContentIntent(open())
             .setContentTitle("Lauf geschafft!").setContentText("Wie war es? Tippe hier, dann passt sich dein Plan an.").build())
         main.removeCallbacksAndMessages(null)
         lock?.let { if (it.isHeld) it.release() }; lock = null
