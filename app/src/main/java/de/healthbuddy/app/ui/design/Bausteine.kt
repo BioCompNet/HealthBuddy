@@ -277,9 +277,12 @@ private fun TileBody(t: Tile<TileKind>, d: Dash, acts: Acts) {
     val value = head(k, d).first
     Box(Modifier.fillMaxSize().tile(k.color, 30, k.label) { openTile(k, d, acts) }) {
         if (k == TileKind.WATER) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight((d.waterMl / d.waterGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).background(Water))
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        val sub = when (k) { TileKind.KCAL -> d.eatenOf(); TileKind.MEALS -> if (d.simple) "" else "von ${n0(d.budget)} kcal"; else -> "" }; val low = sub.isNotEmpty() || k == TileKind.SPORT
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (low) 9.dp else 12.dp)) {
             G(k.icon, if (k == TileKind.KCAL && !d.simple) d.leftWord.removePrefix("kcal ").replaceFirstChar { it.uppercase() }.let { if (it == "Frei") "Noch frei" else it } else if (k == TileKind.KCAL) "Dein Tag" else if (k == TileKind.SPORT) "Sport, 7 Tage" else k.label)
-            Big(value, 33, weight = FontWeight.Bold, tight = -0.05)
+            Big(value, if (low) 31 else 33, weight = FontWeight.Bold, tight = -0.05)
+            if (sub.isNotEmpty()) T(sub, 14.5, weight = FontWeight.Medium, lines = 1, line = 18)
+            if (k == TileKind.SPORT) StepsMark(d.steps)
         }
         if (k == TileKind.WATER) Box(Modifier.align(Alignment.BottomEnd).padding(10.dp)) { IconBox(Icons.Rounded.Add, "250 ml Wasser dazu", 40, 20, Ink, Color.White) { acts.water(250) } }
     }
@@ -298,9 +301,9 @@ private fun BsFood(d: Dash, acts: Acts) {
     d.hand?.let { HandPage(it, d, acts); return }
     val send = { if (q.isNotBlank()) { acts.search(q); q = ""; keys.clearFocus() } }
     Page(Bg, pad = 12, gap = 10, port = port, bottom = { if (items.isNotEmpty() && q.isBlank()) Main("Eintragen", onClick = acts.saveBasket) }) {
-        if (q.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) { T(HealthConnectManager.mealName(d.meal), 25, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp).weight(1f), lines = 1); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.White, Ink, 24, onClick = acts.back) }
+        if (q.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) { MealTitle(d, HealthConnectManager.mealName(d.meal), 25, Ink, Ink.copy(alpha = .75f), Modifier.padding(start = 6.dp).weight(1f)); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.White, Ink, 24, onClick = acts.back) }
         else C(Orange) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).tile(Color.Transparent, 12, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp)) { G(Icons.Rounded.Restaurant, HealthConnectManager.mealName(d.meal)) }; IconBox(Icons.Rounded.Close, "Schließen", 40, 20, Color.Transparent, Ink, 28, onClick = acts.back) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).tile(Color.Transparent, 12, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp)) { Column { G(Icons.Rounded.Restaurant, HealthConnectManager.mealName(d.meal)); if (!d.simple) T("${dayShort(d.forDay, d.today)} ${d.eatenOf(d.forDay)}", 15, weight = FontWeight.Medium, lines = 1, line = 19) } }; IconBox(Icons.Rounded.Close, "Schließen", 40, 20, Color.Transparent, Ink, 28, onClick = acts.back) }
             if (d.simple) Hero(if (items.isEmpty()) "leer" else "${items.size}", "", if (items.isEmpty()) "tippe an, was es gab" else d.basket.countText)
             else Hero(n0(d.basket.kcal), "", "${n0(d.basket.proteinG)} g Eiweiß\n" + d.afterLeft.let { if (it >= 0) "${n0(it)} kcal bleiben" else "${n0(-it)} kcal über Plan" })
         }

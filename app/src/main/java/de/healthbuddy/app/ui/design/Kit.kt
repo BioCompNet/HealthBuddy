@@ -110,6 +110,19 @@ internal fun T(
     )
 }
 
+/** Schritte von heute, klein in einer Ecke. */
+@Composable
+internal fun StepsMark(steps: Long, color: Color = LocalTextStyle.current.color, size: Number = 14.5) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Ic(Icons.AutoMirrored.Rounded.DirectionsWalk, 16, color, label = "Schritte"); T(n0(steps.toDouble()), size, color, FontWeight.Bold, Modifier.padding(start = 2.dp), lines = 1, line = 18)
+}
+
+/** Name der Mahlzeit und darunter klein, wie viel an dem Tag schon gegessen ist. */
+@Composable
+internal fun MealTitle(d: Dash, title: String, size: Int, color: Color, mute: Color, modifier: Modifier = Modifier) = Column(modifier) {
+    Big(title, size, color, FontWeight.Bold, tight = -0.02)
+    if (!d.simple) T("${dayShort(d.forDay, d.today).replaceFirstChar { if (d.forDay >= d.today.minusDays(1)) it.lowercase() else it.toString() }} ${d.eatenOf(d.forDay)}", 14.5, mute, FontWeight.Medium, lines = 1, line = 18)
+}
+
 /** Feste Höhen in Kacheln wachsen mit der Systemschrift, sonst schneiden sie den Text ab. */
 @Composable
 internal fun Number.tall(): Dp = (toFloat() * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).dp
