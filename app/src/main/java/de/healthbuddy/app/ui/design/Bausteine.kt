@@ -293,8 +293,10 @@ private fun BsFood(d: Dash, acts: Acts) {
     val focus = remember { FocusRequester() }; val keys = LocalFocusManager.current
     var sel by rememberSaveable { mutableIntStateOf(-1) }
     val items = d.basket.items
+    val port = rememberPort()
+    OnFoodStep(d, port) { sel = items.lastIndex }
     val send = { if (q.isNotBlank()) { acts.search(q); q = ""; keys.clearFocus() } }
-    Page(Bg, pad = 12, gap = 10, bottom = { if (items.isNotEmpty() && q.isBlank()) Main("Eintragen", onClick = acts.saveBasket) }) {
+    Page(Bg, pad = 12, gap = 10, port = port, bottom = { if (items.isNotEmpty() && q.isBlank()) Main("Eintragen", onClick = acts.saveBasket) }) {
         if (q.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) { T(HealthConnectManager.mealName(d.meal), 25, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp).weight(1f), lines = 1); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.White, Ink, 24, onClick = acts.back) }
         else C(Orange) {
             Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).tile(Color.Transparent, 12, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp)) { G(Icons.Rounded.Restaurant, HealthConnectManager.mealName(d.meal)) }; IconBox(Icons.Rounded.Close, "Schließen", 40, 20, Color.Transparent, Ink, 28, onClick = acts.back) }

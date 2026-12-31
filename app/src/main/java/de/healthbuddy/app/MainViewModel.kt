@@ -653,6 +653,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         quickMeal = basket.meal
     }
 
+    /** Zählt, was aus einem Fenster auf die Essensseite kommt; sie zeigt dann dessen Menge oder ([foodMore]) die Auswahl. */
+    var foodStep by mutableStateOf(0)
+        private set
+    var foodMore by mutableStateOf(false)
+
+    /** Dazulegen und auf der Essensseite die Menge einstellen; mit [more] gleich das Nächste aussuchen. */
+    fun collectToPage(food: de.healthbuddy.app.food.FoodTemplate, meal: Int?, more: Boolean = false) {
+        collect(listOf(food), meal)
+        foodMore = more
+        foodStep++
+    }
+
+    /** Eigenes Lebensmittel: ohne Zwischenfenster zur Menge, beginnend mit der letzten oder der von der Packung. */
+    fun ownToPage(f: de.healthbuddy.app.food.OwnFood, meal: Int?) {
+        viewModelScope.launch {
+            val usual = f.code.takeIf { it.isNotBlank() }?.let { c -> withContext(Dispatchers.Default) { market.products?.byCode(c)?.usualG } }
+            collectToPage(de.healthbuddy.app.food.QuickLine.start(f.name, f.per100, favorites + de.healthbuddy.app.food.Dishes.find(dishes, "", de.healthbuddy.app.food.Dishes.Sort.OFTEN).map { it.food }, usual), meal)
+        }
+    }
+
     /** Nach dem Abbrechen: zurück zum Gesammelten, sonst ist es aus dem Blick. */
     fun backToBasket() { if (!basket.isEmpty) quickMeal = basket.meal }
 

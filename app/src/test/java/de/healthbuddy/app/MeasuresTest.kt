@@ -26,6 +26,20 @@ class MeasuresTest {
         assertTrue(show("Walnusskerne", Product("4", "Walnusskerne", "", emptyList(), 700.0, 15.0, 4.0, 69.0, packG = 2000.0)).none { "Packung" in it })
     }
 
+    /** Nach „Von Hand“ oder einem bekannten Lebensmittel: Womit beginnt das Rad? */
+    @Test fun menge_beginnt_wie_beim_letzten_mal() {
+        val per = de.healthbuddy.app.ai.NutritionTable.Per100(80.0, 10.0, 5.0, 1.0, 4.0)
+        // neu: 100 g, oder was auf der Packung steht
+        QuickLine.start("Skyr Vanille", per, emptyList()).let { assertEquals("Skyr Vanille, 100 g", it.name); assertEquals(80.0, it.kcal, 0.01) }
+        assertEquals("Skyr Vanille, 150 g", QuickLine.start("Skyr Vanille", per, emptyList(), 150.0).name)
+        // schon gegessen: gleiche Menge, aber mit den jetzigen Werten
+        QuickLine.start(" Skyr Vanille ", per, listOf(FoodTemplate("skyr vanille, 250 g", 999.0))).let {
+            assertEquals("Skyr Vanille, 250 g", it.name); assertEquals(200.0, it.kcal, 0.01); assertEquals(25.0, it.proteinG, 0.01); assertEquals(10.0, it.sugarG, 0.01)
+        }
+        // „1 Portion“ sagt nichts über Gramm
+        assertEquals("Skyr Vanille, 100 g", QuickLine.start("Skyr Vanille", per, listOf(FoodTemplate("Skyr Vanille", 300.0))).name)
+    }
+
     @Test fun noch_mal_tippen_macht_zwei_daraus() {
         val list = Measures.of(lays.title, lays); val hand = list.first(); val bag = list.last()
         var a = Amounts(QuickLine.portion(lays.title, lays.per100, 30.0))

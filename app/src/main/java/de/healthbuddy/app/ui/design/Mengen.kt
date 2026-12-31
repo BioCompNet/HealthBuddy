@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +31,13 @@ import de.healthbuddy.app.food.OwnFoods
 import de.healthbuddy.app.food.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** Aus einem Fenster kam etwas dazu: [go] zeigt dessen Menge, oder mit true die Auswahl für das Nächste. */
+@Composable
+internal fun OnFoodStep(d: Dash, /** Seite, die dafür nach oben rollt: „Von Hand“ steht ganz unten, die Menge oben. */ port: Port? = null, go: (Boolean) -> Unit) {
+    var seen by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(d.foodStep) { if (d.foodStep != seen) { seen = d.foodStep; if (!d.basket.isEmpty) { go(d.foodMore); port?.scroll?.scrollTo(0) } } }
+}
 
 /** Maße für das gewählte Lebensmittel; leer, wenn sein Gewicht nicht bekannt ist. */
 internal class MeasureState(private val a: Amounts, private val grams: Double?, val list: List<Measure>, private val tapped: Measure?, private val onTapped: (Measure?) -> Unit) {

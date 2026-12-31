@@ -85,6 +85,17 @@ internal object QuickLine {
         )
     }
 
+    /**
+     * Womit das Einstellen der Menge beginnt: so viel wie beim letzten Mal ([eaten]), sonst eine übliche Portion.
+     * Gerechnet wird immer mit [per], auch wenn die Werte seitdem geändert wurden.
+     */
+    fun start(name: String, per: NutritionTable.Per100, eaten: List<FoodTemplate>, usualG: Double? = null): FoodTemplate {
+        val n = name.trim()
+        val last = eaten.firstOrNull { it.key == n.lowercase() }?.let { Amounts(it) }?.takeIf { it.sure } ?: return portion(n, per, usualG)
+        val f = last.count * last.unit.grams / 100
+        return FoodTemplate(AmountEdit.label(n, last.count, last.unit), per.kcal * f, per.protein * f, per.carbs * f, per.fat * f, sugarG = per.sugar * f)
+    }
+
     /** Übliche Menge eines Produkts in Gramm: laut Packung, sonst wie bei ähnlichen Lebensmitteln. */
     fun usual(p: Product): Double = p.usualG ?: Protein.usualGrams(p.name)
 

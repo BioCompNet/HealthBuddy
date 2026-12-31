@@ -1,7 +1,5 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Verbessert: genauere Werte und lesbare Texte bei großer Schrift
-🔠 Große Schrift: Texte passen sich an, statt mit „…“ zu enden
-🛠️ Genauere Werte bei Rezept-Portionen, Trainings und der Schlaf-Kachel
-📸 Fotos direkt auf der Fotoseite machen oder auswählen
+Menge beim Essen nur noch einmal wählen
+🎯 Von Hand nur die Werte eingeben, die Menge danach am Rad einstellen

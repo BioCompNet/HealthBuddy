@@ -89,11 +89,17 @@ internal fun saveFromDesign(vm: MainViewModel) {
     if (onFoodPage(vm)) vm.back()
 }
 
+/** Werte fürs ganze Essen: Die Menge steht fest, also ohne Umweg eintragen. */
+internal fun enterFromDesign(vm: MainViewModel, food: de.healthbuddy.app.food.FoodTemplate, meal: Int?) {
+    vm.changeBasket(vm.basket.add(listOf(de.healthbuddy.app.food.BasketItem(food)), meal ?: HealthConnectManager.guessMealType()))
+    saveFromDesign(vm)
+}
+
 /** Eintragen-Fenster des bisherigen Designs auf die Essensseite umleiten. */
 internal fun openFoodPage(vm: MainViewModel, meal: Int) {
     vm.designMeal = meal
     vm.quickMeal = null
-    if (!onFoodPage(vm)) vm.openDetail("d:food")
+    if (!onFoodPage(vm)) { vm.foodMore = false; vm.openDetail("d:food") }
 }
 
 @Composable
@@ -238,6 +244,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         activeKcal = s.activeBurnedKcal, activeGoal = p.activeGoalKcal, nights = vm.nights, days = vm.dayCache, yesterday = vm.yesterdayFoods, entryDay = vm.entryDay, before = vm.beforeFoods, writes = vm.writes,
         strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, enduranceMin = vm.enduranceWeek, enduranceGoal = p.enduranceMinutesGoal,
         often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
+        foodStep = vm.foodStep, foodMore = vm.foodMore,
         basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),
         costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, plan = vm.weekPlan, board = vm.boardText, boards = vm.wheelBoards, heightCm = p.heightCm.toDouble(), sex = p.sex, scale = vm.composition?.points.orEmpty(), comp = vm.composition,
         mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,

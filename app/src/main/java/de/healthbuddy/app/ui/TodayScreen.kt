@@ -98,6 +98,12 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
     // Gescannt oder fotografiert und bekannt: nur noch die Menge fragen
     androidx.compose.runtime.LaunchedEffect(vm.chosenOwn) {
         val f = vm.chosenOwn ?: return@LaunchedEffect
+        if (designed) {
+            vm.ownToPage(f, vm.pendingMealType)
+            vm.pendingMealType = null
+            vm.chosenOwn = null
+            return@LaunchedEffect
+        }
         manualName = f.name; manualMeal = vm.pendingMealType; manualCode = ""; manual = Manual.Food
         vm.pendingMealType = null
         vm.chosenOwn = null
@@ -266,7 +272,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
         SheetDialog({ showDishes = null; vm.quickMeal = meal }) {
             DishesCard(
                 meal, vm.dishes, vm.favorites, vm.basket,
-                onPick = { t -> showDishes = null; pickDish(t, meal) },
+                onPick = { t -> showDishes = null; if (designed) vm.collectToPage(t, meal) else pickDish(t, meal) },
                 onAdd = { toggleDish(it, meal) },
                 onToggleFavorite = { vm.toggleFavorite(it) },
                 onForget = { vm.forgetDish(it) },
@@ -304,7 +310,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
     if (showOwnFoods) {
         OwnFoodsDialog(
             vm.ownFoods,
-            onPick = { manualName = it.name; showOwnFoods = false; manual = Manual.Food },
+            onPick = { showOwnFoods = false; if (designed) vm.ownToPage(it, manualMeal) else { manualName = it.name; manual = Manual.Food } },
             onEdit = { editOwnFood = it },
             onNew = { newOwnFood = true },
             onClose = { showOwnFoods = false; vm.backToBasket() },
@@ -410,7 +416,31 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
             initial = null,
             mealType = manualMeal,
             onDismiss = { manual = Manual.None; manualName = ""; manualCode = ""; vm.backToBasket() },
-            onSave = { vm.collect(listOf(it.asTemplate()), manualMeal); manual = Manual.None; manualName = ""; manualCode = "" },
+            onSave = {
+                val t = it.asTemplate()
+                when {
+                    !designed -> vm.collect(listOf(t), manualMeal)
+                    vm.basket.isEmpty -> de.healthbuddy.app.ui.design.enterFromDesign(vm, t, manualMeal)
+                    else -> vm.collectToPage(t, manualMeal)
+                }
+                manual = Manual.None; manualName = ""; manualCode = ""
+            },
+            later = if (!designed) null else AmountLater(
+                first = vm.basket.isEmpty,
+                next = { t, p ->
+                    p?.let(vm::pickProduct)
+                    manual = Manual.None; manualName = ""; manualCode = ""
+                    vm.collectToPage(t, manualMeal)
+                },
+                own = { f ->
+                    manual = Manual.None; manualName = ""; manualCode = ""
+                    vm.ownToPage(f, manualMeal)
+                },
+                more = { t ->
+                    manual = Manual.None; manualName = ""; manualCode = ""
+                    vm.collectToPage(t, manualMeal, more = true)
+                },
+            ),
             initialName = manualName,
             templates = vm.favorites + de.healthbuddy.app.food.Dishes.find(vm.dishes, "", de.healthbuddy.app.food.Dishes.Sort.OFTEN).map { it.food },
             ownFoods = vm.ownFoods,
