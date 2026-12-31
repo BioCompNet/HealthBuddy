@@ -315,7 +315,7 @@ private fun DrFood(d: Dash, acts: Acts) {
             }
         }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                T(HealthConnectManager.mealName(d.meal), 23, weight = FontWeight.Bold, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp))
+                MealTitle(d, HealthConnectManager.mealName(d.meal), 23, Ink, Ink.copy(alpha = .75f), Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 6.dp))
                 IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.Transparent, Ink, 30, onClick = acts.back)
             }
             if (d.forDay != d.today) EntryDayRow(WHEEL_SKIN, d, acts)
@@ -353,7 +353,7 @@ private fun DrPlus(d: Dash, acts: Acts, onDone: () -> Unit, onClose: () -> Unit)
     val pick = { t: FoodTemplate -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); q = ""; keys.clearFocus(); onDone() }
     val send = { if (q.isNotBlank()) { acts.search(q); q = ""; keys.clearFocus(); onDone() } }
     Frame(Sand, 11, wheel = { if (q.isBlank() && WindowInsets.ime.getBottom(LocalDensity.current) == 0) Wheel(WAYS, way, { way = it }, WAYS[way].icon, WAYS[way].label, { run(way) }, onTap = { way = it; run(it) }) }) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { T(HealthConnectManager.mealName(d.meal), 23, weight = FontWeight.Bold, modifier = Modifier.weight(1f)); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.Transparent, Ink, 30, onClick = onClose) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { MealTitle(d, HealthConnectManager.mealName(d.meal), 23, Ink, Ink.copy(alpha = .75f), Modifier.weight(1f)); IconBox(Icons.Rounded.Close, "Schließen", 44, 22, Color.Transparent, Ink, 30, onClick = onClose) }
         if (q.isBlank()) EntryDayRow(WHEEL_SKIN, d, acts)
         FindField(WHEEL_SKIN, q, { q = it }, focus, send)
         if (q.isNotBlank()) { FindHits(WHEEL_SKIN, q, d, acts, { q = "" }, send, pick); return@Frame }

@@ -171,7 +171,7 @@ private fun CkHome(d: Dash, acts: Acts, go: (Int) -> Unit) = Page(Bg, gap = 10, 
     }
     RowOf(12) {
         val todayMin = d.minutesOn(d.today)
-        Tile("Training", if (todayMin > 0) "$todayMin min" else "–", d.workouts.maxByOrNull { it.minutes }?.title ?: "heute noch frei", Cyan, d.sportWeek()) { acts.open("sport") }
+        Tile("Training", if (todayMin > 0) "$todayMin min" else "–", d.workouts.maxByOrNull { it.minutes }?.title ?: "heute noch frei", Cyan, d.sportWeek(), d.steps) { acts.open("sport") }
         Tile("Erholung", d.recovery ?: "–", d.recoveryHint ?: "braucht Schlafdaten", if (d.recovery == "gut") Lime else Orange, emptyList()) { acts.classic("recovery") }
     }
     RowOf(12) {
@@ -196,12 +196,13 @@ private fun RowScope.Slim(text: String, onClick: () -> Unit, end: @Composable ()
     Row(Modifier.weight(1f).heightIn(min = 44.dp).tile(Card, 14, text, onClick).padding(start = 15.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) { T(text, 15, modifier = Modifier.weight(1f), lines = 1); end() }
 
 @Composable
-private fun RowScope.Tile(title: String, value: String, sub: String, color: Color, spark: List<Double>, onClick: () -> Unit) =
+private fun RowScope.Tile(title: String, value: String, sub: String, color: Color, spark: List<Double>, steps: Long? = null, onClick: () -> Unit) =
     Box(Modifier.weight(1f).tile(Card, 18, title, onClick).padding(horizontal = 15.dp, vertical = 11.dp)) {
         Column {
             T(title, 15, Mute, lines = 1)
             Big(value, 28, weight = FontWeight.Bold)
-            T(sub, 14.5, color, lines = 1)
+            if (steps == null) T(sub, 14.5, color, lines = 1)
+            else Row(verticalAlignment = Alignment.CenterVertically) { T(sub, 14.5, color, lines = 1, modifier = Modifier.weight(1f).padding(end = 5.dp)); StepsMark(steps, Color.White) }
         }
         // bei großer Schrift braucht der Text den Platz
         if (androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.25f) Spark(spark, color, Modifier.align(Alignment.BottomEnd).padding(bottom = 20.dp).size(50.dp, 30.dp))
@@ -290,6 +291,7 @@ private fun CkFood(d: Dash, acts: Acts) {
             T("${HealthConnectManager.mealName(d.meal)}, ${if (d.basket.isEmpty) (if (d.forDay == d.today) clock(d.now) else clock(de.healthbuddy.app.food.EntryDay.usualTime(d.meal))) else clock(java.time.Instant.ofEpochMilli(d.basket.at))}", 19, Mute, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails).padding(vertical = 8.dp), lines = 1)
             IconBox(Icons.Rounded.Close, "Schließen", 44, 14, Color.Transparent, Color.White, 28, onClick = acts.back)
         }
+        if (!d.simple) T("${dayShort(d.forDay, d.today)} ${d.eatenOf(d.forDay)}", 15, lines = 1)
         if (query.isBlank()) EntryDayRow(DARK_SKIN, d, acts)
         Row(Modifier.fillMaxWidth().height(60.dp).border(2.dp, Lime, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Ic(Icons.Rounded.Search, 25)

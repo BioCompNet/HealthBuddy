@@ -112,6 +112,25 @@ class TileLinkTest {
         assertEquals("", wrong.joinToString("\n"))
     }
 
+    /** Jede Kachel mit Mahlzeiten nennt „X von Y kcal“, jede Sportkachel die Schritte, in jeder Größe. */
+    @Test fun kalorien_und_schritte_stehen_immer_da() {
+        AppTheme.design = AppDesign.KACHELRAD
+        val missing = mutableListOf<String>()
+        fun texts(n: SemanticsNode): List<String> = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap { texts(it) }
+        val days = listOf("" to d, "_leer" to d.copy(foods = emptyList(), eaten = 0.0, workouts = emptyList()))
+        days.forEach { (name, x) -> listOf(1 to 1, 1 to 2, 2 to 1, 2 to 2, 2 to 3).forEach { (w, h) ->
+            listOf(Brick.FREE, Brick.MEALS, Brick.PROTEIN, Brick.SPORT, Brick.SPORTWEEK).filter { h <= it.maxH && (it != Brick.PROTEIN || h > 1) }.forEach { k ->
+                var seen = ""
+                paparazzi.snapshot("immer_${k.name.lowercase()}_${w}x$h$name") { HealthBuddyTheme { val view = LocalView.current as ViewRootForTest
+                    Box(Modifier.size((w * 190).dp, (h * 107 - 10).dp).drawWithContent { drawContent(); seen = texts(view.semanticsOwner.unmergedRootSemanticsNode).joinToString(" ") }) { DesignText(Outfit, RAD_STYLE.ink) { BrickBody(Tile(k, w, h), Area.ALL, x, Acts()) {} } }
+                } }
+                val want = if (k == Brick.SPORT || k == Brick.SPORTWEEK) "8.432" else x.eatenOf().substringAfter(" ")
+                if (want !in seen) missing += "$k ${w}x$h$name: „$want“ fehlt in $seen"
+            }
+        } }
+        assertEquals("", missing.joinToString("\n"))
+    }
+
     /** Ein vergangener Tag zeigt nur Eigenes: nichts springt zu den Werten von heute. */
     @Test fun vergangene_tage_bleiben_bei_ihrem_tag() {
         val past = today.minusDays(1)
