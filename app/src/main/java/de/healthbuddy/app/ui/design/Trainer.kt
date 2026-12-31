@@ -807,7 +807,10 @@ private fun Dash.trainerLine(run: Boolean): Pair<String, String> {
     return SwimPlan.m(s.nextSwim(today).meters) to whenText(swimItem()?.date)
 }
 
-internal fun trainerNext(d: Dash, run: Boolean) = d.trainerLine(run).let { (a, b) -> "Als Nächstes: $a, ${b.replaceFirstChar { it.lowercase() }}. Tippe für den ganzen Plan." }
+/** Mitten im Satz klein, aber Wochentage und andere Hauptwörter bleiben groß. */
+private fun inside(s: String) = if (s.substringBefore(' ') in setOf("Heute", "Morgen", "Wann")) s.replaceFirstChar { it.lowercase() } else s
+
+internal fun trainerNext(d: Dash, run: Boolean) = d.trainerLine(run).let { (a, b) -> "Als Nächstes: $a, ${inside(b)}. Tippe für den ganzen Plan." }
 
 @Composable
 internal fun TrainerTile(run: Boolean, wide: Boolean, tall: Boolean, d: Dash, acts: Acts, c: Color) {
@@ -823,7 +826,7 @@ internal fun TrainerStrips(s: Skin, d: Dash, acts: Acts) = listOf(true, false).f
     val (value, sub) = d.trainerLine(run); val c = if (run) Mint else Sky
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).tile(s.box(c), s.radius, if (run) "Lauftrainer" else "Schwimmtrainer") { acts.open(if (run) "run" else "swim") }.padding(horizontal = 15.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Ic(if (run) Icons.AutoMirrored.Rounded.DirectionsRun else Icons.Rounded.Pool, 32, s.sign(c))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) { T(if (run) "Lauftrainer" else "Schwimmtrainer", 20, s.ink, FontWeight.Bold, lines = 1); T("$value, ${sub.replaceFirstChar { it.lowercase() }}".removePrefix("Starten, "), 15, s.ink, FontWeight.Medium, lines = 1) }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) { T(if (run) "Lauftrainer" else "Schwimmtrainer", 20, s.ink, FontWeight.Bold, lines = 1); T("$value, ${inside(sub)}".removePrefix("Starten, "), 15, s.ink, FontWeight.Medium, lines = 1) }
         Ic(Icons.Rounded.ChevronRight, 28, s.ink)
     }
 }
