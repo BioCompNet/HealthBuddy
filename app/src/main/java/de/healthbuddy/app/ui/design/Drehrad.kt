@@ -247,6 +247,7 @@ private fun DrSport(d: Dash, acts: Acts) {
     Bars(wk, d.last7.map { it.short }, 118, Color(0xFFE0A400), Ink, 6, radius = 12, top = wk.map { if (it > 0) n0(it) else "" }, labelSize = 16) { acts.classic("sport") }
     Facts(KV("${n0(wk.sum())} min", "in 7 Tagen") { acts.classic("sport") }, KV("${d.strengthWeek()} ×", "Kraft") { acts.classic("sport") }, KV(n0(d.steps.toDouble()), "Schritte", acts.stepsInfo))
     d.nextSport()?.let { T(it, 17) }
+    TrainerStrips(WHEEL_SKIN, d, acts)
     StretchStrip(WHEEL_SKIN, d, acts)
     RecentSport(WHEEL_SKIN, d, acts, skipLast = true)
 }

@@ -27,6 +27,10 @@ import de.healthbuddy.app.ui.design.Acts
 import de.healthbuddy.app.ui.design.Dash
 import de.healthbuddy.app.ui.design.MindActs
 import de.healthbuddy.app.ui.design.MindPage
+import de.healthbuddy.app.trainer.RunGoal
+import de.healthbuddy.app.trainer.RunLive
+import de.healthbuddy.app.trainer.RunPlan
+import de.healthbuddy.app.ui.design.TrainerActs
 import de.healthbuddy.app.ui.design.TrainingPage
 import de.healthbuddy.app.ui.design.noted
 import de.healthbuddy.app.ui.design.trainingPage
@@ -79,19 +83,63 @@ internal fun rememberStretchActs(vm: MainViewModel, page: String): StretchActs {
     )
 }
 
+/** Seite im gewählten Design: Die neuen Designs erkennen ihre Seiten am „d:“. */
+internal fun pageFor(page: String) = if (AppTheme.design == AppDesign.CLASSIC) page else "d:$page"
+
+internal fun shareText(context: android.content.Context, text: String) {
+    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Teilen")) }
+}
+
+/** Lauf- und Schwimmtrainer: starten, eintragen, drucken. */
+@Composable
+internal fun rememberTrainerActs(vm: MainViewModel): TrainerActs {
+    val context = LocalContext.current
+    val start = {
+        val s = vm.trainer; val today = LocalDate.now(); val place = s.runPlace(today); val goal = s.run
+        if (goal != null) RunLive.start(context, goal, place.step.coerceAtMost(goal.steps.size - 1), goal == RunGoal.FASTER && place.done == 1, RunPlan(s.nextRun(today)), s.voice)
+    }
+    // Ohne das Recht läuft alles genauso, nur die Anzeige oben in der Statusleiste fehlt
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
+    return TrainerActs(
+        change = { s, again -> vm.changeTrainer(s, again) }, refill = { vm.fillTrainerWeek() },
+        start = {
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else start()
+        },
+        ran = vm::ran, swam = vm::swamByHand, print = { title, html -> printHtml(context, title, html) },
+    )
+}
+
+/** Android druckt eine kleine Seite über seinen eigenen Dialog, dort geht auch „Als PDF speichern“. */
+private fun printHtml(context: android.content.Context, title: String, html: String) {
+    runCatching {
+        val web = android.webkit.WebView(context)
+        web.webViewClient = object : android.webkit.WebViewClient() {
+            override fun onPageFinished(view: android.webkit.WebView, url: String?) {
+                runCatching { context.getSystemService(android.print.PrintManager::class.java).print(title, view.createPrintDocumentAdapter(title), android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A5).build()) }
+            }
+        }
+        web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+    }
+}
+
 /** Stimmung und Zyklus für das bisherige Design und für Sprünge aus „Was ist neu?“. */
 @Composable
 internal fun MindDetail(vm: MainViewModel, page: String) {
     @Suppress("UNUSED_VARIABLE") val v = vm.settingsVersion
     val p = vm.prefs
+    val context = LocalContext.current
     val d = Dash(
         today = LocalDate.now(), simple = p.simpleMode, teen = p.age in 1..17, plan = vm.weekPlan, sex = p.sex,
         mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,
-        workouts = vm.summary.workouts, trainings = vm.trainings, stretch = vm.stretch, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin,
+        workouts = vm.summary.workouts, trainings = vm.trainings.noted(vm.trainingNotes), stretch = vm.stretch, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin,
+        trainer = vm.trainer, notes = vm.trainingNotes, readiness = vm.readiness, illness = vm.illness, sport = vm.sportReport,
     )
     val acts = Acts(
         open = { vm.openDetail(it) }, back = { vm.back() }, classic = { vm.openDetail(it) },
         explain = { e, t, x -> vm.window = InfoWindow.Explain(e, t, x) }, mind = rememberMindActs(vm), stretch = rememberStretchActs(vm, page),
+        trainer = rememberTrainerActs(vm), plan = { vm.changePlan(it) }, session = { vm.openDetail(trainingPage(it)) }, noteTraining = vm::noteTraining, ask = { vm.askCoach(it) },
+        share = { shareText(context, it) },
     )
     MindPage(AppTheme.design, page, d, acts)
 }

@@ -127,7 +127,7 @@ internal fun suggest(d: Dash, again: Boolean, shift: Int) = Planner.suggest(
 )
 /** Geplantes Training, das heute noch nicht aus der Uhr oder von Hand da ist. */
 internal fun openSport(d: Dash, day: LocalDate): PlanItem? = d.plan.sport(day)?.takeIf { p ->
-    !p.done && !(day == d.today && d.trainings.any { it.start.toLocalDate() == day && it.strength == (sportOf(p.sport)?.strength == true) })
+    !p.done && !(day == d.today && d.trainings.any { it.start.toLocalDate() == day && if (p.source == de.healthbuddy.app.trainer.TrainerWeek.MARK) it.type == sportOf(p.sport)?.name else it.strength == (sportOf(p.sport)?.strength == true) })
 }
 
 /** Sieben Tage ab heute; [canDrag] entscheidet, was sich auf einen anderen Tag ziehen lässt. */

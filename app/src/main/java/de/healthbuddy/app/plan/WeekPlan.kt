@@ -160,7 +160,7 @@ object Planner {
         busyDays: Set<LocalDate> = emptySet(), dinnerDone: Boolean = false,
     ): WeekPlan {
         val days = (0L..6L).map { from.plusDays(it) }
-        var p = if (again) plan.copy(items = plan.items.filterNot { it.date in days && !it.done && (it.kind == PlanKind.SPORT || it.meal == MealType.MEAL_TYPE_DINNER) }) else plan
+        var p = if (again) plan.copy(items = plan.items.filterNot { it.date in days && !it.done && ((it.kind == PlanKind.SPORT && it.source != "t") || it.meal == MealType.MEAL_TYPE_DINNER) }) else plan
         // eigene Gerichte zuerst, innerhalb davon das, was am besten zum Abend passt
         val mine = options.filter { !it.source.startsWith("b") }.take(12).sortedBy { abs(it.food.kcal - dinnerKcal) }.take(5)
         val pool = (mine + options.filter { it.source.startsWith("b") }).ifEmpty { return p }
@@ -173,7 +173,7 @@ object Planner {
             p = p.put(PlanItem(0, d, PlanKind.MEAL, food = o.food, source = o.source))
         }
         // Krafttage mit mindestens einem Ruhetag dazwischen
-        val planned = days.count { p.sport(it) != null }
+        val planned = days.count { d -> p.sport(d)?.let { it.source != "t" } == true }
         var open = (strengthGoal - planned).coerceAtLeast(0)
         val gap = if (strengthGoal >= 4) 1 else 2
         days.drop(1).forEach { d ->

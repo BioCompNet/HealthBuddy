@@ -285,6 +285,10 @@ class Prefs(context: Context) {
     var stretch: String
         get() = sp.getString("stretch", "") ?: ""
         set(value) = sp.edit().putString("stretch", value).apply()
+    /** Lauf- und Schwimmtrainer (trainer/TrainerState). */
+    var trainer: String
+        get() = sp.getString("trainer", "") ?: ""
+        set(value) = sp.edit().putString("trainer", value).apply()
     var stretchReminder: Boolean
         get() = sp.getBoolean("stretch_reminder", false)
         set(value) = sp.edit().putBoolean("stretch_reminder", value).apply()
