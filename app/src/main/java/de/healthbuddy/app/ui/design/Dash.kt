@@ -177,6 +177,8 @@ data class Dash(
     /** „520 kcal“, im Modus ohne Zahlen leer. */
     fun kcal(v: Double) = if (simple) "" else "${n0(v)} kcal"
     fun num(v: Double) = if (simple) "" else n0(v)
+    /** „1.240 von 2.240 kcal“: gegessen vom Ziel dieses Tages, im Modus ohne Zahlen leer. */
+    fun eatenOf(day: LocalDate = today) = if (simple) "" else "${n0(eatenOn(day))} von ${n0(budgetOn(day))} kcal"
     fun gram(v: Double) = if (simple) "" else "${n0(v)} g"
     val forDay: LocalDate get() = entryDay ?: today
     /** Rest des Tages, für den eingetragen wird, nach dem Gesammelten. */

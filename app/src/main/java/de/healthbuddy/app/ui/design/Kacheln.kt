@@ -87,15 +87,13 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             val bonus = if (d.simple) 0.0 else (d.budget - d.kcalGoal).coerceAtLeast(0.0)
             val rows: @Composable ColumnScope.(Int) -> Unit = { n ->
                 val open = d.meals.firstOrNull { it.type == meal && it.foods.isEmpty() }
-                (d.meals.filter { it.foods.isNotEmpty() }.takeLast(if (open != null && !large) n - 1 else n) + listOfNotNull(open.takeIf { !large })).forEach { MealRow(it, d, acts) }
-                if (large && d.foods.isEmpty()) T("Heute ist noch nichts eingetragen.", 14.5, weight = FontWeight.Medium, lines = 3)
+                (d.meals.filter { it.foods.isNotEmpty() }.takeLast(if (open != null) n - 1 else n) + listOfNotNull(open)).forEach { MealRow(it, d, acts, if (flat) 25 else 28) }
             }
-            Kachel(c, ic, title, d.leftBig, if (d.simple) d.leftWord else if (tall || wide) "kcal von ${n0(d.budget)}" else "kcal", big = if (large) 46 else big, onClick = acts.todayInfo, sideW = if (large) 176 else 198,
-                side = if (large) { { rows(3) } } else if (flat) { { Row(verticalAlignment = Alignment.CenterVertically) {
+            Kachel(c, ic, title, d.leftBig, if (d.simple) d.leftWord else d.eatenOf(), big = if (large) 46 else big, onClick = acts.todayInfo, sideW = if (d.simple && flat) 198 else 178,
+                side = if (large || (flat && !d.simple)) { { rows(3) } } else if (flat) { { Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        RadGauge(if (d.simple) d.proteinShare else d.eatenShare, if (c == Color.White) Apricot else Ink)
-                        if (d.simple) T(if (d.proteinShare < .95f) "Eiweiß noch offen" else "genug Eiweiß", 14.5, weight = FontWeight.Medium, lines = 1, modifier = Modifier.padding(top = 5.dp))
-                        else { Row2("gegessen", n0(d.eaten), Modifier.padding(top = 5.dp)); if (bonus >= 1) Row2("durch Sport", "+${n0(bonus)}") }
+                        RadGauge(d.proteinShare, if (c == Color.White) Apricot else Ink)
+                        T(if (d.proteinShare < .95f) "Eiweiß noch offen" else "genug Eiweiß", 14.5, weight = FontWeight.Medium, lines = 1, modifier = Modifier.padding(top = 5.dp))
                     }
                     Plus("Essen eintragen", Modifier, 46) { acts.eat(meal) }
                 } } } else null,
@@ -110,24 +108,26 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
                 }
             }
         }
-        Brick.MEALS -> Kachel(c, ic, k.label, if (tall) "" else if (d.simple) "${d.foods.size}" else n0(d.eaten), if (tall) "" else if (d.simple) "Einträge" else "kcal gegessen", onClick = { acts.open(daysOf(Area.FOOD, d.today)) }, sideW = 216, side = if (flat) { {
-            Row(Modifier.fillMaxWidth()) { d.meals.forEach { m -> Column(Modifier.weight(1f).tile(Color.Transparent, 10, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Brick.MEALS -> Kachel(c, ic, k.label, if (tall) "" else if (d.simple) "${d.foods.size}" else n0(d.eaten), if (tall) (if (wide) "" else d.eatenOf()) else if (d.simple) "Einträge" else "von ${n0(d.budget)} kcal", onClick = { acts.open(daysOf(Area.FOOD, d.today)) }, sideW = if (d.simple) 216 else 190,
+            labelEnd = if (tall && wide && !d.simple) { { T(d.eatenOf(), 14.5, weight = FontWeight.Medium, lines = 1, line = 19) } } else null, side = if (flat) { {
+            if (!d.simple) d.meals.forEach { MealRow(it, d, acts, 19) }
+            else Row(Modifier.fillMaxWidth()) { d.meals.forEach { m -> Column(Modifier.weight(1f).tile(Color.Transparent, 10, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 MealSign(m, 40); T(m.name, 13, lines = 1, line = 17, modifier = Modifier.padding(top = 3.dp))
             } } }
         } } else null) {
             if (tall) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) { d.meals.forEach { m ->
-                Row(Modifier.fillMaxWidth().height((if (t.h > 2) 60 else 37).tall()).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height((if (t.h > 2) 60 else if (wide) 37 else 35).tall()).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
                     MealSign(m, if (wide && t.h > 2) 46 else if (wide) 34 else 30)
                     if (wide) Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) { T(m.name, 15.5, weight = FontWeight.Bold, lines = 1, line = 18); T(if (m.foods.isEmpty()) "noch offen" else m.foods.joinToString(", ") { it.name }, if (t.h > 2) 14.5 else 13.5, weight = FontWeight.Medium, lines = if (t.h > 2) 2 else 1, line = if (t.h > 2) 18 else 16) }
                     else T(m.name, 15.5, modifier = Modifier.weight(1f).padding(start = 8.dp), lines = 1)
-                    if (m.foods.isNotEmpty()) Column(horizontalAlignment = Alignment.End) { T(if (d.simple) "✓" else n0(m.kcal), 15.5, weight = FontWeight.Bold, lines = 1, line = 18); if (wide && !d.simple) T("${n0(m.protein)} g Eiweiß", 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
+                    if (m.foods.isNotEmpty() || !d.simple) Column(horizontalAlignment = Alignment.End) { MealKcal(m, d, if (wide) 15.5 else 14.5); if (wide && !d.simple && m.foods.isNotEmpty()) T("${n0(m.protein)} g Eiweiß", 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
                 }
             } }
         }
         Brick.PLANNED -> Planned(t, d, acts, c)
         Brick.PROTEIN -> {
             val each = Protein.mealTarget(d.proteinGoal)
-            Kachel(c, ic, k.label, if (d.simple) (if (d.proteinShare >= .95f) "genug" else "noch offen") else "${n0(d.protein)} g", if (d.simple) "für heute" else if (tall) (if (d.proteinLeft >= 1) "noch ${n0(d.proteinLeft)} g${if (wide) " bis ${d.proteinGoal} g" else ""}" else "geschafft") else "von ${d.proteinGoal} g",
+            Kachel(c, ic, k.label, if (d.simple) (if (d.proteinShare >= .95f) "genug" else "noch offen") else "${n0(d.protein)} g", if (d.simple) "für heute" else if (tall) (if (d.proteinLeft >= 1) "noch ${n0(d.proteinLeft)} g${if (wide) " bis ${d.proteinGoal} g" else ""}" else "geschafft") + (if (large) "\n${d.eatenOf()}" else "") else "von ${d.proteinGoal} g", subLines = if (large) 2 else 1,
                 big = if (d.simple) 27 else big, bars = if (d.simple || t.w * t.h > 1) emptyList() else d.last7.map { d.proteinOn(it) }, onClick = { acts.classic("protein") }, sideW = if (large) 188 else 196,
                 side = if (large) { { d.meals.forEach { m -> Row(Modifier.height(23.tall()), verticalAlignment = Alignment.CenterVertically) {
                     T(m.name, 14.5, lines = 1, modifier = Modifier.width(56.dp)); RadGauge((m.protein / each).toFloat(), if (c == Color.White) Apricot else Ink, Modifier.weight(1f)); if (!d.simple) T("${n0(m.protein)} g", 14.5, weight = FontWeight.Bold, lines = 1, align = TextAlign.End, modifier = Modifier.width(42.dp))
@@ -135,7 +135,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             ) {
                 if (tall && !wide) {
                     Box(Modifier.height(9.dp)); RadGauge(d.proteinShare, if (c == Color.White) Apricot else Ink)
-                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { d.meals.take(3).forEach { Row2(it.name, if (it.foods.isEmpty()) "offen" else if (d.simple) (if (it.protein >= each * .8) "gut" else "wenig") else "${n0(it.protein)} g") } }
+                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) { d.meals.take(3).forEach { Row2(it.name, if (it.foods.isEmpty()) "offen" else if (d.simple) (if (it.protein >= each * .8) "gut" else "wenig") else "${n0(it.protein)} g") }; if (!d.simple) T(d.eatenOf(), 14.5, weight = FontWeight.Medium, lines = 1, line = 19) }
                 }
                 if (large) {
                     Filler()
@@ -211,12 +211,13 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
         Brick.SPORT -> {
             val now = d.sportOn(d.today); val min = now.sumOf { it.minutes }; val w = now.maxByOrNull { it.minutes }; val last = w ?: d.lastTraining; val week = d.sportWeek()
             val open = { if (at != Area.SPORT) go(Area.SPORT) else if (last != null) acts.session(last) else acts.classic("sport") }
+            val steps: @Composable () -> Unit = { StepsMark(d.steps) }
             val old = min == 0 && tall && last != null; val show = if (old) last else w
             val facts = show?.let { x -> listOfNotNull(x.distanceKm?.let { "Strecke" to "${n1(it)} km" }, x.kcal?.takeIf { !d.simple }?.let { "Verbrauch" to "${n0(it.toDouble())} kcal" }, x.avgHr?.let { "Puls" to "$it" }, x.start.toLocalTime().let { "Uhrzeit" to clock(it) }) }.orEmpty()
             Kachel(
                 c, show?.let { workoutIcon(it.type) } ?: ic, if (old) "Zuletzt" else if (at == Area.SPORT) "Heute" else k.label, "${if (old) last!!.minutes else min} min",
-                if (old) "${last!!.type}, ${dayShort(last.start.toLocalDate(), d.today)}" else if (w == null) "heute noch nichts" else if (flat) listOfNotNull(w.distanceKm?.let { "${n1(it)} km" }, w.kcal?.takeIf { !d.simple }?.let { "$it kcal" }).joinToString(", ").ifEmpty { w.type } else if (large) listOfNotNull(w.type, w.distanceKm?.let { "${n1(it)} km" }, w.avgHr?.let { "Puls $it" }).joinToString(", ") else w.type,
-                bars = if (t.w * t.h > 1) emptyList() else week, big = big, onClick = open, sideW = if (large) 118 else 190,
+                if (old) "${last!!.type}, ${dayShort(last.start.toLocalDate(), d.today)}" else if (w == null) (if (wide) "heute noch nichts" else "noch nichts") else if (flat) listOfNotNull(w.distanceKm?.let { "${n1(it)} km" }, w.kcal?.takeIf { !d.simple }?.let { "$it kcal" }).joinToString(", ").ifEmpty { w.type } else if (large) listOfNotNull(w.type, w.distanceKm?.let { "${n1(it)} km" }, w.avgHr?.let { "Puls $it" }).joinToString(", ") else w.type,
+                bars = if (t.w * t.h > 1) emptyList() else week, big = big, onClick = open, labelEnd = if (flat || old) steps else null, subEnd = if (flat || old) null else steps, sideW = if (large) 118 else 190,
                 side = if (flat) { { WeekBars(week, d.last7.map { it.short }, onTile(c, Mint)) } } else if (large) { { T("${n0(week.sum())} min\nin 7 Tagen", 14.5, weight = FontWeight.Bold, align = TextAlign.End, lines = 2, line = 18, modifier = Modifier.fillMaxWidth()) } } else null,
             ) {
                 if (tall && !wide) Column(Modifier.weight(1f).fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.SpaceEvenly) { if (facts.isEmpty()) T("Tippe aufs Plus in der Mitte, wenn du etwas gemacht hast.", 14.5, weight = FontWeight.Medium, lines = 4) else facts.take(3).forEach { (a, b) -> Row2(a, b) } }
@@ -224,7 +225,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             }
         }
         Brick.SPORTWEEK -> { val v = d.sportWeek(); val n = d.last7.sumOf { d.sportOn(it).size }; val bar = onTile(c, Mint)
-            Kachel(c, ic, k.label, "${n0(v.sum())} min", if (n == 1) "1 Einheit" else "$n Einheiten", big = if (large) 38 else 31, bars = if (t.w * t.h > 1) emptyList() else v, onClick = { acts.classic("sport") }, sideW = if (large) 170 else 190,
+            Kachel(c, ic, k.label, "${n0(v.sum())} min", if (n == 1) "1 Einheit" else "$n Einheiten", big = if (large) 38 else 31, bars = if (t.w * t.h > 1) emptyList() else v, onClick = { acts.classic("sport") }, sideW = if (large) 170 else 190, subEnd = { StepsMark(d.steps) },
                 side = if (flat) { { WeekBars(v, d.last7.map { it.short }, bar) } } else if (large) { { Goals(d) } } else null) { if (tall) WeekBars(v, d.last7.map { it.short }, bar, null, if (large) v.map { if (it > 0) n0(it) else "" } else null) }
         }
         Brick.STRENGTH -> { val l = d.allSport.filter { it.strength }; val end = d.enduranceMin / d.enduranceGoal.coerceAtLeast(1).toFloat()
@@ -385,8 +386,14 @@ internal fun Row2(name: String, value: String, modifier: Modifier = Modifier, do
 private fun MealSign(m: Meal, size: Int) = if (m.foods.isEmpty()) Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) { Box(Modifier.size((size * .8f).dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, size * .6f, Color.White) } } else Dish(m.foods.maxBy { it.kcal }.name, size)
 
 @Composable
-private fun MealRow(m: Meal, d: Dash, acts: Acts) = Row(Modifier.fillMaxWidth().height(28.tall()).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
-    MealSign(m, 26); T(m.name, 14.5, lines = 1, modifier = Modifier.weight(1f).padding(start = 7.dp)); if (m.foods.isNotEmpty()) T(if (d.simple) "✓" else n0(m.kcal), 14.5, weight = FontWeight.Bold, lines = 1)
+private fun MealRow(m: Meal, d: Dash, acts: Acts, high: Int = 28) = Row(Modifier.fillMaxWidth().height(high.tall()).tile(Color.Transparent, 8, if (m.foods.isEmpty()) "${m.name} eintragen" else m.name) { if (m.foods.isEmpty()) acts.eat(m.type) else acts.open(daysOf(Area.FOOD, d.today)) }, verticalAlignment = Alignment.CenterVertically) {
+    MealSign(m, minOf(high - 1, 26)); T(m.name, 14.5, lines = 1, line = 18, modifier = Modifier.weight(1f).padding(start = 7.dp, end = 4.dp)); if (m.foods.isNotEmpty() || !d.simple) MealKcal(m, d)
+}
+
+/** „520 von 560“: gegessen vom Anteil dieser Mahlzeit am Tagesziel. */
+@Composable
+private fun MealKcal(m: Meal, d: Dash, size: Number = 14.5) = if (d.simple) T("✓", size, weight = FontWeight.Bold, lines = 1, line = 18) else Row(verticalAlignment = Alignment.CenterVertically) {
+    T(n0(m.kcal), size, weight = FontWeight.Bold, lines = 1, line = 18); T(" von ${n0(d.budget * mealShare(m.type))}", 12.5, weight = FontWeight.Medium, lines = 1, line = 18)
 }
 
 private fun take(t: FoodTemplate, d: Dash, acts: Acts) { val m = HealthConnectManager.guessMealType(d.now.hour); acts.basket(d.basket.add(listOf(BasketItem(t)), m)); acts.eat(m) }
@@ -483,6 +490,7 @@ private fun Planned(t: Tile<Brick>, d: Dash, acts: Acts, c: Color) {
     } else Kachel(c, t.kind.icon, if (tonight) (if (wide) "Geplant für heute Abend" else "Heute Abend") else if (wide) "Geplant für morgen Abend" else "Morgen Abend", onClick = plan, end = { if (wide || tall) Dish(food.name, if (wide && tall) 92 else 62, Modifier.align(if (wide) Alignment.TopEnd else Alignment.BottomEnd).padding(if (wide) 8.dp else 4.dp)) }) {
         T(food.name, if (wide && tall) 23 else if (tall) 19 else 16, weight = FontWeight.Bold, lines = if (wide && !tall) 1 else 2, line = if (wide && tall) 27 else if (tall) 22 else 19, modifier = Modifier.padding(top = 3.dp, end = if (wide) (if (tall) 88 else 60).dp else 0.dp))
         if ((tall || wide) && !d.simple) T("${n0(food.kcal)} kcal, ${n0(food.proteinG)} g Eiweiß", 14.5, weight = FontWeight.Medium, lines = if (wide) 1 else 2, line = 18, modifier = Modifier.padding(end = if (wide) 80.dp else 0.dp))
+        if ((tall || wide) && tonight && !d.simple) T("heute ${d.eatenOf()}", 14.5, weight = FontWeight.Medium, lines = 1, line = 18, modifier = Modifier.padding(end = if (wide) 80.dp else 0.dp))
         if (tall && wide) { Filler(); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (tonight) { TileButton("So gegessen", Icons.Rounded.Check, Apricot, Ink) { acts.eatPlanned(next) }; TileButton("Doch anders", null, Ink.copy(alpha = .07f), Ink) { acts.open("other") } } else TileButton("Ändern", null, Ink.copy(alpha = .07f), Ink, onClick = plan)
         } }
