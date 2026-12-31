@@ -201,7 +201,7 @@ private fun TrainerHome(run: Boolean, first: View?, d: Dash, acts: Acts) {
     var at by rememberSaveable(run) { mutableStateOf(first ?: if (set) View.TODAY else View.GOAL) }
     LaunchedEffect(d.today, d.trainings.size) { acts.trainer.refill() }
     val live = RunLive.run
-    val go: () -> Unit = {
+    val go: () -> Unit = go@{
         when {
             at == View.GOAL || !set -> if (set) at = View.TODAY else acts.explain("🚩", "Erst ein Ziel", "Tippe oben auf ein Ziel. Du kannst es jederzeit ändern.")
             at != View.TODAY -> acts.classic("coach")
