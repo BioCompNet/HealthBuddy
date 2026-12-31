@@ -86,7 +86,8 @@ class TrainerShotTest {
     @Test fun lauf_uebersteht_das_ende_der_app() {
         RunGoal.entries.forEach { g -> listOf(false, true).forEach { easy ->
             val plan = RunPlan(if (easy) RunGoal.easy(2) else g.steps[2]); val r = LiveRun(RunClock(plan, plan.total, 0, false, 500_000, 700_000), g, 2, easy, 1_000, ended = true)
-            assertEquals(r, LiveRun.read(r.save())); assertTrue(r.over && LiveRun.read(r.save())!!.clock.enough == r.clock.enough)
+            val back = LiveRun.read(r.save())!!
+            assertEquals(r.save(), back.save()); assertEquals(plan.total, back.plan.total); assertTrue(back.over); assertEquals(r.clock.enough, back.clock.enough)
         } }
         listOf(null, "", "x;1").forEach { assertEquals(null, LiveRun.read(it)) }
     }

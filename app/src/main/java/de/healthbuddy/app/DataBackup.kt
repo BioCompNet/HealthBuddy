@@ -26,7 +26,7 @@ object DataBackup {
     /** Neue SharedPreferences-Dateien hier eintragen, sonst fehlen sie beim Umzug (BackupTest prüft das). */
     internal val FILES = listOf("healthbuddy", "healthbuddy_costs", "healthbuddy_body")
     /** Bewusst nicht gesichert: nur der Stand der Update-Suche auf diesem Handy. */
-    internal val NOT_SAVED = setOf("healthbuddy_update")
+    internal val NOT_SAVED = setOf("healthbuddy_update", "run_left")
     private val SECRET_KEYS = setOf("gemini_key", "groq_key")
     /** Gilt nur für das Handy, auf dem es entstand (Foto-Nummern, erteilte Rechte, halb fertige Eingaben). */
     private val DEVICE_KEYS = setOf("last_photo_check", "last_photo_id", "watch_photos", "asked_workout_perms", "dishes_scanned", "basket", "bed_reminder", "stretch_reminder")

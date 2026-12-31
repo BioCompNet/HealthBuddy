@@ -54,6 +54,7 @@ object RunLive {
     var voice by mutableStateOf(true)
     private fun now() = SystemClock.elapsedRealtime()
     private var store: SharedPreferences? = null
+    // Nur bis zur Auswertung; danach steht der Lauf im Trainer und damit auch in der Sicherung
     private fun open(c: Context) = c.applicationContext.getSharedPreferences("run_left", Context.MODE_PRIVATE).also { store = it }
     internal fun keep() { run?.let { store?.edit()?.putString("run", it.save())?.apply() } }
     /** Beim Öffnen der App: ein Lauf, der noch nicht ausgewertet ist. */
