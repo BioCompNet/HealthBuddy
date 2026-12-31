@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,14 +17,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.stretch.Move
 import de.healthbuddy.app.stretch.Shot
 import kotlinx.coroutines.Dispatchers
@@ -78,13 +84,20 @@ internal fun Figure(path: String, shot: Shot, modifier: Modifier = Modifier, loo
     Canvas(modifier.graphicsLayer { scaleX = if (shot.mirrored) -1f else 1f; alpha = shot.alpha; compositingStrategy = CompositingStrategy.Offscreen }) {
         // Beim Hineingehen ist alles im Blick, in der Haltung füllt die Figur den Platz
         val near = lerp(Rect(0f, 0f, 1f, 1f), film.box, if (film.enter == 0) 1f else shot.enter.let { it * it * (3 - 2 * it) })
-        val s = minOf(size.width / (near.width * a.width), size.height / (near.height * a.height)); val w = a.width * s; val h = a.height * s
+        val rim = 12.dp.toPx() // hier läuft der Schatten weich aus
+        val s = minOf((size.width - 2 * rim) / (near.width * a.width), (size.height - rim / 2) / (near.height * a.height)); val w = a.width * s; val h = a.height * s
         // Liegende Übungen etwas unter die Mitte
         val o = IntOffset((size.width / 2 - near.center.x * w).roundToInt(), ((size.height - near.height * h) * .55f - near.top * h).roundToInt()); val z = IntSize(w.roundToInt(), h.roundToInt())
         drawImage(a, dstOffset = o, dstSize = z, alpha = 1 - f)
         if (b != null && f > 0f) drawImage(b, dstOffset = o, dstSize = z, alpha = f, blendMode = BlendMode.Plus)
+        val e = rim / size.width; drawRect(Brush.horizontalGradient(0f to Color.Transparent, e to Color.Black, 1 - e to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(1 - rim / size.height to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
     }
 }
+
+/** Über die ganze Breite des Bildschirms, auch über den Rand der Seite hinaus. */
+@Composable
+internal fun Modifier.wide(): Modifier = fillMaxHeight().requiredWidth(LocalConfiguration.current.screenWidthDp.dp)
 
 /** Standbild für die Kacheln, eng beschnitten. */
 @Composable

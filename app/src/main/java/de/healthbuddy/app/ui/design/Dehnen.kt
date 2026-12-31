@@ -126,7 +126,7 @@ private fun StretchHome(first: Program, d: Dash, acts: Acts) {
         bottom = { MainButton(goLabel, goIcon, go) },
     ) {
         if (wheel == null) Chips(spokes, setOf(at), { if (it.after) "Nach Sport" else it.label }) { at = it }
-        if (at.after) Chips(Program.AFTERS.drop(1) + Program.AFTER, setOf(at), { if (it == Program.AFTER) "Anderer Sport" else it.label }) { at = it }
+        if (at.after) Chips(Program.AFTERS.drop(1) + Program.AFTER, setOf(at), { if (it == Program.AFTER) "Andere" else it.label }) { at = it }
         if (moves.isEmpty()) MindCard(Icons.Rounded.Edit, "Noch leer", look.card(at.color), onClick = go) { T("Such dir deine Übungen aus", 24, weight = FontWeight.Bold); T("Die Reihenfolge und die Zeiten macht die App.", 15.5, weight = FontWeight.Medium) }
         else Row(Modifier.fillMaxWidth().tile(look.s.accent, 26, "Starten", go).padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { T("${count(moves.size)}, ${s.minutes(at)} min", 26, look.s.onAccent, FontWeight.Bold, lines = 1); T(moves.place(), 15.5, look.s.onAccent, FontWeight.Medium, lines = 1) }
@@ -209,7 +209,7 @@ internal fun StretchRun(p: Program, d: Dash, acts: Acts, startAt: Long = 0L, run
                 }
             }
             T(cue.count, 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(horizontal = 6.dp))
-        }, middle = { Figure(step.move, Shot.of(step, ms), Modifier.fillMaxSize()) }) {
+        }, middle = { Figure(step.move, Shot.of(step, ms), Modifier.wide()) }) {
             // Immer gleich hoch, sonst springt die Größe der Figur
             Column(Modifier.fillMaxWidth().height(98.tall()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 val ready = on && step.kind == StepKind.READY; val text = Modifier.fillMaxWidth().padding(horizontal = 10.dp)

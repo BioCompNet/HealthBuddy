@@ -335,7 +335,7 @@ private fun SetPage(run: GymRun, l: Lift, redo: SetDone?, d: Dash, acts: Acts, o
                 }
             }
             g.raise(l, p)?.takeIf { it != kg && run.done(l) == 0 }?.let { more -> TileButton("Letztes Mal ging es leicht: ${kgText(more)} kg", Icons.AutoMirrored.Rounded.TrendingUp, look.card(Sun), look.s.ink, Modifier.fillMaxWidth()) { kg = more } }
-        }, middle = { Moving(l, Modifier.fillMaxSize()) }) {
+        }, middle = { Moving(l, Modifier.wide()) }) {
             val last = best(g.before(l, p.circuit)); val before = last?.let { "letztes Mal ${it.short()}" }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
