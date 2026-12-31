@@ -138,7 +138,7 @@ private fun GymHome(first: GymPlan, d: Dash, acts: Acts) {
     var at by rememberSaveable { mutableIntStateOf(first.ordinal) }
     val stretch = at >= plans.size; val p = plans[at.coerceAtMost(plans.lastIndex)]; val lifts = g.lifts(p); val run = g.run
     val empty = !stretch && p != GymPlan.FREE && lifts.isEmpty()
-    val go = { acts.open(if (stretch) "stretch:${Program.AFTER.name}" else if (empty) "gymedit:${p.name}" else "gymrun:${p.name}") }
+    val go = { acts.open(if (stretch) "stretch:${Program.GYM.name}" else if (empty) "gymedit:${p.name}" else "gymrun:${p.name}") }
     val label = if (empty) "Übungen wählen" else if (run != null && !stretch) "Weiter trainieren" else "Starten"
     val icon = if (empty) Icons.Rounded.Add else Icons.Rounded.PlayArrow
     fun hint(x: GymPlan) = when { x == GymPlan.FREE -> "ohne Plan"; run?.plan == x -> "läuft"; g.lifts(x).isEmpty() -> "leer"; x == g.suggest() -> "heute"; else -> g.lastOf(x)?.date?.let { if (it > d.today.minusDays(7)) "zuletzt ${it.short}" else "am ${it.dayOfMonth}.${it.monthValue}." }.orEmpty() }
@@ -150,7 +150,7 @@ private fun GymHome(first: GymPlan, d: Dash, acts: Acts) {
     ) {
         if (wheel == null) Chips(plans, setOf(p), { it.label }) { at = it.ordinal }
         if (run != null) Running(run, acts)
-        if (stretch) Start("Nach dem Sport, ${d.stretch.minutes(Program.AFTER)} min", "Beine, Hüfte und Schultern", "Starten", go)
+        if (stretch) Start("Nach dem Gym, ${d.stretch.minutes(Program.GYM)} min", "Brust, Schultern, Beine und Gesäß", "Starten", go)
         else if (empty) MindCard(Icons.Rounded.Edit, "Noch leer", look.card(p.color), onClick = go) { T("Stell dir deinen Plan zusammen", 24, weight = FontWeight.Bold); T("Übungen antippen, Reihenfolge ändern, fertig.", 15.5, weight = FontWeight.Medium) }
         else if (run == null) Start(p.title, if (p == GymPlan.FREE) "Du wählst jede Übung selbst" else "${count(lifts.size)}, etwa ${g.minutes(p)} min", "Starten", go)
         if (!stretch && lifts.isNotEmpty()) MindCard(p.icon, if (g.lastOf(p) == null) "Übungen" else "Übungen, Gewicht vom letzten Mal") {
@@ -472,9 +472,9 @@ internal fun GymDone(s: GymSession, d: Dash, acts: Acts) {
             r.best.take(4).forEach { (l, was, is_) -> Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) { T(l.title, 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.weight(1f)); T("${kgText(is_)} kg", 19, weight = FontWeight.Bold, lines = 1); T("vorher ${kgText(was)}", 14.5, weight = FontWeight.Medium, lines = 1, modifier = Modifier.padding(start = 8.dp)) } }
         }
         MindCard(Icons.Rounded.FitnessCenter, "Kraft diese Woche") { T("${d.strengthDone} von ${d.strengthGoal}" + if (d.strengthDone >= d.strengthGoal) ", Ziel erreicht" else "", 24, weight = FontWeight.Bold, lines = 1) }
-        val go = { acts.open("stretch:${Program.AFTER.name}") }
+        val go = { acts.open("stretch:${Program.GYM.name}") }
         Row(Modifier.fillMaxWidth().tile(look.card(Rose), 26, "Dehnen", go).padding(start = 15.dp, end = 14.dp, top = 11.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.SelfImprovement, 19, modifier = Modifier.padding(end = 6.dp)); T("Zum Runterkommen", 15, lines = 1) }; T("Dehnen, ${d.stretch.minutes(Program.AFTER)} min", 25, weight = FontWeight.Bold, lines = 1) }
+            Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) { Ic(Icons.Rounded.SelfImprovement, 19, modifier = Modifier.padding(end = 6.dp)); T("Zum Runterkommen", 15, lines = 1) }; T("Dehnen, ${d.stretch.minutes(Program.GYM)} min", 25, weight = FontWeight.Bold, lines = 1) }
             Box(Modifier.size(50.dp).clip(CircleShape).background(look.s.accent), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.PlayArrow, 30, look.s.onAccent) }
         }
     }

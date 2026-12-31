@@ -59,7 +59,10 @@ class StretchTest {
         assertEquals(Program.AFTER, Program.suggest(day.atTime(20, 0), day.atTime(18, 30)))
         assertEquals(Program.EVENING, Program.suggest(day.atTime(22, 0), day.atTime(18, 30)))
         assertEquals(Program.MORNING, Program.suggest(day.atTime(7, 0), null))
-        assertEquals(Program.BACK, Program.suggest(day.atTime(14, 0), null))
+        assertEquals(Program.OFFICE, Program.suggest(day.atTime(14, 0), null))
+        assertEquals(Program.BACK, Program.suggest(day.plusDays(2).atTime(14, 0), null))
+        val at = { sport: String -> Program.suggest(day.atTime(20, 0), day.atTime(18, 30), sport) }
+        assertEquals(listOf(Program.GYM, Program.GYM, Program.SWIM, Program.VOLLEY, Program.VOLLEY, Program.AFTER), listOf("Gym", "Krafttraining", "Schwimmen", "Volleyball", "Beachvolleyball", "Laufen").map(at))
     }
 
     @Test fun merken_und_sichern() {

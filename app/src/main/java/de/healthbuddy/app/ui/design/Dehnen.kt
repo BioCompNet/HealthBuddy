@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
@@ -24,16 +25,19 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChairAlt
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pool
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SportsVolleyball
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,19 +83,19 @@ class StretchActs(
 )
 
 private val StretchTint = Color(0xFFFFF4CF)
-private val Program.icon: ImageVector get() = when (this) { Program.MORNING -> Icons.Rounded.WbSunny; Program.AFTER -> Icons.Rounded.FitnessCenter; Program.EVENING -> Icons.Rounded.Bedtime; Program.BACK -> Icons.Rounded.SelfImprovement; Program.OWN -> Icons.Rounded.Edit }
-private val Program.color: Color get() = when (this) { Program.MORNING -> Sun; Program.AFTER -> Mint; Program.EVENING -> Lavender; Program.BACK -> Sky; Program.OWN -> Rose }
-private val Program.tint: Color get() = when (this) { Program.MORNING -> StretchTint; Program.AFTER -> Area.SPORT.tint; Program.EVENING -> Area.SLEEP.tint; Program.BACK -> Area.COACH.tint; Program.OWN -> Area.BODY.tint }
+private val Program.icon: ImageVector get() = when (this) { Program.MORNING -> Icons.Rounded.WbSunny; Program.AFTER -> Icons.AutoMirrored.Rounded.DirectionsRun; Program.GYM -> Icons.Rounded.FitnessCenter; Program.SWIM -> Icons.Rounded.Pool; Program.VOLLEY -> Icons.Rounded.SportsVolleyball; Program.OFFICE -> Icons.Rounded.ChairAlt; Program.EVENING -> Icons.Rounded.Bedtime; Program.BACK -> Icons.Rounded.SelfImprovement; Program.OWN -> Icons.Rounded.Edit }
+private val Program.color: Color get() = when (this) { Program.MORNING -> Sun; Program.AFTER, Program.GYM, Program.SWIM, Program.VOLLEY -> Mint; Program.OFFICE -> Apricot; Program.EVENING -> Lavender; Program.BACK -> Sky; Program.OWN -> Rose }
+private val Program.tint: Color get() = when (this) { Program.MORNING -> StretchTint; Program.AFTER, Program.GYM, Program.SWIM, Program.VOLLEY -> Area.SPORT.tint; Program.OFFICE -> Area.FOOD.tint; Program.EVENING -> Area.SLEEP.tint; Program.BACK -> Area.COACH.tint; Program.OWN -> Area.BODY.tint }
 
 private fun breathText(s: StretchState, p: Program, m: Move) = "${if (m.sides) "je " else ""}${s.breaths(p, m)} Atemzüge"
 private fun count(n: Int) = if (n == 1) "1 Übung" else "$n Übungen"
-private fun List<Move>.place() = when { isEmpty() -> ""; none { it.floor } -> "Im Stehen, ohne Matte"; all { it.floor } -> "Am Boden, am besten mit Matte"; else -> "Im Stehen und am Boden" }
+private fun List<Move>.place() = when { isEmpty() -> ""; any { it.seat } && none { it.floor } -> "Am Stuhl, ohne Matte"; none { it.floor } -> "Im Stehen, ohne Matte"; all { it.floor } -> "Am Boden, am besten mit Matte"; else -> "Im Stehen und am Boden" }
 
 /** Letztes Training von heute, das kein Dehnen war. */
 private fun Dash.trained() = sportOn(today).filter { it.type != "Dehnen" }.maxByOrNull { it.start.plusMinutes(it.minutes.toLong()) }
-internal fun Dash.stretchNow(): Program = Program.suggest(today.atTime(now), trained()?.let { it.start.plusMinutes(it.minutes.toLong()) })
+internal fun Dash.stretchNow(): Program = trained().let { t -> Program.suggest(today.atTime(now), t?.let { it.start.plusMinutes(it.minutes.toLong()) }, t?.type) }
 /** Über dem Vorschlag: „Nach Volleyball“ oder der Name des Programms. */
-internal fun Dash.stretchWhy(p: Program): String = if (p == Program.AFTER) trained()?.let { "Nach ${it.type}" } ?: p.title else p.title
+internal fun Dash.stretchWhy(p: Program): String = if (p.after) trained()?.takeIf { p == Program.forSport(it.type) }?.let { "Nach ${it.type}" } ?: p.title else p.title
 
 @Composable
 internal fun StretchPage(page: String, d: Dash, acts: Acts) {
@@ -109,15 +113,20 @@ internal fun StretchPage(page: String, d: Dash, acts: Acts) {
 private fun StretchHome(first: Program, d: Dash, acts: Acts) {
     var at by rememberSaveable { mutableStateOf(first) }
     val s = d.stretch; val look = LocalMind.current; val moves = s.moves(at)
+    /** Das passende Programm zum letzten Training, für „Nach Sport“ am Rad. */
+    val after = d.stretchNow().takeIf { it.after } ?: Program.AFTER
     val go = { acts.open(if (moves.isEmpty()) "stretchown" else "stretchrun:${at.name}") }
     val goLabel = if (moves.isEmpty()) "Übungen wählen" else "Starten"; val goIcon = if (moves.isEmpty()) Icons.Rounded.Add else Icons.Rounded.PlayArrow
     val wheel = look.wheel
+    // Am Rad steht „Nach Sport“ einmal, welcher Sport es war, wählt man darunter
+    val spokes = Program.entries.filter { !it.after || it == if (at.after) at else after }
     MindFrame(
         at.title, at.tint, acts.back, place = at, buttons = { if (at == Program.OWN) MindButton(Icons.Rounded.Edit, "Übungen wählen") { acts.open("stretchown") } },
-        wheel = wheel?.let { w -> { bg -> Wheel(Program.entries.map { Spoke(it.label, it.icon, it.color, value = if (s.moves(it).isEmpty()) "" else "${s.minutes(it)} min") }, at.ordinal, { at = Program.entries[it] }, goIcon, goLabel, go, look = w, ground = bg) } },
+        wheel = wheel?.let { w -> { bg -> Wheel(spokes.map { Spoke(if (it.after) "Nach Sport" else it.label, it.icon, it.color, value = if (s.moves(it).isEmpty()) "" else "${s.minutes(it)} min") }, spokes.indexOf(at), { at = spokes[it] }, goIcon, goLabel, go, look = w, ground = bg) } },
         bottom = { MainButton(goLabel, goIcon, go) },
     ) {
-        if (wheel == null) Chips(Program.entries, setOf(at), { it.label }) { at = it }
+        if (wheel == null) Chips(spokes, setOf(at), { if (it.after) "Nach Sport" else it.label }) { at = it }
+        if (at.after) Chips(Program.AFTERS.drop(1) + Program.AFTER, setOf(at), { if (it == Program.AFTER) "Anderer Sport" else it.label }) { at = it }
         if (moves.isEmpty()) MindCard(Icons.Rounded.Edit, "Noch leer", look.card(at.color), onClick = go) { T("Such dir deine Übungen aus", 24, weight = FontWeight.Bold); T("Die Reihenfolge und die Zeiten macht die App.", 15.5, weight = FontWeight.Medium) }
         else Row(Modifier.fillMaxWidth().tile(look.s.accent, 26, "Starten", go).padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { T("${count(moves.size)}, ${s.minutes(at)} min", 26, look.s.onAccent, FontWeight.Bold, lines = 1); T(moves.place(), 15.5, look.s.onAccent, FontWeight.Medium, lines = 1) }
@@ -149,7 +158,7 @@ private fun Remind(d: Dash, acts: Acts) {
 
 @Composable
 private fun StretchOwn(d: Dash, acts: Acts) = MindFrame("Dein Programm", Program.OWN.tint, acts.back, bottom = { MainButton(if (d.stretch.own.isEmpty()) "Fertig" else "Fertig, ${d.stretch.minutes(Program.OWN)} min") { acts.back() } }) {
-    listOf(false to "Im Stehen", true to "Am Boden").forEach { (floor, label) -> MindCard(null, label) { Chips(Move.entries.filter { it.floor == floor }, d.stretch.own.toSet(), { it.title }) { acts.stretch.change(d.stretch.toggle(it)) } } }
+    listOf("Im Stehen" to Move.entries.filter { !it.floor && !it.seat }, "Am Stuhl" to Move.entries.filter { it.seat }, "Am Boden" to Move.entries.filter { it.floor }).forEach { (label, some) -> MindCard(null, label) { Chips(some, d.stretch.own.toSet(), { it.title }) { acts.stretch.change(d.stretch.toggle(it)) } } }
     T("Tippe an, was du machen möchtest.", 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp))
 }
 

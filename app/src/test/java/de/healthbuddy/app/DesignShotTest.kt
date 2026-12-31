@@ -311,9 +311,11 @@ class DesignShotTest {
     @Test fun dehnen() = AppDesign.entries.forEach { design ->
         AppTheme.design = design; val n = design.name.lowercase()
         val d = full.copy(stretch = StretchState(own = listOf(Move.NECK, Move.CAT_COW), days = mapOf(full.today.minusDays(1) to setOf(Program.MORNING))))
-        listOf("stretch:MORNING", "stretch:AFTER", "stretch:OWN", "stretchown", "stretchrun:MORNING").forEach { p -> shot("dehnen_${n}_${p.replace(":", "_")}") { DesignPage(design, p, d, Acts()) } }
+        listOf("stretch:MORNING", "stretch:AFTER", "stretch:GYM", "stretch:SWIM", "stretch:VOLLEY", "stretch:OFFICE", "stretch:OWN", "stretchown", "stretchrun:MORNING").forEach { p -> shot("dehnen_${n}_${p.replace(":", "_")}") { DesignPage(design, p, d, Acts()) } }
         val plan = StretchPlan(d.stretch, Program.MORNING); val side = plan.steps.first { it.move == Move.SIDE && it.breath == 2 }.from
         listOf("ein" to side + 3000, "aus" to side + 7500, "fertig" to plan.total).forEach { (k, ms) -> shot("dehnen_${n}_$k") { MindScope(design) { StretchRun(Program.MORNING, d, Acts(), ms, running = true) } } }
+        // Jede Übung einmal in der Haltung, damit man Größe und Ausschnitt sieht
+        if (design == AppDesign.KACHELRAD) listOf(Program.EVENING, Program.GYM, Program.SWIM, Program.VOLLEY, Program.OFFICE).forEach { p -> val x = StretchPlan(d.stretch, p); x.moves.forEach { m -> shot("dehnen_uebung_${p.name.lowercase()}_${m.name.lowercase()}") { MindScope(design) { StretchRun(p, d, Acts(), x.steps.first { it.move == m && it.breath == 1 }.from + 9500, running = true) } } } }
         if (design != AppDesign.CLASSIC) shot("dehnen_${n}_sport") { DesignPage(design, "sport", d, Acts()) }
         AppTheme.design = AppDesign.CLASSIC
     }
