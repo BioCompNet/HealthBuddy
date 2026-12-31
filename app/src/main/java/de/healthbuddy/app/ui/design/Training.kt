@@ -510,20 +510,21 @@ private fun ColumnScope.Bests(t: Tr) {
 private fun ColumnScope.Data(t: Tr, own: Boolean, onDistance: () -> Unit, onStyle: () -> Unit) {
     val s = t.s; val w = t.w; val swim = s.kind == TrainingKind.SWIM
     @Composable
-    fun line(icon: ImageVector, color: Color, label: String, value: String, there: Boolean, onClick: (() -> Unit)? = null) = Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).tile(Color.Transparent, 10, label, onClick), verticalAlignment = Alignment.CenterVertically) {
+    fun line(icon: ImageVector, color: Color, label: String, value: String, there: Boolean, watch: Boolean = there, onClick: (() -> Unit)? = null) = Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).tile(Color.Transparent, 10, label, onClick), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(if (t.look.s.dark) t.look.s.soft else color.copy(alpha = .35f)), contentAlignment = Alignment.Center) { Ic(icon, 21) }
         T(label, 16, modifier = Modifier.padding(start = 10.dp).weight(1f), lines = 1)
         T(value, 16, if (there) t.ink else t.ink.copy(alpha = .72f), if (there) FontWeight.Bold else FontWeight.Medium, Modifier.padding(horizontal = 7.dp), lines = 1)
-        Ic(if (onClick != null) Icons.Rounded.Edit else if (there) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircle, 21, if (there && onClick == null) t.good else t.ink.copy(alpha = .72f))
+        Ic(if (watch) Icons.Rounded.CheckCircle else if (onClick != null) Icons.Rounded.Edit else Icons.Rounded.RemoveCircle, 21, if (watch) t.good else t.ink.copy(alpha = .72f))
     }
     MindCard(null, "", t.plain) {
         line(Icons.Rounded.Schedule, Mint, "Beginn und Dauer", "${clock(w.start.toLocalTime())}, ${w.minutes} min", true)
         line(Icons.Rounded.Favorite, Rose, "Puls", if (w.hrPerMin.isEmpty()) "nicht da" else "${w.hrPerMin.size} Werte", w.hrPerMin.isNotEmpty())
-        if (s.kind.distance) line(Icons.Rounded.Straighten, Mint, "Strecke", s.now.meters?.let { s.dist(it) + if (s.now.note?.meters != null) ", von dir" else "" } ?: "eintragen", s.now.meters != null, onDistance)
+        if (s.kind.distance) line(Icons.Rounded.Straighten, Mint, "Strecke", s.now.meters?.let { s.dist(it) + if (s.now.note?.meters != null) ", von dir" else "" } ?: "eintragen", s.now.meters != null, s.now.meters != null && s.now.note?.meters == null && !own, onDistance)
         if (!t.d.simple) line(Icons.Rounded.LocalFireDepartment, Apricot, "Kalorien", if (w.kcal == null) "nicht da" else if (w.kcalEstimated) "geschätzt" else if (own) "eingetragen" else "gemessen", w.kcal != null && !w.kcalEstimated)
         if (!swim) line(Icons.Rounded.MonitorHeart, Sky, "Erholung danach", if (w.recoveryDrop1Min == null) "nicht da" else "−${w.recoveryDrop1Min}", w.recoveryDrop1Min != null)
         if (s.kind.distance) line(Icons.Rounded.FormatListNumbered, Sky, if (swim) "Einzelne Bahnen" else "Runden", if (w.laps.isEmpty()) "nicht geschickt" else "${w.laps.size}", w.laps.isNotEmpty())
-        if (swim) { line(Icons.Rounded.Waves, Sky, "Schwimmstil", s.now.style?.label ?: "wählen", s.now.style != null, onStyle); line(Icons.Rounded.Waves, Lavender, "Züge und SWOLF", "nur in Zepp", false) }
+        if (swim) { line(Icons.Rounded.Waves, Sky, "Schwimmstil", s.now.style?.let { it.label + if (s.now.note?.style != null) ", von dir" else "" } ?: "wählen", s.now.style != null, s.now.style != null && s.now.note?.style == null && !own, onStyle); line(Icons.Rounded.Waves, Lavender, "Züge und SWOLF", "nur in Zepp", false) }
+        if (s.kind.distance) T(if (own) "Antippen zum Ändern." else if (swim) "Haken: von der Uhr. Strecke und Stil kannst du antippen und ändern." else "Haken: von der Uhr. Die Strecke kannst du antippen und ändern.", 14.5, t.ink.copy(alpha = .72f), FontWeight.Medium, Modifier.padding(top = 6.dp))
     }
     if (swim) { Say(Icons.Rounded.Info, "Züge und SWOLF", "SWOLF verbindet Züge und Zeit je Bahn. Dafür gibt es in Health Connect kein Feld, deshalb steht es nur in der App der Uhr.", t.plain)
         Say(Icons.Rounded.Favorite, "Puls im Wasser", "Unter Wasser misst das Handgelenk oft ungenau. Deinen Fortschritt berechnet die App deshalb aus Tempo und Strecke.", t.card(Color(0xFFFFD3E5))) }
