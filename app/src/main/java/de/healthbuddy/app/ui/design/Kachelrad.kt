@@ -256,7 +256,7 @@ private fun KrFood(d: Dash, acts: Acts, instead: Boolean) {
     val i = sel.coerceIn(0, items.size - 1); val a = remember(items[i]) { Amounts(items[i].food) }; val m = rememberMeasures(d, i, a)
     val save = { if (planned != null) acts.plan(d.plan.remove(planned.id)); acts.saveBasket() }
     RadFrame(Area.FOOD.tint, "menge", below = FOOD_DIAL.height, head = {
-        Big(HealthConnectManager.mealName(d.basket.meal), 29, weight = FontWeight.Bold, modifier = Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails), tight = -0.02)
+        MealTitle(d, HealthConnectManager.mealName(d.basket.meal), 29, Ink, Ink.copy(alpha = .75f), Modifier.weight(1f).tile(Color.Transparent, 10, "Mahlzeit und Uhrzeit ändern", acts.basketDetails))
         HeadPill(Icons.Rounded.Check, "Eintragen", dark = true, onClick = save); HeadButton(Icons.Rounded.Close, "Schließen", acts.back)
     }, wheel = { Dial(a.count, a.step, i, { n -> acts.basket(d.basket.replace(i, a.with(n))) }, save, FOOD_DIAL) }) {
         if (d.forDay != d.today) EntryDayRow(RAD_SKIN, d, acts)
@@ -286,7 +286,7 @@ private fun KrPick(d: Dash, acts: Acts, planned: PlanItem?, onDone: () -> Unit, 
     val run = { n: Int -> when (n) { 0 -> { focus.requestFocus(); Unit }; 1 -> acts.camera(); 2 -> acts.speak(); 3 -> acts.scan(); else -> acts.recipes() } }
     val pick = { t: FoodTemplate -> acts.basket(d.basket.add(listOf(BasketItem(t)), d.meal)); q = ""; keys.clearFocus(); onDone() }
     val send = { if (q.isNotBlank()) { acts.search(q); q = ""; keys.clearFocus(); onDone() } }
-    RadFrame(Area.FOOD.tint, "wahl", head = { HeadTitle(if (planned != null) "Doch anders" else HealthConnectManager.mealName(d.meal)); HeadButton(Icons.Rounded.Close, "Schließen", onClose) }, wheel = if (q.isNotBlank()) null else ({ bg ->
+    RadFrame(Area.FOOD.tint, "wahl", head = { MealTitle(d, if (planned != null) "Doch anders" else HealthConnectManager.mealName(d.meal), 29, Ink, Ink.copy(alpha = .75f), Modifier.weight(1f)); HeadButton(Icons.Rounded.Close, "Schließen", onClose) }, wheel = if (q.isNotBlank()) null else ({ bg ->
         Wheel(WAYS, way, { way = it }, WAYS[way].icon, WAYS[way].label, { run(way) }, onTap = { way = it; run(it) }, look = RAD_WHEEL, ground = bg)
     })) {
         val food = planned?.food

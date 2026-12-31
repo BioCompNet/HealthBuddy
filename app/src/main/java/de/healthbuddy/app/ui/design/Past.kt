@@ -164,8 +164,9 @@ private fun Head(s: Skin, title: String, onBack: () -> Unit) = Row(Modifier.fill
 private fun Sign(s: Skin, icon: ImageVector, color: Color, size: Int = 40) = Box(Modifier.size(size.dp).clip(RoundedCornerShape((size * .36f).dp)).background(s.box(color)), contentAlignment = Alignment.Center) { Ic(icon, size * .58f, s.sign(color)) }
 
 @Composable
-private fun Title(s: Skin, text: String, more: String? = null, onMore: () -> Unit = {}) = Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Title(s: Skin, text: String, more: String? = null, note: String = "", onMore: () -> Unit = {}) = Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     T(text, 17.5, weight = FontWeight.Bold, modifier = Modifier.weight(1f), lines = 1)
+    if (note.isNotEmpty()) T(note, 14.5, s.ink, FontWeight.Medium, lines = 1)
     if (more != null) T("$more ›", 15.5, if (s.dark) s.accent else s.ink, modifier = Modifier.tile(Color.Transparent, 12, more, onMore).padding(horizontal = 6.dp, vertical = 7.dp), lines = 1)
 }
 
@@ -243,7 +244,7 @@ private fun NightRow(s: Skin, d: Dash, n: SleepNight, onClick: () -> Unit) = Row
 
 // ---------- Überblick ----------
 
-internal class Glance(val icon: ImageVector, val label: String, val value: String, val sub: String, val color: (Skin) -> Color, val bars: List<Double> = emptyList(), val zoom: Boolean = false, val onClick: () -> Unit)
+internal class Glance(val icon: ImageVector, val label: String, val value: String, val sub: String, val color: (Skin) -> Color, val bars: List<Double> = emptyList(), val zoom: Boolean = false, val steps: Long? = null, val onClick: () -> Unit)
 
 /** Alle Themen mit dem Wert von heute und den letzten sieben Tagen. [go]: Seite des Designs öffnen. */
 internal fun glance(d: Dash, acts: Acts, go: (String) -> Unit = acts.open): List<Glance> = buildList {
@@ -252,7 +253,7 @@ internal fun glance(d: Dash, acts: Acts, go: (String) -> Unit = acts.open): List
     add(Glance(Icons.Rounded.Bedtime, "Schlaf", d.sleepMin?.let { "${hm(it.toInt())} h" } ?: "–", d.sleepVs?.first?.substringBefore(" deinem")?.replace("unter", "weniger")?.replace("über", "mehr") ?: if (d.sleepMin != null) "letzte Nacht" else if (d.nights.isEmpty()) "keine Nacht da" else "heute offen", { it.sleep }, nights) { go("sleep") })
     val min = d.minutesOn(d.today)
     val name = d.sportOn(d.today).maxByOrNull { it.minutes }?.type
-    add(Glance(name?.let { workoutIcon(it) } ?: Icons.AutoMirrored.Rounded.DirectionsRun, "Sport", if (min > 0) "$min min" else "${n0(d.sportWeek().sum())} min", if (min > 0) name ?: "heute" else "in 7 Tagen", { it.sport }, d.sportWeek()) { go("sport") })
+    add(Glance(name?.let { workoutIcon(it) } ?: Icons.AutoMirrored.Rounded.DirectionsRun, "Sport", if (min > 0) "$min min" else "${n0(d.sportWeek().sum())} min", if (min > 0) name ?: "heute" else "in 7 Tagen", { it.sport }, d.sportWeek(), steps = d.steps) { go("sport") })
     add(Glance(Icons.Rounded.EggAlt, "Eiweiß", if (d.simple) (if (d.proteinShare >= .95f) "genug" else "noch offen") else "${n0(d.protein)} g", if (d.simple) "für heute" else "von ${d.proteinGoal} g", { it.protein }, if (d.simple) emptyList() else week.map { d.proteinOn(it) }) { acts.classic("protein") })
     add(Glance(Icons.Rounded.MonitorWeight, "Gewicht", d.kg?.let { "${n1(it)} kg" } ?: "–", d.remaining?.let { "noch ${kgText(it)} kg" } ?: if (d.kg == null) "eintragen" else "zuletzt", { it.weight }, d.weights.takeLast(7).map { it.second }, true) { go("weight") })
     add(Glance(Icons.Rounded.Mood, "Stimmung", d.moodToday.ifEmpty { "–" }, d.moodSub, { Teal }, d.last7.takeLast(5).map { d.mind.on(it).mood?.toDouble() ?: 0.0 }) { go("mood") })
@@ -278,7 +279,10 @@ internal fun GlanceGrid(s: Skin, list: List<Glance>, cols: Int = 2) = Column(ver
                         if (g.bars.any { it > 0 } && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) Mini(s, g.bars, g.zoom)
                     }
                     Big(g.value, 21, weight = FontWeight.Bold, tight = -0.03)
-                    T(g.sub, 13, s.mute, FontWeight.Medium, lines = 1, line = 16)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        T(g.sub, 13, s.mute, FontWeight.Medium, lines = 1, line = 16, modifier = Modifier.weight(1f))
+                        g.steps?.let { StepsMark(it, s.ink, 13) }
+                    }
                 }
             }
         }
@@ -361,6 +365,9 @@ internal fun MoreWays(s: Skin, d: Dash, acts: Acts) {
 private class Slot(val type: Int, val label: String, val share: Double)
 private val SLOTS = listOf(Slot(MealType.MEAL_TYPE_BREAKFAST, "Frühstück", .25), Slot(MealType.MEAL_TYPE_LUNCH, "Mittag", .35), Slot(MealType.MEAL_TYPE_DINNER, "Abendessen", .30), Slot(MealType.MEAL_TYPE_SNACK, "Snacks", .10))
 
+/** Anteil einer Mahlzeit am Tagesziel. */
+internal fun mealShare(type: Int) = SLOTS.firstOrNull { it.type == type }?.share ?: .10
+
 /** Ein Tag im Einzelnen: Werte, Sport, Nacht und jede Mahlzeit zum Ändern und Löschen. [foodFirst]: die Mahlzeiten stehen oben. */
 @Composable
 internal fun DayBody(s: Skin, d: Dash, acts: Acts, day: LocalDate, foodFirst: Boolean = false, onWeight: () -> Unit = { acts.open("weight") }) {
@@ -409,7 +416,7 @@ internal fun DayMeals(s: Skin, d: Dash, acts: Acts, day: LocalDate) {
     LaunchedEffect(day, d.writes) { if (day != d.today) acts.needDay(day) }
     val foods = d.foodsOn(day)
     Column {
-        Title(s, "Mahlzeiten")
+        Title(s, "Mahlzeiten", note = d.eatenOf(day))
         if (foods == null) Card(s) { T(if (d.eatenOn(day) < 1) "An diesem Tag ist nichts eingetragen." else "Wird geladen …", 15.5, s.mute, FontWeight.Medium) }
         else if (foods.isEmpty() && day != d.today) Card(s) { T("An diesem Tag ist nichts eingetragen.", 15.5, s.mute, FontWeight.Medium) }
         else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SLOTS.forEach { Meal(s, d, acts, day, it, foods) } }

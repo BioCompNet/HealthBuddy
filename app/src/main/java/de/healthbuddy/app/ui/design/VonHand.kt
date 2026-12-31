@@ -203,11 +203,11 @@ internal fun HandPage(h: HandDraft, d: Dash, acts: Acts) {
     val pad = @Composable { HandPad(lookOf(s, x), h, set, finish) }
     if (x == AppDesign.KACHELRAD || x == AppDesign.DREHRAD) RadFrame(
         Area.FOOD.tint, if (h.naming) "name" else "werte", below = PAD,
-        head = { HeadTitle(title); HeadButton(Icons.Rounded.Close, "Schließen", leave) }, wheel = if (h.naming) null else ({ pad() }),
+        head = { MealTitle(d, title, 29, s.ink, s.mute, Modifier.weight(1f)); HeadButton(Icons.Rounded.Close, "Schließen", leave) }, wheel = if (h.naming) null else ({ pad() }),
     ) { body() }
     else Page(s.bg, pad = s.pad, gap = 10, bottom = if (h.naming) null else pad) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T(title, 25, weight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 6.dp), lines = 1)
+            MealTitle(d, title, 25, s.ink, s.mute, Modifier.weight(1f).padding(start = 6.dp))
             IconBox(Icons.Rounded.Close, "Schließen", 44, 22, s.card, s.ink, 24, onClick = leave)
         }
         body()

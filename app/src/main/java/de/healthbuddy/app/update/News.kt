@@ -23,6 +23,8 @@ object Changelog {
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("kcal-immer", dec(31), "🔥", "Gegessen von deinem Ziel, überall", "Jede Kachel mit Mahlzeiten zeigt jetzt „1.240 von 2.240 kcal“ für den Tag, dazu bei Früh, Mittag, Abend und Snacks den Anteil. Dieselbe Zeile steht über der Mahlzeitenliste und beim Eintragen, an vergangenen Tagen mit deren Werten."),
+        NewsItem("schritte-sport", dec(31), "👟", "Schritte auf der Sportkachel", "Auf der Sportkachel stehen immer auch deine Schritte von heute, in jeder Größe und auch an Tagen ohne Training."),
         NewsItem("hand-am-rad", dec(31), "✍️", "Von Hand eintragen ohne Fenster", "Du tippst Kalorien und Nährwerte jetzt direkt auf der Essensseite, auf großen Ziffern an der Stelle des Rads. Danach erscheint dort das Rad für die Menge. In „Bausteine“ und „Cockpit“ sieht es passend dazu aus."),
         NewsItem("menge-einmal", dec(31), "🎯", "Menge nur noch einmal wählen", "Von Hand gibst du nur noch die Werte ein, die Menge stellst du danach am Rad, mit Plus und Minus oder als Zahl ein. Bekannte Lebensmittel und Gerichte führen direkt dorthin. „Gesamte Menge“ wird gleich eingetragen."),
         NewsItem("grosse-schrift", dec(30), "🔠", "Große Schrift ohne abgeschnittene Texte", "Bei großer Systemschrift werden Texte jetzt passend kleiner oder brechen um, statt mit „…“ zu enden. Das gilt für Kacheln, Listen, Knöpfe, Einstellungen und das Widget."),
