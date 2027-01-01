@@ -85,7 +85,11 @@ data class CookAmount(val count: Double = 1.0, val inGrams: Boolean = false) {
     }
 
     /** So heißt der Eintrag; die App liest die Menge daraus später wieder ab. */
-    internal fun label(name: String): String = if (inGrams) "$name, ${Math.round(count)} g" else AmountEdit.label(name, count, AmountEdit.PORTION)
+    internal fun label(name: String): String = when {
+        inGrams -> "$name, ${Math.round(count)} g"
+        count == 0.5 -> "$name, ½ Portion"
+        else -> AmountEdit.label(name, count, AmountEdit.PORTION)
+    }
 
     /** Zwischen Portionen und Gramm wechseln, ohne dass sich die Menge spürbar ändert. */
     fun switched(m: CookMeal): CookAmount {
