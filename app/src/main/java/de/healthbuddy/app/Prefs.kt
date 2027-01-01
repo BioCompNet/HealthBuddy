@@ -273,6 +273,10 @@ class Prefs(context: Context) {
     var wheelBoards: String
         get() = sp.getString("wheel_boards", "") ?: ""
         set(value) = sp.edit().putString("wheel_boards", value).apply()
+    /** Sterne auf der Seite „Starten“, mit Komma getrennt (ui/design/Starten). */
+    var startStars: String
+        get() = sp.getString("start_stars", "") ?: ""
+        set(value) = sp.edit().putString("start_stars", value).apply()
     /** Wochenplan mit Essen, Sport, Schlafzeiten und Einkaufsliste (plan/WeekPlan). */
     var weekPlanJson: String
         get() = sp.getString("week_plan", "") ?: ""

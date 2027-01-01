@@ -222,7 +222,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
                 bars = if (t.w * t.h > 1) emptyList() else week, big = big, onClick = open, labelEnd = if (flat || old) steps else null, subEnd = if (flat || old) null else steps, sideW = if (large) 118 else 190,
                 side = if (flat) { { WeekBars(week, d.last7.map { it.short }, onTile(c, Mint)) } } else if (large) { { T("${n0(week.sum())} min\nin 7 Tagen", 14.5, weight = FontWeight.Bold, align = TextAlign.End, lines = 2, line = 18, modifier = Modifier.fillMaxWidth()) } } else null,
             ) {
-                if (tall && !wide) Column(Modifier.weight(1f).fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.SpaceEvenly) { if (facts.isEmpty()) T("Tippe aufs Plus in der Mitte, wenn du etwas gemacht hast.", 14.5, weight = FontWeight.Medium, lines = 4) else facts.take(3).forEach { (a, b) -> Row2(a, b) } }
+                if (tall && !wide) Column(Modifier.weight(1f).fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.SpaceEvenly) { if (facts.isEmpty()) T("Ohne Uhr trainiert? Trag es unter „Training starten“ nach.", 14.5, weight = FontWeight.Medium, lines = 4) else facts.take(3).forEach { (a, b) -> Row2(a, b) } }
                 if (large) Row(Modifier.weight(1f).padding(top = 6.dp)) { Column(Modifier.weight(1.15f)) { WeekBars(week, d.last7.map { it.short }, onTile(c, Mint)) }; Column(Modifier.weight(1f).fillMaxHeight().padding(start = 18.dp), verticalArrangement = Arrangement.SpaceEvenly) { Goals(d) } }
             }
         }
@@ -257,6 +257,7 @@ internal fun BrickBody(t: Tile<Brick>, at: Area, d: Dash, acts: Acts, c: Color =
             }
         }
         Brick.RUN, Brick.SWIM -> TrainerTile(k == Brick.RUN, wide, tall, d, acts, c)
+        Brick.NOW -> NowTile(wide, tall, d, acts, c)
         Brick.NEXT -> { val all = (0L..6L).mapNotNull { openSport(d, d.today.plusDays(it)) }; val p = all.firstOrNull()
             fun day(x: PlanItem) = dayName(x.date, d.today).let { n -> if (n == "Heute" || n == "Morgen") n else x.date.short }
             Kachel(c, p?.let { sportIcon(it.sport) } ?: ic, k.label, p?.let { "${day(it)} ${clock(it.at)}" } ?: "offen", p?.let { "${sportName(it.sport)}, ${it.minutes} min" } ?: "Sport einplanen", big = 27, onClick = { acts.open("plansport") },

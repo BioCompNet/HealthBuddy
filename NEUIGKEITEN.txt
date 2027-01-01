@@ -1,13 +1,6 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-EGYM vom Bildschirmfoto einlesen und Maximalkraft über Monate
-📲 EGYM: Bildschirmfoto teilen, Gewichte prüfen, fertig. Dazu deine Maximalkraft über die Monate
-🏋️ Gym: Sätze und Gewicht am Rad eintragen, mit Pausenuhr und Figur, auch für den EGYM-Zirkel
-🙆 Dehnen mit großer Figur, neu fürs Büro und nach Gym, Schwimmen und Volleyball
-🎽 Lauftrainer mit Stimme und Vibration, Schwimmtrainer mit Merkzettel und Technikübungen, ein Plan für beide
-🏊 Training antippen: Vergleich, Fortschritt, Bestwerte und ein Vorschlag für das nächste Mal
-🔥 „1.240 von 2.240 kcal“ auf jeder Kachel mit Mahlzeiten und beim Eintragen
-👟 Schritte von heute klein auf der Sportkachel
-✍️ Werte auf großen Ziffern tippen, dann am Rad die Menge drehen, ohne Extra-Fenster
-🎯 Von Hand nur die Werte eingeben, die Menge danach am Rad einstellen
+Ein Startknopf für alle Trainings, aufgeräumte Sportseite
+▶️ Sport: Der Knopf in der Mitte öffnet alle Trainings, am Rad wählst du die Sportart
+⚡ Sportseite aufgeräumt: oben steht, was gerade passt

@@ -403,7 +403,7 @@ private fun BsSleep(d: Dash, acts: Acts) {
 // ---------- Sport ----------
 
 @Composable
-private fun BsSport(d: Dash, acts: Acts) = Page(Bg, pad = 12, gap = 10, bottom = { Main("Training eintragen") { acts.addSport(null, null) } }) {
+private fun BsSport(d: Dash, acts: Acts) = Page(Bg, pad = 12, gap = 10, bottom = { Main("Training starten") { acts.open("start") } }) {
     val w = d.lastTraining; val wk = d.sportWeek()
     Hd("Sport", acts.back)
     C(Green, label = "Training im Einzelnen", onClick = w?.let { { acts.session(it) } }) {
@@ -423,9 +423,7 @@ private fun BsSport(d: Dash, acts: Acts) = Page(Bg, pad = 12, gap = 10, bottom =
         Bars(wk, d.last7.map { it.short }, 78, Ink.copy(alpha = .19f), Ink, 6, radius = 12, top = wk.map { if (it > 0) n0(it) else "" }, labelSize = 15)
     }
     d.nextSport()?.let { C(Color.White) { G(Icons.Rounded.Event, it) } }
-    GymStrip(TILE_SKIN, d, acts)
-    TrainerStrips(TILE_SKIN, d, acts)
-    StretchStrip(TILE_SKIN, d, acts)
+    NowStrip(TILE_SKIN, d, acts)
     RecentSport(TILE_SKIN, d, acts, skipLast = true)
     T("Schnell eintragen", 17, modifier = Modifier.padding(start = 6.dp))
     RowOf(8) { d.recentSports.take(4).forEachIndexed { i, s ->

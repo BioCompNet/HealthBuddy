@@ -66,7 +66,7 @@ private fun de1(v: Double) = "%.1f".format(Locale.GERMAN, v)
 /** Ganze Sportseite: Fitness-Kopf, Wochenziel, Pulszonen, Trainingslast, Ruhepuls, Fortschritt, Einheiten, Tipps. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun SportContent(r: SportReport, onBack: () -> Unit = {}, part: Int = 0, onStretch: (() -> Unit)? = null, onGym: (() -> Unit)? = null, onTrainer: ((String) -> Unit)? = null) {
+fun SportContent(r: SportReport, onBack: () -> Unit = {}, part: Int = 0, onStart: (() -> Unit)? = null) {
     // part 1–4 nur für Vorschaubilder (lange Seite in Stücken), 0 = alles
     fun show(p: Int) = part == 0 || part == p
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -75,15 +75,8 @@ fun SportContent(r: SportReport, onBack: () -> Unit = {}, part: Int = 0, onStret
     Column(Modifier.fillMaxWidth().background(SportColors.Page)) {
         if (show(1)) SportHeader(r, onBack, onResting = { scope.launch { toResting.bringIntoView() } }, onWeek = { scope.launch { toWeek.bringIntoView() } })
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (show(1) && onTrainer != null) listOf(Triple("run", "🎽", "Lauftrainer" to "Vom Gehen zum Laufen, mit Stimme und Vibration"), Triple("swim", "🏊", "Schwimmtrainer" to "Fertige Einheiten, Merkzettel und Technik")).forEach { (page, sign, text) ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).clickable(onClickLabel = "${text.first} öffnen") { onTrainer(page) }.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(sign, fontSize = sp(26f)); Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(text.first, fontWeight = FontWeight.Bold, fontSize = sp(17f), color = SportColors.Ink); Text(text.second, fontSize = sp(13f), color = SportColors.Soft) }
-                }
-            }
-            if (show(1)) listOfNotNull(onGym?.let { Triple("🏋️", "Gym" to "Sätze und Gewicht mitzählen, auch am EGYM-Zirkel", it) }, onStretch?.let { Triple("🙆", "Dehnen" to "Geführt mit Atmung, morgens oder nach dem Sport", it) }).forEach { (icon, text, go) ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).clickable(onClickLabel = "${text.first} öffnen", onClick = go).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(icon, fontSize = sp(26f)); Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(text.first, fontWeight = FontWeight.Bold, fontSize = sp(17f), color = SportColors.Ink); Text(text.second, fontSize = sp(13f), color = SportColors.Soft) }
-                }
+            if (show(1) && onStart != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).clickable(onClickLabel = "Training starten", onClick = onStart).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("▶️", fontSize = sp(26f)); Column(Modifier.weight(1f).padding(start = 12.dp)) { Text("Training starten", fontWeight = FontWeight.Bold, fontSize = sp(17f), color = SportColors.Ink); Text("Dehnen, Laufen, Schwimmen und Gym zum Mitmachen", fontSize = sp(13f), color = SportColors.Soft) }
             }
             if (show(1)) { r.fitness?.let { FitnessCard(it) }; Box(Modifier.bringIntoViewRequester(toWeek)) { WeekGoalCard(r) } }
             if (show(2)) { ZonesCard(r); LoadCard(r) }

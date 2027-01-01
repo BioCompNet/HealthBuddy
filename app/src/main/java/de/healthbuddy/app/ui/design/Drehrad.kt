@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -164,9 +165,9 @@ private fun DrHome(page: String, d: Dash, acts: Acts) {
     val items = topics(d)
     if (topic > items.lastIndex) topic = MOOD
     // Beim Coach und beim Schlaf bleibt die Mitte das Plus fürs Essen
-    val plus = { when (topic) { SPORT -> acts.addSport(null, null); WEIGHT -> acts.open("measure"); MOOD -> acts.open("moodadd"); CYCLE -> acts.open("cycleadd"); else -> acts.eat(HealthConnectManager.guessMealType()) } }
+    val plus = { when (topic) { SPORT -> acts.open("start"); WEIGHT -> acts.open("measure"); MOOD -> acts.open("moodadd"); CYCLE -> acts.open("cycleadd"); else -> acts.eat(HealthConnectManager.guessMealType()) } }
     Frame(items[topic].tint, wheel = {
-        Wheel(items, topic, { topic = it }, if (topic == WEIGHT) Icons.Rounded.Straighten else Icons.Rounded.Add, when (topic) { SPORT -> "Training eintragen"; WEIGHT -> "Messen"; MOOD -> "Stimmung eintragen"; CYCLE -> "Zyklus eintragen"; else -> "Essen eintragen" }, plus, onLong = { acts.open(daysOf(AREAS[it], d.today)) })
+        Wheel(items, topic, { topic = it }, when (topic) { WEIGHT -> Icons.Rounded.Straighten; SPORT -> Icons.Rounded.PlayArrow; else -> Icons.Rounded.Add }, when (topic) { SPORT -> "Training starten"; WEIGHT -> "Messen"; MOOD -> "Stimmung eintragen"; CYCLE -> "Zyklus eintragen"; else -> "Essen eintragen" }, plus, onLong = { acts.open(daysOf(AREAS[it], d.today)) })
     }) {
         NoticeStrip(d, Color.White.copy(alpha = .75f), Ink, 22)
         when (topic) {
@@ -247,9 +248,7 @@ private fun DrSport(d: Dash, acts: Acts) {
     Bars(wk, d.last7.map { it.short }, 118, Color(0xFFE0A400), Ink, 6, radius = 12, top = wk.map { if (it > 0) n0(it) else "" }, labelSize = 16) { acts.classic("sport") }
     Facts(KV("${n0(wk.sum())} min", "in 7 Tagen") { acts.classic("sport") }, KV("${d.strengthWeek()} ×", "Kraft") { acts.classic("sport") }, KV(n0(d.steps.toDouble()), "Schritte", acts.stepsInfo))
     d.nextSport()?.let { T(it, 17) }
-    GymStrip(WHEEL_SKIN, d, acts)
-    TrainerStrips(WHEEL_SKIN, d, acts)
-    StretchStrip(WHEEL_SKIN, d, acts)
+    NowStrip(WHEEL_SKIN, d, acts)
     RecentSport(WHEEL_SKIN, d, acts, skipLast = true)
 }
 
