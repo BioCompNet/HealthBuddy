@@ -25,6 +25,8 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
+import de.healthbuddy.app.food.Extras
+import de.healthbuddy.app.food.Macro
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -82,6 +84,8 @@ data class FoodEntry(
     val fatG: Double = 0.0,
     /** Davon Zucker (Teil der Kohlenhydrate). */
     val sugarG: Double = 0.0,
+    /** Nur bei Einträgen aus dem Kochbuch. */
+    val extra: de.healthbuddy.app.food.Extras? = null,
 )
 
 data class WorkoutEntry(
@@ -337,6 +341,7 @@ class HealthConnectManager(private val context: Context) {
                     carbsG = it.totalCarbohydrate?.inGrams ?: 0.0,
                     fatG = it.totalFat?.inGrams ?: 0.0,
                     sugarG = it.sugar?.inGrams ?: 0.0,
+                    extra = extraOf(it),
                 )
             }
             .sortedBy { it.time }
@@ -569,29 +574,49 @@ class HealthConnectManager(private val context: Context) {
         mealType: Int = guessMealType(),
         time: Instant = Instant.now(),
         sugarG: Double? = null,
-    ) = addFoods(listOf(FoodEntry("", name, kcal, time, mealType, true, proteinG ?: 0.0, carbsG ?: 0.0, fatG ?: 0.0, sugarG ?: 0.0)))
+        extra: de.healthbuddy.app.food.Extras? = null,
+    ) = addFoods(listOf(FoodEntry("", name, kcal, time, mealType, true, proteinG ?: 0.0, carbsG ?: 0.0, fatG ?: 0.0, sugarG ?: 0.0, extra)))
 
     /** Mehrere Einträge in einem Schritt: entweder kommen alle an oder keiner. */
     suspend fun addFoods(list: List<FoodEntry>) {
-        fun grams(v: Double) = v.takeIf { it > 0 }?.let { Mass.grams(it) }
-        client.insertRecords(
-            list.map { f ->
-                val offset = ZoneId.systemDefault().rules.getOffset(f.time)
-                NutritionRecord(
-                    startTime = f.time.minusSeconds(60),
-                    startZoneOffset = offset,
-                    endTime = f.time,
-                    endZoneOffset = offset,
-                    metadata = Metadata.manualEntry(),
-                    name = f.name,
-                    energy = Energy.kilocalories(f.kcal),
-                    protein = grams(f.proteinG),
-                    totalCarbohydrate = grams(f.carbsG),
-                    totalFat = grams(f.fatG),
-                    sugar = grams(f.sugarG),
-                    mealType = f.mealType,
-                )
-            },
+        client.insertRecords(list.map { foodRecord(it, ZoneId.systemDefault().rules.getOffset(it.time)) })
+    }
+
+    /**
+     * Ohne [Extras] heißt 0 „keine Angabe“ und wird weggelassen. Aus dem Kochbuch ist 0 wirklich 0, und nur
+     * Unbekanntes fehlt; an der Kennung erkennt [extraOf] das beim Lesen wieder.
+     */
+    private fun foodRecord(f: FoodEntry, offset: ZoneOffset): NutritionRecord {
+        val x = f.extra
+        fun grams(v: Double, m: Macro) = v.takeIf { if (x == null) it > 0 else m !in x.unknown }?.let { Mass.grams(it) }
+        return NutritionRecord(
+            startTime = f.time.minusSeconds(60),
+            startZoneOffset = offset,
+            endTime = f.time,
+            endZoneOffset = offset,
+            metadata = if (x == null) Metadata.manualEntry() else Metadata.manualEntry(clientRecordId = COOKBOOK + java.util.UUID.randomUUID()),
+            name = f.name,
+            energy = Energy.kilocalories(f.kcal),
+            protein = grams(f.proteinG, Macro.PROTEIN),
+            totalCarbohydrate = grams(f.carbsG, Macro.CARBS),
+            totalFat = grams(f.fatG, Macro.FAT),
+            sugar = grams(f.sugarG, Macro.SUGAR),
+            saturatedFat = x?.satFatG?.let { Mass.grams(it) },
+            dietaryFiber = x?.fiberG?.let { Mass.grams(it) },
+            // Health Connect kennt nur Natrium; Salz = Natrium mal 2,5 (EU-Kennzeichnung)
+            sodium = x?.saltG?.let { Mass.grams(it / SALT_PER_SODIUM) },
+            mealType = f.mealType,
+        )
+    }
+
+    private fun extraOf(r: NutritionRecord): Extras? {
+        if (r.metadata.dataOrigin.packageName != context.packageName || r.metadata.clientRecordId?.startsWith(COOKBOOK) != true) return null
+        return Extras(
+            r.saturatedFat?.inGrams, r.dietaryFiber?.inGrams, r.sodium?.inGrams?.times(SALT_PER_SODIUM),
+            listOfNotNull(
+                Macro.PROTEIN.takeIf { r.protein == null }, Macro.CARBS.takeIf { r.totalCarbohydrate == null },
+                Macro.FAT.takeIf { r.totalFat == null }, Macro.SUGAR.takeIf { r.sugar == null },
+            ).toSet(),
         )
     }
 
@@ -650,7 +675,7 @@ class HealthConnectManager(private val context: Context) {
         val foods = readAll(NutritionRecord::class, always, own).map {
             SavedFood(
                 it.endTime.toEpochMilli(), offsetOf(it.endZoneOffset, it.endTime), it.name ?: "Essen", it.energy?.inKilocalories ?: 0.0, it.mealType,
-                it.protein?.inGrams ?: 0.0, it.totalCarbohydrate?.inGrams ?: 0.0, it.totalFat?.inGrams ?: 0.0, it.sugar?.inGrams ?: 0.0,
+                it.protein?.inGrams ?: 0.0, it.totalCarbohydrate?.inGrams ?: 0.0, it.totalFat?.inGrams ?: 0.0, it.sugar?.inGrams ?: 0.0, extraOf(it),
             )
         }
         val kcal = readAll(ActiveCaloriesBurnedRecord::class, always, own).associate { it.metadata.clientRecordId to it.energy.inKilocalories }
@@ -677,14 +702,8 @@ class HealthConnectManager(private val context: Context) {
         val new = HealthBackup.missing(saved, exportOwn())
         val records = mutableListOf<androidx.health.connect.client.records.Record>()
         new.foods.forEach {
-            val t = Instant.ofEpochMilli(it.time)
-            val o = ZoneOffset.ofTotalSeconds(it.offset)
-            fun grams(g: Double) = g.takeIf { v -> v > 0 }?.let { v -> Mass.grams(v) }
-            records += NutritionRecord(
-                startTime = t.minusSeconds(60), startZoneOffset = o, endTime = t, endZoneOffset = o, metadata = Metadata.manualEntry(),
-                name = it.name, energy = Energy.kilocalories(it.kcal), protein = grams(it.proteinG),
-                totalCarbohydrate = grams(it.carbsG), totalFat = grams(it.fatG), sugar = grams(it.sugarG), mealType = it.mealType,
-            )
+            val f = FoodEntry("", it.name, it.kcal, Instant.ofEpochMilli(it.time), it.mealType, true, it.proteinG, it.carbsG, it.fatG, it.sugarG, it.extra)
+            records += foodRecord(f, ZoneOffset.ofTotalSeconds(it.offset))
         }
         new.workouts.forEach {
             val a = Instant.ofEpochMilli(it.start)
@@ -923,6 +942,9 @@ class HealthConnectManager(private val context: Context) {
     private fun offsetNow(): ZoneOffset = ZoneId.systemDefault().rules.getOffset(Instant.now())
 
     companion object {
+        /** Anfang der Kennung von Einträgen aus dem Kochbuch. */
+        private const val COOKBOOK = "kochbuch-"
+        private const val SALT_PER_SODIUM = 2.5
         /** Wird nur gefragt, wenn man es bei „Deine Daten“ einschaltet. */
         val CYCLE_PERMISSION = HealthPermission.getReadPermission(androidx.health.connect.client.records.MenstruationPeriodRecord::class)
         val PERMISSIONS = setOf(

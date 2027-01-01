@@ -25,6 +25,7 @@ object Changelog {
     private fun jan(day: Int) = LocalDate.of(2027, 1, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("kochbuch-qr", jan(2), "📖", "Rezepte aus dem Kochbuch scannen", "Scanne den QR-Code im Familien-Kochbuch oder tippe auf den Link daneben. Du siehst Name und Nährwerte, stellst Portionen, halbe Portionen oder Gramm ein und trägst mit dem Haken ein. Fehlt ein Wert im Code, steht da „unbekannt“.", NewsTarget.SCAN),
         NewsItem("groq-anleitung", jan(1), "👋", "Kostenlose KI in drei Schritten", "Wer die App neu installiert, bekommt beim Start eine kurze Anleitung: bei Groq anmelden, Schlüssel kopieren, einfügen. Die App prüft ihn und schaltet Groq ein. Später findest du sie in den Einstellungen bei der KI.", NewsTarget.GROQ),
         NewsItem("startknopf", jan(1), "▶️", "Ein Knopf für alle Trainings", "Auf der Sportseite steht in der Mitte jetzt Start statt Plus. Dahinter liegen Dehnen, Laufen, Schwimmen und Gym, am Rad nach Sportart sortiert. Was du oft machst, bekommt einen Stern und steht vorn. Ohne Uhr trainiert? „Nachtragen“ liegt auf derselben Seite.", NewsTarget.START),
         NewsItem("jetzt-dran", jan(1), "⚡", "Die Sportseite ist aufgeräumt", "Oben steht, was gerade passt: das geplante Training, Dehnen nach dem Sport oder Kraft, wenn diese Woche noch etwas fehlt. Darunter nur noch heute, die Woche, dein Plan und die Erholung. Die anderen Kacheln holst du über „Umbauen“ zurück.", NewsTarget.START),

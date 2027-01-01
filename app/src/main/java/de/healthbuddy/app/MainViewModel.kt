@@ -347,7 +347,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val time = java.time.Instant.now()
         write {
             try {
-                health.addFood(f.name, f.kcal, f.proteinG, f.carbsG, f.fatG, item.meal, time, f.sugarG)
+                health.addFood(f.name, f.kcal, f.proteinG, f.carbsG, f.fatG, item.meal, time, f.sugarG, f.extra)
             } catch (e: Exception) {
                 changePlan(weekPlan.done(item.id, false))
                 throw e
@@ -717,13 +717,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveFood(e: FoodEntry, replaceId: String? = null) = write {
         // bearbeitet heißt: angeschaut, also aus dem Abend-Rückblick nehmen
         if (replaceId != null) summary.foods.firstOrNull { it.id == replaceId }?.let { confirmReview(it) }
-        health.addFood(e.name, e.kcal, e.proteinG, e.carbsG, e.fatG, e.mealType, e.time, e.sugarG)
+        health.addFood(e.name, e.kcal, e.proteinG, e.carbsG, e.fatG, e.mealType, e.time, e.sugarG, e.extra)
         if (replaceId != null) health.deleteFood(replaceId)
     }
 
     /** Ein Favorit oder zuletzt gegessenes Essen mit einem Tipp eintragen. */
     fun addTemplate(t: de.healthbuddy.app.food.FoodTemplate, mealType: Int?) = write {
-        health.addFood(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, mealType ?: HealthConnectManager.guessMealType(), sugarG = t.sugarG)
+        health.addFood(t.name, t.kcal, t.proteinG, t.carbsG, t.fatG, mealType ?: HealthConnectManager.guessMealType(), sugarG = t.sugarG, extra = t.extra)
     }
 
     // ---- Für welchen Tag wird eingetragen? ----
@@ -1013,7 +1013,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteFood(f: FoodEntry) = write {
         health.deleteFood(f.id)
         undo = UndoInfo("„${f.name}“ gelöscht") {
-            health.addFood(f.name, f.kcal, f.proteinG, f.carbsG, f.fatG, f.mealType, f.time, f.sugarG)
+            health.addFood(f.name, f.kcal, f.proteinG, f.carbsG, f.fatG, f.mealType, f.time, f.sugarG, f.extra)
         }
     }
     fun deleteWorkout(w: WorkoutEntry) = write {
@@ -1198,8 +1198,72 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Rezept aus dem Kochbuch ----
+    /** Gelesenes Rezept, das auf die Bestätigung wartet. Gespeichert wird erst mit [saveCook]. */
+    var cook by mutableStateOf<de.healthbuddy.app.food.CookDraft?>(null)
+
+    /** Link aus QR-Code, Webseite oder anderer App: nur lesen und zeigen, nie speichern. */
+    fun openCook(link: String, meal: Int? = null, day: java.time.LocalDate = java.time.LocalDate.now()) {
+        pendingMealType = null
+        when (val r = de.healthbuddy.app.food.CookLink.parse(link)) {
+            is de.healthbuddy.app.food.CookLink.Result.Bad -> window = de.healthbuddy.app.ui.InfoWindow.Explain("📖", r.title, r.message)
+            is de.healthbuddy.app.food.CookLink.Result.Ok -> {
+                needDay(day)
+                showCook(de.healthbuddy.app.food.CookDraft(r.meal, meal ?: HealthConnectManager.guessMealType(), day))
+            }
+        }
+    }
+
+    private fun showCook(d: de.healthbuddy.app.food.CookDraft) {
+        cook = d
+        // die Designs haben dafür eine eigene Seite, das bisherige ein Fenster
+        if (de.healthbuddy.app.ui.AppTheme.design != de.healthbuddy.app.ui.AppDesign.CLASSIC) openDetail("d:cook")
+    }
+
+    /** Abgebrochen: zurück, wo man war; auf der Essensseite gilt wieder der gewählte Tag. */
+    fun closeCook() {
+        val d = cook
+        cook = null
+        if (detail == "d:cook") back()
+        if (d != null && detail == "d:food" && basket.isEmpty) chooseDay(d.day)
+    }
+
+    /** Der Haken: jetzt erst eintragen. */
+    fun saveCook() {
+        val d = cook ?: return
+        val now = java.time.LocalDate.now()
+        val time = if (d.day == now) java.time.Instant.now() else de.healthbuddy.app.food.EntryDay.usual(d.day, d.mealType)
+        val e = d.meal(de.healthbuddy.app.ui.parseKcal(d.typedKcal)).entry(d.amount, d.mealType, time) ?: return
+        cook = null // gleich leeren, damit ein zweiter Tipp nichts doppelt einträgt
+        if (detail == "d:cook") back()
+        if ((detail == "d:food" || detail == "d:other") && basket.isEmpty) back()
+        write {
+            try {
+                health.addFoods(listOf(e))
+            } catch (x: Exception) {
+                if (cook == null) showCook(d) // nichts verlieren
+                throw x
+            }
+            undo = UndoInfo("„${e.name}“ eingetragen") {
+                health.readDay(d.day).foods.firstOrNull { it.ownEntry && it.name == e.name && kotlin.math.abs(it.time.toEpochMilli() - e.time.toEpochMilli()) < 2000 }
+                    ?.let { health.deleteFood(it.id) }
+            }
+        }
+    }
+
     /** Barcode gescannt: erst die eigenen Lebensmittel, dann Open Food Facts; ohne Schätzung. */
     fun scanned(code: String) {
+        if (de.healthbuddy.app.food.CookLink.isLink(code)) {
+            val day = if (pendingMealType != null) entryDay else java.time.LocalDate.now()
+            openCook(code, pendingMealType, day)
+            return
+        }
+        // Der Scanner liest auch QR-Codes: Nur Ziffern können ein Produkt sein
+        if (!code.trim().matches(Regex("[0-9]{6,14}"))) {
+            pendingMealType = null
+            window = de.healthbuddy.app.ui.InfoWindow.Explain("📷", "Diesen Code kenne ich nicht", "Ich lese Barcodes von Packungen und die Rezept-Codes aus dem Kochbuch. Dieser QR-Code gehört zu keinem von beiden.")
+            return
+        }
         val own = de.healthbuddy.app.food.OwnFoods.byCode(ownFoods, code)
         if (own != null) { label = LabelState.Idle; chosenOwn = own; return }
         label = LabelState.Idle
@@ -1731,7 +1795,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!basket.isEmpty) { collect(listOf(t), meal); return }
         val now = java.time.Instant.now()
         val at = if (day == java.time.LocalDate.now()) now else de.healthbuddy.app.food.EntryDay.usual(day, meal)
-        saveFood(FoodEntry("", t.name, t.kcal, at, meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG))
+        saveFood(FoodEntry("", t.name, t.kcal, at, meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG, t.extra))
         if (detail?.startsWith("d:") != true) endEntry()
     }
 

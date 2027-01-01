@@ -66,7 +66,7 @@ import java.time.ZoneId
 
 /** Ein Design mit einer seiner Seiten zeichnen. Ohne ViewModel, damit sich alles als Bild prüfen lässt. */
 @Composable
-internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = if (isTrainingPage(page)) TrainingPage(design, page, d, acts) else if (isMindPageIn(design, page)) MindPage(design, page, d, acts) else if (isPastPage(page) && !(page.startsWith("day") && (design == AppDesign.DREHRAD || design == AppDesign.KACHELRAD))) PastPage(design, page, d, acts) else when (design) {
+internal fun DesignPage(design: AppDesign, page: String, d: Dash, acts: Acts) = if (page == "cook") CookPage(design, d, acts) else if (isTrainingPage(page)) TrainingPage(design, page, d, acts) else if (isMindPageIn(design, page)) MindPage(design, page, d, acts) else if (isPastPage(page) && !(page.startsWith("day") && (design == AppDesign.DREHRAD || design == AppDesign.KACHELRAD))) PastPage(design, page, d, acts) else when (design) {
     AppDesign.COCKPIT -> Cockpit(page, d, acts)
     AppDesign.DREHRAD -> Drehrad(page, d, acts)
     AppDesign.BAUSTEINE -> Bausteine(page, d, acts)
@@ -156,6 +156,8 @@ internal fun DesignHost(vm: MainViewModel, home: HomeData, actions: ScreenAction
         likeYesterday = { vm.collect(vm.beforeFoods.filter { it.mealType == d.meal || (d.meal == 4 && it.mealType == 0) }.map { it.asTemplate() }, d.meal) },
         manualFood = { vm.hand = HandDraft() },
         hand = { vm.hand = it },
+        cook = { if (it == null) vm.closeCook() else vm.cook = it },
+        cookSave = vm::saveCook,
         toAmount = { vm.collectToPage(it, d.meal) },
         handEat = { if (vm.basket.isEmpty) enterFromDesign(vm, it, d.meal) else vm.collectToPage(it, d.meal) },
         handMore = { vm.collectToPage(it, d.meal, more = true) },
@@ -257,7 +259,7 @@ private fun dashOf(vm: MainViewModel, home: HomeData, ideas: List<de.healthbuddy
         activeKcal = s.activeBurnedKcal, activeGoal = p.activeGoalKcal, nights = vm.nights, days = vm.dayCache, yesterday = vm.yesterdayFoods, entryDay = vm.entryDay, before = vm.beforeFoods, writes = vm.writes,
         strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, enduranceMin = vm.enduranceWeek, enduranceGoal = p.enduranceMinutesGoal,
         often = Dishes.short(vm.favorites, vm.recentFoods, vm.dishes, 12, vm.ownFoods.map { it.key }.toSet()), dishes = Dishes.visible(vm.dishes).map { it.food }, ownFoods = vm.ownFoods, recipes = vm.recipes,
-        foodStep = vm.foodStep, foodMore = vm.foodMore, hand = vm.hand,
+        foodStep = vm.foodStep, foodMore = vm.foodMore, hand = vm.hand, cook = vm.cook,
         basket = vm.basket, meal = if (vm.basket.isEmpty) vm.designMeal else vm.basket.meal, ideas = ideas, body = vm.body, coach = vm.coachMessages, coachBusy = vm.coachBusy, starters = Coach.starters(null, gain, teen),
         costs = vm.costs, provider = p.aiProvider, fasting = vm.fastingState(), fastingOn = p.fastingEnabled, photos = vm.photos.size, watchPhotos = p.watchPhotos, bedReminder = p.bedReminder, stretch = vm.stretch, gym = vm.gym, egym = vm.egym, trainer = vm.trainer, stars = vm.startStars, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin, plan = vm.weekPlan, board = vm.boardText, boards = vm.wheelBoards, heightCm = p.heightCm.toDouble(), sex = p.sex, scale = vm.composition?.points.orEmpty(), comp = vm.composition,
         mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,

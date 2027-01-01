@@ -219,7 +219,7 @@ private fun PlanPick(d: Dash, acts: Acts, day: LocalDate, sport: Boolean, onDone
         val now = d.plan.dinner(day)
         T("Was soll es abends geben?", 18, weight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
         val list = remember(d) { options(d) }
-        list.forEach { o -> Entry(o.food.name, listOf(d.kcal(o.food.kcal), if (d.simple) "" else "${n0(o.food.proteinG)} g Eiweiß").filter { it.isNotEmpty() }.joinToString(", "), o.food.name, null, { acts.plan(d.plan.put(PlanItem(now?.takeIf { !it.done }?.id ?: 0, day, PlanKind.MEAL, food = o.food, source = o.source))); onDone() }) { CheckBox(now?.food?.key == o.food.key, "gewählt", null) } }
+        list.forEach { o -> Entry(o.food.name, listOf(d.kcal(o.food.kcal), if (d.simple) "" else o.food.proteinText).filter { it.isNotEmpty() }.joinToString(", "), o.food.name, null, { acts.plan(d.plan.put(PlanItem(now?.takeIf { !it.done }?.id ?: 0, day, PlanKind.MEAL, food = o.food, source = o.source))); onDone() }) { CheckBox(now?.food?.key == o.food.key, "gewählt", null) } }
         if (now != null && !now.done) T("Abend frei lassen", 17, Blue, FontWeight.Bold, Modifier.tile(Soft, 22, "Abend frei lassen") { acts.plan(d.plan.remove(now.id)); onDone() }.padding(horizontal = 18.dp, vertical = 13.dp))
     }
 }

@@ -27,6 +27,8 @@ private sealed interface StartAction {
     data object Listen : StartAction
     data object Camera : StartAction
     data class Photo(val uri: Uri) : StartAction
+    /** Rezept-Link aus dem Kochbuch. */
+    data class Cook(val link: String) : StartAction
 }
 
 class MainActivity : ComponentActivity() {
@@ -139,6 +141,7 @@ class MainActivity : ComponentActivity() {
                         StartAction.Listen -> listen()
                         StartAction.Camera -> camera()
                         is StartAction.Photo -> vm.analyzePhoto(action.uri)
+                        is StartAction.Cook -> vm.openCook(action.link)
                     }
                 }
 
@@ -222,6 +225,8 @@ class MainActivity : ComponentActivity() {
         ACTION_PHOTO_FOOD -> StartAction.Camera
         ACTION_ANALYZE_PHOTO -> intent.data?.let { StartAction.Photo(it) }
         Intent.ACTION_SEND -> sharedImage(intent)?.let { StartAction.Photo(it) }
+        // aus der Liste der letzten Apps geöffnet: der alte Link zählt nicht noch einmal
+        Intent.ACTION_VIEW -> intent.dataString?.takeIf { intent.data?.scheme == "healthbuddy" && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }?.let { StartAction.Cook(it) }
         else -> null
     }
 

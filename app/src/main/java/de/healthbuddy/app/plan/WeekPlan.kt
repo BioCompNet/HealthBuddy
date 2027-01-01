@@ -77,7 +77,7 @@ data class WeekPlan(
             JSONObject().put("id", i.id).put("d", i.date.toString()).put("k", i.kind.name).put("m", i.meal).put("src", i.source)
                 .put("s", i.sport).put("min", i.minutes).put("at", i.at).put("ok", i.done).apply {
                     i.food?.let { f ->
-                        put("f", JSONObject().put("n", f.name).put("k", f.kcal).put("p", f.proteinG).put("c", f.carbsG).put("f", f.fatG).put("z", f.sugarG))
+                        put("f", JSONObject().put("n", f.name).put("k", f.kcal).put("p", f.proteinG).put("c", f.carbsG).put("f", f.fatG).put("z", f.sugarG).apply { f.extra?.let { x -> put("x", x.toJson()) } })
                     }
                 }
         })).toString()
@@ -95,7 +95,7 @@ data class WeekPlan(
                         PlanItem(
                             i.getLong("id"), LocalDate.parse(i.getString("d")), PlanKind.valueOf(i.getString("k")), i.optInt("m"),
                             i.optJSONObject("f")?.let { f ->
-                                FoodTemplate(f.getString("n"), f.getDouble("k"), f.optDouble("p", 0.0), f.optDouble("c", 0.0), f.optDouble("f", 0.0), sugarG = f.optDouble("z", 0.0))
+                                FoodTemplate(f.getString("n"), f.getDouble("k"), f.optDouble("p", 0.0), f.optDouble("c", 0.0), f.optDouble("f", 0.0), sugarG = f.optDouble("z", 0.0), extra = de.healthbuddy.app.food.Extras.fromJson(f.optJSONObject("x")))
                             },
                             i.optString("src"), i.optString("s"), i.optInt("min"), i.optInt("at"), i.optBoolean("ok"),
                         )
