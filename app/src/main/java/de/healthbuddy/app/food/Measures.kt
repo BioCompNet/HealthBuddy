@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 internal data class Measure(val unit: PortionUnit, val part: Double = 1.0) {
     val grams: Double get() = unit.grams * part
     val whole: Boolean get() = part == 1.0
-    fun label(n: Int): String = if (whole) (if (n == 1) unit.singular else "$n ${unit.plural}") else "½ ${unit.singular}"
+    fun label(n: Int): String = if (whole) (if (n == 1) unit.singular else "$n ${unit.plural}") else "½ ${unit.singular.replace(Regex("^ganzer? |^ganzes "), "")}"
     /** „1 Handvoll“, „2 Handvoll“, „½ Filet“ */
     fun text(n: Int): String = if (whole) "$n ${unit.label(n.toDouble())}" else label(n)
     val emoji: String get() = when {
@@ -32,6 +32,11 @@ internal object Measures {
     private const val MOST = 4
 
     fun of(base: String, product: Product? = null): List<Measure> {
+        // vom Bäcker: Scheibe, halber und ganzer Zopf, oder Stück und halbes Stück
+        if (product != null && product.sizes.isNotEmpty()) {
+            val all = product.sizes.map { Measure(it) }
+            return (all + all.last().copy(part = 0.5)).filter { it.whole || it.grams >= 20 }.distinctBy { it.grams.roundToInt() }.sortedBy { it.grams }.take(MOST)
+        }
         val known = Portions.unitsFor(base).filter { it.grams > 1.0 }.ifEmpty { if ("skyr" in base.lowercase()) SKYR else emptyList() }
         val pack = product?.packG?.takeIf { it > 0 }
         // „Tüte“ und „Tafel“ behalten ihren Namen, wiegen aber so viel, wie auf der Packung steht
