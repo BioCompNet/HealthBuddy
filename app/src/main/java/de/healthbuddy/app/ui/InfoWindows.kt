@@ -89,6 +89,8 @@ sealed interface InfoWindow {
     data object Update : InfoWindow
     /** Einmal nach einem Update: was neu ist. */
     data object News : InfoWindow
+    /** Anleitung: kostenlose KI bei Groq einrichten. */
+    data class Guide(val step: GuideStep = GuideStep.START) : InfoWindow
     /** Kurze Erklärung zu einem Wert. */
     data class Explain(val emoji: String, val title: String, val text: String, val value: String? = null) : InfoWindow
 }
@@ -184,6 +186,7 @@ internal fun InfoWindows(vm: MainViewModel) {
                     vm.news.fresh, close,
                     onItem = { vm.news.markSeen(); open("news:${it.id}") }, onAll = { vm.news.markSeen(); open("news") },
                 )
+                is InfoWindow.Guide -> GuideHost(vm, w.step, close)
                 is InfoWindow.Explain -> ExplainWindow(w, close)
             }
         }
@@ -234,7 +237,7 @@ internal fun InfoWindows(vm: MainViewModel) {
 
 /** Rahmen aller kleinen Fenster: Titel, ✕ und scrollbarer Inhalt. */
 @Composable
-internal fun WindowFrame(title: String, onClose: () -> Unit, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun WindowFrame(title: String, onClose: () -> Unit, subtitle: String? = null, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -245,7 +248,10 @@ internal fun WindowFrame(title: String, onClose: () -> Unit, subtitle: String? =
                 ) { Text("✕", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             subtitle?.let { Hint(it) }
-            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), content = content)
+            // mit Fußzeile schrumpft nur der Inhalt, die Fußzeile bleibt auch bei großer Schrift sichtbar
+            val size = if (footer == null) Modifier.heightIn(max = 560.dp) else Modifier.weight(1f, fill = false).heightIn(max = 560.dp)
+            Column(size.verticalScroll(rememberScrollState()), content = content)
+            footer?.invoke()
         }
     }
 }

@@ -40,10 +40,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         de.healthbuddy.app.trainer.RunLive.restore(this)
 
+        // Android hat die App beendet, während man bei Groq den Schlüssel kopiert hat: dort weitermachen
+        if (savedInstanceState?.getBoolean(GUIDE_OPEN) == true && vm.window == null) vm.showGuide(de.healthbuddy.app.ui.GuideStep.KEY)
         if (savedInstanceState == null) {
             val asked = actionFor(intent)
-            // nach einem Update zuerst das Fenster „Das ist neu“, das Zuhören kommt beim nächsten Öffnen wieder
-            startAction = asked ?: if (vm.prefs.listenOnOpen && vm.prefs.planDone && !vm.news.pending) StartAction.Listen else null
+            if (asked == null) vm.offerGuide()
+            // nach einem Update zuerst das Fenster „Das ist neu“, das Zuhören kommt beim nächsten Öffnen wieder; die Anleitung geht ebenso vor
+            startAction = asked ?: if (vm.prefs.listenOnOpen && vm.prefs.planDone && !vm.news.pending && !vm.guideDue) StartAction.Listen else null
             // wer über Widget oder Teilen kommt, will erst eintragen: dann erscheint es beim nächsten normalen Öffnen
             if (asked == null) vm.offerNews()
         }
@@ -155,6 +158,7 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.runtime.CompositionLocalProvider(de.healthbuddy.app.ui.LocalAvatarProfile provides avatar) {
                 // erst zuhören, Foto oder geteiltes Bild, dann die Frage nach dem Update
                 de.healthbuddy.app.ui.AskForUpdate(vm, ready = startAction == null)
+                de.healthbuddy.app.ui.OfferGuide(vm, ready = startAction == null)
                 val days = de.healthbuddy.app.ui.EntryDays(
                     food = vm.loggedDays + vm.history.filter { it.eatenKcal > 0 }.map { it.date },
                     sport = vm.creditByDay.filter { it.value > 0 }.keys + vm.trainings.map { it.start.toLocalDate() },
@@ -186,6 +190,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(GUIDE_OPEN, (vm.window as? de.healthbuddy.app.ui.InfoWindow.Guide)?.step == de.healthbuddy.app.ui.GuideStep.KEY)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -228,6 +237,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val GUIDE_OPEN = "guide_open"
         const val ACTION_VOICE_FOOD = "de.healthbuddy.app.VOICE_FOOD"
         const val ACTION_RUN = "de.healthbuddy.app.RUN"
         const val ACTION_PHOTO_FOOD = "de.healthbuddy.app.PHOTO_FOOD"

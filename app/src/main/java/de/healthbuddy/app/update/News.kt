@@ -6,7 +6,7 @@ import de.healthbuddy.app.R
 import java.time.LocalDate
 
 /** Wohin „Ausprobieren“ führt. */
-enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, RECIPES, MOOD, CYCLE, SPORT_CREDIT, STRETCH, GYM, TRAINER, START }
+enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, RECIPES, MOOD, CYCLE, SPORT_CREDIT, STRETCH, GYM, TRAINER, START, GROQ }
 
 /** Eine Neuerung. [id] bleibt für immer gleich, daran merkt sich die App, was schon gezeigt wurde. */
 data class NewsItem(
@@ -25,6 +25,7 @@ object Changelog {
     private fun jan(day: Int) = LocalDate.of(2027, 1, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("groq-anleitung", jan(1), "👋", "Kostenlose KI in drei Schritten", "Wer die App neu installiert, bekommt beim Start eine kurze Anleitung: bei Groq anmelden, Schlüssel kopieren, einfügen. Die App prüft ihn und schaltet Groq ein. Später findest du sie in den Einstellungen bei der KI.", NewsTarget.GROQ),
         NewsItem("startknopf", jan(1), "▶️", "Ein Knopf für alle Trainings", "Auf der Sportseite steht in der Mitte jetzt Start statt Plus. Dahinter liegen Dehnen, Laufen, Schwimmen und Gym, am Rad nach Sportart sortiert. Was du oft machst, bekommt einen Stern und steht vorn. Ohne Uhr trainiert? „Nachtragen“ liegt auf derselben Seite.", NewsTarget.START),
         NewsItem("jetzt-dran", jan(1), "⚡", "Die Sportseite ist aufgeräumt", "Oben steht, was gerade passt: das geplante Training, Dehnen nach dem Sport oder Kraft, wenn diese Woche noch etwas fehlt. Darunter nur noch heute, die Woche, dein Plan und die Erholung. Die anderen Kacheln holst du über „Umbauen“ zurück.", NewsTarget.START),
         NewsItem("edeka-baecker", jan(1), "🥐", "Edeka und Bäcker in der Suche", "Unter dem Suchfeld wählst du jetzt den Laden: Lidl, Aldi, Rewe, Penny, Netto, Edeka oder Bäcker. Hefezopf, Brezel, Zimtschnecke und mehr zählst du in Scheiben oder Stück. Die Werte vom Bäcker sind Durchschnittswerte, Geschätztes ist gekennzeichnet."),

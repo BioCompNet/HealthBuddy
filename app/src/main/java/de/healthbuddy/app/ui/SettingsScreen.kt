@@ -102,6 +102,10 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
     var groqParent by remember { mutableStateOf(p.groqParentKey) }
     var groqModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var groqInfo by remember { mutableStateOf<String?>(null) }
+    // Die Anleitung hat einen Schlüssel übernommen: sonst überschreibt „Speichern“ ihn mit dem alten Stand
+    androidx.compose.runtime.LaunchedEffect(vm.groqSaved) {
+        if (vm.groqSaved > 0) { groqKey = p.groqApiKey; groqParent = p.groqParentKey; provider = p.aiProvider }
+    }
     var textModel by remember { mutableStateOf(p.textModel) }
     var photoModel by remember { mutableStateOf(p.photoModel) }
     var limit by remember { mutableStateOf(p.monthlyLimitUsd.show()) }
@@ -452,6 +456,7 @@ fun SettingsScreen(vm: MainViewModel, onRequestPermissions: () -> Unit = {}) {
                         "Ist das Tageslimit erreicht, nimmt die App automatisch die lokale KI. Schlüssel: console.groq.com → API Keys.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                OutlinedButton(onClick = { vm.window = InfoWindow.Guide() }) { Text("Anleitung Schritt für Schritt") }
                 val minor = p.age in 1..17
                 if (minor) {
                     Row(

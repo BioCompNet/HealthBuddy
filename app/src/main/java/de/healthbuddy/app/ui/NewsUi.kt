@@ -140,6 +140,7 @@ internal fun tryNews(vm: MainViewModel, context: android.content.Context, target
         NewsTarget.COACH -> vm.openDetail("coach")
         NewsTarget.SPORT_CREDIT -> vm.jumpTo(3, "sport")
         NewsTarget.DESIGN -> vm.jumpTo(3, "design")
+        NewsTarget.GROQ -> vm.window = InfoWindow.Guide()
         NewsTarget.UPDATE -> vm.jumpTo(3, "update")
         NewsTarget.BACKUP -> vm.jumpTo(3, "backup")
         NewsTarget.WEIGHT -> vm.window = InfoWindow.Weight

@@ -70,6 +70,11 @@ class Prefs(context: Context) {
     /** Darf Groq genutzt werden? Ab 18 immer, darunter nur mit Eltern-Schlüssel. */
     val groqAllowed: Boolean get() = age <= 0 || age >= 18 || groqParentKey
 
+    /** Häkchen „Beim Start nicht mehr zeigen“ in der Anleitung für die kostenlose KI. */
+    var guideHidden: Boolean
+        get() = sp.getBoolean("guide_hidden", false)
+        set(value) = sp.edit().putBoolean("guide_hidden", value).apply()
+
     /** Gemini-API-Schlüssel aus Google AI Studio. */
     var geminiApiKey: String
         get() = sp.getString("gemini_key", "") ?: ""

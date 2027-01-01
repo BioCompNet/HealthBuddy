@@ -1546,6 +1546,24 @@ class ScreenshotTest {
         de.healthbuddy.app.ui.ProductsCard(de.healthbuddy.app.food.ProductStore.State.Loading(0.4f), 0, null, 0.0, {}, {})
     } }
 
+    // ---- Anleitung für die kostenlose KI ----
+    @Composable
+    private fun Guide(step: de.healthbuddy.app.ui.GuideStep, minor: Boolean = false, key: String = "", note: String? = null) =
+        de.healthbuddy.app.ui.GuideWindow(step, minor, false, false, key, note, false, {})
+
+    @Composable
+    private fun GuideSteps() {
+        Guide(de.healthbuddy.app.ui.GuideStep.START)
+        Guide(de.healthbuddy.app.ui.GuideStep.KEY, key = "gsk_beispiel1234567")
+    }
+    @Test fun anleitung_fertig() = windows { Guide(de.healthbuddy.app.ui.GuideStep.DONE) }
+    @Test fun anleitung_fenster() = windows { GuideSteps() }
+    @Test fun anleitung_fenster_dunkel() = windows(dark = true) { GuideSteps() }
+    @Test fun anleitung_unter_18_und_fehler() = windows {
+        Guide(de.healthbuddy.app.ui.GuideStep.START, minor = true)
+        Guide(de.healthbuddy.app.ui.GuideStep.KEY, key = "abc", note = de.healthbuddy.app.ui.keyProblem(IllegalStateException("Schlüssel ungültig")))
+    }
+
     // ---- „Was ist neu?“ ----
     private val news = de.healthbuddy.app.update.Changelog.items
     private val skipped = news.filter { it.id in setOf("kuehlschrank", "scan", "umzug") }
