@@ -1,0 +1,52 @@
+name: Design-Test
+# Vorübergehend: klickt die veröffentlichte App auf einem Emulator durch. Kommt nach dem Test wieder raus.
+on:
+  workflow_dispatch:
+    inputs:
+      name: { required: true }
+      script: { required: true, description: "Python, gzip+base64" }
+run-name: "Test ${{ inputs.name }}"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NAME: ${{ inputs.name }}
+      SCRIPT: ${{ inputs.script }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Hilfs-App holen
+        id: seed
+        run: |
+          echo ok=0 >> "$GITHUB_OUTPUT"
+          echo "$SCRIPT" | base64 -d | gunzip > tools/emu/user_script.py
+      - uses: actions/setup-java@v5
+        if: steps.seed.outputs.ok == '0'
+        with: { distribution: temurin, java-version: "17\n21" }
+      - name: Hilfs-App bauen
+        if: steps.seed.outputs.ok == '0'
+        run: |
+          echo 'include(":seeder")' >> settings.gradle.kts
+          ./gradlew --no-daemon :app:assembleDebug :seeder:assembleDebug > b.log 2>&1 || { grep -E "^e: |error:|wrong" -A4 b.log | head -30 | sed "s|^|::warning::|"; exit 1; }
+          cp app/build/outputs/apk/debug/*.apk HealthBuddy.apk
+          cp seeder/build/outputs/apk/debug/seeder-debug.apk test-seeder.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; mkdir -p out
+      - uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          script: timeout 1700 python3 tools/emu/hb.py
+      - if: always()
+        run: |
+          cp b.log out/ 2>/dev/null || true
+          zip -q -r "emu-$NAME.zip" out && gh release upload apk-latest "emu-$NAME.zip" --clobber
