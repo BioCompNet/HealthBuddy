@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.healthbuddy.app.food.Bakery
 import de.healthbuddy.app.food.OwnFood
 import de.healthbuddy.app.food.Portions
 import de.healthbuddy.app.food.Product
@@ -81,7 +82,7 @@ internal class MarketFinder(typed: String?, private val few: Int, val ready: Boo
 
 @Composable
 internal fun rememberMarketFinder(q: String, market: Market, own: List<OwnFood>, others: Int, preview: Boolean = false): MarketFinder {
-    val typed = remember(q) { Products.shopIn(q) }
+    val typed = remember(q) { Products.shopIn(q) ?: Bakery.SHOP.takeIf { Bakery.asked(q) } }
     val products = market.products
     val few = if (others == 0) SHORT + 2 else SHORT
     // Händler bleibt beim Weitertippen gewählt, alles andere beginnt mit jedem Text neu
@@ -89,7 +90,8 @@ internal fun rememberMarketFinder(q: String, market: Market, own: List<OwnFood>,
     var keep by remember(typed) { mutableStateOf(typed) }
     val f = remember(q, typed, few, products) { MarketFinder(keep, few, products != null, last[0]) }
     val known = remember(own) { own.map { it.code.trimStart('0') }.filter { it.isNotEmpty() }.toSet() }
-    fun find() = products?.search(q, f.max + 1 + known.size.coerceAtMost(10), f.chosen).orEmpty().filter { it.code !in known }.take(f.max + 1)
+    // Loses vom Bäcker steht nicht in der Produktliste, das zeigen die Seiten selbst
+    fun find() = if (f.chosen == Bakery.SHOP) emptyList() else products?.search(q, f.max + 1 + known.size.coerceAtMost(10), f.chosen).orEmpty().filter { it.code !in known }.take(f.max + 1)
     if (preview && f.hits == null) f.hits = find()
     LaunchedEffect(f, f.chosen, f.all, known) {
         keep = f.chosen
@@ -110,18 +112,25 @@ internal fun rememberMarketFinder(q: String, market: Market, own: List<OwnFood>,
 @Composable
 internal fun MarketSection(q: String, market: Market, own: List<OwnFood>, others: Int, preview: Boolean = false, onPick: (Product) -> Unit) {
     val f = rememberMarketFinder(q, market, own, others, preview)
+    val baked = remember(q, f.chosen, own) { bakedFor(q, f.chosen, own) }
     val list = f.hits ?: return
-    if (list.isNotEmpty() || f.filtering) {
+    val bakery = f.chosen == Bakery.SHOP
+    if (baked.isNotEmpty() && !bakery) {
         if (others > 0) Line()
+        Text("🥐 Vom Bäcker", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = BrownDark, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp))
+        baked.forEach { ProductRow(it) { onPick(it) } }
+    }
+    if (list.isNotEmpty() || f.filtering || bakery) {
+        if (others > 0 || baked.isNotEmpty()) Line()
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("🛒 Aus dem Supermarkt", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = BrownDark, modifier = Modifier.weight(1f))
+            Text(if (bakery) "🥐 Vom Bäcker" else "🛒 Aus dem Supermarkt", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = BrownDark, modifier = Modifier.weight(1f))
             if (f.all || f.more) Text(
                 if (f.all) "weniger" else "mehr zeigen", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = BrownDark,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { f.all = !f.all }.padding(horizontal = 10.dp, vertical = 14.dp),
             ) else Spacer(Modifier.heightIn(min = 40.dp))
         }
         FlowRow(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            (listOf<String?>(null) + Products.SHOPS).forEach { s ->
+            (listOf<String?>(null) + Products.SHOPS + Bakery.SHOP).forEach { s ->
                 val on = f.chosen == s
                 Box(
                     Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(if (on) Palette.Food else Color.White)
@@ -130,11 +139,12 @@ internal fun MarketSection(q: String, market: Market, own: List<OwnFood>, others
                 ) { Text(s ?: "Alle", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else BrownDark) }
             }
         }
+        if (bakery) baked.forEach { ProductRow(it) { onPick(it) } }
         f.shown.forEach { ProductRow(it) { onPick(it) } }
-        if (list.isEmpty()) Text("Bei ${f.chosen} nichts gefunden", fontSize = 13.sp, color = Brown, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+        if (list.isEmpty() && baked.isEmpty()) Text(if (bakery) "Beim Bäcker nichts gefunden" else "Bei ${f.chosen} nichts gefunden", fontSize = 13.sp, color = Brown, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
     }
-    if (list.isEmpty() && q.length >= 3) {
-        if (others == 0 && f.chosen == null) Text(
+    if (list.isEmpty() && !bakery && q.length >= 3) {
+        if (others == 0 && baked.isEmpty() && f.chosen == null) Text(
             "Auf dem Handy nichts gefunden", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = BrownDark, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 2.dp),
         )
         market.online?.let { OnlineRow(q, it, f.web, { r -> f.web = r }) }
@@ -142,6 +152,13 @@ internal fun MarketSection(q: String, market: Market, own: List<OwnFood>, others
         market.onScan?.let { ActionRow("🏷️", "Barcode scannen", "oder die Nährwerttabelle fotografieren", onClick = it) }
     }
     if (list.isNotEmpty()) Line()
+}
+
+/** Treffer vom Bäcker: bei „Alle“ wenige, bei einem Laden keine, bei „Bäcker“ alle. Schon Gemerktes steht weiter oben. */
+internal fun bakedFor(q: String, chosen: String?, own: List<OwnFood>): List<Product> {
+    if (chosen != null && chosen != Bakery.SHOP) return emptyList()
+    val have = own.map { it.key }.toSet()
+    return Bakery.search(q, 200).filter { chosen != null || de.healthbuddy.app.food.OwnFoods.key(it.name) !in have }.take(if (chosen != null) 200 else if (Bakery.meant(q)) 3 else 2)
 }
 
 /** Fragt Open Food Facts erst nach dem Antippen: Suchen bei jedem Buchstaben verbieten deren Regeln. */
@@ -225,9 +242,9 @@ private fun ProductRow(p: Product, onClick: () -> Unit) {
 
 @Composable
 internal fun ShopTag(shop: String) = Text(
-    shop, color = if (shop == "Netto") Color(0xFF1A1A1A) else Color.White, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.ExtraBold,
+    shop, color = when (shop) { "Netto" -> Color(0xFF1A1A1A); "Edeka" -> Color(0xFFFFE600); else -> Color.White }, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.ExtraBold,
     modifier = Modifier.clip(RoundedCornerShape(6.dp))
-        .background(when (shop) { "Lidl" -> Color(0xFF0B57A4); "Aldi" -> Color(0xFF1C3F72); "Penny" -> Color(0xFFD5121E); "Netto" -> Color(0xFFFFDD00); else -> Color(0xFF8E1024) }).padding(horizontal = 6.dp, vertical = 1.dp),
+        .background(when (shop) { "Lidl" -> Color(0xFF0B57A4); "Aldi" -> Color(0xFF1C3F72); "Penny" -> Color(0xFFD5121E); "Netto" -> Color(0xFFFFDD00); "Edeka" -> Color(0xFF1B5FAA); Bakery.SHOP -> Color(0xFF8A5A3C); else -> Color(0xFF8E1024) }).padding(horizontal = 6.dp, vertical = 1.dp),
 )
 
 /** Einstellungen: was auf dem Handy liegt, Quelle und Lizenz. */
@@ -238,7 +255,7 @@ internal fun ProductsCard(state: ProductStore.State, count: Int, date: String?, 
             Text("🛒  Supermarkt-Produkte", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Text(
                 if (count > 0) "%,d Produkte auf dem Handy, Stand %s, %.1f MB".format(java.util.Locale.GERMANY, count, date?.let(::germanDate).orEmpty(), sizeMb)
-                else "Noch nicht auf dem Handy. Damit findest du beim Tippen auch Marken und Produkte von Lidl, Aldi, Rewe, Penny und Netto.",
+                else "Noch nicht auf dem Handy. Damit findest du beim Tippen auch Marken und Produkte von Lidl, Aldi, Rewe, Penny, Netto und Edeka.",
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp),
             )
             when (state) {

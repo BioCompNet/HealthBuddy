@@ -1,6 +1,7 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Ein Startknopf für alle Trainings, aufgeräumte Sportseite
+Ein Startknopf für alle Trainings, Edeka und Bäcker in der Suche
 ▶️ Sport: Der Knopf in der Mitte öffnet alle Trainings, am Rad wählst du die Sportart
 ⚡ Sportseite aufgeräumt: oben steht, was gerade passt
+🥐 Edeka und Bäcker in der Suche: Laden unter dem Suchfeld wählen, Gebäck in Scheiben oder Stück zählen

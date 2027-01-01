@@ -333,14 +333,14 @@ private fun DrFood(d: Dash, acts: Acts) {
                     val (v, u) = a.text.substringBefore(' ') to a.text.substringAfter(' ')
                     Big(v, if (big) 70 else 108, modifier = Modifier.weight(1f, fill = false), tight = -0.05); T(u, if (u.length > 3) 26 else if (big) 30 else 42, weight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp, bottom = if (big) 8.dp else 14.dp))
                 }
-                T(listOf(m.hint, d.kcal(items[i].food.kcal), if (d.simple) "" else "${n0(items[i].food.proteinG)} g Eiweiß").filter { it.isNotEmpty() }.joinToString(", "), 19, align = TextAlign.Center)
+                T(listOf(if (m.note.isEmpty()) m.hint else "", d.kcal(items[i].food.kcal), if (d.simple) "" else "${n0(items[i].food.proteinG)} g Eiweiß", if (m.note.isEmpty()) "" else "geschätzt").filter { it.isNotEmpty() }.joinToString(", "), 19, align = TextAlign.Center)
                 Row {
                     val word = @Composable { t: String, label: String, go: () -> Unit -> T(t, 16, Ink.copy(alpha = .75f), modifier = Modifier.tile(Color.Transparent, 12, label, go).padding(horizontal = 14.dp, vertical = if (big) 3.dp else 8.dp)) }
                     editValues(d, acts, i, a, m)?.let { word("Werte ändern", "Werte je 100 g ändern", it) }
                     word("entfernen", "${a.base} entfernen") { acts.basket(d.basket.removeAt(i)) }
                 }
             }
-            MeasureRow(WHEEL_SKIN, m) { acts.basket(d.basket.replace(i, it)) }
+            MeasureRow(WHEEL_SKIN, m, brief = true) { acts.basket(d.basket.replace(i, it)) }
         }
     }
 }

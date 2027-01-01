@@ -33,6 +33,8 @@ internal object ProductSamples {
         4056489000005|Lidl-freier Name|Testmarke||100|1|20|1||||
         21400001|Skyr Natur|Milprima|P|63|11|4|0.2|4||500|
         4316268000001|Skyr Pur|Gutes Land|N|62|11|4|0.2|4||500|
+        4311501000001|Skyr Kirsche|Gut & Günstig|E|81|8.9|10|0.2|9||500|
+        4311501000002|Rosinenzopf|Edeka Herzstücke|E|324|7.1|53|8.5|20||450|
     """.trimIndent().lines().map { it.replace('|', '\t') }
 
     fun pack(lines: List<String> = rows, count: Int = lines.size): ByteArray = ByteArrayOutputStream().also { o ->
@@ -47,7 +49,7 @@ class ProductsTest {
     private fun titles(q: String, limit: Int = 4, shop: String? = null) = p.search(q, limit, shop).map { it.title }
 
     @Test fun liest_alle_felder() {
-        assertEquals(14, p.size); assertEquals("2026-12-29", p.date)
+        assertEquals(16, p.size); assertEquals("2026-12-29", p.date)
         assertEquals(Product("4337256000003", "Vollmilch 3,5 %", "ja!", listOf("Rewe"), 65.0, 3.4, 4.9, 3.5, 4.9, 200.0, 1000.0, true), p.byCode("04337256000003"))
         assertNull(p.byCode("433725600000")); assertNull(p.byCode(""))
     }

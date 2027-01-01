@@ -56,13 +56,18 @@ OWN = {
          'genuss welt|biscoteria|santa claus in town|cafet|romanza|ice fantasy|sea gold|seagold|schokoliebe|korn muhle|kornmuhle|'
          'backfee|stardrink|markttag|markt tag|gut ponholz|frija|carat|leichter genuss|gourmeat|pote|satori|premieur|grandiso|'
          'botato|viva vital|symphonie|captains tea',
+    'E': 'edeka|edeka bio|edeka herzstucke|edeka herzstuck|edeka genussmomente|edeka heimatliebe|edeka regional|edeka sudwest|edeka italia|edeka my veggie|'
+         'gut gunstig|gut und gunstig|edeka gut gunstig|gut gunstig edeka|edeka gut und gunstig|herzstucke|herzstuck|genussmomente|booster|elkos',
 }
 OWN = {k: set(v.split('|')) for k, v in OWN.items()}
 SPELL = {'ja': 'ja!', 'lidl': 'Lidl', 'aldi': 'Aldi', 'aldi sud': 'Aldi', 'aldi nord': 'Aldi', 'rewe': 'Rewe', 'rewe bio': 'Rewe Bio',
          'rewe beste wahl': 'Rewe Beste Wahl', 'rewe feine welt': 'Rewe Feine Welt', 'rewe to go': 'Rewe to go',
-         'penny': 'Penny', 'netto': 'Netto', 'netto md': 'Netto', 'netto marken discount': 'Netto', 'biobio': 'BioBio'}
+         'penny': 'Penny', 'netto': 'Netto', 'netto md': 'Netto', 'netto marken discount': 'Netto', 'biobio': 'BioBio',
+         'edeka': 'Edeka', 'edeka bio': 'Edeka Bio', 'edeka herzstucke': 'Edeka Herzstücke', 'edeka herzstuck': 'Edeka Herzstücke', 'herzstucke': 'Edeka Herzstücke',
+         'herzstuck': 'Edeka Herzstücke', 'genussmomente': 'Edeka Genussmomente', 'gut gunstig': 'Gut & Günstig', 'gut und gunstig': 'Gut & Günstig',
+         'edeka gut gunstig': 'Gut & Günstig', 'gut gunstig edeka': 'Gut & Günstig', 'edeka gut und gunstig': 'Gut & Günstig'}
 # „Netto“ meint fast immer Netto Marken-Discount; der andere Netto im Norden lässt sich in den Daten nicht trennen
-CHAIN = {'L': 'lidl', 'A': 'aldi', 'R': 'rewe', 'P': 'penny', 'N': 'netto'}
+CHAIN = {'L': 'lidl', 'A': 'aldi', 'R': 'rewe', 'P': 'penny', 'N': 'netto', 'E': 'edeka'}
 chains = set(CHAIN.values()) | {'aldi sud', 'aldi nord', 'netto md', 'netto marken discount'}
 DRINK = re.compile(r'en:(beverages|milks?|plant-based-milk|juices|waters|sodas|beers|wines|smoothies)\b')
 SWEET = re.compile(r'en:(chewing-gum|candies|sweeteners|sugar-free|confectioneries|dietary-supplements)')
@@ -143,7 +148,7 @@ def build(src, out):
         if v is None:
             stats['ohne brauchbare Werte'] += 1
             continue
-        brands = [b for b in (latin(re.sub(r'\((lidl|aldi|rewe|penny|netto)[^)]*\)|(?<=\S)\s*(-|\bby|\bvon)\s*(penny|netto)$', '', b.strip(), flags=re.I)) for b in r['brands'].split(',')) if b]
+        brands = [b for b in (latin(re.sub(r'\((lidl|aldi|rewe|penny|netto|edeka)[^)]*\)|(?<=\S)\s*(-|\bby|\bvon)\s*(penny|netto|edeka)$', '', b.strip(), flags=re.I)) for b in r['brands'].split(',')) if b]
         keys = {fold(b) for b in r['brands'].split(',')} | {fold(b) for b in brands}
         # auch „Milbona (Lidl)“ und „Aldi, Trader Joe's“; das Feld „Geschäfte“ hilft bei Fremdmarken
         shops = ''.join(k for k in CHAIN if keys & OWN[k] or any(CHAIN[k] in b.split() for b in keys)
@@ -154,7 +159,7 @@ def build(src, out):
         shown = SPELL.get(fold(shown)) or nice(shown)[:30].strip()
         # nur aus Zahlen bestehende Größen am Ende sind Beiwerk: „Skyr Natur 500g“
         name = re.sub(r'[\s,-]+\d+([.,]\d+)?\s?(g|kg|ml|l|cl)$', '', name, flags=re.I) or name
-        name = re.sub(r'^(aldi( nord| süd)?|lidl|rewe|penny|netto)[\s:,/-]+(?=\S{3})', '', name, flags=re.I)
+        name = re.sub(r'^(aldi( nord| süd)?|lidl|rewe|penny|netto|edeka)[\s:,/-]+(?=\S{3})', '', name, flags=re.I)
         scans = int(num(r['unique_scans_n']) or 0)
         if not scans and not shops:
             continue
