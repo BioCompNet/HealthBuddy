@@ -56,18 +56,24 @@ import de.healthbuddy.app.trainer.TrainerWeek
 
 /** Etwas zum Loslegen. [key] bleibt gleich, daran hängt der Stern; [page] zeigt alles dazu, [go] beginnt sofort. */
 internal class Offer(val key: String, val title: String, val kind: String, val size: String, val icon: ImageVector, val color: Color, val film: String?, val page: String, val label: String = "Starten", val go: (Acts) -> Unit) {
+    /** Zum Vorschlag der Grund; dass es läuft, steht dort schon. */
+    fun because(why: String) = if (size in RUNNING) why else "$why, $size"
+    val start get() = if (label == PICK) Icons.Rounded.Add else Icons.Rounded.PlayArrow
     val sub get() = listOf(kind, size).filter { it.isNotEmpty() }.joinToString(", ")
 }
+
+private val RUNNING = setOf("läuft", "fertig gelaufen")
+private const val PICK = "Übungen wählen"
 
 /** Was hinter einem Schlüssel steckt; null, wenn es ihn nicht (mehr) gibt. */
 internal fun Dash.offer(key: String, live: LiveRun? = null): Offer? {
     val id = key.substringAfter(':', "")
     return when (key.substringBefore(':')) {
         "stretch" -> Program.of(id)?.let { p -> val moves = stretch.moves(p); val none = moves.isEmpty()
-            Offer(key, p.title, "Dehnen", if (none) "noch leer" else "${stretch.minutes(p)} min", p.icon, p.color, moves.firstOrNull()?.let { "dehnen/${it.name.lowercase()}" }, "stretch:$id", if (none) "Übungen wählen" else "Starten") { it.open(if (none) "stretchown" else "stretchrun:$id") }
+            Offer(key, p.title, "Dehnen", if (none) "noch leer" else "${stretch.minutes(p)} min", p.icon, p.color, moves.firstOrNull()?.let { "dehnen/${it.name.lowercase()}" }, "stretch:$id", if (none) PICK else "Starten") { it.open(if (none) "stretchown" else "stretchrun:$id") }
         }
         "gym" -> GymPlan.of(id)?.let { p -> val lifts = gym.lifts(p); val none = lifts.isEmpty() && p != GymPlan.FREE; val run = gym.run
-            Offer(key, p.title, "Gym", if (run?.plan == p) "läuft" else if (p == GymPlan.FREE) "du wählst" else if (none) "noch leer" else "${gym.minutes(p)} min", p.icon, p.color, lifts.firstOrNull()?.film, "gym:$id", if (run != null) "Weiter trainieren" else if (none) "Übungen wählen" else "Starten") { it.open(if (run != null) "gymrun:${run.plan.name}" else if (none) "gymedit:$id" else "gymrun:$id") }
+            Offer(key, p.title, "Gym", if (run?.plan == p) "läuft" else if (p == GymPlan.FREE) "du wählst" else if (none) "noch leer" else "${gym.minutes(p)} min", p.icon, p.color, (lifts.getOrNull(if (p.circuit) 1 else 0) ?: lifts.firstOrNull())?.film, "gym:$id", if (run != null) "Weiter trainieren" else if (none) PICK else "Starten") { it.open(if (run != null) "gymrun:${run.plan.name}" else if (none) "gymedit:$id" else "gymrun:$id") }
         }
         "run" -> { val s = trainer
             Offer(key, "Lauftrainer", "", if (live != null) (if (live.over) "fertig gelaufen" else "läuft") else if (s.run == null) "Ziel wählen" else if (s.hurt) "pausiert" else s.nextRun(today).size, Icons.AutoMirrored.Rounded.DirectionsRun, Mint, "lauf", "run",
@@ -122,7 +128,7 @@ internal fun StartPage(page: String, d: Dash, acts: Acts) {
     val look = LocalMind.current; val live = RunLive.run; val (next, why) = d.nextUp(live)
     val top = when (at) { StartSpot.FAVORITES -> next; StartSpot.STRETCH -> "stretch:${d.stretchNow().name}"; StartSpot.RUN -> "run"; StartSpot.SWIM -> "swim"; StartSpot.GYM -> "gym:${(d.gym.run?.plan ?: d.gym.suggest()).name}"; StartSpot.MORE -> null }?.let { d.offer(it, live) }
     val go = { if (top != null) top.go(acts) else acts.addSport(null, null) }
-    val label = top?.label ?: "Training eintragen"; val icon = if (top != null) Icons.Rounded.PlayArrow else Icons.Rounded.Add
+    val label = top?.label ?: "Training eintragen"; val icon = top?.start ?: Icons.Rounded.Add
     val value = { s: StartSpot -> when (s) { StartSpot.STRETCH -> "${Program.entries.size}"; StartSpot.GYM -> "${GymPlan.entries.size}"; StartSpot.RUN -> if (d.trainer.run != null) d.trainer.nextRun(d.today).size else ""; StartSpot.SWIM -> if (d.trainer.swim != null) SwimPlan.m(d.trainer.nextSwim(d.today).meters) else ""; else -> "" } }
     MindFrame(
         if (at == StartSpot.FAVORITES) "Starten" else if (at == StartSpot.MORE) "Mehr Sport" else at.label, at.tint, acts.back, place = at,
@@ -130,7 +136,7 @@ internal fun StartPage(page: String, d: Dash, acts: Acts) {
         bottom = { MainButton(label, icon, go) },
     ) {
         if (look.wheel == null) Chips(StartSpot.entries, setOf(at), { it.label }) { at = it }
-        if (top != null) Start(top.title, if (at == StartSpot.FAVORITES) "$why, ${top.size}" else top.sub.replaceFirstChar { it.uppercase() }, label, go = go)
+        if (top != null) Start(top.title, if (at == StartSpot.FAVORITES) top.because(why) else top.sub.replaceFirstChar { it.uppercase() }, label, icon, go)
         when (at) {
             StartSpot.FAVORITES -> { Offers(d.favorites(next), d, acts, live); Later(acts) }
             StartSpot.STRETCH -> Offers(Program.entries.map { "stretch:${it.name}" }, d, acts, live)
@@ -185,7 +191,7 @@ private fun OfferTile(o: Offer, star: Boolean, acts: Acts, modifier: Modifier) {
         Column(Modifier.fillMaxSize().padding(start = 14.dp, top = 9.dp, bottom = 10.dp)) {
             T(o.title, 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(end = 42.dp)); T(o.sub, 14.5, weight = FontWeight.Medium, lines = 1, line = 18, modifier = Modifier.padding(end = 10.dp))
             Filler()
-            IconBox(Icons.Rounded.PlayArrow, "${o.title}: ${o.label}", 42, 21, s.accent, s.onAccent, 26) { o.go(acts) }
+            IconBox(o.start, "${o.title}: ${o.label}", 42, 21, s.accent, s.onAccent, 26) { o.go(acts) }
         }
         Box(Modifier.align(Alignment.TopEnd).size(44.dp).tile(Color.Transparent, 22, if (star) "${o.title} aus den Favoriten nehmen" else "${o.title} zu den Favoriten") { acts.star(o.key) }, contentAlignment = Alignment.Center) {
             Ic(if (star) Icons.Rounded.Star else Icons.Rounded.StarBorder, 23, if (star) s.ink else s.ink.copy(alpha = .45f), label = if (star) "Favorit" else "Kein Favorit")
@@ -212,7 +218,7 @@ internal fun NowTile(wide: Boolean, tall: Boolean, d: Dash, acts: Acts, c: Color
         if (tall) Shape(o, Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 8.dp).then(if (wide) Modifier.width(150.dp).fillMaxHeight(.64f) else Modifier.width(74.dp).fillMaxHeight(.42f)))
         else IconBox(Icons.Rounded.PlayArrow, o.label, if (wide) 52 else 42, 26, ink, Color.White, 28, Modifier.align(if (wide) Alignment.CenterEnd else Alignment.TopEnd).padding(end = if (wide) 14.dp else 10.dp, top = if (wide) 0.dp else 10.dp), go)
     }
-    Kachel(c, Brick.NOW.icon, Brick.NOW.label, o.title, if (wide) "$why, ${o.size}" else o.size, big = if (wide) 29 else 24, onClick = { acts.open(o.page) }, end = figure) {
+    Kachel(c, Brick.NOW.icon, Brick.NOW.label, o.title, if (wide) o.because(why) else o.size, big = if (wide) 29 else 24, onClick = { acts.open(o.page) }, end = figure) {
         if (tall) { Filler(); if (wide) Row { TileButton(o.label, Icons.Rounded.PlayArrow, onClick = go) } else IconBox(Icons.Rounded.PlayArrow, o.label, 48, 24, ink, Color.White, 28, onClick = go) }
     }
 }
@@ -223,7 +229,7 @@ internal fun NowStrip(s: Skin, d: Dash, acts: Acts) {
     val live = RunLive.run; val (key, why) = d.nextUp(live); val o = d.offer(key, live) ?: return
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).tile(s.box(o.color), s.radius, "${o.title} ansehen") { acts.open(o.page) }.padding(start = 15.dp, end = 11.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Ic(o.icon, 32, s.sign(o.color))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { T(o.title, 20, s.ink, FontWeight.Bold, lines = 1); T("$why, ${o.size}", 15, s.ink, FontWeight.Medium, lines = 1) }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { T(o.title, 20, s.ink, FontWeight.Bold, lines = 1); T(o.because(why), 15, s.ink, FontWeight.Medium, lines = 1) }
         IconBox(Icons.Rounded.PlayArrow, o.label, 48, 24, s.accent, s.onAccent, 28) { o.go(acts) }
     }
 }
