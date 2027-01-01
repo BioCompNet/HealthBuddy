@@ -1,0 +1,116 @@
+# Lose Ware vom Bäcker und aus dem Backshop: Name | auch gesucht als | übliche Größen in g | Werte aus dem BLS (bls.tsv), gemischt in % | Hinweis, wenn geschätzt
+# Kein Bäcker backt genau gleich: Die Nährwerte sind Durchschnittswerte, die Größen übliche Gewichte. Keine Daten von Open Food Facts hineinmischen (andere Lizenz).
+Hefezopf|butterzopf zopf hefekranz osterzopf striezel|Scheibe 50, ganzer Zopf 500|D0A5100
+Hefezopf mit Rosinen|rosinenzopf hefekranz osterzopf|Scheibe 50, ganzer Zopf 500|D4A6100
+Marzipanzopf|hefezopf mit marzipan marzipankranz zopf|Scheibe 60, ganzer Zopf 600|D0A5100 75, R9A3000 25|Hefezopf mit einem Viertel Marzipanfüllung
+Nusszopf|hefezopf mit nuss nusskranz zopf|Scheibe 60, ganzer Zopf 600|D464200
+Mohnzopf|hefezopf mit mohn mohnkranz zopf|Scheibe 60, ganzer Zopf 600|D0A5100 70, R9A3100 30|Hefezopf mit knapp einem Drittel Mohnfüllung
+Puddingzopf|hefezopf mit pudding zopf|Scheibe 70, ganzer Zopf 600|D7A5200|Werte der Puddingschnecke
+Vollkorn-Hefezopf|zopf|Scheibe 50, ganzer Zopf 500|D9A2500
+Brioche||Stück 50, Scheibe 35|D461602
+Rosinenbrot|stuten rosinenstuten korinthenstuten|Scheibe 45|D0A5000 85, D4A6100 15|einfacher Hefeteig mit Rosinen
+Stuten|weißer stuten milchbrot hefestuten|Scheibe 45|D0A5000
+Croissant|buttercroissant hörnchen|Stück 60|D771600
+Schokocroissant|schokoladencroissant nougatcroissant schokohörnchen|Stück 80|D771700
+Marzipancroissant|marzipanhörnchen|Stück 85|D771800
+Vollkorncroissant||Stück 65|D9A4900
+Laugencroissant|laugenhörnchen|Stück 70|D771600 60, B723100 40|zwischen Croissant und Laugengebäck
+Käse-Schinken-Croissant|schinkencroissant käsecroissant|Stück 110|D4A7000|Werte des Käse-Schinken-Hörnchens
+Franzbrötchen|zimtbrötchen|Stück 90|D7A5300 50, D7A7100 50|zwischen Zimtschnecke und Plunder
+Zimtschnecke||Stück 90|D7A5300
+Nussschnecke|nuss-schnecke|Stück 100|D7A5100
+Mohnschnecke||Stück 100|D0A5100 65, R9A3100 35|Hefeteig mit einem Drittel Mohnfüllung
+Puddingschnecke|puddingbrezel|Stück 130|D7A5200
+Rosinenschnecke|schneckennudel|Stück 110|D752100
+Streuselschnecke|streuseltaler streuselteilchen|Stück 110|D750200
+Marzipanschnecke||Stück 110|D0A5100 70, R9A3000 30|Hefeteig mit knapp einem Drittel Marzipanfüllung
+Rosenkuchen|schneckenkuchen|Stück 90|D462800
+Puddingteilchen|pudding-plunder puddingplunder vanilleplunder|Stück 110|D7A7400
+Quarktasche|quark-plunder quarkplunder topfengolatsche|Stück 110|D471700
+Kirschtasche|kirschplunder|Stück 110|D7A7810
+Apfeltasche||Stück 110|D7A7800
+Nussplunder|nuss-plunder nussecke plunder|Stück 90|D780300
+Marzipanplunder|marzipan-plunder|Stück 90|D780500
+Mohnplunder|mohn-plunder|Stück 90|D7A7300
+Schweineohr|schweinsohr|Stück 70|D770300
+Berliner|krapfen kreppel pfannkuchen faschingskrapfen|Stück 70|D7A6200
+Berliner mit Pflaumenmus|krapfen kreppel pfannkuchen|Stück 70|D7A6400
+Berliner mit Eierlikör|krapfen kreppel pfannkuchen|Stück 70|D7A6100
+Berliner mit Nougat|krapfen schokoberliner|Stück 75|D7A6300
+Quarkbällchen||Stück 25|D7A6600
+Donut||Stück 60|D741600
+Donut mit Schokolade|schokodonut|Stück 70|D741000
+Spritzkuchen|spritzring|Stück 70|D721100
+Amerikaner||Stück 80|D750100
+Nussecke||Stück 80|D733600
+Mandelhörnchen||Stück 80|D755300
+Kokosmakrone||Stück 30|D660300
+Florentiner||Stück 40|D6A4000
+Muffin|blaubeermuffin heidelbeermuffin|Stück 90|D400800
+Schokomuffin|schokoladenmuffin|Stück 90|D400400
+Brownie||Stück 70|D4A2000
+Waffel||Stück 90|D621000
+Windbeutel mit Sahne|sahnewindbeutel|Stück 90|D720200
+Eclair|liebesknochen|Stück 90|D720300
+Milchbrötchen||Stück 60|D7A5400
+Rosinenbrötchen||Stück 65|D7A5500
+Schokobrötchen||Stück 65|D7A5600
+Brötchen|semmel schrippe weizenbrötchen weckle weck|Stück 60|B511000
+Mohnbrötchen||Stück 60|B516400
+Sesambrötchen||Stück 60|B516300
+Körnerbrötchen|mehrkornbrötchen|Stück 75|B591000
+Kürbiskernbrötchen||Stück 80|B516700
+Roggenbrötchen|röggelchen schusterjunge|Stück 65|B521000
+Dinkelbrötchen||Stück 70|B561000
+Vollkornbrötchen||Stück 75|B401000
+Käsebrötchen|käsestange|Stück 80|B511000 80, B723500 20|Brötchen mit überbackenem Käse
+Laugenbrezel|brezel breze brezn|Stück 85|B723100
+Butterbrezel|buttergebäck brezel mit butter|Stück 105|B723100 82, Q630000 18|Brezel mit etwa 20 g Butter
+Laugenstange|laugenbrötchen laugenweckle|Stück 85|B723100
+Käse-Laugenstange|laugenstange mit käse|Stück 105|B723500
+Baguette|stangenbrot|Stück 60, ganzes Baguette 250|B781200
+Ciabatta||Scheibe 30, ganzes Ciabatta 300|B781200|Werte des Baguettes
+Fladenbrot||Viertel 100, ganzes Fladenbrot 400|B782100
+Bauernbrot|graubrot mischbrot roggenmischbrot krustenbrot landbrot|Scheibe 50|B271000
+Weizenmischbrot|mischbrot graubrot|Scheibe 45|B251000
+Weißbrot|kastenweißbrot|Scheibe 35|B311000
+Roggenbrot||Scheibe 50|B221000
+Dinkelbrot||Scheibe 50|B710500
+Vollkornbrot|körnerbrot|Scheibe 50|B101000
+Pumpernickel|schwarzbrot|Scheibe 40|B780500
+Eiweißbrot|proteinbrot|Scheibe 45|B881100
+Butterkuchen|zuckerkuchen|Stück 80|D461700
+Streuselkuchen||Stück 90|D461500
+Apfel-Streuselkuchen|apfelkuchen|Stück 130|D1A1000
+Apfelkuchen gedeckt||Stück 150|D181300
+Kirsch-Streuselkuchen|kirschkuchen|Stück 130|D1A2100
+Pflaumenkuchen|zwetschgenkuchen zwetschgendatschi|Stück 130|D1A1300
+Rhabarber-Streuselkuchen|rhabarberkuchen|Stück 130|D1A1200
+Käsekuchen|quarkkuchen|Stück 130|D480200
+Mohnkuchen||Stück 120|D4A6300
+Bienenstich||Stück 120|D461300
+Eierschecke||Stück 120|D4A6000
+Donauwelle||Stück 120|D431400
+Marmorkuchen||Scheibe 60|D431100
+Nusskuchen||Scheibe 60|D430500
+Zitronenkuchen||Scheibe 60|D4A8700
+Schokoladenkuchen|schokokuchen|Scheibe 60|D433300
+Gugelhupf|napfkuchen|Scheibe 70|D461400
+Frankfurter Kranz||Stück 120|D441300
+Schwarzwälder Kirschtorte|schwarzwälder|Stück 140|D300600
+Käsesahnetorte|käse-sahne|Stück 130|D310300
+Erdbeerkuchen||Stück 130|D200300
+Erdbeer-Sahnetorte||Stück 130|D313300
+Apfelstrudel||Stück 150|D540200
+Christstollen|stollen butterstollen|Scheibe 50|D463100
+Marzipanstollen|stollen|Scheibe 50|D463700
+Mohnstollen|mohnstriezel stollen|Scheibe 60|D463500
+Zwiebelkuchen||Stück 150|D096000
+Flammkuchen||Stück 120|X934412
+Pizzaschnitte|pizza vom bäcker pizzastück|Stück 180|X912033
+Quiche|gemüsequiche|Stück 150|X503412
+Spinat-Feta-Tasche|blätterteigtasche spinattasche börek|Stück 130|X9A3000
+Käse-Schinken-Tasche|blätterteigtasche|Stück 130|X9A3010
+Würstchen im Blätterteig|würstchen im schlafrock wurst im teig|Stück 120|W980100
+Lahmacun|türkische pizza|Stück 150|Y9A1070
+Leberkäsebrötchen|leberkässemmel leberkäsweckle fleischkäsebrötchen|Stück 160|B511000 37, W233062 63|Brötchen mit 100 g Leberkäse
