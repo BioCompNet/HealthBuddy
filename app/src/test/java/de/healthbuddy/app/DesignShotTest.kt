@@ -217,7 +217,7 @@ class DesignShotTest {
     @Test fun kachelrad() = pages(AppDesign.KACHELRAD, listOf("", "eat", "sport", "sleep", "body", "coach", "stats", "edit", "other", "measure", "measure:WAIST", "forecast", "plan", "plansport", "shop", "bed").map { it to full } + ("food" to full.copy(basket = collected)) + ("food+" to full))
     /** Vorschläge beim Tippen: Treffer, Händler, eigenes Lebensmittel, nichts gefunden, mehrere Sachen. */
     @Test fun suche() {
-        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence()); de.healthbuddy.app.food.Bakery.load(java.io.File("src/main/assets/baecker.tsv").readLines().asSequence())
         val shop = full.copy(market = de.healthbuddy.app.ui.Market(ProductSamples.products, online = { emptyList() }))
         AppDesign.entries.drop(1).forEach { x -> AppTheme.design = x; val n = x.name.lowercase()
             shot("suche_${n}_skyr") { DesignPage(x, "food", shop.copy(typed = "skyr", often = emptyList(), dishes = emptyList()), Acts()) }
@@ -225,6 +225,13 @@ class DesignShotTest {
             shot("suche_${n}_eigenes") { DesignPage(x, "food", shop.copy(typed = "skyr", ownFoods = listOf(de.healthbuddy.app.food.OwnFood(1, "Skyr Mango", 78.0, 9.4))), Acts()) }
         }
         AppTheme.design = AppDesign.KACHELRAD
+        val zopf = de.healthbuddy.app.food.Bakery.named("Marzipanzopf")!!
+        AppDesign.entries.drop(1).forEach { x -> AppTheme.design = x; val n = x.name.lowercase()
+            shot("baecker_${n}_hefezopf") { DesignPage(x, "food", shop.copy(typed = "hefezopf"), Acts()) }
+            shot("baecker_${n}_menge") { DesignPage(x, "food", shop.copy(picked = listOf(zopf), basket = Basket(3, 0, listOf(BasketItem(de.healthbuddy.app.food.QuickLine.portion(zopf.title, zopf.per100, 60.0))))), Acts()) }
+        }
+        AppTheme.design = AppDesign.KACHELRAD
+        listOf("marzipan bäcker", "skyr edeka", "zopf", "käse", "brötchen", "bäcker").forEach { q -> shot("baecker_${q.replace(" ", "_").replace("ä", "ae").replace("ö", "oe")}") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = q), Acts()) } }
         shot("suche_penny") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "skyr penny"), Acts()) }
         shot("suche_netto") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "skyr netto"), Acts()) }
         shot("suche_nichts") { DesignPage(AppDesign.KACHELRAD, "food", shop.copy(typed = "laugenecke pikant"), Acts()) }
@@ -247,7 +254,7 @@ class DesignShotTest {
     /** Von Hand auf der Essensseite: Name, Werte, gesamte Menge, danach die Menge. */
     private fun vonHand(font: Float) {
         paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1133, screenHeight = 2516, fontScale = font))
-        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence()); de.healthbuddy.app.food.Bakery.load(java.io.File("src/main/assets/baecker.tsv").readLines().asSequence())
         val own = listOf(de.healthbuddy.app.food.OwnFood(1, "Skyr Vanille", 78.0, 9.4))
         val base = full.copy(market = de.healthbuddy.app.ui.Market(ProductSamples.products, online = { emptyList() }), ownFoods = own, meal = 3)
         val h = HandDraft("Skyr Vanille", per = de.healthbuddy.app.ui.LabelValues("78", "9,4"), field = 1)
@@ -423,7 +430,7 @@ class DesignBigFontShotTest {
 
     @Test fun suche() = AppDesign.entries.drop(1).forEach { x ->
         AppTheme.design = x
-        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence())
+        de.healthbuddy.app.ai.Bls.load(java.io.File("src/main/assets/bls.tsv").readLines().asSequence()); de.healthbuddy.app.food.Bakery.load(java.io.File("src/main/assets/baecker.tsv").readLines().asSequence())
         val walnut = de.healthbuddy.app.food.FoodTemplate("Walnusskerne, 30 g", 214.0, 4.7)
         paparazzi.snapshot("gross_mass_${x.name.lowercase()}") { HealthBuddyTheme { DesignPage(x, "food", DesignSamples().full.copy(basket = Basket(3, 0, listOf(BasketItem(walnut)))), Acts()) } }
         paparazzi.snapshot("gross_suche_${x.name.lowercase()}") { HealthBuddyTheme { DesignPage(x, "food", DesignSamples().full.copy(typed = "skyr", market = de.healthbuddy.app.ui.Market(ProductSamples.products)), Acts()) } }

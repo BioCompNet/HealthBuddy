@@ -22,6 +22,10 @@ data class Product(
     /** Inhalt der ganzen Packung, 0 = unbekannt. */
     val packG: Double = 0.0,
     val liquid: Boolean = false,
+    /** Übliche Größen loser Ware („Scheibe“, „ganzer Zopf“), leer bei Verpacktem. */
+    val sizes: List<PortionUnit> = emptyList(),
+    /** Woraus die Werte geschätzt sind, leer bei Packungs- und Durchschnittswerten. */
+    val note: String = "",
 ) {
     /** „Milbona Skyr Vanille“; die Marke nur, wenn sie nicht schon im Namen steht. */
     val title: String get() {
@@ -41,6 +45,7 @@ data class Product(
     /** Portion und Packung vom Etikett, dazu Gramm oder Milliliter. Vorne steht, was vorgeschlagen wird. */
     fun units(): List<PortionUnit> {
         val base = if (liquid) PortionUnit("Milliliter", "Milliliter", 1.0) else PortionUnit("Gramm", "Gramm", 1.0)
+        if (sizes.isNotEmpty()) return sizes + base
         // Dieselbe Menge nicht zweimal anbieten („1 Portion (500 g)“ bei einem 500-g-Becher)
         val serving = servingG.takeIf { it >= 2 && it != packG }?.let { PortionUnit("Portion", "Portionen", it) }
         val pack = packG.takeIf { it >= 2 }?.let { PortionUnit("Packung", "Packungen", it) }
@@ -142,7 +147,7 @@ class Products private constructor(
 
     companion object {
         /** Händler, nach denen man filtern kann. */
-        val SHOPS = listOf("Lidl", "Aldi", "Rewe", "Penny", "Netto")
+        val SHOPS = listOf("Lidl", "Aldi", "Rewe", "Penny", "Netto", "Edeka")
         const val SOURCE = "Open Food Facts"
         private const val MAGIC = "#healthbuddy-produkte\t1\t"
         private val BAR = '|'.code.toByte()

@@ -42,14 +42,15 @@ internal object QuickLine {
         val dish = dishes.firstOrNull { it.key == p.name.lowercase() } ?: dishes.firstOrNull { d -> p.name.length >= 4 && d.key.startsWith(p.name.lowercase()) }
         // ohne Mengenangabe: so wie zuletzt gegessen
         if (dish != null && p.amount == null) return dish
-        val per = mine?.per100 ?: NutritionTable.lookup(p.name) ?: Bls.lookup(p.name)?.per100
+        val baked = if (mine == null) Bakery.named(p.name) else null
+        val per = mine?.per100 ?: NutritionTable.lookup(p.name) ?: baked?.per100 ?: Bls.lookup(p.name)?.per100
         if (per == null) return dish?.let { scale(it, p) }
         val name = mine?.name ?: p.name.replaceFirstChar { it.uppercase() }
         val units = Portions.unitsFor(name)
         val piece = units.firstOrNull { it.grams > 1.0 }
         val pieces = p.unit?.startsWith("st") == true || p.unit?.startsWith("sch") == true || (p.unit == null && p.amount != null && p.amount <= 12 && piece != null)
         val unit = if ((pieces || p.amount == null) && piece != null) piece else Portions.gramUnit(name)
-        val count = p.amount ?: if (piece != null) 1.0 else 100.0
+        val count = p.amount ?: if (piece != null) 1.0 else baked?.servingG ?: 100.0
         val f = count * unit.grams / 100
         return FoodTemplate(AmountEdit.label(name, count, unit), per.kcal * f, per.protein * f, per.carbs * f, per.fat * f, sugarG = per.sugar * f)
     }

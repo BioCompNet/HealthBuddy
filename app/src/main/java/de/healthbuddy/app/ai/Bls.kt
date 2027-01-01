@@ -52,6 +52,7 @@ object Bls {
     fun load(context: android.content.Context) {
         if (isLoaded) return
         runCatching { context.assets.open("bls.tsv").bufferedReader().useLines { load(it) } }
+        runCatching { context.assets.open("baecker.tsv").bufferedReader().useLines { de.healthbuddy.app.food.Bakery.load(it) } }
     }
 
     /** Alltagswörter → genauer BLS-Name (der BLS sagt „Weizenbrötchen“, wir „Brötchen“). */
@@ -286,6 +287,9 @@ object Bls {
         }
         return out.values.sortedByDescending { it.second }.take(limit).map { it.first }
     }
+
+    /** Eintrag mit diesem BLS-Schlüssel. */
+    fun coded(code: String): Food? = foods.firstOrNull { it.code == code }
 
     /** Eintrag mit genau diesem Namen. */
     fun named(name: String): Food? = byName[name.lowercase()]

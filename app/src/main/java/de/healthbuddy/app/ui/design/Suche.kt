@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,17 +27,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.ai.Bls
+import de.healthbuddy.app.food.Bakery
 import de.healthbuddy.app.food.FoodTemplate
 import de.healthbuddy.app.food.OwnFoods
 import de.healthbuddy.app.food.Product
 import de.healthbuddy.app.food.Products
 import de.healthbuddy.app.food.QuickLine
+import de.healthbuddy.app.ui.Market
 import de.healthbuddy.app.ui.MarketFinder
 import de.healthbuddy.app.ui.OnlineRow
 import de.healthbuddy.app.ui.ShopTag
+import de.healthbuddy.app.ui.bakedFor
 import de.healthbuddy.app.ui.dishEmoji
 import de.healthbuddy.app.ui.rememberMarketFinder
 import kotlinx.coroutines.Dispatchers
@@ -75,35 +77,80 @@ internal fun FindHits(s: Skin, q: String, d: Dash, acts: Acts, onClear: () -> Un
         if (ask != null) {
             val mine = remember(ask, d.ownFoods, d.often, d.dishes) { QuickLine.mine(ask, d.ownFoods, d.often + d.dishes) }
             val room = (4 - mine.size).coerceIn(2, 3)
-            val found by produceState(if (preview) Bls.suggest(ask.name, room) else emptyList(), ask, ready, room) {
+            // was unten schon vom Bäcker kommt, steht nicht noch einmal bei den Lebensmitteln
+            fun general() = Bakery.covered(ask.name).let { skip -> Bls.suggest(ask.name, room + skip.size.coerceAtMost(8)).filter { it.code !in skip }.take(room) }
+            val found by produceState(if (preview) general() else emptyList(), ask, ready, room) {
                 if (!preview) {
                     delay(120)
-                    value = if (!ready) emptyList() else withContext(Dispatchers.Default) { Bls.suggest(ask.name, room) }
+                    value = if (!ready) emptyList() else withContext(Dispatchers.Default) { general() }
                 }
             }
-            if (mine.isNotEmpty()) {
-                Label(s, "Von dir")
-                Hits(s, mine) { t -> HitRow(s, t.name, sub = { Small(s, d.kcal(t.kcal)) }) { pick(t) } }
+            val market = d.market ?: NO_MARKET
+            val finder = rememberMarketFinder(ask.name, market, d.ownFoods, mine.size + found.size, preview)
+            val shop = finder.chosen
+            ShopChips(s, shop) { finder.chosen = it }
+            val baked = remember(ask, shop, ready, d.ownFoods) { bakedFor(ask.name, shop, d.ownFoods) }
+            val product = { p: Product ->
+                acts.product(p)
+                pick(QuickLine.portion(p.title, p.per100, ask.grams ?: QuickLine.usual(p)))
             }
-            if (found.isNotEmpty()) {
-                Label(s, "Lebensmittel")
-                Hits(s, found) { f -> HitRow(s, f.name, sub = { if (!d.simple) Small(s, "${n0(f.kcal)} kcal, ${n0(f.protein)} g Eiweiß je 100 g") }) { pick(QuickLine.portion(f.name, f.per100, ask.grams)) } }
+            val bakery = @Composable {
+                if (baked.isNotEmpty()) {
+                    Label(s, "🥐 Vom Bäcker")
+                    Hits(s, baked) { p ->
+                        val size = p.sizes.first()
+                        val sure = if (p.note.isEmpty()) "Durchschnitt" else "geschätzt"
+                        HitRow(s, p.name, size.emoji, { Small(s, if (d.simple) "${size.singular} · $sure" else "${n0(p.kcal * size.grams / 100)} kcal je ${size.singular} · $sure") }) { product(p) }
+                    }
+                }
             }
+            // ein gewählter Laden zeigt nur seine Sachen
+            if (shop == null) {
+                if (mine.isNotEmpty()) {
+                    Label(s, "Von dir")
+                    Hits(s, mine) { t -> HitRow(s, t.name, sub = { Small(s, d.kcal(t.kcal)) }) { pick(t) } }
+                }
+                val first = found.isEmpty() || Bakery.meant(ask.name)
+                if (first) bakery()
+                if (found.isNotEmpty()) {
+                    Label(s, "Lebensmittel")
+                    Hits(s, found) { f -> HitRow(s, f.name, sub = { if (!d.simple) Small(s, "${n0(f.kcal)} kcal, ${n0(f.protein)} g Eiweiß je 100 g") }) { pick(QuickLine.portion(f.name, f.per100, ask.grams)) } }
+                }
+                if (!first) bakery()
+            } else if (shop == Bakery.SHOP) {
+                bakery()
+                if (baked.isEmpty() && ready) Nothing(s, "Beim Bäcker nichts gefunden")
+            } else Shops(s, finder, d, ask.name, acts.scan, market.online, product)
             Label(s, "Neu")
             Hits(s, listOf(ask.name)) { HitRow(s, "„$it“ selbst eintragen", "✍️", { Small(s, "Werte tippen, dann die Menge") }, plus = false, onClick = own) }
-            d.market?.let { market ->
-                val finder = rememberMarketFinder(ask.name, market, d.ownFoods, mine.size + found.size, preview)
-                Shops(s, finder, d, ask.name, acts.scan, market.online) { p ->
-                    acts.product(p)
-                    pick(QuickLine.portion(p.title, p.per100, ask.grams ?: QuickLine.usual(p)))
-                }
-            }
+            if (shop == null && d.market != null) Shops(s, finder, d, ask.name, acts.scan, market.online, product)
         }
         if (q.isNotBlank()) Hits(s, listOf(q.trim())) { HitRow(s, "„$it“ dazulegen", "✨", { Small(s, "Auch mehrere Sachen auf einmal. Unbekanntes schätzt die KI.", 3) }, onClick = send) }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private val NO_MARKET = Market(null)
+
+@Composable
+private fun Nothing(s: Skin, text: String) = T(text, 15.5, s.mute, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+
+/** Wo gekauft? Zwei feste Reihen, damit kein Laden versteckt ist. */
+@Composable
+private fun ShopChips(s: Skin, chosen: String?, onPick: (String?) -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val roomy = LocalDensity.current.fontScale <= 1.1f
+    (listOf<String?>(null) + Products.SHOPS + Bakery.SHOP).chunked(4).forEach { four ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            four.forEach { shop ->
+                val on = chosen == shop
+                Box(
+                    Modifier.weight(1f).heightIn(min = 44.dp).tile(if (on) s.accent else if (s.dark) s.soft else s.card, 22, "Nur ${shop ?: "alle Händler"} zeigen") { onPick(shop) },
+                    contentAlignment = Alignment.Center,
+                ) { T(if (shop == Bakery.SHOP && roomy) "🥐 $shop" else shop ?: "Alle", 15.5, if (on) s.onAccent else s.ink, FontWeight.Bold, lines = 1) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Shops(s: Skin, f: MarketFinder, d: Dash, q: String, scan: () -> Unit, online: (suspend (String) -> List<Product>?)?, pick: (Product) -> Unit) {
     val list = f.hits ?: return
@@ -121,17 +168,7 @@ private fun Shops(s: Skin, f: MarketFinder, d: Dash, q: String, scan: () -> Unit
             T("🛒 Aus dem Supermarkt", 16, s.ink, FontWeight.Bold, Modifier.weight(1f), lines = 1)
             if (f.all || f.more) T(if (f.all) "weniger" else "mehr zeigen", 15, s.ink, modifier = Modifier.tile(androidx.compose.ui.graphics.Color.Transparent, 10, "Mehr oder weniger Produkte") { f.all = !f.all }.padding(horizontal = 8.dp, vertical = 11.dp))
         }
-        // bei großer Schrift in zwei Reihen, damit kein Laden versteckt ist
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            (listOf<String?>(null) + Products.SHOPS).forEach { shop ->
-                val on = f.chosen == shop
-                Box(
-                    Modifier.heightIn(min = 44.dp).tile(if (on) s.accent else if (s.dark) s.soft else s.card, 22, "Nur ${shop ?: "alle Händler"} zeigen") { f.chosen = shop }.padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) { T(shop ?: "Alle", 15.5, if (on) s.onAccent else s.ink, FontWeight.Bold, lines = 1) }
-            }
-        }
-        if (list.isEmpty()) T("Bei ${f.chosen} nichts gefunden", 15.5, s.mute, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+        if (list.isEmpty()) Nothing(s, "Bei ${f.chosen} nichts gefunden")
         else Hits(s, f.shown) { row(it) }
     }
     // nichts dabei: online nachsehen oder den Strichcode scannen

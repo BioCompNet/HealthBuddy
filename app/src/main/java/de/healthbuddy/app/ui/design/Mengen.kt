@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.food.Amounts
+import de.healthbuddy.app.food.Bakery
 import de.healthbuddy.app.food.FoodTemplate
 import de.healthbuddy.app.food.Measure
 import de.healthbuddy.app.food.Measures
@@ -40,7 +41,7 @@ internal fun OnFoodStep(d: Dash, /** Seite, die dafür nach oben rollt: „Von H
 }
 
 /** Maße für das gewählte Lebensmittel; leer, wenn sein Gewicht nicht bekannt ist. */
-internal class MeasureState(private val a: Amounts, val grams: Double?, val list: List<Measure>, private val tapped: Measure?, private val onTapped: (Measure?) -> Unit) {
+internal class MeasureState(private val a: Amounts, val grams: Double?, val list: List<Measure>, private val tapped: Measure?, /** Woraus die Werte geschätzt sind. */ val note: String = "", private val onTapped: (Measure?) -> Unit) {
     val now: Pair<Measure, Int>? = grams?.let { Measures.active(list, it, tapped) }
     /** Unter der Zahl: „2 Handvoll“ bei Gramm, „50 g“ bei Gezähltem. */
     val hint: String get() = when {
@@ -60,16 +61,16 @@ internal fun rememberMeasures(d: Dash, i: Int, a: Amounts): MeasureState {
     val picked = d.picked.lastOrNull { OwnFoods.key(it.title) == OwnFoods.key(a.base) }
     // schon einmal gegessen oder gescannt: Portion und Packung stehen in der Produktliste
     val product by produceState(picked, a.base, picked, d.market?.products) {
-        value = picked ?: d.ownFoods.firstOrNull { it.key == OwnFoods.key(a.base) }?.code?.takeIf { it.isNotBlank() }?.let { c -> withContext(Dispatchers.Default) { d.market?.products?.byCode(c) } }
+        value = picked ?: (if (a.grams) Bakery.named(a.base) else null) ?: d.ownFoods.firstOrNull { it.key == OwnFoods.key(a.base) }?.code?.takeIf { it.isNotBlank() }?.let { c -> withContext(Dispatchers.Default) { d.market?.products?.byCode(c) } }
     }
     val grams = remember(a) { Measures.grams(a) }
     val list = remember(a.base, product, grams == null) { if (grams == null) emptyList() else Measures.of(a.base, product) }
-    return MeasureState(a, grams, list, tapped) { tapped = it }
+    return MeasureState(a, grams, list, tapped, product?.note.orEmpty()) { tapped = it }
 }
 
 /** Alltagsmaße zum Antippen, noch einmal tippen legt eins drauf; genauer geht es daneben mit Rad, Plus oder Zahlen. */
 @Composable
-internal fun MeasureRow(s: Skin, m: MeasureState, onFood: (FoodTemplate) -> Unit) {
+internal fun MeasureRow(s: Skin, m: MeasureState, /** kein Platz für den ganzen Hinweis, „geschätzt“ steht dann woanders */ brief: Boolean = false, onFood: (FoodTemplate) -> Unit) {
     if (m.list.isEmpty()) return
     val count = m.list.size + if (m.counted) 1 else 0
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -83,6 +84,7 @@ internal fun MeasureRow(s: Skin, m: MeasureState, onFood: (FoodTemplate) -> Unit
             if (m.counted) MeasureTile(s, "⚖️", if (m.unit == "ml") "Milliliter" else "Gramm", "genau", false, Modifier.widthIn(min = wide)) { onFood(m.inGrams()) }
         }
     }
+    if (m.note.isNotEmpty() && !brief) T("Geschätzt: ${m.note}. Jeder Bäcker backt etwas anders.", 14, s.mute, FontWeight.Medium, Modifier.fillMaxWidth().padding(horizontal = 6.dp), line = 18)
 }
 
 @Composable
