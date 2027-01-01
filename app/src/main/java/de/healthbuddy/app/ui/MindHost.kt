@@ -152,11 +152,12 @@ internal fun MindDetail(vm: MainViewModel, page: String) {
         today = LocalDate.now(), simple = p.simpleMode, teen = p.age in 1..17, plan = vm.weekPlan, sex = p.sex,
         mind = vm.mindLog, cycle = vm.cycle(), mindSet = vm.mindSettings, mindData = vm.mindData,
         workouts = vm.summary.workouts, trainings = vm.trainings.noted(vm.trainingNotes), stretch = vm.stretch, gym = vm.gym, egym = vm.egym, strengthDone = vm.strengthWeek, strengthGoal = p.strengthPerWeek, stretchReminder = p.stretchReminder, stretchReminderMin = p.stretchReminderMin,
-        trainer = vm.trainer, notes = vm.trainingNotes, readiness = vm.readiness, illness = vm.illness, sport = vm.sportReport,
+        trainer = vm.trainer, stars = vm.startStars, recentSports = de.healthbuddy.app.sport.SportCatalog.quick(p.recentSports, 4), notes = vm.trainingNotes, readiness = vm.readiness, illness = vm.illness, sport = vm.sportReport,
     )
     val acts = Acts(
         open = { vm.openDetail(it) }, back = { vm.back() }, classic = { vm.openDetail(it) },
         explain = { e, t, x -> vm.window = InfoWindow.Explain(e, t, x) }, mind = rememberMindActs(vm), stretch = rememberStretchActs(vm, page), gym = rememberGymActs(vm, page),
+        star = vm::toggleStar, addSport = { s, min -> if (s == null) vm.sportDay = LocalDate.now() else vm.spokenSport = de.healthbuddy.app.sport.SpokenSport(s, min?.toLong(), null) },
         trainer = rememberTrainerActs(vm), plan = { vm.changePlan(it) }, session = { vm.openDetail(trainingPage(it)) }, noteTraining = vm::noteTraining, ask = { vm.askCoach(it) },
         share = { shareText(context, it) },
     )

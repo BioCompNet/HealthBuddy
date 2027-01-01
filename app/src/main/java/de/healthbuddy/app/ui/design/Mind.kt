@@ -96,7 +96,7 @@ internal class MindLook(val design: AppDesign) {
 }
 internal val LocalMind = staticCompositionLocalOf { MindLook(AppDesign.KACHELRAD) }
 
-private val PAGES = setOf("mood", "moodadd", "moodwhy", "good", "breathe", "muscles", "walk", "three", "worry", "check", "cycle", "cycleadd", "cyclecal", "mindata", "stretch", "stretchrun", "stretchown", "gym", "gymrun", "gymedit", "gymlift", "gymscan", "gymmax") + TRAINER_PAGES
+private val PAGES = setOf("mood", "moodadd", "moodwhy", "good", "breathe", "muscles", "walk", "three", "worry", "check", "cycle", "cycleadd", "cyclecal", "mindata", "stretch", "stretchrun", "stretchown", "gym", "gymrun", "gymedit", "gymlift", "gymscan", "gymmax", "start") + TRAINER_PAGES
 fun isMindPage(page: String) = page.substringBefore(':') in PAGES
 /** „mood“ und „cycle“ sind in den Rad-Designs Felder des Rads und keine eigenen Seiten. */
 internal fun isMindPageIn(design: AppDesign, page: String) = isMindPage(page) && !((page == "mood" || page == "cycle") && (design == AppDesign.KACHELRAD || design == AppDesign.DREHRAD))
@@ -119,6 +119,7 @@ internal fun MindPage(design: AppDesign, page: String, d: Dash, acts: Acts) = Mi
         "mindata" -> DataPage(d, acts)
         "stretch", "stretchrun", "stretchown" -> StretchPage(page, d, acts)
         "gym", "gymrun", "gymedit", "gymlift", "gymscan", "gymmax" -> GymPage(page, d, acts)
+        "start" -> StartPage(page, d, acts)
         in TRAINER_PAGES -> TrainerPage(page, d, acts)
         "cycle" -> AreaPage(Area.CYCLE, d, acts)
         else -> AreaPage(Area.MOOD, d, acts)

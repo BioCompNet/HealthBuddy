@@ -495,7 +495,7 @@ private fun DayChoice(day: LocalDate, d: Dash, acts: Acts, done: () -> Unit) {
 
 /** Balken je Stufe: geschafft, jetzt, was noch kommt. */
 @Composable
-private fun Course(run: Boolean, d: Dash) {
+internal fun Course(run: Boolean, d: Dash) {
     val s = d.trainer; val look = LocalMind.current; val now = if (run) s.runPlace(d.today).step else s.swimPlace(d.today).step
     val v = if (run) s.run!!.steps.map { it.minutes } else (0 until s.swim!!.size).map { SwimPlan(s.swim, it, s.swimLevel, false, Drill.KICK).meters.toDouble() }
     MindCard(if (run) Icons.AutoMirrored.Rounded.DirectionsRun else Icons.Rounded.Pool, if (run) (if (s.run == RunGoal.FASTER) "Zügige Minuten je Stufe" else "Laufminuten je Lauf") + ", ${v.size} Stufen" else "Meter je Einheit, ${v.size} Stufen", look.card(if (run) Mint else Aqua)) {
@@ -792,7 +792,7 @@ internal fun Loop(name: String, ms: Int, modifier: Modifier = Modifier, on: Bool
 
 /** Standbild für Kacheln, ohne laufende Uhr. */
 @Composable
-private fun Still(name: String, modifier: Modifier) {
+internal fun Still(name: String, modifier: Modifier) {
     val c = LocalContext.current
     val img = remember(name) { openLoop(c, name)?.load(if (name == "lauf") 3 else 20) } ?: return
     androidx.compose.foundation.Image(img, null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
@@ -819,15 +819,4 @@ internal fun TrainerTile(run: Boolean, wide: Boolean, tall: Boolean, d: Dash, ac
     val end: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = if (run && wide) { { Still("lauf", Modifier.align(Alignment.CenterEnd).padding(end = 14.dp, top = 6.dp, bottom = 4.dp).fillMaxHeight(if (tall) .8f else 1f)) } } else if (run && tall) { { Still("lauf", Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).height(98.dp)) } }
         else if (!run && (wide || tall)) { { Still("kraul", Modifier.align(if (tall) Alignment.BottomCenter else Alignment.CenterEnd).padding(8.dp).then(if (tall) Modifier.fillMaxWidth() else Modifier.width(170.dp))) } } else null
     Kachel(c, if (run) Icons.AutoMirrored.Rounded.DirectionsRun else Icons.Rounded.Pool, name, value, sub, big = if (wide) 31 else 27, end = end, onClick = open)
-}
-
-/** Zwei Streifen auf der Sportseite der Designs ohne Kacheln. */
-@Composable
-internal fun TrainerStrips(s: Skin, d: Dash, acts: Acts) = listOf(true, false).forEach { run ->
-    val (value, sub) = d.trainerLine(run); val c = if (run) Mint else Sky
-    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).tile(s.box(c), s.radius, if (run) "Lauftrainer" else "Schwimmtrainer") { acts.open(if (run) "run" else "swim") }.padding(horizontal = 15.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Ic(if (run) Icons.AutoMirrored.Rounded.DirectionsRun else Icons.Rounded.Pool, 32, s.sign(c))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) { T(if (run) "Lauftrainer" else "Schwimmtrainer", 20, s.ink, FontWeight.Bold, lines = 1); T("$value, ${inside(sub)}".removePrefix("Starten, "), 15, s.ink, FontWeight.Medium, lines = 1) }
-        Ic(Icons.Rounded.ChevronRight, 28, s.ink)
-    }
 }

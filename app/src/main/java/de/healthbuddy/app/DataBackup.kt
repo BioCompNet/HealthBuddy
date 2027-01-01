@@ -195,6 +195,7 @@ object DataBackup {
             }
             "mind_log" -> de.healthbuddy.app.mind.MindLog.merge(de.healthbuddy.app.mind.MindLog.fromJson(here), de.healthbuddy.app.mind.MindLog.fromJson(file)).toJson()
             "training_notes" -> de.healthbuddy.app.analysis.TrainingNotes.fromJson(here).let { h -> de.healthbuddy.app.analysis.TrainingNotes.merge(h, de.healthbuddy.app.analysis.TrainingNotes.fromJson(file)).toJson() }
+            "start_stars" -> (here.split(',') + file.split(',')).filter { it.isNotEmpty() }.distinct().joinToString(",")
             "stretch" -> de.healthbuddy.app.stretch.StretchState.run { merge(fromJson(here), fromJson(file)) }.toJson()
             "gym" -> de.healthbuddy.app.gym.GymState.run { merge(fromJson(here), fromJson(file)) }.toJson()
             "trainer" -> de.healthbuddy.app.trainer.TrainerState.run { merge(fromJson(here), fromJson(file)) }.toJson()

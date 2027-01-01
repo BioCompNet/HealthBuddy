@@ -240,26 +240,4 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
             onSave = { vm.saveFood(it); fridgePick = null },
         )
     }
-
-    vm.spokenSport?.let { sp ->
-        WorkoutDialog(
-            onDismiss = { vm.spokenSport = null },
-            onSave = { sport, minutes, kcal, start ->
-                vm.addWorkout(sport.type, minutes, kcal, start)
-                vm.prefs.recentSports = de.healthbuddy.app.sport.SportCatalog.remember(vm.prefs.recentSports, sport.key)
-                vm.spokenSport = null
-            },
-            existing = vm.summary.workouts,
-            weightKg = vm.weights.lastOrNull()?.kg ?: vm.prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 80.0,
-            recentKeys = vm.prefs.recentSports,
-            strengthDone = vm.strengthWeek,
-            strengthGoal = vm.prefs.strengthPerWeek,
-            initialDay = sp.day ?: java.time.LocalDate.now(),
-            initialSport = sp.sport,
-            initialMinutes = sp.minutes,
-            initialIntensity = sp.intensity,
-            initialDetail = sp.detail,
-            restKcalPerDay = vm.restKcalPerDay(), onDetail = vm::noteWorkout,
-        )
-    }
 }
