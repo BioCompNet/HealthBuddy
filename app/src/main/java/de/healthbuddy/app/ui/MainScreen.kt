@@ -95,6 +95,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     }
 
     InfoWindows(vm)
+    CookWindow(vm)
     vm.error?.let { msg -> ErrorDialog(message = msg, onDismiss = { vm.clearError() }) }
 
     // Schlaf-, Sport- und andere Seiten liegen über allem, Zurück führt dorthin, wo man herkam
@@ -234,7 +235,7 @@ fun MainScreen(vm: MainViewModel, actions: ScreenActions) {
     fridgePick?.let { t ->
         val meal = de.healthbuddy.app.HealthConnectManager.guessMealType()
         FoodDialog(
-            initial = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG),
+            initial = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG, t.extra),
             mealType = meal,
             onDismiss = { fridgePick = null },
             onSave = { vm.saveFood(it); fridgePick = null },

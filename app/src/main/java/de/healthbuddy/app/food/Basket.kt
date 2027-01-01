@@ -37,7 +37,7 @@ data class Basket(
     /** Fertige Einträge; 1 ms Abstand hält die Reihenfolge stabil. */
     fun entries(): List<FoodEntry> = items.mapIndexed { i, it ->
         val f = it.food
-        FoodEntry("", f.name, f.kcal, Instant.ofEpochMilli(at + i), meal, true, f.proteinG, f.carbsG, f.fatG, f.sugarG)
+        FoodEntry("", f.name, f.kcal, Instant.ofEpochMilli(at + i), meal, true, f.proteinG, f.carbsG, f.fatG, f.sugarG, f.extra)
     }
 
     fun toJson(): String = JSONObject().put("meal", meal).put("at", at).put("guessed", JSONArray(items.map { it.guessed }))

@@ -136,7 +136,7 @@ internal class Amounts(val food: FoodTemplate) {
     /** [f]-mal so viel, im Namen steht [n] [u]. */
     fun scaled(f: Double, n: Double, u: PortionUnit): FoodTemplate {
         return food.copy(
-            name = AmountEdit.label(base, n, u), kcal = food.kcal * f, proteinG = food.proteinG * f, carbsG = food.carbsG * f, fatG = food.fatG * f, sugarG = food.sugarG * f,
+            name = AmountEdit.label(base, n, u), kcal = food.kcal * f, proteinG = food.proteinG * f, carbsG = food.carbsG * f, fatG = food.fatG * f, sugarG = food.sugarG * f, extra = food.extra?.scaled(f),
         )
     }
 }

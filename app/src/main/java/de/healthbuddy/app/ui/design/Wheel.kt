@@ -190,7 +190,7 @@ internal fun Wheel(
 
 /** Mengenregler: eine Rastung ist [step], alle fünf Rasten steht eine Zahl. */
 @Composable
-internal fun Dial(value: Double, step: Double, key: Any, onChange: (Double) -> Unit, onOk: () -> Unit, look: DialLook = BIG_DIAL, okLabel: String = "Eintragen", range: IntRange = 1..400) {
+internal fun Dial(value: Double, step: Double, key: Any, onChange: (Double) -> Unit, onOk: () -> Unit, look: DialLook = BIG_DIAL, okLabel: String = "Eintragen", range: IntRange = 1..400, show: (Double) -> String = { n1(it).removeSuffix(",0") }) {
     val deg = look.deg
     var ticks by remember(key, step) { mutableFloatStateOf((value / step).toFloat()) }
     LaunchedEffect(value) { if (abs(value / step - ticks) > 0.6) ticks = (value / step).toFloat() }
@@ -219,7 +219,8 @@ internal fun Dial(value: Double, step: Double, key: Any, onChange: (Double) -> U
             drawCircle(look.color, look.outer.dp.toPx(), c)
             val mid = ticks.roundToInt()
             for (n in mid - 34..mid + 34) {
-                if (n < 0) continue
+                // bei groben Rasten nicht mehrmals um den Kreis zeichnen
+                if (n < 0 || abs((n - ticks) * deg) > 120) continue
                 val t = Math.toRadians((-90 + (n - ticks) * deg).toDouble())
                 val v = Offset(cos(t).toFloat(), sin(t).toFloat()); val main = n % look.every == 0; val half = look.every > 5 && n % 5 == 0; val r = look.outer - 12
                 drawLine(look.marks, c + v * r.dp.toPx(), c + v * (r - if (main) look.tick else if (half) look.tick * 7 / 10 else look.tick * 11 / 20).dp.toPx(), (if (main) 4.5f else look.thin).dp.toPx(), StrokeCap.Round)
@@ -231,7 +232,7 @@ internal fun Dial(value: Double, step: Double, key: Any, onChange: (Double) -> U
         for (n in mid - look.every * 3..mid + look.every * 3) {
             if (n < 0 || n % look.every != 0) continue
             val a = (n - ticks) * deg; val m = Math.toRadians((-90 + a).toDouble())
-            T(n1(n * step).removeSuffix(",0"), if (abs(n - ticks) < 2) 24 else 19, look.marks, FontWeight.ExtraBold, Modifier.offset(cx + (look.text * cos(m)).dp - 35.dp, cy + (look.text * sin(m)).dp - 14.dp).width(70.dp).rotate(a), TextAlign.Center)
+            T(show(n * step), if (abs(n - ticks) < 2) 24 else 19, look.marks, FontWeight.ExtraBold, Modifier.offset(cx + (look.text * cos(m)).dp - 35.dp, cy + (look.text * sin(m)).dp - 14.dp).width(70.dp).rotate(a), TextAlign.Center)
         }
         Box(Modifier.offset(cx - 30.dp, cy - (look.hub - 22).dp).size(60.dp).semantics { role = Role.Button; contentDescription = okLabel; onClick(okLabel) { onOk(); true } }, contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Check, 44, look.onHub) }
     }

@@ -89,7 +89,7 @@ object Dishes {
         list.map { d ->
             val f = d.food
             JSONObject().put("name", f.name).put("kcal", f.kcal).put("p", f.proteinG).put("c", f.carbsG).put("f", f.fatG).put("s", f.sugarG)
-                .put("n", f.count).put("t", d.last).apply { if (d.hidden) put("h", true) }
+                .put("n", f.count).put("t", d.last).apply { if (d.hidden) put("h", true); f.extra?.let { x -> put("x", x.toJson()) } }
         },
     ).toString()
 
@@ -99,7 +99,7 @@ object Dishes {
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val f = FoodTemplate(
                 o.optString("name"), o.optDouble("kcal", 0.0), o.optDouble("p", 0.0), o.optDouble("c", 0.0), o.optDouble("f", 0.0),
-                o.optInt("n", 1), o.optDouble("s", 0.0),
+                o.optInt("n", 1), o.optDouble("s", 0.0), Extras.fromJson(o.optJSONObject("x")),
             )
             Dish(f, o.optLong("t"), o.optBoolean("h")).takeIf { f.name.isNotBlank() }
         }

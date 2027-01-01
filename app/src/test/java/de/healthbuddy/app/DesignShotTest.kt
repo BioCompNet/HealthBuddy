@@ -269,6 +269,25 @@ class DesignShotTest {
             (if (font > 1f) list.filter { it.first[0] in "345678" } else list).forEach { (n, d) -> shot("hand_${x.name.lowercase()}_${n}_${(font * 100).toInt()}") { DesignPage(x, "food", d, Acts()) } }
         }
     }
+    /** Rezept aus dem Kochbuch: Bestätigung in allen Designs, auch mit Lücken. */
+    private fun kochbuch(font: Float) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 1133, screenHeight = 2516, fontScale = font))
+        val tacos = (de.healthbuddy.app.food.CookLink.parse("healthbuddy://essen?v=1&name=Smash%20Burger%20Tacos&g=150&kcal=380&eiweiss=21.5&kh=15.7&zucker=2.1&fett=25.3&gesfett=9.4&ballast=0.8&salz=1.0") as de.healthbuddy.app.food.CookLink.Result.Ok).meal
+        val one = de.healthbuddy.app.food.CookDraft(tacos, 3, full.today)
+        val list = listOf(
+            "1_portion" to one, "2_halbe" to one.copy(amount = de.healthbuddy.app.food.CookAmount(1.5)), "3_gramm" to one.copy(amount = de.healthbuddy.app.food.CookAmount(200.0, true)),
+            "4_luecken" to one.copy(code = tacos.copy(grams = null, carbsG = null, satFatG = null, fiberG = null)), "5_ohne_kcal" to one.copy(code = tacos.copy(name = null, kcal = null)),
+        )
+        AppDesign.entries.forEach { x -> AppTheme.design = x
+            list.forEach { (n, h) -> shot("kochbuch_${x.name.lowercase()}_${n}_${(font * 100).toInt()}") {
+                if (x == AppDesign.CLASSIC) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF55505C)).padding(14.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { de.healthbuddy.app.ui.CookCard(h, 240.0, {}, {}, {}) }
+                else DesignPage(x, "cook", full.copy(cook = h), Acts())
+            } }
+        }
+    }
+    @Test fun kochbuch_normal() = kochbuch(1f)
+    @Test fun kochbuch_gross() = kochbuch(1.3f)
+
     @Test fun hand_normal() = vonHand(1f)
     @Test fun hand_gross() = vonHand(1.3f)
     @Test fun hand_riesig() = vonHand(1.5f)

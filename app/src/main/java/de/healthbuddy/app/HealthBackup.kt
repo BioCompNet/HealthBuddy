@@ -7,6 +7,8 @@ import org.json.JSONObject
 data class SavedFood(
     val time: Long, val offset: Int, val name: String, val kcal: Double, val mealType: Int,
     val proteinG: Double = 0.0, val carbsG: Double = 0.0, val fatG: Double = 0.0, val sugarG: Double = 0.0,
+    /** Nur bei Einträgen aus dem Kochbuch. */
+    val extra: de.healthbuddy.app.food.Extras? = null,
 )
 
 data class SavedWorkout(
@@ -35,7 +37,7 @@ object HealthBackup {
     fun toJson(d: HealthData): JSONObject = JSONObject()
         .put("foods", JSONArray(d.foods.map {
             JSONObject().put("t", it.time).put("o", it.offset).put("n", it.name).put("kcal", it.kcal).put("m", it.mealType)
-                .put("p", it.proteinG).put("c", it.carbsG).put("f", it.fatG).put("s", it.sugarG)
+                .put("p", it.proteinG).put("c", it.carbsG).put("f", it.fatG).put("s", it.sugarG).apply { it.extra?.let { x -> put("x", x.toJson()) } }
         }))
         .put("workouts", JSONArray(d.workouts.map { w ->
             JSONObject().put("a", w.start).put("b", w.end).put("o", w.offset).put("type", w.type).put("n", w.title).apply {
@@ -50,8 +52,8 @@ object HealthBackup {
         foods = o.list("foods") {
             SavedFood(
                 it.getLong("t"), it.offset(), it.optString("n").ifBlank { "Essen" }, it.getDouble("kcal"), it.optInt("m"),
-                it.optDouble("p", 0.0), it.optDouble("c", 0.0), it.optDouble("f", 0.0), it.optDouble("s", 0.0),
-            ).takeIf { f -> f.time > 0 && f.kcal in 0.0..100_000.0 && listOf(f.proteinG, f.carbsG, f.fatG, f.sugarG).all { g -> g in 0.0..10_000.0 } }
+                it.optDouble("p", 0.0), it.optDouble("c", 0.0), it.optDouble("f", 0.0), it.optDouble("s", 0.0), de.healthbuddy.app.food.Extras.fromJson(it.optJSONObject("x")),
+            ).takeIf { f -> f.time > 0 && f.kcal in 0.0..100_000.0 && listOf(f.proteinG, f.carbsG, f.fatG, f.sugarG).all { g -> g in 0.0..100_000.0 } }
         },
         workouts = o.list("workouts") {
             SavedWorkout(

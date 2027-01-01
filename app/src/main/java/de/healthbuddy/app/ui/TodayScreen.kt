@@ -226,7 +226,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
     fun toggleDish(t: de.healthbuddy.app.food.FoodTemplate, meal: Int) =
         if (t.key in vm.basket.keys) vm.changeBasket(vm.basket.removeKey(t.key)) else vm.changeBasket(vm.basket.add(listOf(de.healthbuddy.app.food.BasketItem(t)), meal))
     fun pickDish(t: de.healthbuddy.app.food.FoodTemplate, meal: Int) {
-        pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG)
+        pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), meal, true, t.proteinG, t.carbsG, t.fatG, t.sugarG, t.extra)
         pickCollect = true
     }
 
@@ -383,7 +383,7 @@ fun TodayScreen(vm: MainViewModel, actions: ScreenActions, places: androidx.comp
             vm.suggestions(), vm.aiIdeas, vm.ideasBusy, vm.ideasError,
             onAdd = { vm.addTemplate(it, null); vm.suggestOpen = false },
             onPick = { t ->
-                pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG, t.sugarG)
+                pickTemplate = de.healthbuddy.app.FoodEntry("", t.name, t.kcal, java.time.Instant.now(), HealthConnectManager.guessMealType(), true, t.proteinG, t.carbsG, t.fatG, t.sugarG, t.extra)
                 pickCollect = false
                 vm.suggestOpen = false
             },

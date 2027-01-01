@@ -424,7 +424,7 @@ private fun DishOffer(t: FoodTemplate, sub: String, c: Color, d: Dash, acts: Act
 @Composable
 private fun IdeaRow(t: FoodTemplate, d: Dash, acts: Acts, facts: Boolean) = Row(Modifier.fillMaxWidth().height((if (facts) 44 else 34).tall()).tile(Color.Transparent, 8, "${t.name} dazulegen") { take(t, d, acts) }, verticalAlignment = Alignment.CenterVertically) {
     Dish(t.name, if (facts) 40 else 30)
-    Column(Modifier.weight(1f).padding(start = 8.dp)) { T(t.name, if (facts) 15.5 else 14.5, weight = if (facts) FontWeight.Bold else FontWeight.SemiBold, lines = if (facts) 1 else 2, line = if (facts) 19 else 16.5); if (facts && !d.simple) T("${n0(t.kcal)} kcal, ${n0(t.proteinG)} g Eiweiß", 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
+    Column(Modifier.weight(1f).padding(start = 8.dp)) { T(t.name, if (facts) 15.5 else 14.5, weight = if (facts) FontWeight.Bold else FontWeight.SemiBold, lines = if (facts) 1 else 2, line = if (facts) 19 else 16.5); if (facts && !d.simple) T("${n0(t.kcal)} kcal, ${t.proteinText}", 13.5, weight = FontWeight.Medium, lines = 1, line = 16) }
     if (facts) Box(Modifier.size(32.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 20, Color.White) }
 }
 
@@ -506,7 +506,7 @@ private fun Planned(t: Tile<Brick>, d: Dash, acts: Acts, c: Color) {
         if (tall) { Filler(); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TileButton("Vorschlagen", if (wide) Icons.Rounded.AutoAwesome else null, Apricot, Ink) { acts.plan(suggest(d, false, shift)); shift++ }; if (wide) TileButton("Aussuchen", null, Ink.copy(alpha = .07f), Ink, onClick = plan) } }
     } else Kachel(c, t.kind.icon, if (tonight) (if (wide) "Geplant für heute Abend" else "Heute Abend") else if (wide) "Geplant für morgen Abend" else "Morgen Abend", onClick = plan, end = { if (wide || tall) Dish(food.name, if (wide && tall) 92 else 62, Modifier.align(if (wide) Alignment.TopEnd else Alignment.BottomEnd).padding(if (wide) 8.dp else 4.dp)) }) {
         T(food.name, if (wide && tall) 23 else if (tall) 19 else 16, weight = FontWeight.Bold, lines = if (wide && !tall) 1 else 2, line = if (wide && tall) 27 else if (tall) 22 else 19, modifier = Modifier.padding(top = 3.dp, end = if (wide) (if (tall) 88 else 60).dp else 0.dp))
-        if ((tall || wide) && !d.simple) T("${n0(food.kcal)} kcal, ${n0(food.proteinG)} g Eiweiß", 14.5, weight = FontWeight.Medium, lines = if (wide) 1 else 2, line = 18, modifier = Modifier.padding(end = if (wide) 80.dp else 0.dp))
+        if ((tall || wide) && !d.simple) T("${n0(food.kcal)} kcal, ${food.proteinText}", 14.5, weight = FontWeight.Medium, lines = if (wide) 1 else 2, line = 18, modifier = Modifier.padding(end = if (wide) 80.dp else 0.dp))
         if ((tall || wide) && tonight && !d.simple) T("heute ${d.eatenOf()}", 14.5, weight = FontWeight.Medium, lines = 1, line = 18, modifier = Modifier.padding(end = if (wide) 80.dp else 0.dp))
         if (tall && wide) { Filler(); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (tonight) { TileButton("So gegessen", Icons.Rounded.Check, Apricot, Ink) { acts.eatPlanned(next) }; TileButton("Doch anders", null, Ink.copy(alpha = .07f), Ink) { acts.open("other") } } else TileButton("Ändern", null, Ink.copy(alpha = .07f), Ink, onClick = plan)

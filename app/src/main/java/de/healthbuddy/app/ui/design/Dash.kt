@@ -116,6 +116,8 @@ data class Dash(
     val foodMore: Boolean = false,
     /** Essen wird gerade von Hand eingetragen ([HandPage]). */
     val hand: HandDraft? = null,
+    /** Rezept aus dem Kochbuch, das auf die Bestätigung wartet ([CookPage]). */
+    val cook: de.healthbuddy.app.food.CookDraft? = null,
     /** Mahlzeit der offenen Essensseite. */
     val meal: Int = 0,
     val ideas: List<Suggestion> = emptyList(),
@@ -271,6 +273,9 @@ data class Acts(
     val manualFood: () -> Unit = {},
     /** Von Hand eintragen: Stand ändern, null = beendet. */
     val hand: (HandDraft?) -> Unit = {},
+    /** Rezept aus dem Kochbuch: Stand ändern, null = abgebrochen; [cookSave] trägt ein. */
+    val cook: (de.healthbuddy.app.food.CookDraft?) -> Unit = {},
+    val cookSave: () -> Unit = {},
     /** Dazulegen und die Menge einstellen. */
     val toAmount: (FoodTemplate) -> Unit = {},
     /** Werte fürs ganze Essen: eintragen oder, wenn schon etwas gesammelt ist, dazulegen; [handMore] sucht gleich das Nächste aus. */

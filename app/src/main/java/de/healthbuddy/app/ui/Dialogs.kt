@@ -259,16 +259,22 @@ internal fun FoodSheet(
         )
     }
     var portionUsed by remember { mutableStateOf(false) }
+    // Zusätzliches aus dem Kochbuch, mitgerechnet, wenn man die Menge ändert
+    var extra by remember { mutableStateOf(initial?.extra) }
+    var scale by remember { mutableStateOf(1.0) }
     fun applyPortion(c: Double, u: de.healthbuddy.app.food.PortionUnit) {
         chosenGrams = c * u.grams
         if (amount == null) return  // neues Essen rechnet direkt aus Menge und Werten je 100 g
         val p = per ?: return
         val g = c * u.grams
         kcal = (p.kcal * g / 100).roundToInt().toString()
-        protein = (p.protein * g / 100).roundToInt().toString()
-        carbs = (p.carbs * g / 100).roundToInt().toString()
-        fat = (p.fat * g / 100).roundToInt().toString()
-        sugar = (p.sugar * g / 100).roundToInt().toString()
+        // was im Kochbuch-Code fehlte, bleibt leer statt 0
+        fun part(v: Double, m: de.healthbuddy.app.food.Macro) = if (extra?.unknown?.contains(m) == true && v <= 0) "" else (v * g / 100).roundToInt().toString()
+        protein = part(p.protein, de.healthbuddy.app.food.Macro.PROTEIN)
+        carbs = part(p.carbs, de.healthbuddy.app.food.Macro.CARBS)
+        fat = part(p.fat, de.healthbuddy.app.food.Macro.FAT)
+        sugar = part(p.sugar, de.healthbuddy.app.food.Macro.SUGAR)
+        amount?.let { a -> scale = g / (a.count * a.units[a.unitIndex].grams) }
         portionUsed = true
     }
     val eaten = if (per != null && unit != null) count * unit.grams / 100 else null
@@ -351,7 +357,7 @@ internal fun FoodSheet(
                         carbs = t.carbsG.takeIf { it > 0 }?.let { "%.0f".format(it) } ?: ""
                         fat = t.fatG.takeIf { it > 0 }?.let { "%.0f".format(it) } ?: ""
                         sugar = t.sugarG.takeIf { it > 0 }?.let { "%.0f".format(it) } ?: ""
-                        portionUsed = false; typing = false
+                        portionUsed = false; typing = false; extra = t.extra; scale = 1.0
                     },
                     onFood = { f ->
                         picked = f.name to f.per100
@@ -498,6 +504,7 @@ internal fun FoodSheet(
                                 carbsG = carbsValue ?: 0.0,
                                 fatG = fatValue ?: 0.0,
                                 sugarG = sugarValue ?: 0.0,
+                                extra = extra?.takeIf { !byPortion }?.scaled(scale)?.known(proteinValue ?: 0.0, carbsValue ?: 0.0, fatValue ?: 0.0, sugarValue ?: 0.0),
                             ),
                         )
                     },

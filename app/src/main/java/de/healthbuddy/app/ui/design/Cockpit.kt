@@ -332,7 +332,7 @@ private fun CkFood(d: Dash, acts: Acts) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).tile(if (n == i) Color(0xFF1D2A10) else Color.Transparent, 10, "Menge ändern") { sel = n; typed = ""; more = false }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         T(a.base, 17.5, modifier = Modifier.weight(1f), lines = 2)
                         T(a.text, 17, if (n == i) Lime else Color.White, modifier = Modifier.width(88.dp), align = TextAlign.End, lines = 1)
-                        if (!d.simple) { T(n0(it.food.kcal), 17, modifier = Modifier.width(52.dp), align = TextAlign.End); T(d.gram(it.food.proteinG), 17, Orange, modifier = Modifier.width(56.dp), align = TextAlign.End) }
+                        if (!d.simple) { T(n0(it.food.kcal), 17, modifier = Modifier.width(52.dp), align = TextAlign.End); T(if (it.food.proteinUnknown) "–" else d.gram(it.food.proteinG), 17, Orange, modifier = Modifier.width(56.dp), align = TextAlign.End) }
                     }
                 }
             }
