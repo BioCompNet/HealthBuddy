@@ -31,7 +31,7 @@ import de.healthbuddy.app.ui.design.Tile
 import de.healthbuddy.app.ui.design.favorites
 import de.healthbuddy.app.ui.design.nextUp
 import de.healthbuddy.app.ui.design.offer
-import de.healthbuddy.app.ui.theme.HealthBuddyTheme
+import de.healthbuddy.app.ui.HealthBuddyTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
