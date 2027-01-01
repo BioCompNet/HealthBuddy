@@ -70,7 +70,7 @@ internal fun rememberMeasures(d: Dash, i: Int, a: Amounts): MeasureState {
 
 /** Alltagsmaße zum Antippen, noch einmal tippen legt eins drauf; genauer geht es daneben mit Rad, Plus oder Zahlen. */
 @Composable
-internal fun MeasureRow(s: Skin, m: MeasureState, onFood: (FoodTemplate) -> Unit) {
+internal fun MeasureRow(s: Skin, m: MeasureState, /** kein Platz für den ganzen Hinweis, „geschätzt“ steht dann woanders */ brief: Boolean = false, onFood: (FoodTemplate) -> Unit) {
     if (m.list.isEmpty()) return
     val count = m.list.size + if (m.counted) 1 else 0
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -84,7 +84,7 @@ internal fun MeasureRow(s: Skin, m: MeasureState, onFood: (FoodTemplate) -> Unit
             if (m.counted) MeasureTile(s, "⚖️", if (m.unit == "ml") "Milliliter" else "Gramm", "genau", false, Modifier.widthIn(min = wide)) { onFood(m.inGrams()) }
         }
     }
-    if (m.note.isNotEmpty()) T("Geschätzt: ${m.note}. Jeder Bäcker backt etwas anders.", 14, s.mute, FontWeight.Medium, Modifier.fillMaxWidth().padding(horizontal = 6.dp), line = 18)
+    if (m.note.isNotEmpty() && !brief) T("Geschätzt: ${m.note}. Jeder Bäcker backt etwas anders.", 14, s.mute, FontWeight.Medium, Modifier.fillMaxWidth().padding(horizontal = 6.dp), line = 18)
 }
 
 @Composable
