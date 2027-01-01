@@ -83,8 +83,8 @@ class StretchActs(
 )
 
 private val StretchTint = Color(0xFFFFF4CF)
-private val Program.icon: ImageVector get() = when (this) { Program.MORNING -> Icons.Rounded.WbSunny; Program.AFTER -> Icons.AutoMirrored.Rounded.DirectionsRun; Program.GYM -> Icons.Rounded.FitnessCenter; Program.SWIM -> Icons.Rounded.Pool; Program.VOLLEY -> Icons.Rounded.SportsVolleyball; Program.OFFICE -> Icons.Rounded.ChairAlt; Program.EVENING -> Icons.Rounded.Bedtime; Program.BACK -> Icons.Rounded.SelfImprovement; Program.OWN -> Icons.Rounded.Edit }
-private val Program.color: Color get() = when (this) { Program.MORNING -> Sun; Program.AFTER, Program.GYM, Program.SWIM, Program.VOLLEY -> Mint; Program.OFFICE -> Apricot; Program.EVENING -> Lavender; Program.BACK -> Sky; Program.OWN -> Rose }
+internal val Program.icon: ImageVector get() = when (this) { Program.MORNING -> Icons.Rounded.WbSunny; Program.AFTER -> Icons.AutoMirrored.Rounded.DirectionsRun; Program.GYM -> Icons.Rounded.FitnessCenter; Program.SWIM -> Icons.Rounded.Pool; Program.VOLLEY -> Icons.Rounded.SportsVolleyball; Program.OFFICE -> Icons.Rounded.ChairAlt; Program.EVENING -> Icons.Rounded.Bedtime; Program.BACK -> Icons.Rounded.SelfImprovement; Program.OWN -> Icons.Rounded.Edit }
+internal val Program.color: Color get() = when (this) { Program.MORNING -> Sun; Program.AFTER, Program.GYM, Program.SWIM, Program.VOLLEY -> Mint; Program.OFFICE -> Apricot; Program.EVENING -> Lavender; Program.BACK -> Sky; Program.OWN -> Rose }
 private val Program.tint: Color get() = when (this) { Program.MORNING -> StretchTint; Program.AFTER, Program.GYM, Program.SWIM, Program.VOLLEY -> Area.SPORT.tint; Program.OFFICE -> Area.FOOD.tint; Program.EVENING -> Area.SLEEP.tint; Program.BACK -> Area.COACH.tint; Program.OWN -> Area.BODY.tint }
 
 private fun breathText(s: StretchState, p: Program, m: Move) = "${if (m.sides) "je " else ""}${s.breaths(p, m)} Atemzüge"
@@ -272,18 +272,5 @@ private fun StretchDone(p: Program, plan: StretchPlan, active: Long, complete: B
             when (feel) { Feel.EASY -> "Nächstes Mal ein Atemzug mehr je Übung."; Feel.HARD -> "Nächstes Mal ein Atemzug weniger je Übung."; Feel.GOOD -> "Dann bleibt es so."; null -> null }?.let { T(it, 15.5, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp)) }
         }
         Remind(d, acts)
-    }
-}
-
-// ---------- Einstieg in den anderen Designs ----------
-
-/** Streifen auf der Sportseite: der passende Vorschlag, ein Tipp öffnet das Programm. */
-@Composable
-internal fun StretchStrip(s: Skin, d: Dash, acts: Acts) {
-    val p = d.stretchNow()
-    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).tile(s.box(p.color), s.radius, "Dehnen") { acts.open("stretch:${p.name}") }.padding(horizontal = 15.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Ic(Icons.Rounded.SelfImprovement, 32, s.sign(p.color))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) { T("Dehnen, ${d.stretch.minutes(p)} min", 20, s.ink, FontWeight.Bold, lines = 1); T(d.stretchWhy(p), 15, s.ink, FontWeight.Medium, lines = 1) }
-        Ic(Icons.Rounded.PlayArrow, 28, s.ink)
     }
 }

@@ -151,6 +151,7 @@ internal fun tryNews(vm: MainViewModel, context: android.content.Context, target
         NewsTarget.RECOVERY -> vm.openDetail("recovery")
         NewsTarget.WEEK -> vm.openDetail("week")
         NewsTarget.GYM -> vm.openDetail("gym")
+        NewsTarget.START -> vm.openDetail(pageFor("start"))
         NewsTarget.STRETCH -> vm.openDetail("stretch")
         NewsTarget.TRAINER -> vm.openDetail("run")
         NewsTarget.MOOD -> vm.openDetail("mood")

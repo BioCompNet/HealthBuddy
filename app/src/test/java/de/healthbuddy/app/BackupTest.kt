@@ -55,6 +55,8 @@ class BackupTest {
         assertEquals(2, new.list()!!.size)
     }
 
+    @Test fun sterne_beider_handys_bleiben() = assertEquals("run,swim,gym:A", merge("start_stars", "run,swim", "swim,gym:A"))
+
     @Test fun sport_anteil_bleibt_erhalten() =
         assertEquals(37, DataBackup.mergePrefs(mapOf("sport_credit" to 50), saved("sport_credit" to 37))["sport_credit"])
 

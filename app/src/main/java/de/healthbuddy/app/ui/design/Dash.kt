@@ -134,6 +134,8 @@ data class Dash(
     val gym: de.healthbuddy.app.gym.GymState = de.healthbuddy.app.gym.GymState(),
     val egym: EgymInput = EgymInput(),
     val trainer: de.healthbuddy.app.trainer.TrainerState = de.healthbuddy.app.trainer.TrainerState(),
+    /** Favoriten auf „Starten“ ([Offer.key]). */
+    val stars: List<String> = emptyList(),
     val stretchReminder: Boolean = false,
     val stretchReminderMin: Int = 7 * 60,
     val plan: WeekPlan = WeekPlan(),
@@ -313,6 +315,8 @@ data class Acts(
     val update: () -> Unit = {},
     val share: (String) -> Unit = {},
     val mind: MindActs = MindActs(),
+    /** Stern auf „Starten“ setzen oder wegnehmen. */
+    val star: (String) -> Unit = {},
     val stretch: StretchActs = StretchActs(),
     val gym: GymActs = GymActs(),
     val trainer: TrainerActs = TrainerActs(),

@@ -98,10 +98,10 @@ class GymActs(
     val signal: (String) -> Unit = {},
 )
 
-private val GymPlan.icon: ImageVector get() = when (this) { GymPlan.EGYM -> Icons.Rounded.Cyclone; GymPlan.OWN -> Icons.Rounded.Edit; GymPlan.FREE -> Icons.Rounded.Add; else -> Icons.Rounded.FitnessCenter }
-private val GymPlan.color: Color get() = when (this) { GymPlan.A -> Mint; GymPlan.B -> Sky; GymPlan.EGYM -> Lavender; GymPlan.FREE -> Sun; GymPlan.OWN -> Rose }
+internal val GymPlan.icon: ImageVector get() = when (this) { GymPlan.EGYM -> Icons.Rounded.Cyclone; GymPlan.OWN -> Icons.Rounded.Edit; GymPlan.FREE -> Icons.Rounded.Add; else -> Icons.Rounded.FitnessCenter }
+internal val GymPlan.color: Color get() = when (this) { GymPlan.A -> Mint; GymPlan.B -> Sky; GymPlan.EGYM -> Lavender; GymPlan.FREE -> Sun; GymPlan.OWN -> Rose }
 private val GymPlan.tint: Color get() = when (this) { GymPlan.A -> Area.SPORT.tint; GymPlan.B -> Area.COACH.tint; GymPlan.EGYM -> Area.SLEEP.tint; GymPlan.FREE -> Area.ALL.tint; GymPlan.OWN -> Area.BODY.tint }
-private val Lift.film get() = "kraft/${name.lowercase()}"
+internal val Lift.film get() = "kraft/${name.lowercase()}"
 
 private fun Lift.goalText(p: GymPlan) = if (p.circuit) "${p.rounds} Runden" else "${p.rounds} Sätze" + when (count) { Count.TIME -> ", $goal s"; else -> ", $goal Mal" }
 /** „47,5 kg × 10“, „12 Mal“ oder „40 s“. */
@@ -513,14 +513,3 @@ internal fun GymDone(s: GymSession, d: Dash, acts: Acts) {
 }
 
 // ---------- Einstieg in den anderen Designs ----------
-
-/** Streifen auf der Sportseite: der nächste Plan oder das laufende Training. */
-@Composable
-internal fun GymStrip(s: Skin, d: Dash, acts: Acts) {
-    val r = d.gym.run; val p = r?.plan ?: d.gym.suggest()
-    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).tile(s.box(p.color), s.radius, "Gym") { acts.open("gym:${p.name}") }.padding(horizontal = 15.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Ic(Icons.Rounded.FitnessCenter, 32, s.sign(p.color))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) { T(if (r != null) "Training läuft" else "Gym, ${p.label}", 20, s.ink, FontWeight.Bold, lines = 1); T(if (r != null) "${setCount(r.sets.size)} geschafft" else d.gym.lastOf(p)?.let { "zuletzt ${dayShort(it.date, d.today)}" } ?: "Sätze und Gewicht mitzählen", 15, s.ink, FontWeight.Medium, lines = 1) }
-        Ic(Icons.Rounded.PlayArrow, 28, s.ink)
-    }
-}

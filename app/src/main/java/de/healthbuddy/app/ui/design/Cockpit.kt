@@ -24,6 +24,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -432,10 +433,10 @@ internal object StageSum {
 // ---------- Sport ----------
 
 @Composable
-private fun CkSport(d: Dash, acts: Acts) = Page(Bg, bottom = { WideButton("Training eintragen", 64, 20, Lime, Bg, icon = Icons.Rounded.Add) { acts.addSport(null, null) } }) {
+private fun CkSport(d: Dash, acts: Acts) = Page(Bg, bottom = { WideButton("Training starten", 64, 20, Lime, Bg, icon = Icons.Rounded.PlayArrow) { acts.open("start") } }) {
     val w = d.lastTraining
     Hd(w?.type ?: "Sport", d.trainingWhen() ?: "", acts.back)
-    if (w == null) C { T("Noch kein Training in den letzten Wochen. Die Uhr trägt von selbst ein, oder du tippst unten.", 16, Mute) }
+    if (w == null) C { T("Noch kein Training in den letzten Wochen. Die Uhr trägt von selbst ein, oder du trägst es unter „Training starten“ nach.", 16, Mute) }
     else {
         Head("${w.minutes}", "min", listOfNotNull(w.distanceKm?.let { "${n1(it)} km" }, w.kcal?.let { "${n0(it.toDouble())} kcal" }).joinToString("\n"), Cyan)
         if (w.hrPerMin.size > 1) C(label = "Training im Einzelnen", onClick = { acts.session(w) }) {
@@ -457,9 +458,7 @@ private fun CkSport(d: Dash, acts: Acts) = Page(Bg, bottom = { WideButton("Train
         T("Letzte 7 Tage: ${n0(wk.sum())} min, ${d.strengthWeek()} × Kraft", 15, Mute, modifier = Modifier.padding(bottom = 8.dp))
         Bars(wk, d.last7.map { it.short }, 92, Bar, Cyan, 6, radius = 5, top = wk.map { if (it > 0) n0(it) else "" }, labelSize = 14)
     }
-    GymStrip(DARK_SKIN, d, acts)
-    TrainerStrips(DARK_SKIN, d, acts)
-    StretchStrip(DARK_SKIN, d, acts)
+    NowStrip(DARK_SKIN, d, acts)
     RecentSport(DARK_SKIN, d, acts, skipLast = true)
 }
 

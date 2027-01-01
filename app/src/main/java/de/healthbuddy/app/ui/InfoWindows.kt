@@ -205,6 +205,28 @@ internal fun InfoWindows(vm: MainViewModel) {
             restKcalPerDay = vm.restKcalPerDay(), onDetail = vm::noteWorkout, initialDay = day,
         )
     }
+    // Hier statt auf der Startseite, damit das Fenster auch über den Seiten des bisherigen Designs aufgeht
+    vm.spokenSport?.let { sp ->
+        WorkoutDialog(
+            onDismiss = { vm.spokenSport = null },
+            onSave = { sport, minutes, kcal, start ->
+                vm.addWorkout(sport.type, minutes, kcal, start)
+                vm.prefs.recentSports = de.healthbuddy.app.sport.SportCatalog.remember(vm.prefs.recentSports, sport.key)
+                vm.spokenSport = null
+            },
+            existing = vm.summary.workouts,
+            weightKg = vm.weights.lastOrNull()?.kg ?: vm.prefs.startWeightKg.toDouble().takeIf { it > 0 } ?: 80.0,
+            recentKeys = vm.prefs.recentSports,
+            strengthDone = vm.strengthWeek,
+            strengthGoal = vm.prefs.strengthPerWeek,
+            initialDay = sp.day ?: java.time.LocalDate.now(),
+            initialSport = sp.sport,
+            initialMinutes = sp.minutes,
+            initialIntensity = sp.intensity,
+            initialDetail = sp.detail,
+            restKcalPerDay = vm.restKcalPerDay(), onDetail = vm::noteWorkout,
+        )
+    }
     vm.foodForm?.let { f ->
         FoodDialog(
             initial = f, mealType = f.mealType, onDismiss = { vm.foodForm = null },

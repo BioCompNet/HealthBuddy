@@ -84,6 +84,18 @@ data class Boards(private val texts: Map<Area, String> = emptyMap()) {
     fun toText() = texts.entries.joinToString(";") { "${it.key.name}=${it.value}" }
 
     companion object {
+        private const val TIDY = ";V=2"
+        private val MOVED = setOf(Brick.GYM, Brick.RUN, Brick.SWIM, Brick.STRETCH)
+
+        /** Zum Speichern; der Zusatz merkt sich, dass die Sportseite schon aufgeräumt ist. Er reist auch in der Sicherung mit. */
+        fun store(s: String) = if (s.isBlank()) "" else s.removeSuffix(TIDY) + TIDY
+        /** Gespeichertes lesen. Einmalig zieht eine selbst gebaute Sportseite um: Programme liegen jetzt hinter „Starten“, der Rest bleibt, wie er war. */
+        fun load(s: String): String {
+            if (s.endsWith(TIDY)) return s.removeSuffix(TIDY)
+            val b = fromText(s); val t = b.of(Area.SPORT).tiles
+            return if (!b.changed(Area.SPORT) || t.isEmpty()) s else b.with(Area.SPORT, Board(listOf(Tile(Brick.NOW, 2, 2)) + t.filter { it.kind !in MOVED && it.kind != Brick.NOW })).toText()
+        }
+
         fun fromText(s: String) = Boards(s.split(";").mapNotNull { p ->
             val a = Area.entries.firstOrNull { it.name == p.substringBefore("=") } ?: return@mapNotNull null
             p.substringAfter("=", "").takeIf { it.isNotBlank() }?.let { a to it }

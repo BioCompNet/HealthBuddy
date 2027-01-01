@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -151,8 +152,8 @@ private fun KrHome(page: String, d: Dash, acts: Acts) {
         else if (edit) PickWheel(rest, bg) { k -> save(board.put(at.start.tiles.firstOrNull { it.kind == k } ?: Tile(k))); scope.launch { delay(120); port.scroll.animateScrollTo(port.scroll.maxValue) } }
         else Wheel(
             turns.map { Spoke(it.label, it.icon, it.color, value = it.value(d)) }, sel, { pick = turns[it] },
-            if (tape) Icons.Rounded.Straighten else Icons.Rounded.Add, when { tape -> "Messen"; at == Area.SPORT -> "Training eintragen"; at == Area.MOOD -> "Stimmung eintragen"; at == Area.CYCLE -> "Zyklus eintragen"; else -> "Essen eintragen" },
-            { when { tape -> acts.open("measure"); at == Area.SPORT -> acts.addSport(null, null); at == Area.MOOD -> acts.open("moodadd"); at == Area.CYCLE -> acts.open("cycleadd"); else -> acts.eat(HealthConnectManager.guessMealType(d.now.hour)) } },
+            if (tape) Icons.Rounded.Straighten else if (at == Area.SPORT) Icons.Rounded.PlayArrow else Icons.Rounded.Add, when { tape -> "Messen"; at == Area.SPORT -> "Training starten"; at == Area.MOOD -> "Stimmung eintragen"; at == Area.CYCLE -> "Zyklus eintragen"; else -> "Essen eintragen" },
+            { when { tape -> acts.open("measure"); at == Area.SPORT -> acts.open("start"); at == Area.MOOD -> acts.open("moodadd"); at == Area.CYCLE -> acts.open("cycleadd"); else -> acts.eat(HealthConnectManager.guessMealType(d.now.hour)) } },
             onLong = { acts.open(daysOf(turns[it], d.today)) }, look = RAD_WHEEL, ground = bg,
         )
     }) {

@@ -363,9 +363,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var boardText by mutableStateOf(prefs.boardText)
         private set
     fun changeBoard(text: String) { boardText = text; prefs.boardText = text }
-    var wheelBoards by mutableStateOf(prefs.wheelBoards)
+    var wheelBoards by mutableStateOf(de.healthbuddy.app.ui.design.Boards.load(prefs.wheelBoards))
         private set
-    fun changeWheelBoards(text: String) { wheelBoards = text; prefs.wheelBoards = text }
+    fun changeWheelBoards(text: String) { wheelBoards = text; prefs.wheelBoards = de.healthbuddy.app.ui.design.Boards.store(text) }
+
+    /** Favoriten auf „Starten“, in der Reihenfolge, in der sie dazukamen. */
+    var startStars by mutableStateOf(prefs.startStars.split(',').filter { it.isNotEmpty() })
+        private set
+    fun toggleStar(key: String) { startStars = if (key in startStars) startStars - key else startStars + key; prefs.startStars = startStars.joinToString(",") }
 
     /** Neue Maße von heute; wer am selben Tag noch einmal misst, ergänzt oder korrigiert die Messung. */
     fun measureToday(values: Map<de.healthbuddy.app.body.BodyPart, Double>) {
@@ -1952,7 +1957,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         gym = de.healthbuddy.app.gym.GymState.fromJson(prefs.gym)
         trainer = de.healthbuddy.app.trainer.TrainerState.fromJson(prefs.trainer)
         boardText = prefs.boardText
-        wheelBoards = prefs.wheelBoards
+        wheelBoards = de.healthbuddy.app.ui.design.Boards.load(prefs.wheelBoards)
+        startStars = prefs.startStars.split(',').filter { it.isNotEmpty() }
         de.healthbuddy.app.ui.AppTheme.design = de.healthbuddy.app.ui.AppDesign.of(prefs.designChoice)
         photos = progressPhotos.all()
         de.healthbuddy.app.food.Portions.loadCustom(prefs.customPieces)
