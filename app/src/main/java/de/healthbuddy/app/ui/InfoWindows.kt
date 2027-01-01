@@ -215,7 +215,7 @@ internal fun InfoWindows(vm: MainViewModel) {
 
 /** Rahmen aller kleinen Fenster: Titel, ✕ und scrollbarer Inhalt. */
 @Composable
-internal fun WindowFrame(title: String, onClose: () -> Unit, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun WindowFrame(title: String, onClose: () -> Unit, subtitle: String? = null, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -226,7 +226,10 @@ internal fun WindowFrame(title: String, onClose: () -> Unit, subtitle: String? =
                 ) { Text("✕", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             subtitle?.let { Hint(it) }
-            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), content = content)
+            // mit Fußzeile schrumpft nur der Inhalt, die Fußzeile bleibt auch bei großer Schrift sichtbar
+            val size = if (footer == null) Modifier.heightIn(max = 560.dp) else Modifier.weight(1f, fill = false).heightIn(max = 560.dp)
+            Column(size.verticalScroll(rememberScrollState()), content = content)
+            footer?.invoke()
         }
     }
 }

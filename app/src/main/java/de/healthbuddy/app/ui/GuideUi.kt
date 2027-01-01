@@ -36,6 +36,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -155,15 +156,21 @@ internal fun GuideWindow(
     onHaveKey: () -> Unit = {}, onPaste: () -> Unit = {}, onSave: () -> Unit = {},
 ) {
     val title = when (step) {
-        GuideStep.START -> "👋 KI kostenlos einrichten"
+        GuideStep.START -> "👋 KI einrichten"
         GuideStep.KEY -> "🔑 Schlüssel einfügen"
         GuideStep.DONE -> "🎉 Fertig"
     }
     @Composable
     fun Second(text: String, enabled: Boolean = true, onClick: () -> Unit) =
-        TextButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) { Text(text, fontWeight = FontWeight.Bold) }
+        TextButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) { Text(text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
 
-    WindowFrame(title, onClose) {
+    val footer: (@Composable () -> Unit)? = if (step == GuideStep.DONE) null else {
+        {
+            HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Tick("Beim Start nicht mehr zeigen", hidden, onHidden)
+        }
+    }
+    WindowFrame(title, onClose, footer = footer) {
         when (step) {
             GuideStep.START -> {
                 Body(
@@ -184,7 +191,7 @@ internal fun GuideWindow(
                             Box(
                                 Modifier.size(28.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
                                 contentAlignment = Alignment.Center,
-                            ) { Text("${i + 1}", fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary) }
+                            ) { Text("${i + 1}", fontSize = 14.sp, lineHeight = 14.sp, maxLines = 1, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary) }
                             Text(t, Modifier.padding(start = 11.dp), fontSize = 15.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         }
                     }
@@ -219,10 +226,6 @@ internal fun GuideWindow(
                 Hint("Essensfotos kann Groq nicht auswerten. Das macht die KI in deinem Handy, wenn es eine hat, oder Gemini mit eigenem Schlüssel.", Modifier.padding(top = 10.dp))
                 MainButton("Los geht’s", onClick = onClose)
             }
-        }
-        if (step != GuideStep.DONE) {
-            HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            Tick("Beim Start nicht mehr zeigen", hidden, onHidden)
         }
     }
 }

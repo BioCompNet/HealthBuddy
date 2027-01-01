@@ -1555,8 +1555,8 @@ class ScreenshotTest {
     private fun GuideSteps() {
         Guide(de.healthbuddy.app.ui.GuideStep.START)
         Guide(de.healthbuddy.app.ui.GuideStep.KEY, key = "gsk_beispiel1234567")
-        Guide(de.healthbuddy.app.ui.GuideStep.DONE)
     }
+    @Test fun anleitung_fertig() = windows { Guide(de.healthbuddy.app.ui.GuideStep.DONE) }
     @Test fun anleitung_fenster() = windows { GuideSteps() }
     @Test fun anleitung_fenster_dunkel() = windows(dark = true) { GuideSteps() }
     @Test fun anleitung_unter_18_und_fehler() = windows {
