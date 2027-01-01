@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
@@ -403,7 +404,7 @@ private fun BsSleep(d: Dash, acts: Acts) {
 // ---------- Sport ----------
 
 @Composable
-private fun BsSport(d: Dash, acts: Acts) = Page(Bg, pad = 12, gap = 10, bottom = { Main("Training starten") { acts.open("start") } }) {
+private fun BsSport(d: Dash, acts: Acts) = Page(Bg, pad = 12, gap = 10, bottom = { Main("Training starten", Icons.Rounded.PlayArrow) { acts.open("start") } }) {
     val w = d.lastTraining; val wk = d.sportWeek()
     Hd("Sport", acts.back)
     C(Green, label = "Training im Einzelnen", onClick = w?.let { { acts.session(it) } }) {

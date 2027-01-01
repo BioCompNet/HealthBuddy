@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.healthbuddy.app.gym.GymPlan
@@ -186,14 +187,16 @@ private fun Offers(keys: List<String>, d: Dash, acts: Acts, live: LiveRun?) = ke
 @Composable
 private fun OfferTile(o: Offer, star: Boolean, acts: Acts, modifier: Modifier) {
     val look = LocalMind.current; val s = look.s
+    // Große Schrift: Der Stern rutscht neben den Startknopf, damit der Name ganz hinpasst
+    val big = LocalDensity.current.fontScale > 1.2f
     Box(modifier.height(116.tall()).tile(look.plain(), 26, "${o.title} ansehen") { acts.open(o.page) }) {
-        Shape(o, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 6.dp).width(88.dp).height(66.tall()))
+        Shape(o, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 6.dp).width(if (big) 64.dp else 88.dp).height(66.tall()))
         Column(Modifier.fillMaxSize().padding(start = 14.dp, top = 9.dp, bottom = 10.dp)) {
-            T(o.title, 17, weight = FontWeight.Bold, lines = 1, modifier = Modifier.padding(end = 42.dp)); T(o.sub, 14.5, weight = FontWeight.Medium, lines = 1, line = 18, modifier = Modifier.padding(end = 10.dp))
+            T(o.title, 17, weight = FontWeight.Bold, lines = if (big && ' ' in o.title) 2 else 1, modifier = Modifier.padding(end = if (big) 10.dp else 42.dp)); T(o.sub, 14.5, weight = FontWeight.Medium, lines = 1, line = 18, modifier = Modifier.padding(end = 10.dp))
             Filler()
             IconBox(o.start, "${o.title}: ${o.label}", 42, 21, s.accent, s.onAccent, 26) { o.go(acts) }
         }
-        Box(Modifier.align(Alignment.TopEnd).size(44.dp).tile(Color.Transparent, 22, if (star) "${o.title} aus den Favoriten nehmen" else "${o.title} zu den Favoriten") { acts.star(o.key) }, contentAlignment = Alignment.Center) {
+        Box((if (big) Modifier.align(Alignment.BottomStart).padding(start = 58.dp, bottom = 9.dp) else Modifier.align(Alignment.TopEnd)).size(44.dp).tile(Color.Transparent, 22, if (star) "${o.title} aus den Favoriten nehmen" else "${o.title} zu den Favoriten") { acts.star(o.key) }, contentAlignment = Alignment.Center) {
             Ic(if (star) Icons.Rounded.Star else Icons.Rounded.StarBorder, 23, if (star) s.ink else s.ink.copy(alpha = .45f), label = if (star) "Favorit" else "Kein Favorit")
         }
     }
