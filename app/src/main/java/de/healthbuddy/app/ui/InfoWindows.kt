@@ -89,6 +89,8 @@ sealed interface InfoWindow {
     data object Update : InfoWindow
     /** Einmal nach einem Update: was neu ist. */
     data object News : InfoWindow
+    /** Anleitung: kostenlose KI bei Groq einrichten. */
+    data class Guide(val step: GuideStep = GuideStep.START) : InfoWindow
     /** Kurze Erklärung zu einem Wert. */
     data class Explain(val emoji: String, val title: String, val text: String, val value: String? = null) : InfoWindow
 }
@@ -184,6 +186,7 @@ internal fun InfoWindows(vm: MainViewModel) {
                     vm.news.fresh, close,
                     onItem = { vm.news.markSeen(); open("news:${it.id}") }, onAll = { vm.news.markSeen(); open("news") },
                 )
+                is InfoWindow.Guide -> GuideHost(vm, w.step, close)
                 is InfoWindow.Explain -> ExplainWindow(w, close)
             }
         }

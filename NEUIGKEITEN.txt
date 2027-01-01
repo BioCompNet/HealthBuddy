@@ -1,5 +1,5 @@
 # Das zeigt die App im Fenster „Neue Version“. Bei jeder neuen Funktion anpassen.
 # Erste Zeile: kurz für den Streifen auf der Startseite. Danach je Zeile ein Punkt.
 # Dieselbe Neuerung mit demselben Emoji auch oben in update/News.kt eintragen (Liste „Was ist neu?“).
-Neu: Edeka und Bäcker in der Suche
-🥐 Edeka und Bäcker in der Suche: Laden unter dem Suchfeld wählen, Gebäck in Scheiben oder Stück zählen
+Neu: Kostenlose KI in drei Schritten
+👋 Kostenlose KI in drei Schritten: kurze Anleitung beim Start, bis der Schlüssel eingetragen ist

@@ -81,9 +81,9 @@ class GroqAnalyzer(private val prefs: Prefs, private val costs: CostTracker) {
     }
 
     /** Listet die Textmodelle des Schlüssels (für die Einstellungen). */
-    suspend fun listModels(): List<String> = withContext(Dispatchers.IO) {
+    suspend fun listModels(key: String = prefs.groqApiKey): List<String> = withContext(Dispatchers.IO) {
         val conn = (URL("$BASE/models").openConnection() as HttpURLConnection).apply {
-            setRequestProperty("Authorization", "Bearer ${prefs.groqApiKey}")
+            setRequestProperty("Authorization", "Bearer $key")
             connectTimeout = 15_000
             readTimeout = 30_000
         }

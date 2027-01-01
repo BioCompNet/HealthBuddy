@@ -6,7 +6,7 @@ import de.healthbuddy.app.R
 import java.time.LocalDate
 
 /** Wohin „Ausprobieren“ führt. */
-enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, RECIPES, MOOD, CYCLE, SPORT_CREDIT, STRETCH, GYM, TRAINER }
+enum class NewsTarget { FRIDGE, SCAN, COACH, UPDATE, BACKUP, WEIGHT, PROTEIN, TREND, FASTING, PHOTOS, SUGGEST, RECOVERY, WEEK, WATER, BODY, DESIGN, RECIPES, MOOD, CYCLE, SPORT_CREDIT, STRETCH, GYM, TRAINER, GROQ }
 
 /** Eine Neuerung. [id] bleibt für immer gleich, daran merkt sich die App, was schon gezeigt wurde. */
 data class NewsItem(
@@ -25,6 +25,7 @@ object Changelog {
     private fun jan(day: Int) = LocalDate.of(2027, 1, day)
 
     val items: List<NewsItem> = listOf(
+        NewsItem("groq-anleitung", jan(1), "👋", "Kostenlose KI in drei Schritten", "Wer die App neu installiert, bekommt beim Start eine kurze Anleitung: bei Groq anmelden, Schlüssel kopieren, einfügen. Die App prüft ihn und schaltet Groq ein. Später findest du sie in den Einstellungen bei der KI.", NewsTarget.GROQ),
         NewsItem("edeka-baecker", jan(1), "🥐", "Edeka und Bäcker in der Suche", "Unter dem Suchfeld wählst du jetzt den Laden: Lidl, Aldi, Rewe, Penny, Netto, Edeka oder Bäcker. Hefezopf, Brezel, Zimtschnecke und mehr zählst du in Scheiben oder Stück. Die Werte vom Bäcker sind Durchschnittswerte, Geschätztes ist gekennzeichnet."),
         NewsItem("egym-foto", dec(31), "📲", "EGYM vom Bildschirmfoto und deine Maximalkraft", "Mach in der EGYM-App ein Bildschirmfoto und teile es mit HealthBuddy oder wähl es im Gym unter „Foto“ aus. Dein Handy liest Geräte und Gewichte, du prüfst sie und tippst auf den Haken. Unter „Kraft“ siehst du, wie sich die Werte aus deinen Krafttests über die Monate entwickeln.", NewsTarget.GYM),
         NewsItem("gym", dec(31), "🏋️", "Gym-Tracker", "Zwei fertige Pläne, dein eigener oder der EGYM-Zirkel. Das Gewicht vom letzten Mal steht schon da, du drehst es am Rad und tippst in die Mitte. Danach läuft die Pause ab und meldet sich. Die Figur zeigt jede Übung. Zeichnet deine Uhr mit, zählt das Training nur einmal.", NewsTarget.GYM),

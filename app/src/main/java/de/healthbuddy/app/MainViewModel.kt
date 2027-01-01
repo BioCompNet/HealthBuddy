@@ -478,6 +478,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         changeTrainer(trainer.ran(de.healthbuddy.app.trainer.RunLog(r.start, r.goal, r.step, r.clock.ran, r.clock.enough, easy = r.easy)))
     }
 
+    /** Anleitung für die kostenlose KI steht bei diesem Start noch an. */
+    var guideDue by mutableStateOf(false)
+        private set
+    /** Zählt übernommene Groq-Schlüssel, damit offene Einstellungen sie neu lesen. */
+    var groqSaved by mutableStateOf(0)
+        private set
+    /** Je Start ein Fenster: „Das ist neu“ geht vor, dann kommt die Anleitung beim nächsten Start. */
+    fun offerGuide() {
+        guideDue = !news.pending && de.healthbuddy.app.ui.guideWanted(prefs.guideHidden, prefs.groqApiKey, prefs.groqAllowed, prefs.geminiApiKey)
+    }
+    fun showGuide(step: de.healthbuddy.app.ui.GuideStep = de.healthbuddy.app.ui.GuideStep.START) {
+        guideDue = false
+        window = de.healthbuddy.app.ui.InfoWindow.Guide(step)
+    }
+    fun parentKey(on: Boolean) { prefs.groqParentKey = on; groqSaved++ }
+    /** Geprüften Schlüssel übernehmen; ohne die Auswahl „Groq“ bliebe er unbenutzt. */
+    fun useGroq(key: String) {
+        prefs.groqApiKey = key
+        prefs.aiProvider = AiProvider.GROQ
+        groqSaved++
+        settingsChanged()
+    }
+
     /** Schwimmen ohne Uhr: Strecke und geschätzte Dauer, zu Ende jetzt. */
     fun swamByHand(meters: Int, minutes: Int) {
         val end = java.time.Instant.now(); val start = end.minusSeconds(minutes * 60L)
