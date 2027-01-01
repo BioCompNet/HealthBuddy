@@ -190,7 +190,7 @@ private fun OfferTile(o: Offer, star: Boolean, acts: Acts, modifier: Modifier) {
     // Große Schrift: Der Stern rutscht neben den Startknopf, damit der Name ganz hinpasst
     val big = LocalDensity.current.fontScale > 1.2f
     Box(modifier.height(116.tall()).tile(look.plain(), 26, "${o.title} ansehen") { acts.open(o.page) }) {
-        Shape(o, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 6.dp).width(if (big) 64.dp else 88.dp).height(66.tall()))
+        Shape(o, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 6.dp).width(if (big) 64.dp else 88.dp).height((if (big) 46 else 66).tall()))
         Column(Modifier.fillMaxSize().padding(start = 14.dp, top = 9.dp, bottom = 10.dp)) {
             T(o.title, 17, weight = FontWeight.Bold, lines = if (big && ' ' in o.title) 2 else 1, modifier = Modifier.padding(end = if (big) 10.dp else 42.dp)); T(o.sub, 14.5, weight = FontWeight.Medium, lines = 1, line = 18, modifier = Modifier.padding(end = 10.dp))
             Filler()
